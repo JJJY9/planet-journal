@@ -45,7 +45,18 @@ Page({
     if (!date) return;
     const visits = calendarUtil.visitsOnDate(store.all(), date);
     if (!visits.length) {
-      wx.showToast({ title: date.replace(/-/g, '.') + ' 还没有旅程', icon: 'none' });
+      wx.showModal({
+        title: date.replace(/-/g, '.'),
+        content: '这一天还没有旅程，去添加一段？',
+        confirmText: '添加',
+        success: (res) => {
+          if (!res.confirm) return;
+          wx.navigateTo({
+            url: '/pages/add/index?date=' + encodeURIComponent(date),
+            fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
+          });
+        }
+      });
       return;
     }
     const open = (visit) => {

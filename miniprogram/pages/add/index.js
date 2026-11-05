@@ -74,6 +74,8 @@ Page({
           coords = { lon: appendVisit.lon, lat: appendVisit.lat };
         }
       }
+    } else if (options.date && /^\d{4}-\d{2}-\d{2}$/.test(options.date)) {
+      date = options.date;
     }
     this.appendVisit = appendVisit;
     this.coords = coords;
