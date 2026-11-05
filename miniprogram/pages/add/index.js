@@ -231,6 +231,23 @@ Page({
     });
   },
 
+  estimateSelectedBytes() {
+    let bytes = 0;
+    try {
+      const fs = wx.getFileSystemManager();
+      for (let i = 0; i < this.data.photos.length; i++) {
+        try {
+          const stat = fs.statSync(this.data.photos[i]);
+          bytes += (stat && stat.size) || 0;
+        } catch (e) {}
+      }
+    } catch (e) {}
+    for (let i = 0; i < this.data.videos.length; i++) {
+      bytes += Number(this.data.videos[i].size) || 0;
+    }
+    return bytes;
+  },
+
   save() {
     const d = this.data;
     if (d.countryIndex < 0) {
@@ -242,6 +259,19 @@ Page({
       return;
     }
     if (d.saving) return;
+
+    const usage = photoUtil.storageUsage();
+    const selectedBytes = this.estimateSelectedBytes();
+    const safeLimit = 190 * 1024 * 1024;
+    if (usage.bytes + selectedBytes > safeLimit) {
+      wx.showModal({
+        title: '本地空间不足',
+        content: '当前已用 ' + photoUtil.formatBytes(usage.bytes) + '，本次约 ' +
+          photoUtil.formatBytes(selectedBytes) + '，接近 200MB 上限。请减少照片或视频后再试。',
+        showCancel: false
+      });
+      return;
+    }
 
     const country = d.countries[d.countryIndex];
     const appendVisit = this.appendVisit;
