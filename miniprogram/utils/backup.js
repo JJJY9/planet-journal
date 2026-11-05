@@ -51,14 +51,25 @@ function normalizeVisit(visit) {
   };
 }
 
-function buildBackup(visits, now) {
+function normalizeProfile(profile) {
+  if (!profile || typeof profile !== 'object') return null;
+  const name = String(profile.name || '').trim().slice(0, 12);
+  const avatar = typeof profile.avatar === 'string' ? profile.avatar : '';
+  if (!name && !avatar) return null;
+  return { name: name, avatar: avatar };
+}
+
+function buildBackup(visits, now, profile) {
   const list = Array.isArray(visits) ? visits : [];
-  return {
+  const data = {
     app: APP_ID,
     version: BACKUP_VERSION,
     exportedAt: new Date(now || Date.now()).toISOString(),
     visits: list.map(normalizeVisit)
   };
+  const normalizedProfile = normalizeProfile(profile);
+  if (normalizedProfile) data.profile = normalizedProfile;
+  return data;
 }
 
 function parseBackup(text) {
@@ -96,6 +107,7 @@ function parseBackup(text) {
     version: Number(data.version) || 0,
     exportedAt: data.exportedAt || '',
     visits: visits,
+    profile: normalizeProfile(data.profile),
     invalid: invalid,
     newer: Number(data.version) > BACKUP_VERSION
   };

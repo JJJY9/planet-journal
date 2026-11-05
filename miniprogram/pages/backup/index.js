@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const backupUtil = require('../../utils/backup');
+const profileUtil = require('../../utils/profile');
 
 const LAST_BACKUP_KEY = backupUtil.LAST_BACKUP_KEY;
 const BACKUP_DIR = 'backup';
@@ -49,7 +50,7 @@ Page({
       wx.showToast({ title: '还没有旅程可备份', icon: 'none' });
       return;
     }
-    const payload = backupUtil.buildBackup(visits, Date.now());
+    const payload = backupUtil.buildBackup(visits, Date.now(), profileUtil.getProfile());
     const json = JSON.stringify(payload, null, 2);
     const name = '星球手账备份-' + stamp(new Date()) + '.json';
 
@@ -178,11 +179,27 @@ Page({
     }
     const cleaned = backupUtil.stripMissingMedia(parsed.visits, photoUtil.pathExists);
     const result = store.merge(cleaned.visits);
+    let profileRestored = false;
+    if (parsed.profile) {
+      const oldProfile = profileUtil.getProfile();
+      const avatar = parsed.profile.avatar && photoUtil.pathExists(parsed.profile.avatar)
+        ? parsed.profile.avatar
+        : '';
+      if (oldProfile.avatar && oldProfile.avatar !== avatar) {
+        photoUtil.removePhoto(oldProfile.avatar);
+      }
+      profileUtil.saveProfile({ name: parsed.profile.name, avatar: avatar });
+      profileRestored = true;
+    }
     this.setData({ importing: false });
     this.onShow();
 
     let content = '新增 ' + result.added + ' 段旅程';
     if (result.skipped) content += '，跳过 ' + result.skipped + ' 段本机已有的旅程';
+    if (profileRestored) content += '\n\n个人资料已恢复';
+    if (parsed.profile && parsed.profile.avatar && !photoUtil.pathExists(parsed.profile.avatar)) {
+      content += '（头像文件不在本机，需要重新选择）';
+    }
     if (cleaned.missingPhotos || cleaned.missingVideos) {
       content += '\n\n有 ' + cleaned.missingPhotos + ' 张照片、' + cleaned.missingVideos +
         ' 段视频的文件不在本机，已从记录中移除。照片和视频需要通过「导出全部媒体到手机相册」单独保存。';
