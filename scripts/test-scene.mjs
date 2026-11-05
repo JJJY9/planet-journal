@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const sceneUtil = require('../miniprogram/utils/scene.js');
 const geo = require('../miniprogram/utils/geo.js');
 const WORLD = require('../miniprogram/data/world.js');
+const CITIES = require('../miniprogram/data/cities.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -24,7 +25,12 @@ const visits = [
 
 const s = sceneUtil.buildScene(china, visits);
 check('rings exist', s.rings.length > 0, s.rings.length);
-check('dataset cities', s.cities.length === 12, s.cities.length);
+check('dataset cities', s.cities.length === CITIES['156'].length, s.cities.length);
+check(
+  'city count scales with country area',
+  CITIES['643'].length >= CITIES['156'].length && CITIES['156'].length > CITIES['392'].length && CITIES['392'].length > CITIES['352'].length,
+  `RU ${CITIES['643'].length} / CN ${CITIES['156'].length} / JP ${CITIES['392'].length} / IS ${CITIES['352'].length}`
+);
 const beijing = s.cities.find((c) => c.place === '北京');
 check('beijing merged', beijing && beijing.visits === 2, beijing && beijing.visits);
 check('beijing lit', beijing && beijing.lit === true);
@@ -54,7 +60,7 @@ check('hit nearest', sceneUtil.hitCity(points, p[0] + 5, p[1] - 3, 30) === point
 check('miss far', sceneUtil.hitCity(points, p[0] + 300, p[1] + 300, 30) === null);
 
 const empty = sceneUtil.buildScene(china, []);
-check('empty scene has cities', empty.cities.length === 12);
+check('empty scene has cities', empty.cities.length === CITIES['156'].length);
 check('no lit cities', empty.cities.every((c) => !c.lit));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

@@ -11,6 +11,34 @@ const WORLD = require('../miniprogram/data/world.js');
 
 const converter = OpenCC.Converter({ from: 't', to: 'cn' });
 const worldIds = new Set(WORLD.map((c) => c.id));
+const WORLD_BY_ID = {};
+for (const c of WORLD) WORLD_BY_ID[c.id] = c;
+const DEG = Math.PI / 180;
+
+function countryAreaKm2(country) {
+  if (!country || !country.p) return 0;
+  let total = 0;
+  for (const ring of country.p) {
+    const n = ring.length / 2;
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const lon1 = ring[2 * i] * DEG;
+      const lat1 = ring[2 * i + 1] * DEG;
+      const lon2 = ring[2 * j] * DEG;
+      const lat2 = ring[2 * j + 1] * DEG;
+      sum += (lon2 - lon1) * (2 + Math.sin(lat1) + Math.sin(lat2));
+    }
+    total += Math.abs(sum) * 6371 * 6371 / 2;
+  }
+  return total;
+}
+
+function cityCountForArea(areaKm2) {
+  if (!areaKm2 || areaKm2 < 1000) return 2;
+  const n = Math.round(4 + 5.5 * Math.log10(areaKm2 / 10000));
+  return Math.min(24, Math.max(2, n));
+}
 
 function norm(name) {
   return String(name)
@@ -34,6 +62,13 @@ const CURATED = {
   'CN:nanjing': ['南京', '中山陵', 'palace'],
   'CN:tianjin': ['天津', '天津之眼', 'tower'],
   'CN:suzhou': ['苏州', '东方之门', 'arch'],
+  'CN:harbin': ['哈尔滨', '圣索菲亚大教堂', 'dome'],
+  'CN:shenyang': ['沈阳', '沈阳故宫', 'palace'],
+  'CN:dalian': ['大连', '大连贝壳博物馆', 'dome'],
+  'CN:jinan': ['济南', '济南绿地普利中心', 'skyscraper'],
+  'CN:weifang': ['潍坊', '世界风筝博物馆', 'modern'],
+  'CN:hefei': ['合肥', '合肥大剧院', 'opera'],
+  'CN:dongguan': ['东莞', '玉兰大剧院', 'opera'],
   'JP:tokyo': ['东京', '东京塔', 'tower'],
   'JP:osaka': ['大阪', '大阪城', 'castle'],
   'JP:kyoto': ['京都', '清水寺', 'pagoda'],
@@ -236,13 +271,15 @@ for (const cc of Object.keys(byCountry)) {
   const countryId = String(numeric).padStart(3, '0');
   if (!worldIds.has(countryId)) continue;
 
+  const areaKm2 = countryAreaKm2(WORLD_BY_ID[countryId]);
+  const targetCount = cityCountForArea(areaKm2);
+
   const list = byCountry[cc];
   list.sort((a, b) => b.pop - a.pop);
   const capital = list.find((c) => c.code === 'PPLC');
   const curatedCities = list
     .filter((c) => CURATED[`${cc}:${norm(c.name)}`])
     .sort((a, b) => b.pop - a.pop);
-  const MAX = 12;
 
   function nearSelected(city, threshold) {
     return selected.some((s) => {
@@ -255,11 +292,11 @@ for (const cc of Object.keys(byCountry)) {
   const selected = [];
   if (capital) selected.push(capital);
   for (const city of curatedCities) {
-    if (selected.length >= MAX) break;
+    if (selected.length >= targetCount) break;
     if (!selected.includes(city) && !nearSelected(city, 0.2)) selected.push(city);
   }
   for (const city of list) {
-    if (selected.length >= MAX) break;
+    if (selected.length >= targetCount) break;
     if (selected.includes(city)) continue;
     if (nearSelected(city, 0.35)) continue;
     selected.push(city);
@@ -282,15 +319,34 @@ for (const cc of Object.keys(byCountry)) {
       cap: city.code === 'PPLC' ? 1 : 0,
       lm
     });
-    totalCities++;
-    if (curated) {
-      withLandmark++;
-      withZh++;
-    } else if (zh !== city.name) {
-      withZh++;
-    }
   }
-  out[countryId] = entries;
+  const unique = [];
+  const byZh = {};
+  for (const e of entries) {
+    const prev = byZh[e.z];
+    if (prev) {
+      if (e.pop > prev.pop) {
+        prev.n = e.n;
+        prev.lon = e.lon;
+        prev.lat = e.lat;
+        prev.pop = e.pop;
+        prev.cap = e.cap;
+        prev.lm = e.lm;
+      }
+      continue;
+    }
+    byZh[e.z] = e;
+    unique.push(e);
+  }
+  out[countryId] = unique;
+}
+
+for (const id of Object.keys(out)) {
+  for (const e of out[id]) {
+    totalCities++;
+    if (e.lm && e.lm.z) withLandmark++;
+    if (e.z && e.z !== e.n) withZh++;
+  }
 }
 
 const missing = Object.keys(CURATED).filter((k) => !usedCurated.has(k));
@@ -300,5 +356,9 @@ console.log('countries:', Object.keys(out).length);
 console.log('cities:', totalCities, '| curated landmarks:', withLandmark, '| zh names:', withZh);
 console.log('size KB:', Math.round(js.length / 1024));
 console.log('unused curated keys (check naming):', missing.length ? missing.join(', ') : 'none');
+for (const id of ['156', '392', '840', 'ru', '250', '352', '702']) {
+  const key = id === 'ru' ? '643' : id;
+  if (out[key]) console.log('count ' + key + ':', out[key].length);
+}
 console.log('sample 156:', JSON.stringify(out['156'].slice(0, 4)));
 console.log('sample 392:', JSON.stringify(out['392'].slice(0, 3)));
