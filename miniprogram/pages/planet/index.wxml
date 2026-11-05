@@ -16,7 +16,7 @@
         <view class="stat"><text class="num">{{stats.photos}}</text><text class="unit">张</text></view>
       </view>
     </view>
-    <view class="hint-row"><view class="hint">拖动旋转星球 · 点国家进入 3D 场景</view></view>
+    <view class="hint-row"><view class="hint">左右转星球 · 上下看南北半球 · 点国家进入 3D 场景</view></view>
   </view>
 
   <view class="bottom">

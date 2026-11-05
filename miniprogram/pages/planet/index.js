@@ -445,6 +445,7 @@ Page({
     st.lastX = pt.x;
     st.startX = pt.x;
     st.startY = pt.y;
+    st.startTilt = st.tilt;
     st.startTime = Date.now();
     st.moved = false;
     st.resumeAt = 0;
@@ -456,10 +457,13 @@ Page({
     const pt = this.touchPoint(e, false);
     if (!pt) return;
     const dx = pt.x - st.lastX;
+    const dy = pt.y - st.startY;
     if (Math.abs(pt.x - st.startX) > 6 || Math.abs(pt.y - st.startY) > 6) {
       st.moved = true;
     }
     st.rot -= dx * 0.0045;
+    const limit = 72 * geo.DEG;
+    st.tilt = Math.max(-limit, Math.min(limit, st.startTilt + dy * 0.005));
     st.lastX = pt.x;
   },
 
