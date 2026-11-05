@@ -4,7 +4,7 @@
     <view class="avatar" wx:else>{{profileInitial}}</view>
     <view class="who">
       <view class="name">{{profileName}}</view>
-      <view class="sub">星球手账 · 早期旅行者</view>
+      <view class="sub">星球手账 · {{level}}</view>
     </view>
     <text class="profile-edit">编辑 ›</text>
   </view>

@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const profileUtil = require('../../utils/profile');
+const levelUtil = require('../../utils/level');
 
 const COLORS = ['#D92B14', '#1D4ED8', '#0B9E63', '#E8890C', '#C21E6B', '#7C3AED'];
 const GHOSTS = [
@@ -74,11 +75,7 @@ Page({
       const y = String(visits[i].date || '').slice(0, 4);
       if (y && (!sinceYear || y < sinceYear)) sinceYear = y;
     }
-    let level = '环球探索者 I';
-    if (stats.countries >= 50) level = '环球探索者 V';
-    else if (stats.countries >= 20) level = '环球探索者 IV';
-    else if (stats.countries >= 10) level = '环球探索者 III';
-    else if (stats.countries >= 5) level = '环球探索者 II';
+    let level = levelUtil.travelerLevel(stats.countries);
     const makeBadge = (name, icon, current, target, unit) => ({
       name: name,
       icon: icon,
