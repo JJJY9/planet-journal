@@ -164,6 +164,7 @@ Page({
     const visits = store.byCountry(store.all(), this.countryId);
     const scene = sceneUtil.buildScene(this.country, visits);
     this.scene = scene;
+    this.densityScale = Math.min(1, Math.max(0.55, Math.sqrt(10 / Math.max(1, scene.cities.length))));
     console.log('[country3d] scene', scene.rings.length, 'rings,', scene.cities.length, 'cities');
     this.selectedPlace = '';
     this.focusK = 1;
@@ -604,7 +605,8 @@ Page({
     const sx = item.sx;
     const sy = item.sy;
     const focusK = this.focusK || 1;
-    const scale = selected ? 1 + (focusK - 1) * 0.5 : (lit ? 1 : 0.82);
+    const density = this.densityScale || 1;
+    const scale = selected ? 1 + (focusK - 1) * 0.5 : (lit ? 1 : 0.82) * density;
     const showCard = lit && (selected || (!this.selectedPlace && city.place === this.recentPlace));
     const hasSpecific = city.landmark && city.landmark.t && city.landmark.t !== 'generic';
     ctx.save();
