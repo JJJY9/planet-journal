@@ -1,4 +1,5 @@
 const store = require('../../utils/store');
+const profileUtil = require('../../utils/profile');
 const WORLD = require('../../data/world');
 
 const BY_ID = {};
@@ -28,6 +29,7 @@ Page({
     year: String(new Date().getFullYear()),
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     countryNames: [],
+    author: '旅行者',
     posterPath: '',
     saving: false
   },
@@ -52,6 +54,7 @@ Page({
       year: year || String(new Date().getFullYear()),
       stats: stats,
       countryNames: names.slice(0, 10),
+      author: profileUtil.getProfile().name,
       ready: true
     });
   },
@@ -239,7 +242,7 @@ Page({
     ctx.fillText('去过的地方，都会发光。', W / 2, H - 52);
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
     ctx.font = '9px sans-serif';
-    ctx.fillText('PLANET JOURNAL', W / 2, H - 30);
+    ctx.fillText('PLANET JOURNAL' + (this.data.author ? ' · by ' + this.data.author : ''), W / 2, H - 30);
   },
 
   exportPoster(callback) {
