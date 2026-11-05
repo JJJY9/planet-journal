@@ -12,6 +12,7 @@
     "pages/calendar/index",
     "pages/backup/index",
     "pages/wallpaper/index",
+    "pages/help/index",
     "pages/privacy/index"
   ],
   "subpackages": [
