@@ -28,7 +28,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 88rpx;
+  height: 80rpx;
 }
 
 .search-entry {
@@ -66,13 +66,13 @@
 .stats-row {
   display: flex;
   justify-content: center;
-  margin-top: 18rpx;
+  margin-top: 8rpx;
 }
 
 .stats {
   display: flex;
   align-items: baseline;
-  padding: 14rpx 32rpx;
+  padding: 12rpx 32rpx;
   border-radius: 999rpx;
   background: rgba(22, 30, 70, 0.66);
   border: 1rpx solid rgba(255, 255, 255, 0.12);
@@ -102,20 +102,66 @@
   background: rgba(255, 255, 255, 0.14);
 }
 
-.hint-row {
-  display: flex;
-  justify-content: center;
-  margin-top: 18rpx;
+.gesture-hint {
+  margin-top: 14rpx;
+  text-align: center;
+  font-size: 18rpx;
+  letter-spacing: 1rpx;
+  color: #6F7893;
 }
 
-.hint {
-  padding: 8rpx 22rpx;
-  border-radius: 999rpx;
-  font-size: 20rpx;
+.memory {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  margin: 4rpx 0 14rpx;
+  padding: 12rpx 16rpx 12rpx 12rpx;
+  border-radius: 22rpx;
+  background: rgba(255, 180, 60, 0.1);
+  border: 1rpx solid rgba(255, 180, 60, 0.24);
+}
+
+.memory-cover {
+  width: 72rpx;
+  height: 72rpx;
+  margin-right: 16rpx;
+  border-radius: 14rpx;
+  flex-shrink: 0;
+}
+
+.memory-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  color: #FFD98A;
+  background: rgba(255, 107, 26, 0.16);
+}
+
+.memory-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.memory-title {
+  font-size: 24rpx;
   letter-spacing: 2rpx;
+  color: #FFD98A;
+}
+
+.memory-sub {
+  margin-top: 4rpx;
+  font-size: 19rpx;
   color: rgba(230, 238, 255, 0.62);
-  background: rgba(8, 12, 34, 0.55);
-  border: 1rpx solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memory-arrow {
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  color: rgba(255, 217, 138, 0.8);
 }
 
 .bottom {

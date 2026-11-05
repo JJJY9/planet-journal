@@ -35,6 +35,7 @@
         <view class="trip-sub">{{trip.date}}{{trip.photoCount ? ' · ' + trip.photoCount + ' 张照片' : ''}}{{trip.videoCount ? ' · ' + trip.videoCount + ' 段视频' : ''}}</view>
         <view class="trip-note" wx:if="{{trip.note}}">{{trip.note}}</view>
       </view>
+      <text class="trip-edit" data-id="{{trip.id}}" catchtap="editTrip">编辑</text>
       <text class="chev">›</text>
     </view>
   </view>
