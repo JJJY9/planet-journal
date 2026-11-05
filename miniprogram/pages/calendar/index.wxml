@@ -1,0 +1,49 @@
+<view class="page">
+  <view class="intro">
+    <view class="intro-title">旅行日历</view>
+    <view class="intro-sub" wx:if="{{hasData}}">{{activeYear}} 年 · {{calendar.daysTraveled}} 天在路上 · {{calendar.journeys}} 段旅程</view>
+    <view class="intro-sub" wx:else>点亮过的日子，会在这里留下颜色。</view>
+  </view>
+
+  <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{years.length}}">
+    <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this"
+      data-year="{{item}}" bindtap="selectYear">{{item}}</view>
+  </scroll-view>
+
+  <block wx:if="{{hasData && calendar}}">
+    <view class="summary">
+      <view class="summary-item"><text class="num">{{calendar.daysTraveled}}</text><text class="lbl">出发天数</text></view>
+      <view class="summary-item"><text class="num">{{calendar.journeys}}</text><text class="lbl">旅程</text></view>
+      <view class="summary-item"><text class="num">{{calendar.photos}}</text><text class="lbl">照片</text></view>
+    </view>
+
+    <view class="cal-card">
+      <view class="weekdays">
+        <text class="weekday" wx:for="{{weekdays}}" wx:key="*this">{{item}}</text>
+      </view>
+      <view class="month-block" wx:for="{{calendar.months}}" wx:for-item="month" wx:key="month">
+        <view class="month-head">
+          <text class="month-label">{{month.label}}</text>
+          <text class="month-active" wx:if="{{month.activeDays}}">{{month.activeDays}} 天</text>
+        </view>
+        <view class="week" wx:for="{{month.weeks}}" wx:for-item="week" wx:key="key">
+          <view class="day {{day.level ? 'active level-' + day.level : ''}}" wx:for="{{week.days}}" wx:for-item="day" wx:key="key"
+            data-date="{{day.date}}" bindtap="openDay">
+            <text wx:if="{{day.day}}">{{day.day}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="legend">颜色越深，一天里出发的旅程越多 · 点有颜色的日期查看当天旅程</view>
+  </block>
+
+  <view class="empty" wx:elif="{{loaded}}">
+    <view class="empty-mark">✺</view>
+    <view class="empty-title">日历还是空的</view>
+    <view class="empty-sub">从一次出发开始，日期会慢慢亮起来。</view>
+    <view class="empty-btn" bindtap="goAdd">＋ 点亮新旅程</view>
+  </view>
+
+  <view class="motto">出发的日子，都值得被圈出来。</view>
+</view>

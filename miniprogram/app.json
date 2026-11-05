@@ -11,6 +11,7 @@
     "pages/search/index",
     "pages/journeys/index",
     "pages/insights/index",
+    "pages/calendar/index",
     "pages/backup/index",
     "pages/wallpaper/index",
     "pages/privacy/index"
