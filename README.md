@@ -93,6 +93,8 @@ npm run build:cities    # GeoNames 城市 → 全量城市/中文名/地标（�
 
 ## 上线前合规待办
 
+完整清单见 [docs/release-checklist.md](docs/release-checklist.md)。
+
 - 小程序 ICP 备案、类目选择（工具类；个人主体不可选社交类目）
 - 公开地图展示的审图号 / 标准地图底图
 - 用户隐私保护指引（相册、位置权限）
