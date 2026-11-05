@@ -4,7 +4,7 @@
     <view class="title">{{place}}</view>
     <view class="summary">{{visits.length}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
     <view class="storage" wx:if="{{selectMode}}">点照片勾选 · 可全选后一次删除</view>
-    <view class="storage" wx:else>本地媒体 {{storageText}} · 长按照片可排序、设封面或写备注</view>
+    <view class="storage" wx:else>本机媒体共 {{storageText}} · 长按照片可排序、设封面或写备注</view>
     <view class="select-entry" wx:if="{{!selectMode && totalPhotos}}" bindtap="enterSelectMode">批量选择照片</view>
   </view>
 

@@ -83,14 +83,26 @@ Page({
     }
     const usage = photoUtil.storageUsage();
     const countryZh = d.countryZh || (raw[0] && (raw[0].countryZh || '')) || '';
+    let shareImage = '';
+    for (let i = 0; i < visits.length; i++) {
+      const firstPhoto = visits[i].photos[0];
+      if (firstPhoto && firstPhoto.src) {
+        shareImage = firstPhoto.src;
+        break;
+      }
+      const firstVideo = visits[i].videos[0];
+      if (firstVideo && firstVideo.thumb) {
+        shareImage = firstVideo.thumb;
+        break;
+      }
+    }
     this.setData({
       visits: visits,
       totalPhotos: totalPhotos,
       totalVideos: totalVideos,
       countryZh: countryZh,
       storageText: photoUtil.formatBytes(usage.bytes),
-      shareImage: (visits[0] && visits[0].photos[0] && visits[0].photos[0].src) ||
-        (visits[0] && visits[0].videos[0] && visits[0].videos[0].thumb) || '',
+      shareImage: shareImage,
       selectMode: false,
       selectionCount: 0,
       allSelected: false,
