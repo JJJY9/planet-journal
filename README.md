@@ -57,6 +57,8 @@ npm run preview
 npm test
 npm run check:size
 npm run check:app
+# 或一次跑完：
+npm run check
 ```
 
 `check:size` 校验主包 1.8MB / 分包 1.9MB 守卫线；`check:app` 校验 `app.json` 注册页面的文件结构。仓库暂未启用自动 CI（账号 Actions 额度受限），可以在本地或后续接入 CI 时运行以上命令。
