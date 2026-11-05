@@ -34,7 +34,9 @@ npm run preview
 - **旅行护照**：六色印章墙 + 未解锁幽灵章、世界点亮进度环。
 - **我的**：统计、即将上线的功能入口、重置演示数据。
 
-打开方式：微信开发者工具 → 导入项目 → 选择本仓库根目录（`project.config.json` 已指向 `miniprogram/`）。AppID 可先用游客模式，之后替换为自己的 AppID。
+打开方式：微信开发者工具 → 导入项目 → 选择本仓库根目录（`project.config.json` 已指向 `miniprogram/`），在 AppID 一栏填写自己的小程序 AppID（或点「注册或使用测试号」）。如果 AppID 输入框被锁定，可以直接把 `project.config.json` 里的 `appid` 改成自己的 AppID（AppID 不是密钥，可以提交到仓库），保存后重新导入。
+
+> 游客 AppID（`touristappid`）在新版开发者工具里无法使用部分功能，所以仓库默认不写死 AppID。DevTools 登录的微信账号需要是该小程序的管理员或开发者。
 
 当前限制：数据只保存在本机；照片未上云；得意黑字体尚未接入（暂用系统字体）；需在微信开发者工具中做真机验证。
 
