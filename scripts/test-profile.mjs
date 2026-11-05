@@ -41,6 +41,8 @@ const longName = '一二三四五六七八九十十一十二十三';
 current = profile.saveProfile({ name: longName });
 check('name truncated to 12', current.name.length === 12, current.name);
 check('latin initial', profile.initialOf('alice') === 'A');
+check('emoji name preserved', profile.saveProfile({ name: '🌍旅行者' }).name === '🌍旅行者');
+check('emoji initial is whole', profile.initialOf('🌍旅行者') === '🌍');
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
