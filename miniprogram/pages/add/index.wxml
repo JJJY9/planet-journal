@@ -1,14 +1,18 @@
 <view class="page-paper">
   <view class="intro">
-    <view class="intro-title">点亮新旅程</view>
-    <view class="intro-sub">把这一段路，收进你的星球。</view>
+    <view class="intro-title">{{pageTitle}}</view>
+    <view class="intro-sub">{{appendMode ? '给这段旅程再补一些画面。' : '把这一段路，收进你的星球。'}}</view>
+  </view>
+
+  <view class="append-note" wx:if="{{appendMode}}">
+    原旅程已有 {{existingPhotoCount}} 张照片、{{existingVideoCount}} 段视频，本次添加会追加到原旅程。
   </view>
 
   <view class="card">
     <view class="field">
       <view class="label">国家 / 地区</view>
-      <picker mode="selector" range="{{countries}}" range-key="zh" value="{{countryIndex < 0 ? 0 : countryIndex}}" bindchange="onCountryChange">
-        <view class="field-value {{countryIndex < 0 ? 'placeholder' : ''}}">
+      <picker mode="selector" range="{{countries}}" range-key="zh" value="{{countryIndex < 0 ? 0 : countryIndex}}" disabled="{{appendMode}}" bindchange="onCountryChange">
+        <view class="field-value {{countryIndex < 0 ? 'placeholder' : ''}} {{appendMode ? 'locked' : ''}}">
           <text>{{countryLabel}}</text><text class="chev">›</text>
         </view>
       </picker>
@@ -16,7 +20,7 @@
 
     <view class="field">
       <view class="label">城市 / 地点</view>
-      <input class="field-value input" value="{{place}}" maxlength="20" placeholder="比如 京都" placeholder-class="placeholder" bindinput="onPlace" />
+      <input class="field-value input {{appendMode ? 'locked' : ''}}" value="{{place}}" maxlength="20" placeholder="比如 京都" placeholder-class="placeholder" disabled="{{appendMode}}" bindinput="onPlace" />
     </view>
 
     <view class="field">
@@ -27,21 +31,22 @@
     </view>
 
     <view class="field">
-      <view class="label">照片 <text class="label-sub">{{photos.length}} / {{maxPhotos}}</text></view>
+      <view class="label">照片 <text class="label-sub">本次 {{photos.length}} / {{photoLimit}}</text></view>
       <view class="photo-grid">
         <view class="photo-item" wx:for="{{photos}}" wx:key="*this">
           <image class="photo" src="{{item}}" mode="aspectFill" lazy-load="{{true}}" data-index="{{index}}" bindtap="previewPhoto" />
           <view class="photo-del" data-index="{{index}}" catchtap="removePhoto">×</view>
         </view>
-        <view class="photo-add" wx:if="{{photos.length < maxPhotos}}" bindtap="choosePhotos">
+        <view class="photo-add" wx:if="{{photos.length < photoLimit}}" bindtap="choosePhotos">
           <text class="plus">＋</text><text class="hint">照片</text>
         </view>
       </view>
-      <view class="photo-tip">照片保存在小程序本地 · 每次最多选 {{batchLimit}} 张，可继续添加</view>
+      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingPhotoCount}} 张照片 · 本次最多再添加 {{photoLimit}} 张，保存在小程序本地</view>
+      <view class="photo-tip" wx:else>照片保存在小程序本地 · 每次最多选 {{batchLimit}} 张，可继续添加</view>
     </view>
 
     <view class="field">
-      <view class="label">视频 <text class="label-sub">{{videos.length}} / {{maxVideos}}</text></view>
+      <view class="label">视频 <text class="label-sub">本次 {{videos.length}} / {{videoLimit}}</text></view>
       <view class="video-grid">
         <view class="video-item" wx:for="{{videos}}" wx:key="tempFilePath" data-index="{{index}}" bindtap="previewVideos">
           <image class="video-thumb" src="{{item.thumbTempFilePath}}" mode="aspectFill" lazy-load="{{true}}" wx:if="{{item.thumbTempFilePath}}" />
@@ -50,11 +55,12 @@
           <view class="video-time">{{item.durationText}}</view>
           <view class="video-del" data-index="{{index}}" catchtap="removeVideo">×</view>
         </view>
-        <view class="video-add" wx:if="{{videos.length < maxVideos}}" bindtap="chooseVideos">
+        <view class="video-add" wx:if="{{videos.length < videoLimit}}" bindtap="chooseVideos">
           <text class="plus">＋</text><text class="hint">视频</text>
         </view>
       </view>
-      <view class="photo-tip">视频保存在小程序本地 · 每段不超过 30 秒 / 50MB，最多 3 段</view>
+      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingVideoCount}} 段视频 · 本次最多再添加 {{videoLimit}} 段，单段 ≤30 秒 / 50MB</view>
+      <view class="photo-tip" wx:else>视频保存在小程序本地 · 每段不超过 30 秒 / 50MB，最多 3 段</view>
     </view>
 
     <view class="field last">
@@ -64,6 +70,6 @@
   </view>
 
   <view class="save-wrap">
-    <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">{{saving ? savingText : '盖章 · 点亮'}}</view>
+    <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">{{saving ? savingText : (appendMode ? '保存补充' : '盖章 · 点亮')}}</view>
   </view>
 </view>
