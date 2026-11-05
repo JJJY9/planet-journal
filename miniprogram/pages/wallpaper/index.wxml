@@ -1,0 +1,8 @@
+<view class="wallpaper-page">
+  <canvas type="2d" id="wallpaper" class="wallpaper"></canvas>
+  <view class="actions">
+    <view class="btn primary {{saving ? 'disabled' : ''}}" bindtap="saveToAlbum">{{saving ? '生成中…' : '保存到相册'}}</view>
+    <button class="btn share" open-type="share">分享</button>
+  </view>
+  <view class="hint">壁纸由已点亮国家生成，保存在小程序本地，不会上传云端</view>
+</view>
