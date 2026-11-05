@@ -157,6 +157,10 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   photoUtil.removePhoto(rel);
   check('remove local photo does not throw', true);
 
+  const avatar = await photoUtil.saveAvatar('http://tmp/avatar.png');
+  check('avatar saved under local avatar dir', /^local:\/\/avatar\/profile\/0_[a-z0-9]+\.png$/.test(avatar), avatar);
+  photoUtil.removePhoto(avatar);
+
   fakeSizes['wxfile://usr/photos/392-123/0.jpg'] = 123;
   check('existing local media is found', photoUtil.pathExists('local://photos/392-123/0.jpg'));
   check('missing local media is reported', !photoUtil.pathExists('local://photos/392-123/gone.jpg'));

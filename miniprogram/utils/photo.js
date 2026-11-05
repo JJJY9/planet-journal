@@ -326,6 +326,10 @@ function savePhoto(tempFilePath, visitId, index) {
   );
 }
 
+function saveAvatar(tempFilePath) {
+  return saveToDir(tempFilePath, 'profile', 0, 'avatar', photoExt, '');
+}
+
 function saveVideo(tempFilePath, thumbFilePath, visitId, index) {
   return compressVideo(tempFilePath).then((prepared) =>
     saveToDir(prepared.path, visitId, index, 'videos', videoExt, '')
@@ -510,6 +514,7 @@ module.exports = {
   mediaBytes,
   visitBytes,
   savePhoto,
+  saveAvatar,
   saveVideo,
   removePhoto,
   removeVideo

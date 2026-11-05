@@ -78,6 +78,11 @@ page {
   box-shadow: 0 12rpx 30rpx rgba(255, 107, 26, 0.4);
 }
 
+.avatar-img {
+  display: block;
+  flex-shrink: 0;
+}
+
 .hero-info {
   flex: 1;
   margin-left: 28rpx;

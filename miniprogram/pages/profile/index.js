@@ -1,0 +1,63 @@
+const profileUtil = require('../../utils/profile');
+const photoUtil = require('../../utils/photo');
+
+Page({
+  data: {
+    name: '',
+    avatar: '',
+    avatarRaw: '',
+    initial: '旅',
+    saving: false
+  },
+
+  onLoad() {
+    const profile = profileUtil.getProfile();
+    this.setData({
+      name: profile.name,
+      avatar: profile.avatar ? photoUtil.resolvePhotoPath(profile.avatar) : '',
+      avatarRaw: profile.avatar,
+      initial: profileUtil.initialOf(profile.name)
+    });
+    wx.setNavigationBarTitle({ title: '个人资料' });
+  },
+
+  onChooseAvatar(e) {
+    const url = e.detail && e.detail.avatarUrl;
+    if (!url) return;
+    this.setData({ avatar: url, avatarTemp: url });
+  },
+
+  onName(e) {
+    const name = e.detail.value;
+    this.setData({ name: name, initial: profileUtil.initialOf(name) });
+  },
+
+  save() {
+    if (this.data.saving) return;
+    const name = String(this.data.name || '').trim() || profileUtil.DEFAULT_NAME;
+    this.setData({ saving: true });
+    const finish = (avatar) => {
+      profileUtil.saveProfile({ name: name, avatar: avatar });
+      this.setData({ saving: false });
+      wx.showToast({ title: '资料已保存', icon: 'success', duration: 600 });
+      setTimeout(() => {
+        wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/me/index' }) });
+      }, 600);
+    };
+    if (this.data.avatarTemp) {
+      photoUtil.saveAvatar(this.data.avatarTemp)
+        .then((rel) => {
+          if (this.data.avatarRaw && this.data.avatarRaw !== rel) {
+            photoUtil.removePhoto(this.data.avatarRaw);
+          }
+          finish(rel);
+        })
+        .catch(() => {
+          this.setData({ saving: false });
+          wx.showToast({ title: '头像保存失败，请重试', icon: 'none' });
+        });
+      return;
+    }
+    finish(this.data.avatarRaw || '');
+  }
+});

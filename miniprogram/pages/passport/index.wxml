@@ -8,9 +8,10 @@
   </view>
 
   <view class="hero">
-    <view class="avatar">D</view>
+    <image class="avatar avatar-img" wx:if="{{profileAvatar}}" src="{{profileAvatar}}" mode="aspectFill" />
+    <view class="avatar" wx:else>{{profileInitial}}</view>
     <view class="hero-info">
-      <view class="name">DONG</view>
+      <view class="name">{{profileName}}</view>
       <view class="since">TRAVELER SINCE {{sinceYear}}</view>
       <view class="level">{{level}}</view>
     </view>
@@ -73,5 +74,5 @@
     </view>
   </view>
 
-  <view class="mrz">P&lt;CHNDONG&lt;&lt;JIAJUN&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt; 0001&lt;&lt;&lt;195</view>
+  <view class="mrz">P&lt;CHN{{mrzName}}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt; 0001&lt;&lt;&lt;195</view>
 </view>
