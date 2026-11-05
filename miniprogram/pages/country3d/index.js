@@ -65,7 +65,8 @@ Page({
     countryEn: '',
     stats: { cities: 0, photos: 0 },
     selectedCity: null,
-    empty: true
+    empty: true,
+    debugText: ''
   },
 
   onLoad(options) {
@@ -83,7 +84,9 @@ Page({
 
     this.countryId = (options && options.countryId) || '';
     this.country = WORLD.find((c) => c.id === this.countryId);
+    console.log('[country3d] onLoad', this.countryId, this.country ? (this.country.nz || this.country.n) : 'MISSING');
     if (!this.country) {
+      this.setData({ debugText: '没有找到国家：' + this.countryId });
       wx.showToast({ title: '没有找到这个国家', icon: 'none' });
       setTimeout(() => {
         wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) });
@@ -148,6 +151,7 @@ Page({
     const visits = store.byCountry(store.all(), this.countryId);
     const scene = sceneUtil.buildScene(this.country, visits);
     this.scene = scene;
+    console.log('[country3d] scene', scene.rings.length, 'rings,', scene.cities.length, 'cities');
     this.selectedPlace = '';
     this.focusK = 1;
     this.focusPanX = 0;
@@ -168,16 +172,26 @@ Page({
     });
     if (this.canvasReady) {
       this.resizeScene();
-      this.loadImages();
+      try {
+        this.loadImages();
+      } catch (e) {
+        console.error('[country3d] loadImages failed', e);
+      }
     }
   },
 
   initCanvas() {
     if (this.canvas) return;
+    this.canvasRetries = (this.canvasRetries || 0) + 1;
     const query = wx.createSelectorQuery().in(this);
     query.select('#scene').fields({ node: true, size: true, rect: true }).exec((res) => {
       const item = res && res[0];
       if (!item || !item.node || !item.width || !item.height) {
+        if (this.canvasRetries >= 12 && !this.canvasErrorShown) {
+          this.canvasErrorShown = true;
+          console.error('[country3d] canvas init failed', res);
+          this.setData({ debugText: '画布初始化失败（已重试 ' + this.canvasRetries + ' 次）' });
+        }
         setTimeout(() => this.initCanvas(), 150);
         return;
       }
@@ -197,24 +211,40 @@ Page({
       this.height = item.height;
       this.canvasRect = { left: item.left || 0, top: item.top || 0 };
       this.canvasReady = true;
+      this.setData({ debugText: '' });
       this.resizeScene();
       this.makeStars();
-      this.loadTerrain();
-      this.loadImages();
+      console.log('[country3d] canvas ready', this.width, this.height);
+      // 先启动渲染循环，图片加载失败也不影响场景显示
       this.loop();
+      try {
+        this.loadTerrain();
+      } catch (e) {
+        console.error('[country3d] loadTerrain failed', e);
+      }
+      try {
+        this.loadImages();
+      } catch (e) {
+        console.error('[country3d] loadImages failed', e);
+      }
     });
   },
 
   loadTerrain() {
     if (!this.canvas || this.terrainImg) return;
-    const img = this.canvas.createImage();
-    img.onload = () => {
-      this.terrainImg = img;
-    };
-    img.onerror = () => {
-      console.error('[country3d] terrain image load failed');
-    };
-    img.src = '/images/terrain/world-relief.jpg';
+    try {
+      const img = this.canvas.createImage();
+      img.onload = () => {
+        this.terrainImg = img;
+        console.log('[country3d] terrain loaded');
+      };
+      img.onerror = (e) => {
+        console.error('[country3d] terrain image load failed', e);
+      };
+      img.src = '/images/terrain/world-relief.jpg';
+    } catch (e) {
+      console.error('[country3d] createImage failed (terrain)', e);
+    }
   },
 
   resizeScene() {
@@ -250,13 +280,18 @@ Page({
       const city = this.scene.cities[i];
       if (!city.photo) continue;
       if (this.imageCache[city.photo] !== undefined) continue;
-      const img = this.canvas.createImage();
-      this.imageCache[city.photo] = null;
-      img.onload = () => {
-        this.imageCache[city.photo] = img;
-      };
-      img.onerror = () => {};
-      img.src = city.photo;
+      try {
+        const img = this.canvas.createImage();
+        this.imageCache[city.photo] = null;
+        img.onload = () => {
+          this.imageCache[city.photo] = img;
+        };
+        img.onerror = () => {};
+        img.src = city.photo;
+      } catch (e) {
+        this.imageCache[city.photo] = null;
+        console.error('[country3d] createImage failed (city)', e);
+      }
     }
   },
 
@@ -265,9 +300,39 @@ Page({
     const now = Date.now();
     if (!this.state.hidden && now - this.state.lastDraw >= 33) {
       this.state.lastDraw = now;
-      this.draw(now);
+      try {
+        this.draw(now);
+        if (!this.firstDrawChecked) {
+          this.firstDrawChecked = true;
+          try {
+            const c = sceneUtil.projectPoint(0, 0, 0, this.view);
+            const px = this.ctx.getImageData(Math.round(c[0]), Math.round(c[1]), 1, 1).data;
+            console.log('[country3d] first pixel', px[0], px[1], px[2], px[3]);
+          } catch (e) {
+            console.warn('[country3d] getImageData unavailable');
+          }
+        }
+      } catch (e) {
+        if (!this.drawErrorShown) {
+          this.drawErrorShown = true;
+          console.error('[country3d] draw error', e);
+          this.setData({ debugText: '场景渲染出错：' + ((e && e.message) || e) });
+        }
+      }
     }
-    this.canvas.requestAnimationFrame(() => this.loop());
+    this.schedule();
+  },
+
+  schedule() {
+    const canvas = this.canvas;
+    if (!canvas) return;
+    const cb = () => this.loop();
+    try {
+      if (canvas.requestAnimationFrame) canvas.requestAnimationFrame(cb);
+      else setTimeout(cb, 50);
+    } catch (e) {
+      setTimeout(cb, 50);
+    }
   },
 
   draw(now) {
@@ -388,12 +453,18 @@ Page({
 
     if (this.terrainImg) {
       ctx.save();
-      this.traceTopPath(ctx, projected);
-      ctx.clip();
-      this.drawTerrainTexture(ctx, view);
-      ctx.fillStyle = 'rgba(8,12,34,0.26)';
-      ctx.fillRect(0, 0, this.width, this.height);
-      ctx.restore();
+      try {
+        this.traceTopPath(ctx, projected);
+        ctx.clip();
+        this.drawTerrainTexture(ctx, view);
+        ctx.fillStyle = 'rgba(8,12,34,0.26)';
+        ctx.fillRect(0, 0, this.width, this.height);
+      } catch (e) {
+        console.error('[country3d] terrain draw failed', e);
+        this.terrainImg = null;
+      } finally {
+        ctx.restore();
+      }
       this.traceTopPath(ctx, projected);
     }
 
@@ -435,9 +506,12 @@ Page({
     const c = (p01[0] - p00[0]) / sh;
     const d = (p01[1] - p00[1]) / sh;
     ctx.save();
-    ctx.transform(a, b, c, d, p00[0], p00[1]);
-    ctx.drawImage(img, u0, v0, sw, sh, 0, 0, sw, sh);
-    ctx.restore();
+    try {
+      ctx.transform(a, b, c, d, p00[0], p00[1]);
+      ctx.drawImage(img, u0, v0, sw, sh, 0, 0, sw, sh);
+    } finally {
+      ctx.restore();
+    }
   },
 
   drawCities(ctx, view, now) {

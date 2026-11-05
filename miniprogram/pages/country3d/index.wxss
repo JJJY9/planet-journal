@@ -85,6 +85,21 @@ page {
   pointer-events: none;
 }
 
+.debug {
+  position: absolute;
+  left: 28rpx;
+  right: 28rpx;
+  bottom: 240rpx;
+  z-index: 20;
+  padding: 14rpx 18rpx;
+  border-radius: 14rpx;
+  background: rgba(200, 40, 30, 0.92);
+  color: #FFFFFF;
+  font-size: 20rpx;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
 .bottom {
   position: absolute;
   left: 0;

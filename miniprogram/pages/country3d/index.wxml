@@ -13,6 +13,7 @@
   </view>
 
   <view class="hint" wx:if="{{!selectedCity}}">拖动旋转 · 双指缩放 · 点城市看照片</view>
+  <view class="debug" wx:if="{{debugText}}">{{debugText}}</view>
 
   <view class="bottom">
     <view class="city-card" wx:if="{{selectedCity}}">
