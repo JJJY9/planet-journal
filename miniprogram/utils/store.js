@@ -1,5 +1,21 @@
 // 本地数据层：v0.1 先用本地存储，后续换成云开发只需替换本文件
 const KEY = 'pj_visits_v1';
+let lastOk = true;
+
+function persist(list) {
+  try {
+    wx.setStorageSync(KEY, list);
+    const saved = wx.getStorageSync(KEY);
+    lastOk = Array.isArray(saved) && saved.length === list.length;
+  } catch (e) {
+    lastOk = false;
+  }
+  return lastOk;
+}
+
+function lastWriteOk() {
+  return lastOk;
+}
 
 const SEED = [
   {
@@ -145,11 +161,7 @@ function readRaw() {
 
 function ensureSeed() {
   if (!readRaw()) {
-    try {
-      wx.setStorageSync(KEY, SEED);
-    } catch (e) {
-      // 存储不可用时保持内存演示
-    }
+    persist(SEED);
   }
 }
 
@@ -161,11 +173,7 @@ function all() {
 function add(visit) {
   const list = all();
   list.unshift(visit);
-  try {
-    wx.setStorageSync(KEY, list);
-  } catch (e) {
-    // 忽略写入失败，页面仍能拿到返回值
-  }
+  persist(list);
   return list;
 }
 
@@ -182,9 +190,7 @@ function remove(id) {
   for (let i = 0; i < list.length; i++) {
     if (list[i].id === id) {
       const removed = list.splice(i, 1)[0];
-      try {
-        wx.setStorageSync(KEY, list);
-      } catch (e) {}
+      persist(list);
       return removed;
     }
   }
@@ -196,9 +202,7 @@ function update(id, patch) {
   for (let i = 0; i < list.length; i++) {
     if (list[i].id === id) {
       list[i] = Object.assign({}, list[i], patch);
-      try {
-        wx.setStorageSync(KEY, list);
-      } catch (e) {}
+      persist(list);
       return list[i];
     }
   }
@@ -230,27 +234,29 @@ function merge(incoming) {
   }
   if (added) {
     next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-    try {
-      wx.setStorageSync(KEY, next);
-    } catch (e) {}
+    persist(next);
   }
-  return { added: added, skipped: skipped };
+  return { added: added, skipped: skipped, persisted: added ? lastOk : true };
 }
 
 function reset() {
-  try {
-    wx.setStorageSync(KEY, SEED);
-  } catch (e) {
-    // ignore
-  }
+  return persist(SEED);
 }
 
 function clear() {
-  try {
-    wx.setStorageSync(KEY, []);
-  } catch (e) {
-    // ignore
-  }
+  return persist([]);
+}
+
+function isSeed(visit) {
+  return String((visit && visit.id) || '').indexOf('seed-') === 0;
+}
+
+function removeSeeds() {
+  const list = all();
+  const removed = list.filter(isSeed);
+  if (!removed.length) return [];
+  persist(list.filter((visit) => !isSeed(visit)));
+  return removed;
 }
 
 function byCountry(list, countryId) {
@@ -313,10 +319,12 @@ module.exports = {
   merge,
   reset,
   clear,
+  removeSeeds,
   byCountry,
   byPlace,
   byDateDesc,
   recent,
   stats,
+  lastWriteOk,
   ensureSeed
 };

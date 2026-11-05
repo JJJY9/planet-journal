@@ -298,7 +298,13 @@ function saveToDir(tempFilePath, visitId, index, kind, extFn, suffix) {
       .catch(() =>
         // 某些基础库只允许先 saveFile 到缓存目录，再复制到用户目录
         saveFile(fs, tempFilePath).then((savedPath) =>
-          copyFile(fs, savedPath, dest).then(() => unlink(fs, savedPath))
+          copyFile(fs, savedPath, dest).then(
+            () => unlink(fs, savedPath),
+            (err) => {
+              unlink(fs, savedPath);
+              throw err;
+            }
+          )
         )
       )
       .then(() => resolve(LOCAL_PREFIX + rel))
@@ -420,6 +426,7 @@ function removeDir(fs, dir) {
       const stat = fs.statSync(full);
       const isDir = stat && (typeof stat.isDirectory === 'function' ? stat.isDirectory() : stat.isDirectory);
       if (isDir) removeDir(fs, full);
+      else if (typeof fs.unlinkSync === 'function') fs.unlinkSync(full);
       else unlink(fs, full);
     } catch (e) {}
   }

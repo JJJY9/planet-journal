@@ -120,9 +120,9 @@ Page({
       },
       fail: (err) => {
         this.setData({ exporting: false });
-        remember();
         const msg = (err && err.errMsg) || '';
         if (msg.indexOf('cancel') >= 0) return;
+        remember();
         fallback();
       }
     });
@@ -179,6 +179,15 @@ Page({
     }
     const cleaned = backupUtil.stripMissingMedia(parsed.visits, photoUtil.pathExists);
     const result = store.merge(cleaned.visits);
+    if (!result.persisted) {
+      this.setData({ importing: false });
+      wx.showModal({
+        title: '恢复失败',
+        content: '旅程记录写入本地存储失败，未做任何恢复。请清理微信存储空间后重试。',
+        showCancel: false
+      });
+      return;
+    }
     let profileNotice = '';
     if (parsed.profile) {
       const oldProfile = profileUtil.getProfile();

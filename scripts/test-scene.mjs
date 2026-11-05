@@ -76,6 +76,29 @@ const videoOnly = sceneUtil.buildScene(china, [{
 const videoCity = videoOnly.cities.find((c) => c.place === '北京');
 check('video poster used when no photo', videoCity && videoCity.photo === 'local://videos/cn/0.jpg');
 
+const kosovo = WORLD.find((c) => c.id === 'XKX');
+const kosovoScene = kosovo ? sceneUtil.buildScene(kosovo, []) : null;
+check(
+  'disputed region keeps a fallback capital',
+  kosovoScene && kosovoScene.cities.length === 1 && kosovoScene.cities[0].place === '普里什蒂纳',
+  kosovoScene && kosovoScene.cities.map((c) => c.place).join(',')
+);
+
+const nameOnly = sceneUtil.buildScene(china, [{
+  place: '北京',
+  lon: null,
+  lat: null,
+  date: '2025-02-02',
+  photos: ['/name-only.jpg'],
+  videos: []
+}]);
+const nameOnlyCity = nameOnly.cities.find((c) => c.place === '北京');
+check(
+  'name match without coordinates',
+  nameOnlyCity && nameOnlyCity.lit && nameOnlyCity.visits === 1 && nameOnlyCity.photo === '/name-only.jpg',
+  nameOnlyCity && JSON.stringify({ lit: nameOnlyCity.lit, visits: nameOnlyCity.visits, photo: nameOnlyCity.photo })
+);
+
 // —— 全量数据与“能放多少放多少”布局 ——
 let dataTotal = 0;
 let dataBad = 0;

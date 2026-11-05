@@ -290,9 +290,20 @@ Page({
 
     const saved = [];
     const savedVideos = [];
+    const failPersist = () => {
+      for (let i = 0; i < saved.length; i++) photoUtil.removePhoto(saved[i]);
+      for (let i = 0; i < savedVideos.length; i++) photoUtil.removeVideo(savedVideos[i]);
+      if (mediaTotal) wx.hideLoading();
+      this.setData({ saving: false, savingText: '' });
+      wx.showModal({
+        title: '旅程记录保存失败',
+        content: '刚添加的照片和视频已回滚。请清理微信存储空间后重试。',
+        showCancel: false
+      });
+    };
     const finish = () => {
-      const lon = this.coords ? this.coords.lon : country.lon;
-      const lat = this.coords ? this.coords.lat : country.lat;
+      const lon = this.coords ? this.coords.lon : null;
+      const lat = this.coords ? this.coords.lat : null;
       if (appendVisit) {
         store.update(appendVisit.id, {
           place: d.place.trim(),
@@ -318,6 +329,10 @@ Page({
           videos: savedVideos,
           createdAt: Date.now()
         });
+      }
+      if (!store.lastWriteOk()) {
+        failPersist();
+        return;
       }
       if (mediaTotal) wx.hideLoading();
       this.setData({ saving: false, savingText: '' });

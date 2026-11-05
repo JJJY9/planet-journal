@@ -24,12 +24,13 @@ function check(name, cond, extra) {
 }
 
 let current = profile.getProfile();
-check('default profile', current.name === '旅行者' && current.avatar === '');
+check('default profile', current.name === '旅行者' && current.avatar === '' && current.saved === false);
 check('default initial', profile.initialOf(current.name) === '旅');
 
 current = profile.saveProfile({ name: '  小 星  ', avatar: 'local://avatar/profile/a.jpg' });
 check('name trimmed', current.name === '小 星', current.name);
 check('avatar saved', current.avatar === 'local://avatar/profile/a.jpg');
+check('saved flag set', current.saved === true && profile.getProfile().saved === true);
 check('profile persisted', profile.getProfile().name === '小 星');
 
 current = profile.saveProfile({ name: '', avatar: 42 });

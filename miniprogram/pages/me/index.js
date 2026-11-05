@@ -182,7 +182,14 @@ Page({
       confirmColor: '#D92B14',
       success: (res) => {
         if (!res.confirm) return;
-        store.reset();
+        if (!store.reset()) {
+          wx.showModal({
+            title: '重置失败',
+            content: '本地存储写入失败，示例数据未恢复，媒体文件未删除。请清理微信存储空间后重试。',
+            showCancel: false
+          });
+          return;
+        }
         photoUtil.clearAllMedia();
         this.onShow();
         wx.showToast({ title: '已恢复示例数据', icon: 'success' });

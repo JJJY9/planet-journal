@@ -1514,13 +1514,14 @@ Page({
   selectCity(city) {
     this.selectedPlace = city.place;
     const landmarkName = city.landmark && city.landmark.z ? city.landmark.z : '城市地标';
+    const photos = (city.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
     const videos = (city.videos || []).map((v) => ({
       src: v.src,
       thumb: v.thumb ? photoUtil.resolvePhotoPath(v.thumb) : '',
       durationText: photoUtil.formatDuration(v.duration)
     }));
     const subParts = [city.visits + ' 次旅程'];
-    if (city.photos.length) subParts.push(city.photos.length + ' 张照片');
+    if (photos.length) subParts.push(photos.length + ' 张照片');
     if (videos.length) subParts.push(videos.length + ' 段视频');
     if (city.date) subParts.push(monthText(city.date));
     subParts.push('地标：' + landmarkName);
@@ -1528,7 +1529,7 @@ Page({
       selectedCity: {
         place: city.place,
         lit: city.lit,
-        photos: city.photos,
+        photos: photos,
         videos: videos,
         landmarkName: landmarkName,
         lon: city.lon,

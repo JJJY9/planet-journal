@@ -60,17 +60,30 @@ function centerOfLargestRing(rings) {
 
 const proto = [];
 const mini = [];
+const FALLBACK_IDS = {
+  'N. Cyprus': 'XNC',
+  Somaliland: 'XSO',
+  Kosovo: 'XKX'
+};
+const FALLBACK_ZH = {
+  'N. Cyprus': '北塞浦路斯',
+  Somaliland: '索马里兰',
+  Kosovo: '科索沃'
+};
 
 for (const f of fc.features) {
   const geom = f.geometry;
   if (!geom) continue;
-  const id = String(f.id == null ? '' : f.id);
   const name = (f.properties && f.properties.name) || '';
+  let id = String(f.id == null ? '' : f.id);
+  if (!id || id === '-99') {
+    id = FALLBACK_IDS[name] || ('X' + String(100 + proto.length));
+  }
 
-  let nz = '';
-  if (id && id !== '-99') {
+  let nz = FALLBACK_ZH[name] || '';
+  if (/^\d+$/.test(id)) {
     const alpha2 = iso.numericToAlpha2(id.padStart(3, '0'));
-    if (alpha2) nz = iso.getName(alpha2, 'zh') || '';
+    if (alpha2) nz = iso.getName(alpha2, 'zh') || nz;
   }
 
   const protoRings = buildRings(geom, 2, 3);

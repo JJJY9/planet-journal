@@ -68,6 +68,14 @@ Page({
       date: this.data.date,
       note: this.data.note.trim()
     });
+    if (!store.lastWriteOk()) {
+      wx.showModal({
+        title: '保存失败',
+        content: '本地存储写入失败，这次修改没有生效。请清理微信存储空间后重试。',
+        showCancel: false
+      });
+      return;
+    }
     wx.showToast({ title: '已保存', icon: 'success', duration: 600 });
     setTimeout(() => {
       wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) });

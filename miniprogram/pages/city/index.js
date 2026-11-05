@@ -112,6 +112,14 @@ Page({
     else wx.setNavigationBarTitle({ title: d.place || '旅程' });
   },
 
+  persistError() {
+    wx.showModal({
+      title: '操作未保存',
+      content: '本地存储写入失败，本次修改没有生效，照片和视频文件也未删除。请清理微信存储空间后重试。',
+      showCancel: false
+    });
+  },
+
   previewPhoto(e) {
     const vi = Number(e.currentTarget.dataset.vindex);
     const index = Number(e.currentTarget.dataset.index);
@@ -283,6 +291,7 @@ Page({
           byVisit[item.visitId].push(item.path);
         }
         const ids = Object.keys(byVisit);
+        let persistFailed = false;
         for (let i = 0; i < ids.length; i++) {
           const raw = store.get(ids[i]);
           if (!raw) continue;
@@ -291,13 +300,19 @@ Page({
           for (let j = 0; j < paths.length; j++) remove[paths[j]] = true;
           const photos = (raw.photos || []).filter((path) => !remove[path]);
           const notes = Object.assign({}, raw.photoNotes || {});
-          for (let j = 0; j < paths.length; j++) {
-            photoUtil.removePhoto(paths[j]);
-            delete notes[paths[j]];
-          }
+          for (let j = 0; j < paths.length; j++) delete notes[paths[j]];
           store.update(ids[i], { photos: photos, photoNotes: notes });
+          if (!store.lastWriteOk()) {
+            persistFailed = true;
+            continue;
+          }
+          for (let j = 0; j < paths.length; j++) photoUtil.removePhoto(paths[j]);
         }
         this.load();
+        if (persistFailed) {
+          this.persistError();
+          return;
+        }
         wx.showToast({ title: '已删除 ' + selected.length + ' 张', icon: 'success' });
       }
     });
@@ -332,6 +347,10 @@ Page({
           photos[target] = photos[rawIndex];
           photos[rawIndex] = tmp;
           store.update(raw.id, { photos: photos });
+          if (!store.lastWriteOk()) {
+            this.persistError();
+            return;
+          }
           this.load();
           wx.showToast({ title: '顺序已调整', icon: 'success' });
         } else if (action === '设为封面') {
@@ -339,6 +358,10 @@ Page({
           const cover = photos.splice(rawIndex, 1)[0];
           photos.unshift(cover);
           store.update(raw.id, { photos: photos });
+          if (!store.lastWriteOk()) {
+            this.persistError();
+            return;
+          }
           this.load();
           wx.showToast({ title: '已设为封面', icon: 'success' });
         } else if (action === '写备注') {
@@ -380,6 +403,10 @@ Page({
         if (text) notes[path] = text;
         else delete notes[path];
         store.update(raw.id, { photoNotes: notes });
+        if (!store.lastWriteOk()) {
+          this.persistError();
+          return;
+        }
         this.load();
         wx.showToast({ title: text ? '备注已保存' : '备注已清除', icon: 'success' });
       }
@@ -435,15 +462,23 @@ Page({
         if (isVideo) {
           const videos = (raw.videos || []).slice();
           const removed = videos.splice(index, 1)[0];
-          photoUtil.removeVideo(removed);
           store.update(raw.id, { videos: videos });
+          if (!store.lastWriteOk()) {
+            this.persistError();
+            return;
+          }
+          photoUtil.removeVideo(removed);
         } else {
           const photos = (raw.photos || []).slice();
           const removed = photos.splice(rawIndex, 1)[0];
-          photoUtil.removePhoto(removed);
           const notes = Object.assign({}, raw.photoNotes || {});
           delete notes[removed];
           store.update(raw.id, { photos: photos, photoNotes: notes });
+          if (!store.lastWriteOk()) {
+            this.persistError();
+            return;
+          }
+          photoUtil.removePhoto(removed);
         }
         this.load();
         wx.showToast({ title: '已删除', icon: 'success' });
@@ -463,11 +498,15 @@ Page({
       success: (res) => {
         if (!res.confirm) return;
         const raw = store.get(visit.id);
+        store.remove(visit.id);
+        if (!store.lastWriteOk()) {
+          this.persistError();
+          return;
+        }
         if (raw) {
           for (let i = 0; i < (raw.photos || []).length; i++) photoUtil.removePhoto(raw.photos[i]);
           for (let i = 0; i < (raw.videos || []).length; i++) photoUtil.removeVideo(raw.videos[i]);
         }
-        store.remove(visit.id);
         this.load();
         wx.showToast({ title: '旅程已删除', icon: 'success' });
       }
