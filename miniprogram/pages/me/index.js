@@ -84,11 +84,6 @@ Page({
     });
   },
 
-  comingSoon(e) {
-    const name = (e.currentTarget.dataset && e.currentTarget.dataset.name) || '这个功能';
-    wx.showToast({ title: name + ' 即将上线', icon: 'none' });
-  },
-
   resetDemo() {
     wx.showModal({
       title: '重置演示数据',

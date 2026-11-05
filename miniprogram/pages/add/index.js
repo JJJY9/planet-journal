@@ -25,8 +25,6 @@ Page({
     note: '',
     photos: [],
     videos: [],
-    maxPhotos: MAX_PHOTOS,
-    maxVideos: MAX_VIDEOS,
     photoLimit: MAX_PHOTOS,
     videoLimit: MAX_VIDEOS,
     existingPhotoCount: 0,
