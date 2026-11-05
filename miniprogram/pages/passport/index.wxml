@@ -29,6 +29,8 @@
     <view class="stat"><text class="num">{{stats.photos}}</text><text class="lbl">照片</text></view>
   </view>
 
+  <view class="poster-entry" bindtap="openPoster">生成旅行护照海报 ›</view>
+
   <view class="section">
     <view class="sec-head">
       <text class="sec-title">旅行成就</text>

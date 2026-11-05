@@ -2,6 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const profileUtil = require('../../utils/profile');
 const levelUtil = require('../../utils/level');
+const achievementsUtil = require('../../utils/achievements');
 
 const COLORS = ['#D92B14', '#1D4ED8', '#0B9E63', '#E8890C', '#C21E6B', '#7C3AED'];
 const GHOSTS = [
@@ -35,15 +36,6 @@ Page({
   onShow() {
     const visits = store.all();
     const stats = store.stats(visits);
-    let notes = 0;
-    for (let i = 0; i < visits.length; i++) {
-      if (visits[i].note) notes++;
-      const photoNotes = visits[i].photoNotes || {};
-      const keys = Object.keys(photoNotes);
-      for (let j = 0; j < keys.length; j++) {
-        if (photoNotes[keys[j]]) notes++;
-      }
-    }
     const by = {};
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
@@ -75,24 +67,8 @@ Page({
       const y = String(visits[i].date || '').slice(0, 4);
       if (y && (!sinceYear || y < sinceYear)) sinceYear = y;
     }
-    let level = levelUtil.travelerLevel(stats.countries);
-    const makeBadge = (name, icon, current, target, unit) => ({
-      name: name,
-      icon: icon,
-      hint: current >= target ? '已解锁' : current + ' / ' + target + ' ' + unit,
-      unlocked: current >= target
-    });
-    const badges = [
-      makeBadge('初次出发', '✈', stats.countries, 1, '国'),
-      makeBadge('十国旅人', '10', stats.countries, 10, '国'),
-      makeBadge('城市漫游', '◈', stats.cities, 10, '城'),
-      makeBadge('百城旅人', '100', stats.cities, 100, '城'),
-      makeBadge('百张照片', '▣', stats.photos, 100, '张'),
-      makeBadge('影音手账', '▶', stats.videos || 0, 1, '段'),
-      makeBadge('十段旅程', '✦', visits.length, 10, '段'),
-      makeBadge('手账作者', '✎', notes, 10, '条'),
-      makeBadge('环球探索', '50', stats.countries, 50, '国')
-    ];
+    const level = levelUtil.travelerLevel(stats.countries);
+    const badges = achievementsUtil.buildBadges(stats, visits);
     const profile = profileUtil.getProfile();
     const latinName = profile.name.replace(/[^A-Za-z]/g, '').toUpperCase();
     const profileAvatar = profile.avatar && photoUtil.pathExists(profile.avatar)
@@ -121,6 +97,13 @@ Page({
 
   goPlanet() {
     wx.switchTab({ url: '/pages/planet/index' });
+  },
+
+  openPoster() {
+    wx.navigateTo({
+      url: '/pages/passport-poster/index',
+      fail: () => wx.showToast({ title: '海报暂时不可用', icon: 'none' })
+    });
   },
 
   openCountry(e) {
