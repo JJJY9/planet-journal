@@ -131,5 +131,18 @@ Page({
 
   goAdd() {
     wx.navigateTo({ url: '/pages/add/index' });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: '我的全部旅程 · ' + this.data.total + ' 段 · ' + this.data.totalPhotos + ' 张照片',
+      path: '/pages/journeys/index'
+    };
+  },
+
+  onShareTimeline() {
+    return {
+      title: '我的全部旅程 · ' + this.data.total + ' 段 · ' + this.data.totalPhotos + ' 张照片'
+    };
   }
 });

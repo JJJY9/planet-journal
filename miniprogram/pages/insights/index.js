@@ -20,5 +20,20 @@ Page({
 
   openJourneys() {
     wx.navigateTo({ url: '/pages/journeys/index' });
+  },
+
+  onShareAppMessage() {
+    const stats = this.data.stats || {};
+    return {
+      title: '我的旅行统计 · ' + (stats.journeys || 0) + ' 段旅程 · ' + (stats.countries || 0) + ' 个国家',
+      path: '/pages/insights/index'
+    };
+  },
+
+  onShareTimeline() {
+    const stats = this.data.stats || {};
+    return {
+      title: '我的旅行统计 · ' + (stats.journeys || 0) + ' 段旅程 · ' + (stats.countries || 0) + ' 个国家'
+    };
   }
 });
