@@ -77,6 +77,13 @@ Page({
     });
   },
 
+  openWallpaper() {
+    wx.navigateTo({
+      url: '/pages/wallpaper/index',
+      fail: () => wx.showToast({ title: '壁纸暂时不可用', icon: 'none' })
+    });
+  },
+
   comingSoon(e) {
     const name = (e.currentTarget.dataset && e.currentTarget.dataset.name) || '这个功能';
     wx.showToast({ title: name + ' 即将上线', icon: 'none' });

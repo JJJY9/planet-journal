@@ -34,9 +34,9 @@
       <text class="row-sub">{{reportYear}} · 查看</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="comingSoon" data-name="足迹壁纸">
+    <view class="row" bindtap="openWallpaper">
       <text class="row-title">足迹壁纸</text>
-      <text class="row-sub">即将上线</text>
+      <text class="row-sub">生成手机壁纸</text>
       <text class="chev">›</text>
     </view>
     <view class="row" bindtap="resetDemo">

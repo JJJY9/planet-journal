@@ -8,7 +8,8 @@
     "pages/city/index",
     "pages/poster/index",
     "pages/search/index",
-    "pages/journeys/index"
+    "pages/journeys/index",
+    "pages/wallpaper/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#0A0D24",
