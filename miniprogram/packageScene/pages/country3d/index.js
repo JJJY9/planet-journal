@@ -283,6 +283,7 @@ Page({
     const list = (this.visibleCities || []).map((city) => ({
       place: city.place,
       lit: city.lit,
+      hidden: false,
       landmarkName: city.landmark && city.landmark.z ? city.landmark.z : '城市地标'
     }));
     list.sort((a, b) => {
@@ -294,10 +295,31 @@ Page({
 
   onCityFilter(e) {
     const filter = String(e.detail.value || '').trim().toLowerCase();
-    const all = this.data.cityListAll || [];
-    const list = filter
-      ? all.filter((city) => (city.place + ' ' + city.landmarkName).toLowerCase().indexOf(filter) >= 0)
-      : all;
+    let list;
+    if (!filter) {
+      list = this.data.cityListAll || [];
+    } else {
+      const scene = this.scene;
+      const cities = (scene && scene.cities) || [];
+      const visible = this.visibleCities || [];
+      list = [];
+      for (let i = 0; i < cities.length; i++) {
+        const city = cities[i];
+        const landmarkName = city.landmark && city.landmark.z ? city.landmark.z : '城市地标';
+        if ((city.place + ' ' + landmarkName).toLowerCase().indexOf(filter) < 0) continue;
+        list.push({
+          place: city.place,
+          lit: city.lit,
+          hidden: visible.indexOf(city) < 0,
+          landmarkName: landmarkName
+        });
+        if (list.length >= 200) break;
+      }
+      list.sort((a, b) => {
+        if (a.lit !== b.lit) return a.lit ? -1 : 1;
+        return a.place.localeCompare(b.place, 'zh');
+      });
+    }
     this.setData({ cityFilter: e.detail.value, cityList: list });
   },
 
@@ -307,7 +329,25 @@ Page({
 
   pickCity(e) {
     const place = e.currentTarget.dataset.place;
-    const city = (this.visibleCities || []).find((c) => c.place === place);
+    const visible = this.visibleCities || [];
+    let city = visible.find((c) => c.place === place);
+    if (!city && this.scene) {
+      city = this.scene.cities.find((c) => c.place === place);
+    }
+    if (city && visible.indexOf(city) < 0) {
+      visible.push(city);
+      let lit = 0;
+      let photos = 0;
+      for (let i = 0; i < visible.length; i++) {
+        photos += visible[i].photos.length;
+        if (visible[i].lit) lit++;
+      }
+      this.setData({
+        stats: { lit: lit, total: visible.length, photos: photos, all: this.scene.cities.length },
+        empty: lit === 0
+      });
+      this.loadImages();
+    }
     this.setData({ showCityList: false }, () => {
       this.resizeCanvas();
       if (city) this.selectCity(city);
