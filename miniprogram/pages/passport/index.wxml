@@ -1,7 +1,10 @@
 <view class="passport">
   <view class="head">
-    <text class="head-title">PASSPORT</text>
-    <text class="head-sub">旅行护照 · NO. 0001</text>
+    <view class="head-left">
+      <text class="head-title">PASSPORT</text>
+      <text class="head-sub">旅行护照 · NO. 0001</text>
+    </view>
+    <button class="head-share" open-type="share">分享护照</button>
   </view>
 
   <view class="hero">

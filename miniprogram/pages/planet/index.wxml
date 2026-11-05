@@ -9,7 +9,7 @@
       <view class="search-entry" bindtap="openSearch">⌕</view>
     </view>
     <view class="stats-row">
-      <view class="stats">
+      <view class="stats" bindtap="openInsights">
         <view class="stat"><text class="num">{{stats.countries}}</text><text class="unit">国</text></view>
         <view class="dot"></view>
         <view class="stat"><text class="num">{{stats.cities}}</text><text class="unit">城</text></view>

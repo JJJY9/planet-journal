@@ -74,6 +74,7 @@
   align-items: baseline;
   padding: 12rpx 32rpx;
   border-radius: 999rpx;
+  pointer-events: auto;
   background: rgba(22, 30, 70, 0.66);
   border: 1rpx solid rgba(255, 255, 255, 0.12);
 }

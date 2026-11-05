@@ -649,6 +649,13 @@ Page({
     });
   },
 
+  openInsights() {
+    wx.navigateTo({
+      url: '/pages/insights/index',
+      fail: () => wx.showToast({ title: '统计暂时不可用', icon: 'none' })
+    });
+  },
+
   onFabTap() {
     this.startTrip();
   },

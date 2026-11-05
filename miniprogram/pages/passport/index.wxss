@@ -14,8 +14,13 @@ page {
 .head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   padding: 10rpx 6rpx 0;
+}
+
+.head-left {
+  display: flex;
+  flex-direction: column;
 }
 
 .head-title {
@@ -25,9 +30,32 @@ page {
 }
 
 .head-sub {
+  margin-top: 4rpx;
   font-size: 18rpx;
   letter-spacing: 4rpx;
   color: #8C887E;
+}
+
+.head-share {
+  flex: 0 0 160rpx;
+  width: 160rpx;
+  min-width: 160rpx;
+  max-width: 160rpx;
+  margin: 0;
+  padding: 0;
+  height: 60rpx;
+  line-height: 60rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  letter-spacing: 1rpx;
+  color: #8C5B12;
+  background: rgba(255, 205, 100, 0.28);
+  border: 1rpx solid rgba(214, 160, 60, 0.35);
+  box-sizing: border-box;
+}
+
+.head-share::after {
+  border: none;
 }
 
 .hero {
