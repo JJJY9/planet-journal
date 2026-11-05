@@ -26,7 +26,7 @@ Page({
       years: years,
       activeYear: year,
       calendar: calendarUtil.buildYearCalendar(visits, year),
-      hasData: visits.length > 0,
+      hasData: years.length > 0,
       loaded: true
     });
   },

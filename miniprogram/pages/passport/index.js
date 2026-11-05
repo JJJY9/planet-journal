@@ -51,7 +51,7 @@ Page({
       id: id,
       zh: by[id].zh,
       en: by[id].en,
-      year: by[id].year || '2024',
+      year: by[id].year || '—',
       color: COLORS[i % COLORS.length],
       rot: ((i * 37) % 19) - 9
     }));
