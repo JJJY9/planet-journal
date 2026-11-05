@@ -103,6 +103,37 @@ Page({
     });
   },
 
+  photoActions(e) {
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const index = Number(e.currentTarget.dataset.index);
+    const visit = this.data.visits[vi];
+    if (!visit) return;
+    const raw = store.get(visit.id);
+    if (!raw || !raw.photos || !raw.photos[index]) return;
+    const actions = [];
+    if (index > 0) actions.push('设为封面');
+    actions.push('写备注');
+    actions.push('删除照片');
+    wx.showActionSheet({
+      itemList: actions,
+      success: (res) => {
+        const action = actions[res.tapIndex];
+        if (action === '设为封面') {
+          const photos = raw.photos.slice();
+          const cover = photos.splice(index, 1)[0];
+          photos.unshift(cover);
+          store.update(raw.id, { photos: photos });
+          this.load();
+          wx.showToast({ title: '已设为封面', icon: 'success' });
+        } else if (action === '写备注') {
+          this.editPhotoNote(e);
+        } else if (action === '删除照片') {
+          this.removeMedia(e);
+        }
+      }
+    });
+  },
+
   editPhotoNote(e) {
     const vi = Number(e.currentTarget.dataset.vindex);
     const index = Number(e.currentTarget.dataset.index);

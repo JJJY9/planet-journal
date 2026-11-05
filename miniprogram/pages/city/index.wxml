@@ -3,7 +3,7 @@
     <view class="eyebrow">{{countryZh}}</view>
     <view class="title">{{place}}</view>
     <view class="summary">{{visits.length}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
-    <view class="storage">本地媒体 {{storageText}} · 长按照片可写备注</view>
+    <view class="storage">本地媒体 {{storageText}} · 长按照片可设封面或写备注</view>
   </view>
 
   <view class="head-buttons">
@@ -29,7 +29,7 @@
     <view class="media-grid" wx:if="{{visit.photos.length}}">
       <view class="media-item" wx:for="{{visit.photos}}" wx:for-item="photo" wx:for-index="pi" wx:key="path">
         <image class="media-photo" src="{{photo.src}}" mode="aspectFill" lazy-load="{{true}}"
-          data-vindex="{{vi}}" data-index="{{pi}}" bindtap="previewPhoto" bindlongpress="editPhotoNote" />
+          data-vindex="{{vi}}" data-index="{{pi}}" bindtap="previewPhoto" bindlongpress="photoActions" />
         <view class="photo-note" wx:if="{{photo.note}}">{{photo.note}}</view>
         <view class="media-del" data-vindex="{{vi}}" data-index="{{pi}}" data-kind="photo" catchtap="removeMedia">×</view>
       </view>
