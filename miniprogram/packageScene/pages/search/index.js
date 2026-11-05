@@ -210,6 +210,10 @@ Page({
     this.setData({ query: '', countries: [], cities: [], hasQuery: false });
   },
 
+  onUnload() {
+    if (this.timer) clearTimeout(this.timer);
+  },
+
   goBack() {
     wx.navigateBack({
       fail: () => wx.switchTab({ url: '/pages/planet/index' })

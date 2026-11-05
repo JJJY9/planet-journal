@@ -97,6 +97,10 @@ Page({
     this.timer = setTimeout(() => this.render(), 120);
   },
 
+  onUnload() {
+    if (this.timer) clearTimeout(this.timer);
+  },
+
   clearQuery() {
     this.setData({ query: '' });
     this.render();

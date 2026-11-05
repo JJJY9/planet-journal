@@ -79,6 +79,14 @@ Page({
     this.coords = coords;
     const existingPhotoCount = appendVisit ? (appendVisit.photos || []).length : 0;
     const existingVideoCount = appendVisit ? (appendVisit.videos || []).length : 0;
+    let existingVideoBytes = 0;
+    if (appendVisit) {
+      const existingVideos = appendVisit.videos || [];
+      for (let i = 0; i < existingVideos.length; i++) {
+        existingVideoBytes += Number(existingVideos[i] && existingVideos[i].size) || 0;
+      }
+    }
+    this.existingVideoBytes = existingVideoBytes;
     this.setData({
       countries,
       countryIndex: index,
@@ -148,7 +156,8 @@ Page({
       });
       return;
     }
-    const currentSize = this.data.videos.reduce((sum, v) => sum + (Number(v.size) || 0), 0);
+    const currentSize = (this.existingVideoBytes || 0) +
+      this.data.videos.reduce((sum, v) => sum + (Number(v.size) || 0), 0);
     wx.chooseMedia({
       count: remain,
       mediaType: ['video'],
