@@ -12,7 +12,7 @@
 
   <view class="card">
     <view class="card-title">导出旅程备份</view>
-    <view class="card-text">生成一个 JSON 文件并发送到微信聊天，包含旅程城市、日期、备注和媒体引用。在本机恢复时，仍存在的照片和视频会自动接回。</view>
+    <view class="card-text">生成一个 JSON 文件并发送到微信聊天，包含旅程城市、日期、备注、媒体引用和本地个人资料。在本机恢复时，仍存在的照片和视频会自动接回。</view>
     <view class="action primary {{exporting ? 'disabled' : ''}}" bindtap="exportBackup">{{exporting ? '正在生成…' : '导出并发送备份'}}</view>
     <view class="meta">上次备份：{{lastBackupText}}</view>
   </view>

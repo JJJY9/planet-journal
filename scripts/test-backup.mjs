@@ -66,6 +66,18 @@ check('duplicate and invalid rows counted', dup.ok && dup.visits.length === 1 &&
 const newer = backup.parseBackup(JSON.stringify({ app: 'planet-journal', version: 99, visits: [] }));
 check('newer backup flagged', newer.ok && newer.newer === true);
 
+const withProfile = backup.buildBackup([], 0, { name: '  小明  ', avatar: 'local://avatar/profile/a.jpg' });
+check('profile included in backup', withProfile.profile.name === '小明' && withProfile.profile.avatar === 'local://avatar/profile/a.jpg');
+const parsedProfile = backup.parseBackup(JSON.stringify(withProfile));
+check('profile parsed', parsedProfile.profile && parsedProfile.profile.name === '小明');
+const invalidProfile = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '', avatar: 42 }
+}));
+check('invalid profile ignored', invalidProfile.ok && invalidProfile.profile === null);
+
 const cleaned = backup.stripMissingMedia([
   {
     id: 'v3',
