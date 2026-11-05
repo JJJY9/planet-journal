@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const WORLD = require('../../data/world');
 const sceneUtil = require('../../utils/scene');
+const photoUtil = require('../../utils/photo');
 
 const STAR_COLORS = ['#FFFFFF', '#CFE0FF', '#8FF7FF', '#FFD9A8'];
 const CITY_FRONT = '#22336E';
@@ -403,18 +404,19 @@ Page({
     const cities = this.visibleCities || [];
     for (let i = 0; i < cities.length; i++) {
       const city = cities[i];
-      if (!city.photo) continue;
-      if (this.imageCache[city.photo] !== undefined) continue;
+      const src = photoUtil.resolvePhotoPath(city.photo);
+      if (!src) continue;
+      if (this.imageCache[src] !== undefined) continue;
       try {
         const img = this.canvas.createImage();
-        this.imageCache[city.photo] = null;
+        this.imageCache[src] = null;
         img.onload = () => {
-          this.imageCache[city.photo] = img;
+          this.imageCache[src] = img;
         };
         img.onerror = () => {};
-        img.src = city.photo;
+        img.src = src;
       } catch (e) {
-        this.imageCache[city.photo] = null;
+        this.imageCache[src] = null;
         console.error('[country3d] createImage failed (city)', e);
       }
     }
@@ -1144,7 +1146,8 @@ Page({
     const pw = w - pad * 2;
     const ph = h - pad * 2 - capH;
 
-    const img = city.photo ? this.imageCache[city.photo] : null;
+    const photoSrc = photoUtil.resolvePhotoPath(city.photo);
+    const img = photoSrc ? this.imageCache[photoSrc] : null;
     if (img && img.width) {
       this.drawCover(ctx, img, px, py, pw, ph, 3);
     } else {
@@ -1164,8 +1167,27 @@ Page({
       ctx.fillText('✺', px + pw / 2, py + ph / 2 - 4);
       ctx.font = '8px sans-serif';
       ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      ctx.fillText('等待照片', px + pw / 2, py + ph / 2 + 12);
+      ctx.fillText(city.videos && city.videos.length ? '视频' : '等待照片', px + pw / 2, py + ph / 2 + 12);
       ctx.restore();
+    }
+
+    if (city.videos && city.videos.length) {
+      const vx = px + pw / 2;
+      const vy = py + ph / 2;
+      ctx.beginPath();
+      ctx.arc(vx, vy, 11, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(8,12,34,0.68)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,217,138,0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(vx - 3, vy - 5);
+      ctx.lineTo(vx + 5, vy);
+      ctx.lineTo(vx - 3, vy + 5);
+      ctx.closePath();
+      ctx.fillStyle = '#FFD98A';
+      ctx.fill();
     }
 
     ctx.fillStyle = '#3A352C';
@@ -1348,17 +1370,26 @@ Page({
   selectCity(city) {
     this.selectedPlace = city.place;
     const landmarkName = city.landmark && city.landmark.z ? city.landmark.z : '城市地标';
+    const videos = (city.videos || []).map((v) => ({
+      src: v.src,
+      thumb: v.thumb ? photoUtil.resolvePhotoPath(v.thumb) : '',
+      durationText: photoUtil.formatDuration(v.duration)
+    }));
+    const subParts = [city.visits + ' 次旅程'];
+    if (city.photos.length) subParts.push(city.photos.length + ' 张照片');
+    if (videos.length) subParts.push(videos.length + ' 段视频');
+    if (city.date) subParts.push(monthText(city.date));
+    subParts.push('地标：' + landmarkName);
     this.setData({
       selectedCity: {
         place: city.place,
         lit: city.lit,
         photos: city.photos,
+        videos: videos,
         landmarkName: landmarkName,
         lon: city.lon,
         lat: city.lat,
-        sub: city.lit
-          ? city.visits + ' 次旅程 · ' + city.photos.length + ' 张照片' + (city.date ? ' · ' + monthText(city.date) : '') + ' · 地标：' + landmarkName
-          : '还没点亮 · 地标：' + landmarkName
+        sub: city.lit ? subParts.join(' · ') : '还没点亮 · 地标：' + landmarkName
       },
       addLabel: city.lit ? '＋ 添加旅程' : '＋ 点亮 ' + city.place
     }, () => {
@@ -1416,13 +1447,35 @@ Page({
     };
   },
 
+  previewVideo(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const list = this.data.selectedCity ? this.data.selectedCity.videos : [];
+    if (!list || !list.length) return;
+    const sources = list.map((v) => ({
+      url: photoUtil.resolvePhotoPath(v.src),
+      type: 'video',
+      poster: v.thumb || undefined
+    }));
+    if (wx.previewMedia) {
+      wx.previewMedia({
+        sources: sources,
+        current: index,
+        fail: () => wx.showToast({ title: '视频暂时无法预览', icon: 'none' })
+      });
+    } else {
+      wx.showToast({ title: '当前微信版本不支持预览视频', icon: 'none' });
+    }
+  },
+
   previewPhoto(e) {
     const index = Number(e.currentTarget.dataset.index);
-    const urls = this.data.selectedCity ? this.data.selectedCity.photos : [];
+    const raw = this.data.selectedCity ? this.data.selectedCity.photos : [];
+    const urls = raw.map(photoUtil.resolvePhotoPath).filter(Boolean);
     if (!urls.length) return;
+    const current = photoUtil.resolvePhotoPath(raw[index]) || urls[0];
     wx.previewImage({
       urls: urls,
-      current: urls[index],
+      current: current,
       fail: () => wx.showToast({ title: '照片暂时无法预览', icon: 'none' })
     });
   },

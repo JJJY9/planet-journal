@@ -31,12 +31,15 @@
         <view class="sheet-head"><text>最近旅程</text><text class="sheet-date">{{recent.dateText}} · {{recent.place}}</text></view>
         <view class="trip-card" bindtap="openRecent">
           <view class="thumbs">
-            <image class="thumb" wx:for="{{recent.thumbs}}" wx:key="*this" src="{{item}}" mode="aspectFill" />
+            <view class="thumb-wrap" wx:for="{{recent.thumbs}}" wx:key="key">
+              <image class="thumb" src="{{item.src}}" mode="aspectFill" />
+              <view class="thumb-play" wx:if="{{item.video}}">▶</view>
+            </view>
             <view class="thumb thumb-empty" wx:if="{{recent.thumbs.length === 0}}">✺</view>
           </view>
           <view class="trip-meta">
             <view class="trip-title">{{recent.place}} · {{recent.countryZh}}</view>
-            <view class="trip-sub">{{recent.photoCount}} 张照片{{recent.note ? ' · ' + recent.note : ''}}</view>
+            <view class="trip-sub">{{recent.photoCount}} 张照片{{recent.videoCount ? ' · ' + recent.videoCount + ' 段视频' : ''}}{{recent.note ? ' · ' + recent.note : ''}}</view>
           </view>
           <view class="trip-arrow">→</view>
         </view>

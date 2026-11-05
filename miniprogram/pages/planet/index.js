@@ -1,5 +1,6 @@
 const geo = require('../../utils/geo');
 const store = require('../../utils/store');
+const photoUtil = require('../../utils/photo');
 const WORLD = require('../../data/world');
 
 const BY_ID = {};
@@ -102,14 +103,23 @@ Page({
     }
     let recent = null;
     if (recentRaw) {
+      const photos = recentRaw.photos || [];
+      const videos = recentRaw.videos || [];
+      const thumbs = photos
+        .map((p) => ({ src: photoUtil.resolvePhotoPath(p), video: false }))
+        .concat(videos.map((v) => ({ src: v.thumb ? photoUtil.resolvePhotoPath(v.thumb) : '', video: true })))
+        .filter((t) => t.src)
+        .slice(0, 3)
+        .map((t, i) => ({ src: t.src, video: t.video, key: i + '-' + t.src }));
       recent = {
         id: recentRaw.id,
         place: recentRaw.place,
         countryZh: recentRaw.countryZh,
         dateText: monthText(recentRaw.date),
         note: recentRaw.note,
-        thumbs: (recentRaw.photos || []).slice(0, 3),
-        photoCount: (recentRaw.photos || []).length
+        thumbs: thumbs,
+        photoCount: photos.length,
+        videoCount: videos.length
       };
     }
     this.state.visits = visits;

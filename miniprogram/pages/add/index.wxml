@@ -27,16 +27,34 @@
     </view>
 
     <view class="field">
-      <view class="label">照片 <text class="label-sub">{{photos.length}} / 9</text></view>
+      <view class="label">照片 <text class="label-sub">{{photos.length}} / {{maxPhotos}}</text></view>
       <view class="photo-grid">
         <view class="photo-item" wx:for="{{photos}}" wx:key="*this">
-          <image class="photo" src="{{item}}" mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
+          <image class="photo" src="{{item}}" mode="aspectFill" lazy-load="{{true}}" data-index="{{index}}" bindtap="previewPhoto" />
           <view class="photo-del" data-index="{{index}}" catchtap="removePhoto">×</view>
         </view>
-        <view class="photo-add" wx:if="{{photos.length < 9}}" bindtap="choosePhotos">
+        <view class="photo-add" wx:if="{{photos.length < maxPhotos}}" bindtap="choosePhotos">
           <text class="plus">＋</text><text class="hint">照片</text>
         </view>
       </view>
+      <view class="photo-tip">照片保存在小程序本地 · 每次最多选 {{batchLimit}} 张，可继续添加</view>
+    </view>
+
+    <view class="field">
+      <view class="label">视频 <text class="label-sub">{{videos.length}} / {{maxVideos}}</text></view>
+      <view class="video-grid">
+        <view class="video-item" wx:for="{{videos}}" wx:key="tempFilePath" data-index="{{index}}" bindtap="previewVideos">
+          <image class="video-thumb" src="{{item.thumbTempFilePath}}" mode="aspectFill" lazy-load="{{true}}" wx:if="{{item.thumbTempFilePath}}" />
+          <view class="video-thumb video-placeholder" wx:else>▶</view>
+          <view class="video-play">▶</view>
+          <view class="video-time">{{item.durationText}}</view>
+          <view class="video-del" data-index="{{index}}" catchtap="removeVideo">×</view>
+        </view>
+        <view class="video-add" wx:if="{{videos.length < maxVideos}}" bindtap="chooseVideos">
+          <text class="plus">＋</text><text class="hint">视频</text>
+        </view>
+      </view>
+      <view class="photo-tip">视频保存在小程序本地 · 每段不超过 30 秒 / 50MB，最多 3 段</view>
     </view>
 
     <view class="field last">
@@ -46,6 +64,6 @@
   </view>
 
   <view class="save-wrap">
-    <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">盖章 · 点亮</view>
+    <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">{{saving ? savingText : '盖章 · 点亮'}}</view>
   </view>
 </view>

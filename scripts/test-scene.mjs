@@ -18,7 +18,14 @@ function check(name, cond, extra) {
 
 const china = WORLD.find((c) => c.id === '156');
 const visits = [
-  { place: '北京', lon: 116.4, lat: 39.9, date: '2023-12-01', photos: [] },
+  {
+    place: '北京',
+    lon: 116.4,
+    lat: 39.9,
+    date: '2023-12-01',
+    photos: [],
+    videos: [{ src: 'local://videos/cn/0.mp4', thumb: 'local://videos/cn/0.jpg', duration: 12, size: 1024 }]
+  },
   { place: '上海', lon: 121.47, lat: 31.23, date: '2024-05-01', photos: [] },
   { place: '北京', lon: 116.5, lat: 39.95, date: '2025-01-01', photos: ['/a.jpg'] }
 ];
@@ -29,6 +36,7 @@ check('dataset cities', s.cities.length === CITIES['156'].length, s.cities.lengt
 const beijing = s.cities.find((c) => c.place === '北京');
 check('beijing merged', beijing && beijing.visits === 2, beijing && beijing.visits);
 check('beijing lit', beijing && beijing.lit === true);
+check('beijing video merged', beijing && beijing.videos.length === 1, beijing && beijing.videos && beijing.videos.length);
 check('photo captured', beijing && beijing.photo === '/a.jpg', beijing && beijing.photo);
 const shanghai = s.cities.find((c) => c.place === '上海');
 check('shanghai lit', shanghai && shanghai.lit === true);
@@ -56,6 +64,17 @@ check('miss far', sceneUtil.hitCity(points, p[0] + 300, p[1] + 300, 30) === null
 const empty = sceneUtil.buildScene(china, []);
 check('empty scene has cities', empty.cities.length === CITIES['156'].length);
 check('no lit cities', empty.cities.every((c) => !c.lit));
+
+const videoOnly = sceneUtil.buildScene(china, [{
+  place: '北京',
+  lon: 116.4,
+  lat: 39.9,
+  date: '2024-01-01',
+  photos: [],
+  videos: [{ src: 'local://videos/cn/0.mp4', thumb: 'local://videos/cn/0.jpg', duration: 9 }]
+}]);
+const videoCity = videoOnly.cities.find((c) => c.place === '北京');
+check('video poster used when no photo', videoCity && videoCity.photo === 'local://videos/cn/0.jpg');
 
 // —— 全量数据与“能放多少放多少”布局 ——
 let dataTotal = 0;

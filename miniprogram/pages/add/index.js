@@ -1,30 +1,18 @@
 const store = require('../../utils/store');
+const photoUtil = require('../../utils/photo');
 const WORLD = require('../../data/world');
+
+const MAX_PHOTOS = 60;
+const MAX_VIDEOS = 3;
+const MAX_VIDEO_DURATION = 30;
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+const MAX_VIDEO_TOTAL = 150 * 1024 * 1024;
 
 function today() {
   const d = new Date();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return d.getFullYear() + '-' + m + '-' + day;
-}
-
-function saveLocalFile(tempFilePath, index) {
-  return new Promise((resolve) => {
-    try {
-      const fs = wx.getFileSystemManager();
-      const dir = wx.env.USER_DATA_PATH + '/photos';
-      try { fs.mkdirSync(dir, true); } catch (e) {}
-      const filePath = dir + '/' + Date.now() + '_' + index + '.jpg';
-      fs.saveFile({
-        tempFilePath,
-        filePath,
-        success: (res) => resolve(res.savedFilePath || filePath),
-        fail: () => resolve(tempFilePath)
-      });
-    } catch (e) {
-      resolve(tempFilePath);
-    }
-  });
 }
 
 Page({
@@ -36,7 +24,12 @@ Page({
     date: today(),
     note: '',
     photos: [],
-    saving: false
+    videos: [],
+    maxPhotos: MAX_PHOTOS,
+    maxVideos: MAX_VIDEOS,
+    batchLimit: 9,
+    saving: false,
+    savingText: ''
   },
 
   onLoad(options) {
@@ -66,7 +59,8 @@ Page({
       countries,
       countryIndex: index,
       countryLabel: index >= 0 ? countries[index].zh : '选择国家 / 地区',
-      place: place || this.data.place
+      place: place || this.data.place,
+      batchLimit: photoUtil.chooseBatchLimit()
     });
   },
 
@@ -84,19 +78,21 @@ Page({
   onNote(e) { this.setData({ note: e.detail.value }); },
 
   choosePhotos() {
-    const remain = 9 - this.data.photos.length;
+    const remain = MAX_PHOTOS - this.data.photos.length;
     if (remain <= 0) {
-      wx.showToast({ title: '最多 9 张照片', icon: 'none' });
+      wx.showToast({ title: '最多 ' + MAX_PHOTOS + ' 张照片', icon: 'none' });
       return;
     }
+    const count = Math.min(remain, this.data.batchLimit || 9);
     wx.chooseMedia({
-      count: remain,
+      count,
       mediaType: ['image'],
       sourceType: ['album', 'camera'],
       sizeType: ['compressed'],
       success: (res) => {
         const added = (res.tempFiles || []).map((f) => f.tempFilePath);
-        this.setData({ photos: this.data.photos.concat(added) });
+        const photos = this.data.photos.concat(added).slice(0, MAX_PHOTOS);
+        this.setData({ photos });
       }
     });
   },
@@ -108,11 +104,90 @@ Page({
     this.setData({ photos });
   },
 
+  chooseVideos() {
+    const remain = MAX_VIDEOS - this.data.videos.length;
+    if (remain <= 0) {
+      wx.showToast({ title: '最多 ' + MAX_VIDEOS + ' 段视频', icon: 'none' });
+      return;
+    }
+    const currentSize = this.data.videos.reduce((sum, v) => sum + (Number(v.size) || 0), 0);
+    wx.chooseMedia({
+      count: remain,
+      mediaType: ['video'],
+      sourceType: ['album', 'camera'],
+      maxDuration: MAX_VIDEO_DURATION,
+      camera: 'back',
+      success: (res) => {
+        const accepted = [];
+        let rejected = 0;
+        const files = res.tempFiles || [];
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const duration = Number(f.duration) || 0;
+          const size = Number(f.size) || 0;
+          if (
+            (duration && duration > MAX_VIDEO_DURATION + 1) ||
+            (size && size > MAX_VIDEO_SIZE) ||
+            (size && currentSize + size > MAX_VIDEO_TOTAL)
+          ) {
+            rejected++;
+            continue;
+          }
+          accepted.push({
+            tempFilePath: f.tempFilePath,
+            thumbTempFilePath: f.thumbTempFilePath || '',
+            duration: Math.round(duration),
+            durationText: photoUtil.formatDuration(duration),
+            size: size
+          });
+        }
+        const videos = this.data.videos.concat(accepted).slice(0, MAX_VIDEOS);
+        this.setData({ videos });
+        if (rejected) {
+          wx.showModal({
+            title: '部分视频未加入',
+            content: '单个视频需不超过 30 秒、50MB，本地视频总大小不超过 150MB。',
+            showCancel: false
+          });
+        }
+      }
+    });
+  },
+
+  removeVideo(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const videos = this.data.videos.slice();
+    videos.splice(index, 1);
+    this.setData({ videos });
+  },
+
+  previewVideos(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const sources = this.data.videos.map((v) => ({
+      url: v.tempFilePath,
+      type: 'video',
+      poster: v.thumbTempFilePath || undefined
+    }));
+    if (!sources.length) return;
+    if (wx.previewMedia) {
+      wx.previewMedia({
+        sources: sources,
+        current: index,
+        fail: () => wx.showToast({ title: '视频暂时无法预览', icon: 'none' })
+      });
+    } else {
+      wx.showToast({ title: '当前微信版本不支持预览视频', icon: 'none' });
+    }
+  },
+
   previewPhoto(e) {
     const index = Number(e.currentTarget.dataset.index);
+    const urls = this.data.photos.map(photoUtil.resolvePhotoPath).filter(Boolean);
+    if (!urls.length) return;
+    const current = photoUtil.resolvePhotoPath(this.data.photos[index]) || urls[0];
     wx.previewImage({
-      urls: this.data.photos,
-      current: this.data.photos[index]
+      urls: urls,
+      current: current
     });
   },
 
@@ -127,36 +202,84 @@ Page({
       return;
     }
     if (d.saving) return;
-    this.setData({ saving: true });
 
     const country = d.countries[d.countryIndex];
-    const pending = d.photos.map((path, i) => saveLocalFile(path, i));
+    const visitId = country.id + '-' + Date.now();
+    const photoTotal = d.photos.length;
+    const videoTotal = d.videos.length;
+    const mediaTotal = photoTotal + videoTotal;
+    this.setData({ saving: true, savingText: mediaTotal ? '保存中 0 / ' + mediaTotal : '保存旅程' });
+    if (mediaTotal) wx.showLoading({ title: '保存到本地', mask: true });
 
-    Promise.all(pending)
-      .then((photos) => {
-        store.add({
-          id: country.id + '-' + Date.now(),
-          countryId: country.id,
-          countryZh: country.zh,
-          countryEn: country.en,
-          place: d.place.trim(),
-          date: d.date,
-          note: d.note.trim(),
-          lon: this.coords ? this.coords.lon : country.lon,
-          lat: this.coords ? this.coords.lat : country.lat,
-          photos,
-          createdAt: Date.now()
-        });
-        wx.showToast({ title: '点亮成功', icon: 'success', duration: 600 });
-        setTimeout(() => {
-          wx.navigateBack({
-            fail: () => wx.switchTab({ url: '/pages/planet/index' })
-          });
-        }, 700);
-      })
-      .catch(() => {
-        this.setData({ saving: false });
-        wx.showToast({ title: '保存失败，再试一次', icon: 'none' });
+    const saved = [];
+    const savedVideos = [];
+    const finish = () => {
+      store.add({
+        id: visitId,
+        countryId: country.id,
+        countryZh: country.zh,
+        countryEn: country.en,
+        place: d.place.trim(),
+        date: d.date,
+        note: d.note.trim(),
+        lon: this.coords ? this.coords.lon : country.lon,
+        lat: this.coords ? this.coords.lat : country.lat,
+        photos: saved,
+        videos: savedVideos,
+        createdAt: Date.now()
       });
+      if (mediaTotal) wx.hideLoading();
+      this.setData({ saving: false, savingText: '' });
+      wx.showToast({ title: '点亮成功', icon: 'success', duration: 600 });
+      setTimeout(() => {
+        wx.navigateBack({
+          fail: () => wx.switchTab({ url: '/pages/planet/index' })
+        });
+      }, 700);
+    };
+    const fail = () => {
+      for (let i = 0; i < saved.length; i++) photoUtil.removePhoto(saved[i]);
+      for (let i = 0; i < savedVideos.length; i++) photoUtil.removeVideo(savedVideos[i]);
+      if (mediaTotal) wx.hideLoading();
+      this.setData({ saving: false, savingText: '' });
+      wx.showModal({
+        title: '媒体保存失败',
+        content: '本地空间可能不足，请减少照片或视频后重试。',
+        showCancel: false
+      });
+    };
+    const stepVideos = (vi) => {
+      if (vi >= videoTotal) {
+        finish();
+        return;
+      }
+      this.setData({ savingText: '保存视频 ' + (vi + 1) + ' / ' + videoTotal });
+      const video = d.videos[vi];
+      photoUtil.saveVideo(video.tempFilePath, video.thumbTempFilePath, visitId, vi)
+        .then((savedVideo) => {
+          savedVideos.push({
+            src: savedVideo.src,
+            thumb: savedVideo.thumb,
+            duration: video.duration,
+            size: video.size
+          });
+          stepVideos(vi + 1);
+        })
+        .catch(fail);
+    };
+    const stepPhotos = (i) => {
+      if (i >= photoTotal) {
+        stepVideos(0);
+        return;
+      }
+      this.setData({ savingText: '保存照片 ' + (i + 1) + ' / ' + photoTotal });
+      photoUtil.savePhoto(d.photos[i], visitId, i)
+        .then((rel) => {
+          saved.push(rel);
+          stepPhotos(i + 1);
+        })
+        .catch(fail);
+    };
+    stepPhotos(0);
   }
 });

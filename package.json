@@ -8,7 +8,7 @@
     "build:world": "node scripts/build-world.mjs",
     "build:terrain": "node scripts/build-terrain.mjs",
     "build:cities": "node scripts/build-cities.mjs",
-    "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs && node scripts/test-scene.mjs && node scripts/test-layout.mjs"
+    "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs && node scripts/test-scene.mjs && node scripts/test-layout.mjs && node scripts/test-photo.mjs"
   },
   "devDependencies": {
     "i18n-iso-countries": "^7.14.0",
