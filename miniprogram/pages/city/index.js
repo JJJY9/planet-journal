@@ -28,6 +28,9 @@ Page({
     totalVideos: 0,
     storageText: '',
     shareImage: '',
+    selectMode: false,
+    selectionCount: 0,
+    allSelected: false,
     loaded: false
   },
 
@@ -58,7 +61,7 @@ Page({
       const photos = (v.photos || [])
         .map((path) => {
           const src = photoUtil.resolvePhotoPath(path);
-          return src ? { src: src, path: path, note: notes[path] || '' } : null;
+          return src ? { src: src, path: path, note: notes[path] || '', selected: false } : null;
         })
         .filter(Boolean);
       const videos = (v.videos || []).map((item) => ({
@@ -88,6 +91,9 @@ Page({
       storageText: photoUtil.formatBytes(usage.bytes),
       shareImage: (visits[0] && visits[0].photos[0] && visits[0].photos[0].src) ||
         (visits[0] && visits[0].videos[0] && visits[0].videos[0].thumb) || '',
+      selectMode: false,
+      selectionCount: 0,
+      allSelected: false,
       loaded: true
     });
     if (countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + countryZh });
@@ -106,7 +112,108 @@ Page({
     });
   },
 
+  enterSelectMode() {
+    if (!this.data.totalPhotos) return;
+    this.setData({ selectMode: true, selectionCount: 0, allSelected: false });
+  },
+
+  cancelSelect() {
+    this.load();
+  },
+
+  onPhotoTap(e) {
+    if (!this.data.selectMode) {
+      this.previewPhoto(e);
+      return;
+    }
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const pi = Number(e.currentTarget.dataset.index);
+    const visit = this.data.visits[vi];
+    if (!visit || !visit.photos[pi]) return;
+    const selected = !visit.photos[pi].selected;
+    const patch = {};
+    patch['visits[' + vi + '].photos[' + pi + '].selected'] = selected;
+    this.setData(patch, () => this.refreshSelection());
+  },
+
+  refreshSelection() {
+    let count = 0;
+    let total = 0;
+    const visits = this.data.visits || [];
+    for (let i = 0; i < visits.length; i++) {
+      const photos = visits[i].photos || [];
+      for (let j = 0; j < photos.length; j++) {
+        total++;
+        if (photos[j].selected) count++;
+      }
+    }
+    this.setData({
+      selectionCount: count,
+      allSelected: total > 0 && count === total
+    });
+  },
+
+  toggleSelectAll() {
+    const select = !this.data.allSelected;
+    const visits = this.data.visits.map((visit) =>
+      Object.assign({}, visit, {
+        photos: visit.photos.map((photo) => Object.assign({}, photo, { selected: select }))
+      })
+    );
+    this.setData({ visits: visits }, () => this.refreshSelection());
+  },
+
+  deleteSelected() {
+    const selected = [];
+    const visits = this.data.visits || [];
+    for (let i = 0; i < visits.length; i++) {
+      const photos = visits[i].photos || [];
+      for (let j = 0; j < photos.length; j++) {
+        if (photos[j].selected) {
+          selected.push({ visitId: visits[i].id, path: photos[j].path });
+        }
+      }
+    }
+    if (!selected.length) {
+      wx.showToast({ title: '先选择要删除的照片', icon: 'none' });
+      return;
+    }
+    wx.showModal({
+      title: '删除选中的照片？',
+      content: '将删除 ' + selected.length + ' 张照片和对应本地文件，无法恢复。',
+      confirmText: '删除',
+      confirmColor: '#D92B14',
+      success: (res) => {
+        if (!res.confirm) return;
+        const byVisit = {};
+        for (let i = 0; i < selected.length; i++) {
+          const item = selected[i];
+          if (!byVisit[item.visitId]) byVisit[item.visitId] = [];
+          byVisit[item.visitId].push(item.path);
+        }
+        const ids = Object.keys(byVisit);
+        for (let i = 0; i < ids.length; i++) {
+          const raw = store.get(ids[i]);
+          if (!raw) continue;
+          const remove = {};
+          const paths = byVisit[ids[i]];
+          for (let j = 0; j < paths.length; j++) remove[paths[j]] = true;
+          const photos = (raw.photos || []).filter((path) => !remove[path]);
+          const notes = Object.assign({}, raw.photoNotes || {});
+          for (let j = 0; j < paths.length; j++) {
+            photoUtil.removePhoto(paths[j]);
+            delete notes[paths[j]];
+          }
+          store.update(ids[i], { photos: photos, photoNotes: notes });
+        }
+        this.load();
+        wx.showToast({ title: '已删除 ' + selected.length + ' 张', icon: 'success' });
+      }
+    });
+  },
+
   photoActions(e) {
+    if (this.data.selectMode) return;
     const vi = Number(e.currentTarget.dataset.vindex);
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
