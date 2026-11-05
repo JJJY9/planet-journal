@@ -28,6 +28,18 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function fillPoly(ctx, pts, color) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+const LM_LIT = { front: '#3D53A8', side: '#22306A', top: '#7C9BFF', accent: '#FFD24A' };
+const LM_DIM = { front: '#1A2342', side: '#111830', top: '#2A3560', accent: '#3E4A74' };
+
 function makeBuildings(seed) {
   let s = (seed >>> 0) || 1;
   const rnd = () => {
@@ -63,10 +75,11 @@ Page({
     rightPad: 20,
     countryZh: '',
     countryEn: '',
-    stats: { cities: 0, photos: 0 },
+    stats: { lit: 0, total: 0, photos: 0 },
     selectedCity: null,
     empty: true,
-    debugText: ''
+    debugText: '',
+    addLabel: '＋ 添加旅程'
   },
 
   onLoad(options) {
@@ -164,11 +177,27 @@ Page({
       }
     }
     let photos = 0;
-    for (let i = 0; i < scene.cities.length; i++) photos += scene.cities[i].photos.length;
+    let lit = 0;
+    let recentPlace = '';
+    let recentDate = '';
+    for (let i = 0; i < scene.cities.length; i++) {
+      const c = scene.cities[i];
+      photos += c.photos.length;
+      if (c.lit) {
+        lit++;
+        const d = c.date || '';
+        if (!recentPlace || d > recentDate) {
+          recentPlace = c.place;
+          recentDate = d;
+        }
+      }
+    }
+    this.recentPlace = recentPlace;
     this.setData({
-      stats: { cities: scene.cities.length, photos: photos },
-      empty: scene.cities.length === 0,
-      selectedCity: null
+      stats: { lit: lit, total: scene.cities.length, photos: photos },
+      empty: lit === 0,
+      selectedCity: null,
+      addLabel: '＋ 添加旅程'
     }, () => {
       if (this.canvasReady) {
         setTimeout(() => this.resizeCanvas(), 80);
@@ -571,29 +600,44 @@ Page({
   drawCity(ctx, item, now) {
     const city = item.city;
     const selected = this.selectedPlace === city.place;
+    const lit = !!city.lit;
     const sx = item.sx;
     const sy = item.sy;
     const focusK = this.focusK || 1;
-    const scale = selected ? 1 + (focusK - 1) * 0.5 : 1;
+    const scale = selected ? 1 + (focusK - 1) * 0.5 : (lit ? 1 : 0.82);
+    const showCard = lit && (selected || (!this.selectedPlace && city.place === this.recentPlace));
+    const hasSpecific = city.landmark && city.landmark.t && city.landmark.t !== 'generic';
     ctx.save();
     if (scale !== 1) {
       ctx.translate(sx, sy);
       ctx.scale(scale, scale);
       ctx.translate(-sx, -sy);
     }
-    this.drawPad(ctx, sx, sy, selected, now, city.seed);
-    this.drawBuildings(ctx, sx, sy, city);
-    this.drawBeam(ctx, sx, sy, selected);
-    this.drawCard(ctx, city, sx, sy, selected, now);
-    this.drawNamePill(ctx, city.place, sx, sy, selected);
+    this.drawPad(ctx, sx, sy, selected, now, city.seed, lit);
+    if (!hasSpecific || lit) {
+      this.drawBuildings(ctx, sx, sy, city, lit);
+    }
+    this.drawLandmark(ctx, sx, sy, city, lit, selected, now);
+    if (showCard) {
+      this.drawBeam(ctx, sx, sy, selected);
+      this.drawCard(ctx, city, sx, sy, selected, now);
+    }
+    if (lit || selected) {
+      this.drawNamePill(ctx, city.place, sx, sy, selected);
+    }
     ctx.restore();
   },
 
-  drawPad(ctx, sx, sy, selected, now, seed) {
+  drawPad(ctx, sx, sy, selected, now, seed, lit) {
     const pulse = 0.5 + 0.5 * Math.sin(now / 700 + (seed % 100));
     const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, 26 + pulse * 6);
-    glow.addColorStop(0, 'rgba(255,150,40,0.35)');
-    glow.addColorStop(1, 'rgba(255,107,26,0)');
+    if (lit) {
+      glow.addColorStop(0, 'rgba(255,150,40,0.35)');
+      glow.addColorStop(1, 'rgba(255,107,26,0)');
+    } else {
+      glow.addColorStop(0, 'rgba(90,120,220,0.16)');
+      glow.addColorStop(1, 'rgba(90,120,220,0)');
+    }
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(sx, sy, 26 + pulse * 6, 0, Math.PI * 2);
@@ -603,47 +647,51 @@ Page({
     ctx.translate(sx, sy);
     ctx.scale(1, 0.4);
     ctx.beginPath();
-    ctx.arc(0, 0, 18, 0, Math.PI * 2);
-    ctx.fillStyle = selected ? 'rgba(255,150,40,0.35)' : 'rgba(255,122,24,0.2)';
+    ctx.arc(0, 0, lit ? 18 : 15, 0, Math.PI * 2);
+    ctx.fillStyle = selected ? 'rgba(255,150,40,0.35)' : lit ? 'rgba(255,122,24,0.2)' : 'rgba(90,120,220,0.10)';
     ctx.fill();
-    ctx.strokeStyle = selected ? '#FFE066' : 'rgba(255,174,60,0.7)';
+    ctx.strokeStyle = selected ? '#FFE066' : lit ? 'rgba(255,174,60,0.7)' : 'rgba(120,150,230,0.35)';
     ctx.lineWidth = selected ? 1.5 : 1;
+    if (!lit) ctx.setLineDash([3, 3]);
     ctx.stroke();
     ctx.restore();
   },
 
-  drawBuildings(ctx, sx, sy, city) {
+  drawBuildings(ctx, sx, sy, city, lit) {
     const list = this.buildings[city.place] || [];
+    const front = lit ? (CITY_FRONT) : '#141B36';
+    const side = lit ? CITY_SIDE : '#0E1428';
+    const top = lit ? CITY_TOP : '#1E2744';
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
       const x = sx + b.dx;
       const y = sy + b.dy;
       const w = b.w;
       const h = b.h;
-      const side = b.side;
+      const sd = b.side;
 
-      ctx.fillStyle = b.landmark ? CITY_LANDMARK_FRONT : CITY_FRONT;
+      ctx.fillStyle = front;
       ctx.fillRect(x - w / 2, y - h, w, h);
 
       ctx.beginPath();
       ctx.moveTo(x + w / 2, y - h);
-      ctx.lineTo(x + w / 2 + side, y - h - side * 0.55);
-      ctx.lineTo(x + w / 2 + side, y - side * 0.55);
+      ctx.lineTo(x + w / 2 + sd, y - h - sd * 0.55);
+      ctx.lineTo(x + w / 2 + sd, y - sd * 0.55);
       ctx.lineTo(x + w / 2, y);
       ctx.closePath();
-      ctx.fillStyle = CITY_SIDE;
+      ctx.fillStyle = side;
       ctx.fill();
 
       ctx.beginPath();
       ctx.moveTo(x - w / 2, y - h);
-      ctx.lineTo(x - w / 2 + side, y - h - side * 0.55);
-      ctx.lineTo(x + w / 2 + side, y - h - side * 0.55);
+      ctx.lineTo(x - w / 2 + sd, y - h - sd * 0.55);
+      ctx.lineTo(x + w / 2 + sd, y - h - sd * 0.55);
       ctx.lineTo(x + w / 2, y - h);
       ctx.closePath();
-      ctx.fillStyle = b.landmark ? CITY_LANDMARK_TOP : CITY_TOP;
+      ctx.fillStyle = top;
       ctx.fill();
 
-      if (w >= 4 && h >= 7) {
+      if (lit && w >= 4 && h >= 7) {
         ctx.fillStyle = 'rgba(255,217,138,0.75)';
         const cols = Math.max(1, Math.floor(w / 2.4));
         const rows = Math.max(1, Math.floor(h / 4));
@@ -655,20 +703,320 @@ Page({
           }
         }
       }
+    }
+  },
 
-      if (b.landmark) {
-        ctx.beginPath();
-        ctx.moveTo(x + side * 0.5, y - h - side * 0.55);
-        ctx.lineTo(x + side * 0.5, y - h - side * 0.55 - 8);
-        ctx.strokeStyle = 'rgba(255,180,90,0.8)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.fillStyle = '#FFD98A';
-        ctx.beginPath();
-        ctx.arc(x + side * 0.5, y - h - side * 0.55 - 8, 1.6, 0, Math.PI * 2);
-        ctx.fill();
+  drawLandmark(ctx, sx, sy, city, lit, selected, now) {
+    const type = city.landmark && city.landmark.t ? city.landmark.t : 'generic';
+    if (type === 'generic') return;
+    const P = Object.assign({}, lit ? LM_LIT : LM_DIM);
+    if (lit) {
+      if (type === 'pagoda' || type === 'palace') {
+        P.front = '#B23A2E'; P.side = '#7A241C'; P.top = '#D9543E'; P.accent = '#FFD24A';
+      } else if (type === 'bridge') {
+        P.front = '#C8442E'; P.accent = '#FFD24A';
+      } else if (type === 'statue') {
+        P.front = '#4FBFA8'; P.top = '#8FF7E8'; P.accent = '#FFD24A';
+      } else if (type === 'opera') {
+        P.front = '#D9E0F4'; P.top = '#F7F4EA'; P.accent = '#FFD24A';
+      } else if (type === 'colosseum') {
+        P.front = '#B08A5C'; P.side = '#7A5A3A'; P.top = '#D8B98A';
+      } else if (type === 'castle') {
+        P.front = '#5A6FA8'; P.side = '#3A4A78'; P.top = '#8FA6E0';
+      } else if (type === 'dome' || type === 'temple') {
+        P.front = '#D8D2C4'; P.side = '#8A8578'; P.top = '#F4EFE3'; P.accent = '#FFD24A';
+      } else if (type === 'modern') {
+        P.front = '#3DB8A8'; P.side = '#207A72'; P.top = '#8FF7E8';
+      } else if (type === 'sign') {
+        P.front = '#C8442E'; P.top = '#FFD24A'; P.accent = '#3A2A10';
+      } else if (type === 'pyramid') {
+        P.front = '#C9A25C'; P.side = '#8A6A34'; P.top = '#E8C888';
+      } else if (type === 'obelisk' || type === 'arch') {
+        P.front = '#D8D2C4'; P.side = '#8A8578'; P.top = '#F4EFE3';
       }
     }
+    const H = 34;
+    const b = sy;
+    if (lit) {
+      const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, 30);
+      glow.addColorStop(0, 'rgba(255,150,40,0.16)');
+      glow.addColorStop(1, 'rgba(255,150,40,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 30, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowColor = 'rgba(255,150,40,0.45)';
+      ctx.shadowBlur = 12;
+    }
+
+    switch (type) {
+      case 'tower': {
+        const topY = b - H;
+        fillPoly(ctx, [[sx - 9, b], [sx - 5, b - 12], [sx - 2, topY + 6], [sx - 0.5, topY + 6], [sx - 3, b - 12], [sx - 2.5, b]], P.side);
+        fillPoly(ctx, [[sx + 9, b], [sx + 5, b - 12], [sx + 2, topY + 6], [sx + 0.5, topY + 6], [sx + 3, b - 12], [sx + 2.5, b]], P.side);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 7, b - 11, 14, 2);
+        ctx.fillRect(sx - 5, b - 19, 10, 2);
+        ctx.fillRect(sx - 3, b - 26, 6, 2);
+        fillPoly(ctx, [[sx - 2, topY + 6], [sx + 2, topY + 6], [sx, topY - 2]], P.top);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 0.7, topY - 10, 1.4, 8);
+        break;
+      }
+      case 'skyscraper': {
+        const w = 9;
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - w / 2, b - H, w, H);
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx + w / 2, b - H + 2, 3, H - 2);
+        ctx.fillStyle = P.top;
+        ctx.fillRect(sx - w / 2, b - H - 5, w + 3, 5);
+        ctx.fillRect(sx - w / 2 + 2, b - H - 9, w - 1, 4);
+        ctx.fillRect(sx - 1, b - H - 14, 2, 5);
+        ctx.fillStyle = P.accent;
+        for (let ry = 6; ry < H - 2; ry += 5) {
+          ctx.fillRect(sx - 3, b - H + ry, 1.4, 1.6);
+          ctx.fillRect(sx + 1, b - H + ry, 1.4, 1.6);
+        }
+        break;
+      }
+      case 'pagoda': {
+        let yy = b;
+        for (let i = 0; i < 3; i++) {
+          const w = 22 - i * 5;
+          fillPoly(ctx, [[sx - w / 2, yy], [sx + w / 2, yy], [sx + w / 2 - 4, yy - 6], [sx - w / 2 + 4, yy - 6]], P.front);
+          ctx.fillStyle = P.accent;
+          ctx.fillRect(sx - w / 2 - 2, yy - 3, 3, 2);
+          ctx.fillRect(sx + w / 2 - 1, yy - 3, 3, 2);
+          ctx.fillStyle = P.side;
+          ctx.fillRect(sx - w / 5, yy - 13, w * 0.4, 7);
+          yy -= 12;
+        }
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 1, yy - 7, 2, 9);
+        break;
+      }
+      case 'palace': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 17, b - 9, 34, 9);
+        ctx.fillStyle = P.front;
+        for (let i = -13; i <= 13; i += 5) ctx.fillRect(sx + i - 1, b - 9, 2.2, 7);
+        fillPoly(ctx, [[sx - 21, b - 9], [sx + 21, b - 9], [sx + 15, b - 20], [sx - 15, b - 20]], P.front);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 15, b - 21, 30, 2);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 23, b - 11, 4, 2);
+        ctx.fillRect(sx + 19, b - 11, 4, 2);
+        break;
+      }
+      case 'dome': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 11, b - 11, 22, 11);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 9, b - 15, 18, 4);
+        ctx.beginPath();
+        ctx.arc(sx, b - 15, 9, Math.PI, 0);
+        ctx.fillStyle = P.top;
+        ctx.fill();
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 1, b - 27, 2, 5);
+        ctx.beginPath();
+        ctx.arc(sx, b - 28, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'castle': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 16, b - 11, 32, 11);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 6, b - 21, 12, 21);
+        fillPoly(ctx, [[sx - 8, b - 21], [sx + 8, b - 21], [sx, b - 29]], P.top);
+        for (let i = -16; i <= 14; i += 5) ctx.fillRect(sx + i, b - 14, 3, 3);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 2, b - 17, 1.6, 2.4);
+        ctx.fillRect(sx + 1, b - 11, 1.6, 2.4);
+        break;
+      }
+      case 'colosseum': {
+        ctx.fillStyle = P.side;
+        ctx.save();
+        ctx.translate(sx, b - 8);
+        ctx.scale(1, 0.55);
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = P.front;
+        ctx.save();
+        ctx.translate(sx, b - 11);
+        ctx.scale(1, 0.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = P.accent;
+        for (let i = -10; i <= 10; i += 6) {
+          ctx.beginPath();
+          ctx.arc(sx + i, b - 11, 2.2, Math.PI, 0);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'clocktower': {
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 5, b - 30, 10, 30);
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx + 5, b - 30, 3, 30);
+        ctx.fillStyle = P.top;
+        ctx.beginPath();
+        ctx.arc(sx, b - 23, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = P.accent;
+        ctx.beginPath();
+        ctx.arc(sx, b - 23, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        fillPoly(ctx, [[sx - 7, b - 30], [sx + 7, b - 30], [sx, b - 38]], P.top);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 0.7, b - 42, 1.4, 4);
+        break;
+      }
+      case 'arch': {
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 12, b - 22, 5, 22);
+        ctx.fillRect(sx + 7, b - 22, 5, 22);
+        ctx.strokeStyle = P.front;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(sx, b - 22, 12, Math.PI, 0);
+        ctx.stroke();
+        ctx.fillStyle = P.top;
+        ctx.fillRect(sx - 14, b - 24, 28, 4);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 14, b - 20, 28, 1.4);
+        break;
+      }
+      case 'opera': {
+        for (let i = 0; i < 3; i++) {
+          const x = sx - 13 + i * 9;
+          ctx.beginPath();
+          ctx.moveTo(x, b);
+          ctx.quadraticCurveTo(x + 2, b - 26 - i * 2, x + 12, b - 9);
+          ctx.quadraticCurveTo(x + 7, b - 2, x, b);
+          ctx.closePath();
+          ctx.fillStyle = i === 1 ? P.top : P.front;
+          ctx.fill();
+        }
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 15, b - 3, 30, 3);
+        break;
+      }
+      case 'statue': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 7, b - 6, 14, 6);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 2.5, b - 23, 5, 17);
+        ctx.beginPath();
+        ctx.arc(sx, b - 26, 2.8, 0, Math.PI * 2);
+        ctx.fillStyle = P.top;
+        ctx.fill();
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx + 1.6, b - 27, 2, 9);
+        ctx.beginPath();
+        ctx.arc(sx + 2.6, b - 28, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'bridge': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 15, b - 6, 30, 2);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 12, b - 21, 3, 15);
+        ctx.fillRect(sx + 9, b - 21, 3, 15);
+        ctx.strokeStyle = P.accent;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx - 12, b - 21);
+        ctx.quadraticCurveTo(sx, b - 5, sx + 12, b - 21);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sx - 12, b - 21);
+        ctx.quadraticCurveTo(sx, b - 2, sx + 12, b - 21);
+        ctx.stroke();
+        for (let i = -9; i <= 9; i += 3) {
+          ctx.beginPath();
+          ctx.moveTo(sx + i, b - 10);
+          ctx.lineTo(sx + i, b - 6);
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'pyramid': {
+        fillPoly(ctx, [[sx - 17, b], [sx + 17, b], [sx, b - 28]], P.front);
+        ctx.strokeStyle = P.side;
+        ctx.lineWidth = 1;
+        for (let k = 1; k < 4; k++) {
+          const y = b - k * 7;
+          const w = 17 * (1 - k / 4);
+          ctx.beginPath();
+          ctx.moveTo(sx - w, y);
+          ctx.lineTo(sx + w, y);
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'obelisk': {
+        fillPoly(ctx, [[sx - 4, b], [sx + 4, b], [sx + 1, b - 29], [sx - 1, b - 29]], P.front);
+        fillPoly(ctx, [[sx - 1, b - 29], [sx + 1, b - 29], [sx, b - 34]], P.top);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 4, b - 2, 8, 2);
+        break;
+      }
+      case 'temple': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 17, b - 4, 34, 4);
+        ctx.fillStyle = P.front;
+        for (let i = -12; i <= 12; i += 6) ctx.fillRect(sx + i - 1, b - 15, 2, 11);
+        ctx.fillStyle = P.top;
+        ctx.fillRect(sx - 16, b - 18, 32, 3);
+        fillPoly(ctx, [[sx - 16, b - 18], [sx + 16, b - 18], [sx, b - 26]], P.front);
+        break;
+      }
+      case 'modern': {
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 11, b - 24, 4, 24);
+        ctx.fillRect(sx - 2, b - 24, 4, 24);
+        ctx.fillRect(sx + 7, b - 24, 4, 24);
+        ctx.fillStyle = P.top;
+        ctx.fillRect(sx - 14, b - 29, 28, 5);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 14, b - 25, 28, 1.2);
+        break;
+      }
+      case 'sign': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 10, b - 16, 2, 16);
+        ctx.fillRect(sx + 8, b - 16, 2, 16);
+        ctx.fillStyle = P.top;
+        ctx.fillRect(sx - 14, b - 25, 28, 12);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 12, b - 23, 24, 2);
+        ctx.fillRect(sx - 12, b - 20, 24, 2);
+        ctx.beginPath();
+        ctx.arc(sx, b - 16, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = P.top;
+        ctx.fill();
+        break;
+      }
+      case 'wall': {
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 18, b - 11, 36, 11);
+        for (let i = -18; i <= 18; i += 6) ctx.fillRect(sx + i, b - 15, 4, 4);
+        break;
+      }
+      default:
+        break;
+    }
+    ctx.shadowBlur = 0;
   },
 
   drawBeam(ctx, sx, sy, selected) {
@@ -915,12 +1263,20 @@ Page({
 
   selectCity(city) {
     this.selectedPlace = city.place;
+    const landmarkName = city.landmark && city.landmark.z ? city.landmark.z : '城市地标';
     this.setData({
       selectedCity: {
         place: city.place,
+        lit: city.lit,
         photos: city.photos,
-        sub: city.visits + ' 次旅程 · ' + city.photos.length + ' 张照片' + (city.date ? ' · ' + monthText(city.date) : '')
-      }
+        landmarkName: landmarkName,
+        lon: city.lon,
+        lat: city.lat,
+        sub: city.lit
+          ? city.visits + ' 次旅程 · ' + city.photos.length + ' 张照片' + (city.date ? ' · ' + monthText(city.date) : '') + ' · 地标：' + landmarkName
+          : '还没点亮 · 地标：' + landmarkName
+      },
+      addLabel: city.lit ? '＋ 添加旅程' : '＋ 点亮 ' + city.place
     }, () => {
       setTimeout(() => {
         this.resizeCanvas();
@@ -961,7 +1317,7 @@ Page({
 
   clearCity() {
     this.selectedPlace = '';
-    this.setData({ selectedCity: null }, () => {
+    this.setData({ selectedCity: null, addLabel: '＋ 添加旅程' }, () => {
       setTimeout(() => this.resizeCanvas(), 80);
     });
     this.focusAnim = {
@@ -994,8 +1350,16 @@ Page({
   },
 
   goAdd() {
+    let url = '/pages/add/index?countryId=' + this.countryId;
+    const sel = this.data.selectedCity;
+    if (sel) {
+      url += '&place=' + encodeURIComponent(sel.place);
+      if (sel.lon != null && sel.lat != null) {
+        url += '&lon=' + sel.lon + '&lat=' + sel.lat;
+      }
+    }
     wx.navigateTo({
-      url: '/pages/add/index?countryId=' + this.countryId,
+      url: url,
       fail: () => wx.showToast({ title: '打开失败，请重试', icon: 'none' })
     });
   }

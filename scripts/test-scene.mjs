@@ -24,16 +24,20 @@ const visits = [
 
 const s = sceneUtil.buildScene(china, visits);
 check('rings exist', s.rings.length > 0, s.rings.length);
-check('cities grouped', s.cities.length === 2, s.cities.map((c) => c.place).join(','));
+check('dataset cities', s.cities.length === 12, s.cities.length);
 const beijing = s.cities.find((c) => c.place === '北京');
-check('visits merged', beijing && beijing.visits === 2, beijing && beijing.visits);
+check('beijing merged', beijing && beijing.visits === 2, beijing && beijing.visits);
+check('beijing lit', beijing && beijing.lit === true);
 check('photo captured', beijing && beijing.photo === '/a.jpg', beijing && beijing.photo);
+const shanghai = s.cities.find((c) => c.place === '上海');
+check('shanghai lit', shanghai && shanghai.lit === true);
+const guangzhou = s.cities.find((c) => c.z === '广州') || s.cities.find((c) => c.place === '广州');
+check('unlit city exists', s.cities.some((c) => !c.lit));
 
 const inCountry = s.rings.some((ring) => geo.pointInRing(beijing.x, beijing.y, ring));
 check('beijing inside country rings', inCountry);
 
-const shanghai = s.cities.find((c) => c.place === '上海');
-const local = sceneUtil.lonLatToLocal(s.geo, 121.47, 31.23);
+const local = sceneUtil.lonLatToLocal(s.geo, shanghai.lon, shanghai.lat);
 check('lonLatToLocal matches city', Math.abs(local[0] - shanghai.x) < 1e-9 && Math.abs(local[1] - shanghai.y) < 1e-9);
 check('geo meta', s.geo.maxLon > s.geo.minLon && s.geo.span > 0);
 
@@ -50,7 +54,8 @@ check('hit nearest', sceneUtil.hitCity(points, p[0] + 5, p[1] - 3, 30) === point
 check('miss far', sceneUtil.hitCity(points, p[0] + 300, p[1] + 300, 30) === null);
 
 const empty = sceneUtil.buildScene(china, []);
-check('empty scene', empty.cities.length === 0);
+check('empty scene has cities', empty.cities.length === 12);
+check('no lit cities', empty.cities.every((c) => !c.lit));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

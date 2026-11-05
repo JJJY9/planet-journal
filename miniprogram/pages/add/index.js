@@ -47,15 +47,32 @@ Page({
     if (options && options.countryId) {
       index = countries.findIndex((c) => c.id === options.countryId);
     }
+    let place = '';
+    if (options && options.place) {
+      try {
+        place = decodeURIComponent(options.place);
+      } catch (e) {
+        place = options.place;
+      }
+    }
+    let coords = null;
+    if (options && options.lon != null && options.lat != null && options.lon !== '' && options.lat !== '') {
+      const lon = Number(options.lon);
+      const lat = Number(options.lat);
+      if (isFinite(lon) && isFinite(lat)) coords = { lon: lon, lat: lat };
+    }
+    this.coords = coords;
     this.setData({
       countries,
       countryIndex: index,
-      countryLabel: index >= 0 ? countries[index].zh : '选择国家 / 地区'
+      countryLabel: index >= 0 ? countries[index].zh : '选择国家 / 地区',
+      place: place || this.data.place
     });
   },
 
   onCountryChange(e) {
     const index = Number(e.detail.value);
+    this.coords = null;
     this.setData({
       countryIndex: index,
       countryLabel: this.data.countries[index].zh
@@ -125,8 +142,8 @@ Page({
           place: d.place.trim(),
           date: d.date,
           note: d.note.trim(),
-          lon: country.lon,
-          lat: country.lat,
+          lon: this.coords ? this.coords.lon : country.lon,
+          lat: this.coords ? this.coords.lat : country.lat,
           photos,
           createdAt: Date.now()
         });
