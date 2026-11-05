@@ -5,10 +5,13 @@
     <view class="intro-sub" wx:else>点亮过的日子，会在这里留下颜色。</view>
   </view>
 
-  <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{years.length}}">
-    <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this"
-      data-year="{{item}}" bindtap="selectYear">{{item}}</view>
-  </scroll-view>
+  <view class="year-row">
+    <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{years.length}}">
+      <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this"
+        data-year="{{item}}" bindtap="selectYear">{{item}}</view>
+    </scroll-view>
+    <view class="add-trip" bindtap="goAdd">＋ 添加</view>
+  </view>
 
   <block wx:if="{{hasData && calendar}}">
     <view class="summary">

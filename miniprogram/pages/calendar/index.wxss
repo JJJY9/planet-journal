@@ -24,9 +24,28 @@ page {
   color: #8C887E;
 }
 
-.year-tabs {
+.year-row {
+  display: flex;
+  align-items: center;
   margin-top: 24rpx;
+}
+
+.year-tabs {
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
+}
+
+.add-trip {
+  flex-shrink: 0;
+  margin-left: 14rpx;
+  padding: 8rpx 22rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  letter-spacing: 1rpx;
+  color: #FFFDF7;
+  background: linear-gradient(120deg, #20201E, #3A352C);
+  box-shadow: 0 8rpx 18rpx rgba(32, 32, 30, 0.16);
 }
 
 .year-tab {
