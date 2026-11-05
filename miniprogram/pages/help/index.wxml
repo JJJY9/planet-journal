@@ -1,0 +1,67 @@
+<view class="help">
+  <view class="head">
+    <view class="eyebrow">GUIDE</view>
+    <view class="title">使用说明</view>
+    <view class="sub">从点亮第一片大陆，到把整本手账带走。</view>
+  </view>
+
+  <view class="card">
+    <view class="item">
+      <view class="num">01</view>
+      <view class="body">
+        <view class="item-title">转动星球</view>
+        <view class="text">左右拖动旋转星球，上下拖动看南北半球。去过的国家会发光，点国家进入 3D 城市场景；右上角可以搜索国家、城市和旅程备注。</view>
+      </view>
+    </view>
+    <view class="item">
+      <view class="num">02</view>
+      <view class="body">
+        <view class="item-title">国家 3D 场景</view>
+        <view class="text">单指拖动旋转，双指缩放。每座城市有一座地标，去过的城市会点亮；顶部「城市」按钮可以列出当前显示的城市并按名称筛选。点城市查看相册，或直接去点亮。</view>
+      </view>
+    </view>
+    <view class="item">
+      <view class="num">03</view>
+      <view class="body">
+        <view class="item-title">添加一段旅程</view>
+        <view class="text">选择国家、城市和日期，最多 60 张照片、3 段短视频（每段 ≤30 秒 / 50MB）。照片保存时自动压缩到长边 1600px，超过 8MB 的视频会压缩到中等质量，节省本地空间。</view>
+      </view>
+    </view>
+    <view class="item">
+      <view class="num">04</view>
+      <view class="body">
+        <view class="item-title">整理照片</view>
+        <view class="text">长按照片可以前移、后移、设为封面、写单张备注、分享或删除；点「批量选择照片」可以一次勾选多张删除。每段旅程都可以编辑城市、日期和备注。</view>
+      </view>
+    </view>
+    <view class="item last">
+      <view class="num">05</view>
+      <view class="body">
+        <view class="item-title">数据与备份</view>
+        <view class="text">照片和视频只保存在本机小程序用户目录（上限约 200MB），不会上传服务器。在「我的 → 备份与恢复」可以把旅程记录导出成 JSON；换设备前，先用「导出全部媒体到手机相册」保存照片和视频。</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="faq">
+    <view class="faq-title">常见问题</view>
+    <view class="qa">
+      <view class="q">为什么没有云端同步？</view>
+      <view class="a">当前版本是本地优先：不需要账号，照片和视频不会离开你的手机。后续如果接入云同步，会在隐私说明中更新。</view>
+    </view>
+    <view class="qa">
+      <view class="q">换手机后旅程还在吗？</view>
+      <view class="a">先把媒体导出到手机相册，再导出 JSON 备份。新设备上导入备份可以恢复旅程记录；文件不在新设备上的照片会被自动跳过。</view>
+    </view>
+    <view class="qa">
+      <view class="q">空间不够了怎么办？</view>
+      <view class="a">在城市相册里批量删除不需要的照片，或删除整段旅程；删除时会同步清理本地文件。也可以先把媒体导出到手机相册再清理。</view>
+    </view>
+    <view class="qa">
+      <view class="q">城市列表里没有我要去的地方？</view>
+      <view class="a">添加旅程时可以直接输入城市或地点名称，地标会使用通用形态；城市库来自 GeoNames，覆盖约 3.3 万座城市，但不是所有建制市。</view>
+    </view>
+  </view>
+
+  <view class="motto">去过的地方，都会发光。</view>
+</view>

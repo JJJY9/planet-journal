@@ -147,6 +147,13 @@ Page({
     });
   },
 
+  openHelp() {
+    wx.navigateTo({
+      url: '/pages/help/index',
+      fail: () => wx.showToast({ title: '使用说明暂时不可用', icon: 'none' })
+    });
+  },
+
   exportAllMedia() {
     const visits = store.all();
     const jobs = [];

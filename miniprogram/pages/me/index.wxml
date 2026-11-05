@@ -61,6 +61,11 @@
       <text class="row-sub">恢复示例并清理本地媒体</text>
       <text class="chev">›</text>
     </view>
+    <view class="row" bindtap="openHelp">
+      <text class="row-title">使用说明</text>
+      <text class="row-sub">手势、管理与备份</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="openPrivacy">
       <text class="row-title">隐私说明</text>
       <text class="row-sub">照片只存本机</text>
