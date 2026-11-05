@@ -12,16 +12,21 @@ Page({
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 },
     reportYear: String(new Date().getFullYear()),
+    reportYears: [],
     tripCount: 0
   },
 
   onShow() {
     const visits = store.all();
+    const yearSet = {};
     let latestYear = '';
     for (let i = 0; i < visits.length; i++) {
       const year = String(visits[i].date || '').slice(0, 4);
-      if (year && year > latestYear) latestYear = year;
+      if (!year) continue;
+      yearSet[year] = true;
+      if (year > latestYear) latestYear = year;
     }
+    const reportYears = Object.keys(yearSet).sort().reverse();
     const stats = store.stats(visits);
     const usage = photoUtil.storageUsage();
     this.setData({
@@ -38,14 +43,30 @@ Page({
         percent: Math.min(100, Math.round((usage.bytes / STORAGE_LIMIT) * 1000) / 10)
       },
       reportYear: latestYear || String(new Date().getFullYear()),
+      reportYears: reportYears,
       tripCount: visits.length
     });
   },
 
   openYearReport() {
-    wx.navigateTo({
-      url: '/pages/poster/index?year=' + encodeURIComponent(this.data.reportYear),
-      fail: () => wx.showToast({ title: '报告暂时不可用', icon: 'none' })
+    const years = this.data.reportYears.slice(0, 6);
+    const open = (year) => {
+      wx.navigateTo({
+        url: '/pages/poster/index?year=' + encodeURIComponent(year),
+        fail: () => wx.showToast({ title: '报告暂时不可用', icon: 'none' })
+      });
+    };
+    if (!years.length) {
+      open(this.data.reportYear);
+      return;
+    }
+    if (years.length === 1) {
+      open(years[0]);
+      return;
+    }
+    wx.showActionSheet({
+      itemList: years.map((year) => year + ' 年'),
+      success: (res) => open(years[res.tapIndex])
     });
   },
 

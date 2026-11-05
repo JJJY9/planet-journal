@@ -73,6 +73,12 @@ Page({
       if (v.date) dates.push(v.date);
       const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
       for (let j = 0; j < list.length && photos.length < 3; j++) photos.push(list[j]);
+      if (photos.length < 3) {
+        for (let j = 0; j < (v.videos || []).length && photos.length < 3; j++) {
+          const thumb = v.videos[j].thumb ? photoUtil.resolvePhotoPath(v.videos[j].thumb) : '';
+          if (thumb) photos.push(thumb);
+        }
+      }
     }
     dates.sort();
     const dateText = dates.length
@@ -118,6 +124,12 @@ Page({
       const key = v.place || '';
       cityPhotos[key] = (cityPhotos[key] || 0) + list.length + (v.videos || []).length;
       for (let j = 0; j < list.length && photos.length < 3; j++) photos.push(list[j]);
+      if (photos.length < 3) {
+        for (let j = 0; j < (v.videos || []).length && photos.length < 3; j++) {
+          const thumb = v.videos[j].thumb ? photoUtil.resolvePhotoPath(v.videos[j].thumb) : '';
+          if (thumb) photos.push(thumb);
+        }
+      }
     }
     let topCity = '';
     let topCount = 0;
