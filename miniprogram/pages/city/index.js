@@ -53,7 +53,13 @@ Page({
     let totalVideos = 0;
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
-      const photos = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+      const notes = v.photoNotes || {};
+      const photos = (v.photos || [])
+        .map((path) => {
+          const src = photoUtil.resolvePhotoPath(path);
+          return src ? { src: src, path: path, note: notes[path] || '' } : null;
+        })
+        .filter(Boolean);
       const videos = (v.videos || []).map((item) => ({
         src: item.src,
         thumb: item.thumb ? photoUtil.resolvePhotoPath(item.thumb) : '',
@@ -90,9 +96,37 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit || !visit.photos.length) return;
+    const urls = visit.photos.map((p) => p.src);
     wx.previewImage({
-      urls: visit.photos,
-      current: visit.photos[index] || visit.photos[0]
+      urls: urls,
+      current: (visit.photos[index] && visit.photos[index].src) || urls[0]
+    });
+  },
+
+  editPhotoNote(e) {
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const index = Number(e.currentTarget.dataset.index);
+    const visit = this.data.visits[vi];
+    if (!visit) return;
+    const raw = store.get(visit.id);
+    if (!raw || !raw.photos || !raw.photos[index]) return;
+    const path = raw.photos[index];
+    const notes = Object.assign({}, raw.photoNotes || {});
+    wx.showModal({
+      title: '照片备注',
+      editable: true,
+      content: notes[path] || '',
+      placeholderText: '这一张，想记住什么？',
+      confirmText: '保存',
+      success: (res) => {
+        if (!res.confirm) return;
+        const text = String(res.content || '').trim();
+        if (text) notes[path] = text;
+        else delete notes[path];
+        store.update(raw.id, { photoNotes: notes });
+        this.load();
+        wx.showToast({ title: text ? '备注已保存' : '备注已清除', icon: 'success' });
+      }
     });
   },
 
@@ -144,7 +178,9 @@ Page({
           const photos = (raw.photos || []).slice();
           const removed = photos.splice(index, 1)[0];
           photoUtil.removePhoto(removed);
-          store.update(raw.id, { photos: photos });
+          const notes = Object.assign({}, raw.photoNotes || {});
+          delete notes[removed];
+          store.update(raw.id, { photos: photos, photoNotes: notes });
         }
         this.load();
         wx.showToast({ title: '已删除', icon: 'success' });
