@@ -1,0 +1,60 @@
+<view class="passport">
+  <view class="head">
+    <text class="head-title">PASSPORT</text>
+    <text class="head-sub">旅行护照 · NO. 0001</text>
+  </view>
+
+  <view class="hero">
+    <view class="avatar">D</view>
+    <view class="hero-info">
+      <view class="name">DONG</view>
+      <view class="since">TRAVELER SINCE 2019</view>
+      <view class="level">环球探索者 III</view>
+    </view>
+    <view class="ring" style="background: conic-gradient(#FF6B1A 0 {{percent}}%, rgba(32,32,30,0.12) {{percent}}% 100%);">
+      <view class="ring-hole">
+        <text class="ring-num">{{percent}}%</text>
+        <text class="ring-label">世界点亮</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="stats">
+    <view class="stat"><text class="num">{{stats.countries}}</text><text class="lbl">国家</text></view>
+    <view class="stat"><text class="num">{{stats.cities}}</text><text class="lbl">城市</text></view>
+    <view class="stat"><text class="num">{{stats.photos}}</text><text class="lbl">照片</text></view>
+  </view>
+
+  <view class="section">
+    <view class="sec-head">
+      <text class="sec-title">印章收藏</text>
+      <text class="sec-sub">{{stats.countries}} / 195 枚 · 未点亮的国家以幽灵章等待</text>
+    </view>
+    <view class="grid">
+      <view class="cell" wx:for="{{stamps}}" wx:key="zh">
+        <view class="stamp" style="border-color: {{item.color}}; color: {{item.color}}; transform: rotate({{item.rot}}deg);">
+          <view class="stamp-ring"></view>
+          <text class="stamp-zh">{{item.zh}}</text>
+          <text class="stamp-year">{{item.year}}</text>
+        </view>
+      </view>
+      <view class="cell" wx:for="{{ghosts}}" wx:key="zh">
+        <view class="stamp ghost" style="transform: rotate({{item.rot}}deg);">
+          <view class="stamp-ring"></view>
+          <text class="stamp-zh">{{item.zh}}</text>
+          <text class="stamp-year">LOCKED</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="next" bindtap="goPlanet">
+    <view class="next-plus">＋</view>
+    <view class="next-text">
+      <view class="next-title">点亮下一个国家</view>
+      <view class="next-sub">还有 {{remain}} 枚印章，等你盖满这本护照</view>
+    </view>
+  </view>
+
+  <view class="mrz">P&lt;CHNDONG&lt;&lt;JIAJUN&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt; 0001&lt;&lt;&lt;195</view>
+</view>

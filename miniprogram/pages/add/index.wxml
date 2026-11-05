@@ -1,0 +1,51 @@
+<view class="page-paper">
+  <view class="intro">
+    <view class="intro-title">点亮新旅程</view>
+    <view class="intro-sub">把这一段路，收进你的星球。</view>
+  </view>
+
+  <view class="card">
+    <view class="field">
+      <view class="label">国家 / 地区</view>
+      <picker mode="selector" range="{{countries}}" range-key="zh" value="{{countryIndex < 0 ? 0 : countryIndex}}" bindchange="onCountryChange">
+        <view class="field-value {{countryIndex < 0 ? 'placeholder' : ''}}">
+          <text>{{countryLabel}}</text><text class="chev">›</text>
+        </view>
+      </picker>
+    </view>
+
+    <view class="field">
+      <view class="label">城市 / 地点</view>
+      <input class="field-value input" value="{{place}}" maxlength="20" placeholder="比如 京都" placeholder-class="placeholder" bindinput="onPlace" />
+    </view>
+
+    <view class="field">
+      <view class="label">日期</view>
+      <picker mode="date" value="{{date}}" bindchange="onDate">
+        <view class="field-value"><text>{{date}}</text><text class="chev">›</text></view>
+      </picker>
+    </view>
+
+    <view class="field">
+      <view class="label">照片 <text class="label-sub">{{photos.length}} / 9</text></view>
+      <view class="photo-grid">
+        <view class="photo-item" wx:for="{{photos}}" wx:key="*this">
+          <image class="photo" src="{{item}}" mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
+          <view class="photo-del" data-index="{{index}}" catchtap="removePhoto">×</view>
+        </view>
+        <view class="photo-add" wx:if="{{photos.length < 9}}" bindtap="choosePhotos">
+          <text class="plus">＋</text><text class="hint">照片</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="field last">
+      <view class="label">一句话 <text class="label-sub">可选</text></view>
+      <textarea class="note" value="{{note}}" maxlength="60" placeholder="这一程，想记住什么？" placeholder-class="placeholder" auto-height bindinput="onNote" />
+    </view>
+  </view>
+
+  <view class="save-wrap">
+    <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">盖章 · 点亮</view>
+  </view>
+</view>

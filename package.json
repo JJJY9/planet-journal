@@ -5,9 +5,11 @@
   "description": "星球手账 — 旅行照片地图微信小程序 · 视觉方向与可交互原型",
   "scripts": {
     "preview": "node scripts/static-server.mjs 5180",
-    "build:world": "node scripts/build-world.mjs"
+    "build:world": "node scripts/build-world.mjs",
+    "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs"
   },
   "devDependencies": {
+    "i18n-iso-countries": "^7.14.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   }
