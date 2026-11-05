@@ -118,6 +118,7 @@ Page({
     if (index < raw.photos.length - 1) actions.push('后移一张');
     if (index > 0) actions.push('设为封面');
     actions.push('写备注');
+    if (wx.showShareImageMenu) actions.push('分享照片');
     actions.push('删除照片');
     wx.showActionSheet({
       itemList: actions,
@@ -141,6 +142,13 @@ Page({
           wx.showToast({ title: '已设为封面', icon: 'success' });
         } else if (action === '写备注') {
           this.editPhotoNote(e);
+        } else if (action === '分享照片') {
+          photoUtil.prepareForAlbum(raw.photos[index], 'image').then((file) => {
+            wx.showShareImageMenu({
+              path: file.path,
+              complete: () => photoUtil.cleanupAlbumFile(file)
+            });
+          }).catch(() => wx.showToast({ title: '照片暂时无法分享', icon: 'none' }));
         } else if (action === '删除照片') {
           this.removeMedia(e);
         }
