@@ -1,0 +1,23 @@
+<view class="page">
+  <view class="intro">
+    <view class="intro-title">个人资料</view>
+    <view class="intro-sub">昵称和头像只会显示在本机的旅行手账里。</view>
+  </view>
+
+  <view class="card">
+    <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+      <image class="avatar" wx:if="{{avatar}}" src="{{avatar}}" mode="aspectFill" />
+      <view class="avatar avatar-empty" wx:else>{{initial}}</view>
+      <view class="avatar-tip">点击更换头像</view>
+    </button>
+
+    <view class="field">
+      <view class="label">昵称</view>
+      <input class="name-input" type="nickname" value="{{name}}" maxlength="12" placeholder="旅行者" placeholder-class="placeholder" bindinput="onName" />
+    </view>
+  </view>
+
+  <view class="tip">昵称会显示在「我的」和旅行护照上；头像会保存到小程序本地用户目录。</view>
+
+  <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">{{saving ? '保存中…' : '保存资料'}}</view>
+</view>

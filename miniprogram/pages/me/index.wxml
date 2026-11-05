@@ -1,10 +1,12 @@
 <view class="me">
-  <view class="profile">
-    <view class="avatar">D</view>
+  <view class="profile" bindtap="openProfile">
+    <image class="avatar avatar-img" wx:if="{{profileAvatar}}" src="{{profileAvatar}}" mode="aspectFill" />
+    <view class="avatar" wx:else>{{profileInitial}}</view>
     <view class="who">
-      <view class="name">DONG</view>
+      <view class="name">{{profileName}}</view>
       <view class="sub">星球手账 · 早期旅行者</view>
     </view>
+    <text class="profile-edit">编辑 ›</text>
   </view>
 
   <view class="stats">

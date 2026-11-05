@@ -1,4 +1,6 @@
 const store = require('../../utils/store');
+const photoUtil = require('../../utils/photo');
+const profileUtil = require('../../utils/profile');
 
 const COLORS = ['#D92B14', '#1D4ED8', '#0B9E63', '#E8890C', '#C21E6B', '#7C3AED'];
 const GHOSTS = [
@@ -19,6 +21,10 @@ Page({
     unlockedBadges: 0,
     sinceYear: String(new Date().getFullYear()),
     level: '环球探索者 I',
+    profileName: '旅行者',
+    profileInitial: '旅',
+    profileAvatar: '',
+    mrzName: 'TRAVELER',
     stamps: [],
     ghosts: [],
     percent: '0.0',
@@ -90,12 +96,18 @@ Page({
       makeBadge('手账作者', '✎', notes, 10, '条'),
       makeBadge('环球探索', '50', stats.countries, 50, '国')
     ];
+    const profile = profileUtil.getProfile();
+    const latinName = profile.name.replace(/[^A-Za-z]/g, '').toUpperCase();
     this.setData({
       stats: {
         countries: stats.countries,
         cities: stats.cities,
         photos: formatNum(stats.photos)
       },
+      profileName: profile.name,
+      profileInitial: profileUtil.initialOf(profile.name),
+      profileAvatar: profile.avatar ? photoUtil.resolvePhotoPath(profile.avatar) : '',
+      mrzName: latinName || 'TRAVELER',
       badges: badges,
       unlockedBadges: badges.filter((b) => b.unlocked).length,
       sinceYear: sinceYear || String(new Date().getFullYear()),

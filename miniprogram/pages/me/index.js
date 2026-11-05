@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const backupUtil = require('../../utils/backup');
+const profileUtil = require('../../utils/profile');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -21,6 +22,9 @@ function backupHint(lastBackup) {
 Page({
   data: {
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
+    profileName: '旅行者',
+    profileInitial: '旅',
+    profileAvatar: '',
     storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 },
     compressSavedText: '',
     topStorage: [],
@@ -62,7 +66,11 @@ Page({
       });
     }
     storageRank.sort((a, b) => b.bytes - a.bytes);
+    const profile = profileUtil.getProfile();
     this.setData({
+      profileName: profile.name,
+      profileInitial: profileUtil.initialOf(profile.name),
+      profileAvatar: profile.avatar ? photoUtil.resolvePhotoPath(profile.avatar) : '',
       stats: {
         countries: stats.countries,
         cities: stats.cities,
@@ -111,6 +119,13 @@ Page({
     wx.navigateTo({
       url: '/pages/journeys/index',
       fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+    });
+  },
+
+  openProfile() {
+    wx.navigateTo({
+      url: '/pages/profile/index',
+      fail: () => wx.showToast({ title: '个人资料暂时不可用', icon: 'none' })
     });
   },
 
