@@ -79,6 +79,8 @@ Page({
     stats: { lit: 0, total: 0, photos: 0 },
     selectedCity: null,
     cityList: [],
+    cityListAll: [],
+    cityFilter: '',
     showCityList: false,
     empty: true,
     debugText: '',
@@ -287,11 +289,20 @@ Page({
       if (a.lit !== b.lit) return a.lit ? -1 : 1;
       return a.place.localeCompare(b.place, 'zh');
     });
-    this.setData({ showCityList: true, cityList: list }, () => this.resizeCanvas());
+    this.setData({ showCityList: true, cityListAll: list, cityFilter: '', cityList: list }, () => this.resizeCanvas());
+  },
+
+  onCityFilter(e) {
+    const filter = String(e.detail.value || '').trim().toLowerCase();
+    const all = this.data.cityListAll || [];
+    const list = filter
+      ? all.filter((city) => (city.place + ' ' + city.landmarkName).toLowerCase().indexOf(filter) >= 0)
+      : all;
+    this.setData({ cityFilter: e.detail.value, cityList: list });
   },
 
   hideCityList() {
-    this.setData({ showCityList: false }, () => this.resizeCanvas());
+    this.setData({ showCityList: false, cityFilter: '' }, () => this.resizeCanvas());
   },
 
   pickCity(e) {
