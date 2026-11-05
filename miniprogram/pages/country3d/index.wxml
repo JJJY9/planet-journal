@@ -5,6 +5,7 @@
       <text class="zh">{{countryZh}}</text>
       <text class="en">{{countryEn}} · {{stats.lit}} / {{stats.total}} 城点亮 · {{stats.photos}} 张</text>
     </view>
+    <view class="list-toggle" bindtap="toggleCityList">城市</view>
     <view class="top-space"></view>
   </view>
 
@@ -16,7 +17,21 @@
   <view class="debug" wx:if="{{debugText}}">{{debugText}}</view>
 
   <view class="bottom">
-    <view class="city-card" wx:if="{{selectedCity}}">
+    <view class="city-sheet" wx:if="{{showCityList}}">
+      <view class="city-sheet-head">
+        <text class="city-sheet-title">城市列表</text>
+        <text class="city-sheet-count">{{cityList.length}} 座</text>
+        <text class="city-sheet-close" bindtap="hideCityList">×</text>
+      </view>
+      <scroll-view class="city-sheet-scroll" scroll-y="{{true}}">
+        <view class="city-row {{item.lit ? 'lit' : ''}}" wx:for="{{cityList}}" wx:key="place" data-place="{{item.place}}" bindtap="pickCity">
+          <text class="city-row-name">{{item.place}}</text>
+          <text class="city-row-sub">{{item.lit ? '已点亮' : item.landmarkName}}</text>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="city-card" wx:if="{{selectedCity && !showCityList}}">
       <view class="city-head">
         <text class="city-name">{{selectedCity.place}}</text>
         <text class="city-close" bindtap="clearCity">×</text>

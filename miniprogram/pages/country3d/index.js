@@ -78,6 +78,8 @@ Page({
     countryEn: '',
     stats: { lit: 0, total: 0, photos: 0 },
     selectedCity: null,
+    cityList: [],
+    showCityList: false,
     empty: true,
     debugText: '',
     addLabel: '＋ 添加旅程'
@@ -182,6 +184,7 @@ Page({
     this.visibleCities = null;
     console.log('[country3d] scene', scene.rings.length, 'rings,', scene.cities.length, 'cities');
     this.selectedPlace = '';
+    this.setData({ showCityList: false, cityList: [] });
     this.focusK = 1;
     this.focusPanX = 0;
     this.focusPanY = 0;
@@ -268,6 +271,36 @@ Page({
     const stats = this.computeCityLayout();
     if (stats) this.setData({ stats: stats, empty: stats.lit === 0 });
     this.focusInitialCity();
+  },
+
+  toggleCityList() {
+    if (this.data.showCityList) {
+      this.hideCityList();
+      return;
+    }
+    const list = (this.visibleCities || []).map((city) => ({
+      place: city.place,
+      lit: city.lit,
+      landmarkName: city.landmark && city.landmark.z ? city.landmark.z : '城市地标'
+    }));
+    list.sort((a, b) => {
+      if (a.lit !== b.lit) return a.lit ? -1 : 1;
+      return a.place.localeCompare(b.place, 'zh');
+    });
+    this.setData({ showCityList: true, cityList: list }, () => this.resizeCanvas());
+  },
+
+  hideCityList() {
+    this.setData({ showCityList: false }, () => this.resizeCanvas());
+  },
+
+  pickCity(e) {
+    const place = e.currentTarget.dataset.place;
+    const city = (this.visibleCities || []).find((c) => c.place === place);
+    this.setData({ showCityList: false }, () => {
+      this.resizeCanvas();
+      if (city) this.selectCity(city);
+    });
   },
 
   focusInitialCity() {
