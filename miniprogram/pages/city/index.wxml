@@ -6,7 +6,10 @@
     <view class="storage">本地媒体 {{storageText}}</view>
   </view>
 
-  <view class="add-trip" bindtap="goAdd">＋ 再添一段旅程</view>
+  <view class="head-buttons">
+    <view class="add-trip" bindtap="goAdd">＋ 再添一段旅程</view>
+    <view class="poster-btn" bindtap="goPoster">生成海报</view>
+  </view>
 
   <view class="empty" wx:if="{{loaded && !visits.length}}">
     <view class="empty-title">这里还没有旅程</view>

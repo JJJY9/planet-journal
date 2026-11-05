@@ -113,8 +113,11 @@ Page({
         .map((t, i) => ({ src: t.src, video: t.video, key: i + '-' + t.src }));
       recent = {
         id: recentRaw.id,
+        countryId: recentRaw.countryId,
         place: recentRaw.place,
         countryZh: recentRaw.countryZh,
+        lon: recentRaw.lon,
+        lat: recentRaw.lat,
         dateText: monthText(recentRaw.date),
         note: recentRaw.note,
         thumbs: thumbs,
@@ -609,14 +612,34 @@ Page({
   openRecent() {
     const recent = this.data.recent;
     if (!recent) return;
-    if (recent.thumbs && recent.thumbs.length) {
-      wx.previewImage({
-        urls: recent.thumbs,
-        current: recent.thumbs[0],
-        fail: () => wx.showToast({ title: '照片暂时无法预览', icon: 'none' })
-      });
-    } else {
-      wx.showToast({ title: '这段旅程还没有照片', icon: 'none' });
+    if (!recent.countryId) {
+      this.previewRecent();
+      return;
     }
+    let url = '/pages/city/index?countryId=' + encodeURIComponent(recent.countryId) +
+      '&place=' + encodeURIComponent(recent.place || '') +
+      '&countryZh=' + encodeURIComponent(recent.countryZh || '');
+    if (recent.lon != null && recent.lat != null) {
+      url += '&lon=' + recent.lon + '&lat=' + recent.lat;
+    }
+    wx.navigateTo({
+      url: url,
+      fail: () => this.previewRecent()
+    });
+  },
+
+  previewRecent() {
+    const recent = this.data.recent;
+    if (!recent) return;
+    const urls = (recent.thumbs || []).map((t) => t.src).filter(Boolean);
+    if (!urls.length) {
+      wx.showToast({ title: '这段旅程还没有照片', icon: 'none' });
+      return;
+    }
+    wx.previewImage({
+      urls: urls,
+      current: urls[0],
+      fail: () => wx.showToast({ title: '照片暂时无法预览', icon: 'none' })
+    });
   }
 });

@@ -1,0 +1,11 @@
+<view class="poster-page">
+  <canvas type="2d" id="poster" class="poster"></canvas>
+
+  <view class="actions">
+    <view class="btn ghost" bindtap="previewPoster">预览</view>
+    <view class="btn primary {{saving ? 'disabled' : ''}}" bindtap="saveToAlbum">{{saving ? '生成中…' : '保存到相册'}}</view>
+    <button class="btn share" open-type="share">分享</button>
+  </view>
+
+  <view class="hint">海报使用当前城市的本地照片生成，不会上传云端</view>
+</view>
