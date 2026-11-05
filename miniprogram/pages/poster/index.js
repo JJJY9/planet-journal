@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
+const profileUtil = require('../../utils/profile');
 
 function decode(value) {
   if (value == null) return '';
@@ -45,6 +46,7 @@ Page({
     dateText: '',
     note: '',
     hint: '海报使用当前城市的本地照片生成，不会上传云端',
+    author: '旅行者',
     ready: false,
     posterPath: '',
     saving: false
@@ -102,6 +104,7 @@ Page({
       dateText: dateText,
       note: note,
       hint: '海报使用当前城市的本地照片生成，不会上传云端',
+      author: profileUtil.getProfile().name,
       ready: true
     });
   },
@@ -152,6 +155,7 @@ Page({
       dateText: Object.keys(countries).length + ' 个国家 · ' + Object.keys(cities).length + ' 座城市',
       note: topCity ? '最常出现：' + topCity : '这一年，去过的地方都会发光。',
       hint: '海报使用 ' + year + ' 年的本地照片生成，不会上传云端',
+      author: profileUtil.getProfile().name,
       ready: true
     });
   },
@@ -356,7 +360,8 @@ Page({
     ctx.fillText('去过的地方，都会发光。', pad, H - 48);
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.font = '9px sans-serif';
-    ctx.fillText('PLANET JOURNAL · ' + (this.data.place || ''), pad, H - 26);
+    ctx.fillText('PLANET JOURNAL · ' + (this.data.place || '') +
+      (this.data.author ? ' · by ' + this.data.author : ''), pad, H - 26);
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
     ctx.fillText('✦', W - pad, H - 28);
