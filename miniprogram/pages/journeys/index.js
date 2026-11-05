@@ -53,7 +53,9 @@ Page({
     }
     this.entries = entries;
     const years = Object.keys(yearSet).sort().reverse();
-    this.setData({ years: years });
+    const currentYear = this.data.activeYear;
+    const nextYear = currentYear === 'all' || yearSet[currentYear] ? currentYear : 'all';
+    this.setData({ years: years, activeYear: nextYear });
     this.render();
   },
 
