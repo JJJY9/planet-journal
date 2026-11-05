@@ -220,6 +220,7 @@ function clearAllMedia() {
     if (!fs || !base) return;
     removeDir(fs, base + '/' + PHOTO_DIR);
     removeDir(fs, base + '/videos');
+    removeDir(fs, base + '/album-tmp');
   } catch (e) {}
 }
 
