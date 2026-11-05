@@ -101,6 +101,7 @@ Page({
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
       visited[v.countryId] = true;
+      if (!isFinite(v.lon) || !isFinite(v.lat)) continue;
       pins.push({
         id: v.id,
         countryId: v.countryId,

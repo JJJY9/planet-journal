@@ -114,6 +114,14 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   compressedPath = originalPath;
   compressedSize = 400 * 1024;
 
+  const samePathSrc = 'http://tmp/same.jpg';
+  fakeSizes[samePathSrc] = 3 * 1024 * 1024;
+  const previousPath = compressedPath;
+  compressedPath = samePathSrc;
+  const samePath = await photoUtil.compressPhoto(samePathSrc);
+  check('same output path keeps original', !samePath.compressed && samePath.path === samePathSrc);
+  compressedPath = previousPath;
+
   check(
     'large photo estimated at compressed size',
     photoUtil.estimatePhotoBytes('http://tmp/photo.jpg') === photoUtil.COMPRESS_ESTIMATE,

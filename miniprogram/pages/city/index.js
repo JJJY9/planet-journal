@@ -59,9 +59,9 @@ Page({
       const v = raw[i];
       const notes = v.photoNotes || {};
       const photos = (v.photos || [])
-        .map((path) => {
+        .map((path, rawIndex) => {
           const src = photoUtil.resolvePhotoPath(path);
-          return src ? { src: src, path: path, note: notes[path] || '', selected: false } : null;
+          return src ? { src: src, path: path, rawIndex: rawIndex, note: notes[path] || '', selected: false } : null;
         })
         .filter(Boolean);
       const videos = (v.videos || []).map((item) => ({
@@ -309,12 +309,15 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    const photo = visit.photos[index];
+    if (!photo || photo.rawIndex == null) return;
+    const rawIndex = photo.rawIndex;
     const raw = store.get(visit.id);
-    if (!raw || !raw.photos || !raw.photos[index]) return;
+    if (!raw || !raw.photos || !raw.photos[rawIndex]) return;
     const actions = [];
-    if (index > 0) actions.push('前移一张');
-    if (index < raw.photos.length - 1) actions.push('后移一张');
-    if (index > 0) actions.push('设为封面');
+    if (rawIndex > 0) actions.push('前移一张');
+    if (rawIndex < raw.photos.length - 1) actions.push('后移一张');
+    if (rawIndex > 0) actions.push('设为封面');
     actions.push('写备注');
     if (wx.showShareImageMenu) actions.push('分享照片');
     actions.push('删除照片');
@@ -324,16 +327,16 @@ Page({
         const action = actions[res.tapIndex];
         if (action === '前移一张' || action === '后移一张') {
           const photos = raw.photos.slice();
-          const target = action === '前移一张' ? index - 1 : index + 1;
+          const target = action === '前移一张' ? rawIndex - 1 : rawIndex + 1;
           const tmp = photos[target];
-          photos[target] = photos[index];
-          photos[index] = tmp;
+          photos[target] = photos[rawIndex];
+          photos[rawIndex] = tmp;
           store.update(raw.id, { photos: photos });
           this.load();
           wx.showToast({ title: '顺序已调整', icon: 'success' });
         } else if (action === '设为封面') {
           const photos = raw.photos.slice();
-          const cover = photos.splice(index, 1)[0];
+          const cover = photos.splice(rawIndex, 1)[0];
           photos.unshift(cover);
           store.update(raw.id, { photos: photos });
           this.load();
@@ -341,7 +344,7 @@ Page({
         } else if (action === '写备注') {
           this.editPhotoNote(e);
         } else if (action === '分享照片') {
-          photoUtil.prepareForAlbum(raw.photos[index], 'image').then((file) => {
+          photoUtil.prepareForAlbum(raw.photos[rawIndex], 'image').then((file) => {
             wx.showShareImageMenu({
               path: file.path,
               complete: () => photoUtil.cleanupAlbumFile(file)
@@ -359,9 +362,11 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    const photo = visit.photos[index];
+    if (!photo || photo.rawIndex == null) return;
     const raw = store.get(visit.id);
-    if (!raw || !raw.photos || !raw.photos[index]) return;
-    const path = raw.photos[index];
+    if (!raw || !raw.photos || !raw.photos[photo.rawIndex]) return;
+    const path = raw.photos[photo.rawIndex];
     const notes = Object.assign({}, raw.photoNotes || {});
     wx.showModal({
       title: '照片备注',
@@ -411,8 +416,15 @@ Page({
     const raw = store.get(visit.id);
     if (!raw) return;
     const isVideo = kind === 'video';
-    const count = isVideo ? (raw.videos || []).length : (raw.photos || []).length;
-    if (index < 0 || index >= count) return;
+    let rawIndex = index;
+    if (isVideo) {
+      if (index < 0 || index >= (raw.videos || []).length) return;
+    } else {
+      const photo = visit.photos[index];
+      if (!photo || photo.rawIndex == null) return;
+      rawIndex = photo.rawIndex;
+      if (rawIndex < 0 || rawIndex >= (raw.photos || []).length) return;
+    }
     wx.showModal({
       title: isVideo ? '删除这段视频？' : '删除这张照片？',
       content: '会同时删除小程序本地保存的文件，无法恢复。',
@@ -427,7 +439,7 @@ Page({
           store.update(raw.id, { videos: videos });
         } else {
           const photos = (raw.photos || []).slice();
-          const removed = photos.splice(index, 1)[0];
+          const removed = photos.splice(rawIndex, 1)[0];
           photoUtil.removePhoto(removed);
           const notes = Object.assign({}, raw.photoNotes || {});
           delete notes[removed];
