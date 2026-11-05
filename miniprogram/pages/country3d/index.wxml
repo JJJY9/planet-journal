@@ -1,8 +1,4 @@
 <view class="page3d">
-  <canvas type="2d" id="scene" class="scene"
-    bindtouchstart="onTouchStart" bindtouchmove="onTouchMove"
-    bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
-
   <view class="top" style="padding-top: {{safeTop + 8}}px; padding-right: {{rightPad}}px;">
     <view class="back" bindtap="goBack">‹</view>
     <view class="title">
@@ -11,6 +7,10 @@
     </view>
     <view class="top-space"></view>
   </view>
+
+  <canvas type="2d" id="scene" class="scene"
+    bindtouchstart="onTouchStart" bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
 
   <view class="hint" wx:if="{{!selectedCity}}">拖动旋转 · 双指缩放 · 点城市看照片</view>
   <view class="debug" wx:if="{{debugText}}">{{debugText}}</view>

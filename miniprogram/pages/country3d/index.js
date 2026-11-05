@@ -169,6 +169,10 @@ Page({
       stats: { cities: scene.cities.length, photos: photos },
       empty: scene.cities.length === 0,
       selectedCity: null
+    }, () => {
+      if (this.canvasReady) {
+        setTimeout(() => this.resizeCanvas(), 80);
+      }
     });
     if (this.canvasReady) {
       this.resizeScene();
@@ -205,6 +209,7 @@ Page({
       canvas.width = Math.round(item.width * dpr);
       canvas.height = Math.round(item.height * dpr);
       ctx.scale(dpr, dpr);
+      this.dpr = dpr;
       this.canvas = canvas;
       this.ctx = ctx;
       this.width = item.width;
@@ -247,6 +252,28 @@ Page({
     }
   },
 
+  resizeCanvas() {
+    if (!this.canvas) return;
+    const query = wx.createSelectorQuery().in(this);
+    query.select('#scene').boundingClientRect().exec((res) => {
+      const rect = res && res[0];
+      if (!rect || !rect.width || !rect.height) return;
+      this.width = rect.width;
+      this.height = rect.height;
+      this.canvasRect = { left: rect.left || 0, top: rect.top || 0 };
+      const dpr = this.dpr || 2;
+      this.canvas.width = Math.round(rect.width * dpr);
+      this.canvas.height = Math.round(rect.height * dpr);
+      const ctx = this.canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      this.ctx = ctx;
+      this.resizeScene();
+      this.makeStars();
+      console.log('[country3d] canvas resized', this.width, this.height);
+      this.draw(Date.now());
+    });
+  },
+
   resizeScene() {
     if (!this.scene || !this.width) return;
     const view = sceneUtil.makeView(this.width, this.height, this.scene, {
@@ -257,6 +284,7 @@ Page({
     });
     this.baseScale = view.baseScale;
     this.baseCy = view.cy;
+    this.baseThickness = view.thickness;
     this.cx = view.cx;
   },
 
@@ -344,7 +372,8 @@ Page({
       pitch: st.pitch,
       scale: this.baseScale * st.zoom * focus.k,
       cx: this.cx + focus.panX,
-      cy: this.baseCy + focus.panY
+      cy: this.baseCy + focus.panY,
+      thickness: this.baseThickness || 0.06
     };
     this.view = view;
 
@@ -413,7 +442,8 @@ Page({
     }
     if (!projected.length) return;
 
-    const off = view.thickness * Math.cos(view.pitch) * view.scale;
+    const thickness = (view && isFinite(view.thickness)) ? view.thickness : 0.06;
+    const off = thickness * Math.cos(view.pitch) * view.scale;
     const bw = (this.scene.bbox[2] - this.scene.bbox[0]) * view.scale;
 
     ctx.save();
@@ -885,46 +915,55 @@ Page({
 
   selectCity(city) {
     this.selectedPlace = city.place;
-    if (this.canvas && this.baseScale) {
-      const st = this.state;
-      if (st.zoom !== 1) st.zoom = 1;
-      const baseView = {
-        yaw: st.yaw,
-        pitch: st.pitch,
-        scale: this.baseScale,
-        cx: this.cx,
-        cy: this.baseCy
-      };
-      const p = sceneUtil.projectPoint(city.x, city.y, 0, baseView);
-      const K = 2.2;
-      const toX = this.width / 2 - (p[0] - this.cx) * K - this.cx;
-      const toY = this.height * 0.42 - (p[1] - this.baseCy) * K - this.baseCy;
-      this.focusAnim = {
-        start: Date.now(),
-        dur: 480,
-        fromK: this.focusK || 1,
-        toK: K,
-        fromX: this.focusPanX || 0,
-        toX: toX,
-        fromY: this.focusPanY || 0,
-        toY: toY
-      };
-    }
     this.setData({
       selectedCity: {
         place: city.place,
         photos: city.photos,
         sub: city.visits + ' 次旅程 · ' + city.photos.length + ' 张照片' + (city.date ? ' · ' + monthText(city.date) : '')
       }
+    }, () => {
+      setTimeout(() => {
+        this.resizeCanvas();
+        this.startFocus(city);
+      }, 80);
     });
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (e) {}
   },
 
+  startFocus(city) {
+    if (!this.canvas || !this.baseScale) return;
+    const st = this.state;
+    if (st.zoom !== 1) st.zoom = 1;
+    const baseView = {
+      yaw: st.yaw,
+      pitch: st.pitch,
+      scale: this.baseScale,
+      cx: this.cx,
+      cy: this.baseCy
+    };
+    const p = sceneUtil.projectPoint(city.x, city.y, 0, baseView);
+    const K = 2.2;
+    const toX = this.width / 2 - (p[0] - this.cx) * K - this.cx;
+    const toY = this.height * 0.42 - (p[1] - this.baseCy) * K - this.baseCy;
+    this.focusAnim = {
+      start: Date.now(),
+      dur: 480,
+      fromK: this.focusK || 1,
+      toK: K,
+      fromX: this.focusPanX || 0,
+      toX: toX,
+      fromY: this.focusPanY || 0,
+      toY: toY
+    };
+  },
+
   clearCity() {
     this.selectedPlace = '';
-    this.setData({ selectedCity: null });
+    this.setData({ selectedCity: null }, () => {
+      setTimeout(() => this.resizeCanvas(), 80);
+    });
     this.focusAnim = {
       start: Date.now(),
       dur: 420,
