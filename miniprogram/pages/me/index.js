@@ -105,6 +105,13 @@ Page({
     });
   },
 
+  openPrivacy() {
+    wx.navigateTo({
+      url: '/pages/privacy/index',
+      fail: () => wx.showToast({ title: '隐私说明暂时不可用', icon: 'none' })
+    });
+  },
+
   about() {
     wx.showModal({
       title: '星球手账 · v0.4',

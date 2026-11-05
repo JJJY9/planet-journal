@@ -9,7 +9,8 @@
     "pages/poster/index",
     "pages/search/index",
     "pages/journeys/index",
-    "pages/wallpaper/index"
+    "pages/wallpaper/index",
+    "pages/privacy/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#0A0D24",
