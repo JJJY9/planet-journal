@@ -266,7 +266,7 @@ Page({
     }
     if (recentPlace) this.recentPlace = recentPlace;
     console.log('[country3d] layout', visible.length, 'of', this.scene.cities.length, 'cities');
-    return { lit: lit, total: visible.length, photos: photos };
+    return { lit: lit, total: visible.length, photos: photos, all: this.scene.cities.length };
   },
 
   refreshCityLayout() {
@@ -349,7 +349,7 @@ Page({
         if (c.lit) lit++;
       }
       this.setData({
-        stats: { lit: lit, total: this.visibleCities.length, photos: photos },
+        stats: { lit: lit, total: this.visibleCities.length, photos: photos, all: this.scene.cities.length },
         empty: lit === 0
       });
       this.loadImages();
