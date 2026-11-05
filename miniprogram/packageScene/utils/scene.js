@@ -1,6 +1,11 @@
 // 国家 3D 场景的纯计算：经纬度映射、城市聚合、投影与拾取（可在 Node 中测试）
 const DEG = Math.PI / 180;
 const CITIES = require('../data/cities');
+const FALLBACK_CITIES = {
+  XNC: [[33.32, 35.34, '尼科西亚']],
+  XSO: [[44.06, 9.56, '哈尔格萨']],
+  XKX: [[21.17, 42.66, '普里什蒂纳']]
+};
 
 const GENERIC_TYPES = ['tower', 'dome', 'skyscraper', 'pagoda', 'palace', 'castle', 'arch', 'bridge'];
 
@@ -129,7 +134,7 @@ function buildScene(country, visits) {
   }
 
   const dataset = [];
-  const rawDataset = CITIES[country.id] || [];
+  const rawDataset = CITIES[country.id] || FALLBACK_CITIES[country.id] || [];
   for (let ci = 0; ci < rawDataset.length; ci++) {
     const c = readCity(rawDataset[ci]);
     const p = toLocal(c.lon, c.lat);
@@ -157,15 +162,20 @@ function buildScene(country, visits) {
 
   for (let vi = 0; vi < visits.length; vi++) {
     const v = visits[vi];
-    if (v.lon == null || v.lat == null) continue;
     let idx = -1;
-    for (let ci = 0; ci < dataset.length; ci++) {
-      if (nameMatches(v, dataset[ci])) {
-        idx = ci;
-        break;
+    if (v.place) {
+      for (let ci = 0; ci < dataset.length; ci++) {
+        if (nameMatches(v, dataset[ci])) {
+          idx = ci;
+          break;
+        }
       }
     }
     if (idx < 0) {
+      if (v.lon == null || v.lat == null) {
+        unmatched.push(v);
+        continue;
+      }
       let bestD = 0.25;
       for (let ci = 0; ci < dataset.length; ci++) {
         const c = dataset[ci];

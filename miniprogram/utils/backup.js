@@ -53,6 +53,7 @@ function normalizeVisit(visit) {
 
 function normalizeProfile(profile) {
   if (!profile || typeof profile !== 'object') return null;
+  if (profile.saved === false) return null;
   const name = String(profile.name || '').trim().slice(0, 12);
   const avatar = typeof profile.avatar === 'string' ? profile.avatar : '';
   if (!name && !avatar) return null;

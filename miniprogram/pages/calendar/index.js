@@ -73,10 +73,20 @@ Page({
       open(visits[0]);
       return;
     }
+    const shown = visits.length > 6 ? visits.slice(0, 5) : visits;
+    const items = shown.map((v) => (v.place || '旅程') + ' · ' + (v.countryZh || ''));
+    if (visits.length > 6) items.push('查看全部旅程');
     wx.showActionSheet({
-      itemList: visits.map((v) => (v.place || '旅程') + ' · ' + (v.countryZh || '')),
+      itemList: items,
       success: (res) => {
-        const visit = visits[res.tapIndex];
+        if (res.tapIndex >= shown.length) {
+          wx.navigateTo({
+            url: '/pages/journeys/index',
+            fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+          });
+          return;
+        }
+        const visit = shown[res.tapIndex];
         if (visit) open(visit);
       }
     });

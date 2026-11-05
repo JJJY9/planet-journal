@@ -15,6 +15,7 @@ function check(name, cond, extra) {
 }
 
 const worldIds = new Set(WORLD.map((c) => c.id));
+check('world country ids unique and non-empty', worldIds.size === WORLD.length && WORLD.every((c) => c.id));
 const countryKeys = Object.keys(CITIES);
 let total = 0;
 let landmarks = 0;

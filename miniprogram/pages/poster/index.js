@@ -189,6 +189,7 @@ Page({
       this.images = [];
       this.draw();
       const urls = this.photoUrls || [];
+      this.imagesPending = urls.length;
       if (!urls.length) {
         setTimeout(() => this.exportPoster(), 80);
         return;
@@ -199,12 +200,20 @@ Page({
         img.onload = () => {
           this.images[i] = img;
           pending--;
+          if (pending === 0) this.imagesPending = 0;
           this.draw();
-          if (pending === 0) setTimeout(() => this.exportPoster(), 120);
+          if (pending === 0) {
+            this.posterPath = '';
+            setTimeout(() => this.exportPoster(), 120);
+          }
         };
         img.onerror = () => {
           pending--;
-          if (pending === 0) setTimeout(() => this.exportPoster(), 120);
+          if (pending === 0) this.imagesPending = 0;
+          if (pending === 0) {
+            this.posterPath = '';
+            setTimeout(() => this.exportPoster(), 120);
+          }
         };
         img.src = urls[i];
       }
@@ -383,6 +392,10 @@ Page({
   },
 
   exportPoster(callback) {
+    if (this.imagesPending > 0) {
+      setTimeout(() => this.exportPoster(callback), 120);
+      return;
+    }
     if (!this.canvas) {
       if (callback) callback('');
       return;

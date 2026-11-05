@@ -26,7 +26,9 @@ Page({
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     recent: null,
     memory: null,
-    demoMode: false
+    demoMode: false,
+    demoOnly: false,
+    demoCount: 0
   },
 
   onLoad() {
@@ -140,7 +142,7 @@ Page({
     this.state.visited = visited;
     this.state.pins = pins;
     this.state.recentId = recent ? recent.id : '';
-    const demoMode = visits.length > 0 && visits.every((v) => String(v.id || '').indexOf('seed-') === 0);
+    const demoCount = visits.filter((v) => String(v.id || '').indexOf('seed-') === 0).length;
     this.setData({
       stats: {
         countries: stats.countries,
@@ -150,7 +152,9 @@ Page({
       },
       recent,
       memory: this.buildMemory(visits),
-      demoMode: demoMode
+      demoMode: demoCount > 0,
+      demoOnly: demoCount > 0 && demoCount === visits.length,
+      demoCount: demoCount
     });
   },
 
@@ -662,6 +666,36 @@ Page({
   },
 
   startFresh() {
+    if (!this.data.demoOnly) {
+      const count = this.data.demoCount;
+      wx.showModal({
+        title: '清除示例旅程',
+        content: '将删除 ' + count + ' 段示例旅程和其中的本地媒体，你自己的旅程会保留。',
+        confirmText: '清除',
+        confirmColor: '#D9482E',
+        success: (res) => {
+          if (!res.confirm) return;
+          const removed = store.removeSeeds();
+          if (!store.lastWriteOk()) {
+            wx.showModal({
+              title: '清除失败',
+              content: '本地存储写入失败，示例旅程和媒体都未删除。请清理微信存储空间后重试。',
+              showCancel: false
+            });
+            return;
+          }
+          for (let i = 0; i < removed.length; i++) {
+            const photos = removed[i].photos || [];
+            for (let j = 0; j < photos.length; j++) photoUtil.removePhoto(photos[j]);
+            const videos = removed[i].videos || [];
+            for (let j = 0; j < videos.length; j++) photoUtil.removeVideo(videos[j]);
+          }
+          this.loadData();
+          wx.showToast({ title: '已清除示例旅程', icon: 'success' });
+        }
+      });
+      return;
+    }
     wx.showModal({
       title: '开始我的星球',
       content: '会清空 10 段示例旅程和本地媒体，从空白开始。之后可以在「我的 → 重置演示数据」恢复示例。',
@@ -669,7 +703,14 @@ Page({
       confirmColor: '#D9482E',
       success: (res) => {
         if (!res.confirm) return;
-        store.clear();
+        if (!store.clear()) {
+          wx.showModal({
+            title: '清空失败',
+            content: '本地存储写入失败，示例数据和媒体文件都未删除。请清理微信存储空间后重试。',
+            showCancel: false
+          });
+          return;
+        }
         photoUtil.clearAllMedia();
         this.loadData();
         wx.showToast({ title: '星球已清空', icon: 'success' });

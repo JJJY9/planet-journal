@@ -13,11 +13,12 @@ function getProfile() {
     if (saved && typeof saved === 'object') {
       return {
         name: normalizeName(saved.name),
-        avatar: typeof saved.avatar === 'string' ? saved.avatar : ''
+        avatar: typeof saved.avatar === 'string' ? saved.avatar : '',
+        saved: true
       };
     }
   } catch (e) {}
-  return { name: DEFAULT_NAME, avatar: '' };
+  return { name: DEFAULT_NAME, avatar: '', saved: false };
 }
 
 function saveProfile(profile) {
@@ -28,7 +29,7 @@ function saveProfile(profile) {
   try {
     wx.setStorageSync(KEY, next);
   } catch (e) {}
-  return next;
+  return { name: next.name, avatar: next.avatar, saved: true };
 }
 
 function initialOf(name) {

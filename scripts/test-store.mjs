@@ -3,11 +3,13 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
 const storage = {};
+let failWrites = false;
 globalThis.wx = {
   getStorageSync(key) {
     return storage[key] === undefined ? '' : JSON.parse(JSON.stringify(storage[key]));
   },
   setStorageSync(key, value) {
+    if (failWrites) throw new Error('quota exceeded');
     storage[key] = JSON.parse(JSON.stringify(value));
   }
 };
@@ -96,6 +98,20 @@ const ordered = store.byDateDesc([
   { id: 'tie', date: '2024-01-01', createdAt: 100 }
 ]);
 check('byDateDesc sorts by date then createdAt', ordered[0].id === 'new' && ordered[1].id === 'tie', JSON.stringify(ordered.map((v) => v.id)));
+
+const removedSeeds = store.removeSeeds();
+check(
+  'removeSeeds keeps real visits',
+  removedSeeds.length === 10 && store.all().length === 1 && store.all()[0].id === 'test-merge',
+  JSON.stringify({ removed: removedSeeds.length, left: store.all().map((v) => v.id) })
+);
+
+failWrites = true;
+store.add({ id: 'write-fail', countryId: '250', place: '失败城', date: '2025-01-01', photos: [], videos: [], createdAt: 1 });
+check('write failure reported', store.lastWriteOk() === false);
+failWrites = false;
+store.reset();
+check('reset after failure recovers', store.lastWriteOk() === true && store.all().length === 10);
 
 store.clear();
 check('clear empties list', store.all().length === 0, store.all().length);

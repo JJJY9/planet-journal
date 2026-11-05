@@ -68,6 +68,8 @@ check('newer backup flagged', newer.ok && newer.newer === true);
 
 const withProfile = backup.buildBackup([], 0, { name: '  小明  ', avatar: 'local://avatar/profile/a.jpg' });
 check('profile included in backup', withProfile.profile.name === '小明' && withProfile.profile.avatar === 'local://avatar/profile/a.jpg');
+const defaultProfile = backup.buildBackup([], 0, { name: '旅行者', avatar: '', saved: false });
+check('untouched default profile omitted', !defaultProfile.profile);
 const parsedProfile = backup.parseBackup(JSON.stringify(withProfile));
 check('profile parsed', parsedProfile.profile && parsedProfile.profile.name === '小明');
 const invalidProfile = backup.parseBackup(JSON.stringify({
