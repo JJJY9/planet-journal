@@ -97,6 +97,20 @@ Page({
     this.setData({ safeTop: info.statusBarHeight || 20, rightPad: rightPad });
 
     this.countryId = (options && options.countryId) || '';
+    this.initialCityQuery = null;
+    if (options && options.place) {
+      let place = options.place;
+      try {
+        place = decodeURIComponent(options.place);
+      } catch (e) {}
+      const lon = Number(options.lon);
+      const lat = Number(options.lat);
+      this.initialCityQuery = {
+        place: place,
+        lon: isFinite(lon) ? lon : null,
+        lat: isFinite(lat) ? lat : null
+      };
+    }
     this.country = WORLD.find((c) => c.id === this.countryId);
     console.log('[country3d] onLoad', this.countryId, this.country ? (this.country.nz || this.country.n) : 'MISSING');
     if (!this.country) {
@@ -253,6 +267,52 @@ Page({
   refreshCityLayout() {
     const stats = this.computeCityLayout();
     if (stats) this.setData({ stats: stats, empty: stats.lit === 0 });
+    this.focusInitialCity();
+  },
+
+  focusInitialCity() {
+    const q = this.initialCityQuery;
+    if (!q || !this.scene || !this.visibleCities) return;
+    this.initialCityQuery = null;
+    let city = null;
+    for (let i = 0; i < this.scene.cities.length; i++) {
+      if (this.scene.cities[i].place === q.place) {
+        city = this.scene.cities[i];
+        break;
+      }
+    }
+    if (!city && q.lon != null && q.lat != null) {
+      let best = 0.25;
+      for (let i = 0; i < this.scene.cities.length; i++) {
+        const c = this.scene.cities[i];
+        const dLat = Math.abs(c.lat - q.lat);
+        const dLon = Math.abs(c.lon - q.lon) * Math.cos((q.lat || 0) * Math.PI / 180);
+        const d = Math.max(dLat, dLon);
+        if (d < best) {
+          best = d;
+          city = c;
+        }
+      }
+    }
+    if (!city) return;
+    if (this.visibleCities.indexOf(city) < 0) {
+      this.visibleCities.push(city);
+      let lit = 0;
+      let photos = 0;
+      for (let i = 0; i < this.visibleCities.length; i++) {
+        const c = this.visibleCities[i];
+        photos += c.photos.length;
+        if (c.lit) lit++;
+      }
+      this.setData({
+        stats: { lit: lit, total: this.visibleCities.length, photos: photos },
+        empty: lit === 0
+      });
+      this.loadImages();
+    }
+    setTimeout(() => {
+      if (this.state && this.state.alive) this.selectCity(city);
+    }, 500);
   },
 
   initCanvas() {

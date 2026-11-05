@@ -6,7 +6,8 @@
     "pages/me/index",
     "pages/add/index",
     "pages/city/index",
-    "pages/poster/index"
+    "pages/poster/index",
+    "pages/search/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#0A0D24",
