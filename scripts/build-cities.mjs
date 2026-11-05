@@ -1,4 +1,10 @@
-// 生成每个国家的主要城市数据（GeoNames cities15000）+ 中文名 + 地标
+// 生成每个国家的全部城市（GeoNames cities15000）+ 中文名 + 精选地标
+// 城市不设数量上限：运行时按屏幕空间做避让布局，能放多少放多少。
+// 记录格式（紧凑数组，节省主包体积）：
+//   [经度, 纬度, 显示名]
+//   [经度, 纬度, 显示名, 地标名, 地标类型]
+// 数组顺序即展示优先级：首都、精选地标城市、其余按人口降序。
+// 通用地标类型由 scene.js 按名称哈希决定，不写进数据。
 // 数据来源：GeoNames cities15000（CC BY 4.0，https://www.geonames.org/）
 // 准备：下载 https://download.geonames.org/export/dump/cities15000.zip 并解压到 .tmp/geonames/
 import fs from 'node:fs';
@@ -10,35 +16,8 @@ const iso = require('i18n-iso-countries');
 const WORLD = require('../miniprogram/data/world.js');
 
 const converter = OpenCC.Converter({ from: 't', to: 'cn' });
+const jpConverter = OpenCC.Converter({ from: 'jp', to: 'cn' });
 const worldIds = new Set(WORLD.map((c) => c.id));
-const WORLD_BY_ID = {};
-for (const c of WORLD) WORLD_BY_ID[c.id] = c;
-const DEG = Math.PI / 180;
-
-function countryAreaKm2(country) {
-  if (!country || !country.p) return 0;
-  let total = 0;
-  for (const ring of country.p) {
-    const n = ring.length / 2;
-    let sum = 0;
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      const lon1 = ring[2 * i] * DEG;
-      const lat1 = ring[2 * i + 1] * DEG;
-      const lon2 = ring[2 * j] * DEG;
-      const lat2 = ring[2 * j + 1] * DEG;
-      sum += (lon2 - lon1) * (2 + Math.sin(lat1) + Math.sin(lat2));
-    }
-    total += Math.abs(sum) * 6371 * 6371 / 2;
-  }
-  return total;
-}
-
-function cityCountForArea(areaKm2) {
-  if (!areaKm2 || areaKm2 < 1000) return 2;
-  const n = Math.round(4 + 5.5 * Math.log10(areaKm2 / 10000));
-  return Math.min(24, Math.max(2, n));
-}
 
 function norm(name) {
   return String(name)
@@ -133,7 +112,7 @@ const CURATED = {
   'GB:birmingham': ['伯明翰', '伯明翰市政厅', 'dome'],
   'ES:madrid': ['马德里', '马德里王宫', 'palace'],
   'ES:barcelona': ['巴塞罗那', '圣家堂', 'dome'],
-  'ES:seville': ['塞维利亚', '吉拉尔达塔', 'tower'],
+  'ES:sevilla': ['塞维利亚', '吉拉尔达塔', 'tower'],
   'ES:granada': ['格拉纳达', '阿尔罕布拉宫', 'palace'],
   'ES:valencia': ['瓦伦西亚', '艺术科学城', 'opera'],
   'ES:bilbao': ['毕尔巴鄂', '古根海姆博物馆', 'modern'],
@@ -143,7 +122,7 @@ const CURATED = {
   'TH:chiangmai': ['清迈', '双龙寺', 'pagoda'],
   'TH:phuket': ['普吉', '普吉大佛', 'statue'],
   'TH:pattaya': ['芭提雅', '真理寺', 'pagoda'],
-  'TH:ayutthaya': ['大城', '玛哈泰寺', 'pagoda'],
+  'TH:phranakhonsiayutthaya': ['大城', '玛哈泰寺', 'pagoda'],
   'TH:sukhothai': ['素可泰', '素可泰历史公园', 'pagoda'],
   'TH:chiangrai': ['清莱', '白庙', 'pagoda'],
   'TH:hatyai': ['合艾', '合艾市政厅', 'clocktower'],
@@ -158,7 +137,6 @@ const CURATED = {
   'RU:saintpetersburg': ['圣彼得堡', '冬宫', 'palace'],
   'TR:istanbul': ['伊斯坦布尔', '圣索菲亚大教堂', 'dome'],
   'AE:dubai': ['迪拜', '哈利法塔', 'skyscraper'],
-  'SG:singapore': ['新加坡', '滨海湾金沙', 'modern'],
   'KR:seoul': ['首尔', '景福宫', 'palace'],
   'IN:newdelhi': ['新德里', '印度门', 'arch'],
   'IN:mumbai': ['孟买', '印度门', 'arch'],
@@ -182,7 +160,7 @@ const CURATED = {
   'FI:helsinki': ['赫尔辛基', '赫尔辛基大教堂', 'dome'],
   'CH:zurich': ['苏黎世', '苏黎世大教堂', 'dome'],
   'CH:geneva': ['日内瓦', '大喷泉', 'generic'],
-  'CH:lucerne': ['卢塞恩', '卡佩尔廊桥', 'bridge'],
+  'CH:luzern': ['卢塞恩', '卡佩尔廊桥', 'bridge'],
   'CH:sanktgallen': ['圣加仑', '圣加仑修道院', 'dome'],
   'PL:warsaw': ['华沙', '文化科学宫', 'skyscraper'],
   'RO:bucharest': ['布加勒斯特', '议会宫', 'palace'],
@@ -193,7 +171,7 @@ const CURATED = {
   'GB:belfast': ['贝尔法斯特', '贝尔法斯特市政厅', 'clocktower'],
   'CA:ottawa': ['渥太华', '国会山', 'dome'],
   'CA:montreal': ['蒙特利尔', '圣母圣殿', 'dome'],
-  'CA:quebeccity': ['魁北克城', '芳堤娜城堡', 'castle'],
+  'CA:quebec': ['魁北克城', '芳堤娜城堡', 'castle'],
   'CA:calgary': ['卡尔加里', '卡尔加里塔', 'tower'],
   'US:philadelphia': ['费城', '独立厅', 'palace'],
   'US:phoenix': ['凤凰城', '亚利桑那州议会大厦', 'dome'],
@@ -204,37 +182,22 @@ const CURATED = {
   'US:honolulu': ['檀香山', '伊奥拉尼王宫', 'palace']
 };
 
-const TYPE_POOL = ['tower', 'dome', 'skyscraper', 'pagoda', 'palace', 'castle', 'arch', 'bridge'];
-
-function hashString(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function pickGenericType(name) {
-  return TYPE_POOL[hashString(name) % TYPE_POOL.length];
-}
-
 function pickZhName(alt, fallback) {
   const tokens = String(alt || '')
     .split(',')
     .filter((t) => /^[一-鿿·]+$/.test(t));
   const simp = [];
   for (const t of tokens) {
-    const converted = converter(t);
+    const converted = jpConverter(converter(t));
     if (/^[一-鿿·]+$/.test(converted)) simp.push(converted);
   }
   const stripped = [];
   for (const t of simp) {
-    const s = t.replace(/[市省区县都]$/, '');
+    const s = t.replace(/(自治区|自治州|自治县|地区|盟|市|省|区|县|都)$/, '');
     if (s.length >= 2 && s.length <= 6) stripped.push(s);
   }
+  // GeoNames 的备用名通常按常用程度排列，优先取第一个（如“乌鲁木齐”而不是历史名“迪化”）
   const pool = [...new Set(stripped.length ? stripped : simp)];
-  pool.sort((a, b) => a.length - b.length);
   return pool[0] || fallback;
 }
 
@@ -271,81 +234,47 @@ for (const cc of Object.keys(byCountry)) {
   const countryId = String(numeric).padStart(3, '0');
   if (!worldIds.has(countryId)) continue;
 
-  const areaKm2 = countryAreaKm2(WORLD_BY_ID[countryId]);
-  const targetCount = cityCountForArea(areaKm2);
-
   const list = byCountry[cc];
   list.sort((a, b) => b.pop - a.pop);
   const capital = list.find((c) => c.code === 'PPLC');
-  const curatedCities = list
-    .filter((c) => CURATED[`${cc}:${norm(c.name)}`])
-    .sort((a, b) => b.pop - a.pop);
+  const ordered = [];
+  const seen = new Set();
 
-  function nearSelected(city, threshold) {
-    return selected.some((s) => {
-      const dLat = Math.abs(s.lat - city.lat);
-      const dLon = Math.abs(s.lon - city.lon) * Math.cos((city.lat || 0) * Math.PI / 180);
-      return dLat < threshold && dLon < threshold;
-    });
+  function addCity(city) {
+    const key = `${cc}:${norm(city.name)}`;
+    const curated = CURATED[key];
+    const zh = curated ? curated[0] : pickZhName(city.alt, city.name);
+    if (!zh || seen.has(zh)) return;
+    seen.add(zh);
+    const rec = [
+      Math.round(city.lon * 1000) / 1000,
+      Math.round(city.lat * 1000) / 1000,
+      zh
+    ];
+    if (curated) {
+      usedCurated.add(key);
+      rec.push(curated[1], curated[2]);
+    }
+    ordered.push(rec);
   }
 
-  const selected = [];
-  if (capital) selected.push(capital);
-  for (const city of curatedCities) {
-    if (selected.length >= targetCount) break;
-    if (!selected.includes(city) && !nearSelected(city, 0.2)) selected.push(city);
+  // 首都最先，其次精选地标城市，最后按人口降序；数组顺序就是展示优先级
+  if (capital) addCity(capital);
+  for (const city of list) {
+    if (city !== capital && CURATED[`${cc}:${norm(city.name)}`]) addCity(city);
   }
   for (const city of list) {
-    if (selected.length >= targetCount) break;
-    if (selected.includes(city)) continue;
-    if (nearSelected(city, 0.35)) continue;
-    selected.push(city);
+    if (city !== capital && !CURATED[`${cc}:${norm(city.name)}`]) addCity(city);
   }
 
-  const entries = [];
-  for (const city of selected) {
-    const curated = CURATED[`${cc}:${norm(city.name)}`];
-    if (curated) usedCurated.add(`${cc}:${norm(city.name)}`);
-    const zh = curated ? curated[0] : pickZhName(city.alt, city.name);
-    const lm = curated
-      ? { z: curated[1], t: curated[2] }
-      : { t: pickGenericType(city.name) };
-    entries.push({
-      n: city.name,
-      z: zh,
-      lon: Math.round(city.lon * 1000) / 1000,
-      lat: Math.round(city.lat * 1000) / 1000,
-      pop: city.pop,
-      cap: city.code === 'PPLC' ? 1 : 0,
-      lm
-    });
-  }
-  const unique = [];
-  const byZh = {};
-  for (const e of entries) {
-    const prev = byZh[e.z];
-    if (prev) {
-      if (e.pop > prev.pop) {
-        prev.n = e.n;
-        prev.lon = e.lon;
-        prev.lat = e.lat;
-        prev.pop = e.pop;
-        prev.cap = e.cap;
-        prev.lm = e.lm;
-      }
-      continue;
-    }
-    byZh[e.z] = e;
-    unique.push(e);
-  }
-  out[countryId] = unique;
+  if (ordered.length) out[countryId] = ordered;
 }
 
 for (const id of Object.keys(out)) {
-  for (const e of out[id]) {
+  for (const rec of out[id]) {
     totalCities++;
-    if (e.lm && e.lm.z) withLandmark++;
-    if (e.z && e.z !== e.n) withZh++;
+    if (rec.length >= 5) withLandmark++;
+    if (/[一-鿿]/.test(rec[2])) withZh++;
   }
 }
 
@@ -356,9 +285,8 @@ console.log('countries:', Object.keys(out).length);
 console.log('cities:', totalCities, '| curated landmarks:', withLandmark, '| zh names:', withZh);
 console.log('size KB:', Math.round(js.length / 1024));
 console.log('unused curated keys (check naming):', missing.length ? missing.join(', ') : 'none');
-for (const id of ['156', '392', '840', 'ru', '250', '352', '702']) {
-  const key = id === 'ru' ? '643' : id;
-  if (out[key]) console.log('count ' + key + ':', out[key].length);
+for (const id of ['156', '392', '840', '643', '250', '352']) {
+  if (out[id]) console.log('count ' + id + ':', out[id].length);
 }
-console.log('sample 156:', JSON.stringify(out['156'].slice(0, 4)));
-console.log('sample 392:', JSON.stringify(out['392'].slice(0, 3)));
+console.log('sample 156:', JSON.stringify(out['156'].slice(0, 5)));
+console.log('sample 392:', JSON.stringify(out['392'].slice(0, 4)));

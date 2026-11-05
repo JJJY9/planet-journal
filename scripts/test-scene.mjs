@@ -26,18 +26,12 @@ const visits = [
 const s = sceneUtil.buildScene(china, visits);
 check('rings exist', s.rings.length > 0, s.rings.length);
 check('dataset cities', s.cities.length === CITIES['156'].length, s.cities.length);
-check(
-  'city count scales with country area',
-  CITIES['643'].length >= CITIES['156'].length && CITIES['156'].length > CITIES['392'].length && CITIES['392'].length > CITIES['352'].length,
-  `RU ${CITIES['643'].length} / CN ${CITIES['156'].length} / JP ${CITIES['392'].length} / IS ${CITIES['352'].length}`
-);
 const beijing = s.cities.find((c) => c.place === '北京');
 check('beijing merged', beijing && beijing.visits === 2, beijing && beijing.visits);
 check('beijing lit', beijing && beijing.lit === true);
 check('photo captured', beijing && beijing.photo === '/a.jpg', beijing && beijing.photo);
 const shanghai = s.cities.find((c) => c.place === '上海');
 check('shanghai lit', shanghai && shanghai.lit === true);
-const guangzhou = s.cities.find((c) => c.z === '广州') || s.cities.find((c) => c.place === '广州');
 check('unlit city exists', s.cities.some((c) => !c.lit));
 
 const inCountry = s.rings.some((ring) => geo.pointInRing(beijing.x, beijing.y, ring));
@@ -62,6 +56,82 @@ check('miss far', sceneUtil.hitCity(points, p[0] + 300, p[1] + 300, 30) === null
 const empty = sceneUtil.buildScene(china, []);
 check('empty scene has cities', empty.cities.length === CITIES['156'].length);
 check('no lit cities', empty.cities.every((c) => !c.lit));
+
+// —— 全量数据与“能放多少放多少”布局 ——
+let dataTotal = 0;
+let dataBad = 0;
+for (const id of Object.keys(CITIES)) {
+  for (const rec of CITIES[id]) {
+    dataTotal++;
+    if (!Array.isArray(rec) || (rec.length !== 3 && rec.length !== 5)) dataBad++;
+    else if (typeof rec[0] !== 'number' || typeof rec[1] !== 'number' || !rec[2]) dataBad++;
+  }
+}
+check('all-city compact dataset', dataTotal > 33000 && dataBad === 0, dataTotal + ' records / ' + dataBad + ' bad');
+check('curated landmark record', CITIES['156'][0][2] === '北京' && CITIES['156'][0][3] === '故宫');
+
+const layoutOpts = { yawDeg: -20, pitchDeg: 52, zoom: 1, cyRatio: 0.53 };
+const layoutView = sceneUtil.makeView(402, 656, s, layoutOpts);
+const visible = sceneUtil.layoutCities(s, layoutView, { width: 402, height: 656, minDist: 22 });
+check('layout fills available screen', visible.length > 10 && visible.length < s.cities.length, visible.length + ' / ' + s.cities.length);
+check('all lit cities visible', visible.filter((c) => c.lit).length === s.cities.filter((c) => c.lit).length);
+const isMajor = (c) => c.lit || c.cap || (c.landmark && c.landmark.z);
+check(
+  'all curated cities visible',
+  visible.filter(isMajor).length === s.cities.filter(isMajor).length,
+  visible.filter(isMajor).length + ' / ' + s.cities.filter(isMajor).length
+);
+check('beijing visible', visible.some((c) => c.place === '北京'));
+check('shanghai visible', visible.some((c) => c.place === '上海'));
+
+const visPoints = visible.map((c) => {
+  const q = sceneUtil.projectPoint(c.x, c.y, 0, layoutView);
+  return { c: c, x: q[0], y: q[1] };
+});
+let minGap = Infinity;
+for (let i = 0; i < visPoints.length; i++) {
+  for (let j = i + 1; j < visPoints.length; j++) {
+    if (isMajor(visPoints[i].c) || isMajor(visPoints[j].c)) continue;
+    const dx = visPoints[i].x - visPoints[j].x;
+    const dy = visPoints[i].y - visPoints[j].y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d < minGap) minGap = d;
+  }
+}
+check('minimum landmark spacing', minGap >= 21.99, minGap.toFixed(2));
+check(
+  'visible points inside viewport',
+  visPoints.every((p) => p.x >= -22 && p.x <= 424 && p.y >= -22 && p.y <= 678)
+);
+
+const visible2 = sceneUtil.layoutCities(s, layoutView, { width: 402, height: 656, minDist: 22 });
+check(
+  'layout deterministic',
+  visible.map((c) => c.place).join('|') === visible2.map((c) => c.place).join('|')
+);
+
+const tallView = sceneUtil.makeView(402, 900, s, layoutOpts);
+const taller = sceneUtil.layoutCities(s, tallView, { width: 402, height: 900, minDist: 22 });
+check('more screen fits more cities', taller.length >= visible.length, visible.length + ' → ' + taller.length);
+
+const iceland = WORLD.find((c) => c.id === '352');
+const icelandScene = sceneUtil.buildScene(iceland, []);
+const icelandView = sceneUtil.makeView(402, 656, icelandScene, layoutOpts);
+const icelandVisible = sceneUtil.layoutCities(icelandScene, icelandView, { width: 402, height: 656, minDist: 22 });
+check(
+  'visible count varies by country shape',
+  visible.length > icelandVisible.length && icelandVisible.length > 0,
+  'CN ' + visible.length + ' / IS ' + icelandVisible.length
+);
+check('generic landmark deterministic', sceneUtil.genericLandmarkType('Test') === sceneUtil.genericLandmarkType('Test'));
+
+const vanuatu = WORLD.find((c) => c.id === '548');
+const vanuatuScene = sceneUtil.buildScene(vanuatu, []);
+check(
+  'simplified island nation keeps its capital',
+  vanuatuScene.cities.length === 1 && vanuatuScene.cities[0].place === '维拉港',
+  vanuatuScene.cities.map((c) => c.place).join(',')
+);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
