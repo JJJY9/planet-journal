@@ -161,6 +161,22 @@ page {
   display: block;
 }
 
+.photo-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18rpx 10rpx 8rpx;
+  font-size: 18rpx;
+  line-height: 1.35;
+  color: #FFFDF7;
+  background: linear-gradient(180deg, rgba(8, 12, 34, 0), rgba(8, 12, 34, 0.78));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
 .media-del {
   position: absolute;
   right: 6rpx;
