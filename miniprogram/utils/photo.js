@@ -5,6 +5,8 @@ const COMPRESS_THRESHOLD = 500 * 1024;
 const COMPRESS_QUALITY = 80;
 const COMPRESS_MAX_WIDTH = 1600;
 const COMPRESS_ESTIMATE = 600 * 1024;
+const COMPRESS_SAVED_KEY = 'pj_compress_saved';
+const VIDEO_COMPRESS_THRESHOLD = 8 * 1024 * 1024;
 
 function resolvePhotoPath(path) {
   if (!path || typeof path !== 'string') return '';
@@ -140,7 +142,7 @@ function compressPhoto(src) {
           fallback();
           return;
         }
-        done({ path: out, temp: true, compressed: true });
+        done({ path: out, temp: true, compressed: true, before: before, after: after });
       },
       fail: fallback
     };
@@ -160,12 +162,64 @@ function cleanupTemp(path) {
   } catch (e) {}
 }
 
+// 大视频保存前压到中等质量；小视频和压缩失败时保留原文件
+function compressVideo(src) {
+  return new Promise((resolve) => {
+    const before = fileSize(src);
+    if (!src || typeof wx.compressVideo !== 'function' || before <= VIDEO_COMPRESS_THRESHOLD) {
+      resolve({ path: src, temp: false, compressed: false, before: before, after: before });
+      return;
+    }
+    const fallback = () => resolve({ path: src, temp: false, compressed: false, before: before, after: before });
+    try {
+      wx.compressVideo({
+        src,
+        quality: 'medium',
+        success: (res) => {
+          const out = res && res.tempFilePath;
+          if (!out) {
+            fallback();
+            return;
+          }
+          let after = fileSize(out);
+          if (!after && res.size) after = Number(res.size) * 1024;
+          if (before && after && after >= before) {
+            cleanupTemp(out);
+            fallback();
+            return;
+          }
+          resolve({ path: out, temp: true, compressed: true, before: before, after: after || 0 });
+        },
+        fail: fallback
+      });
+    } catch (e) {
+      fallback();
+    }
+  });
+}
+
 // 保存前的容量预估：大图按长边 1600px 压缩后的经验体积估算
 function estimatePhotoBytes(path) {
   const size = fileSize(path);
   if (!size) return 0;
   if (!shouldCompress(path, size)) return size;
   return Math.min(size, COMPRESS_ESTIMATE);
+}
+
+function recordCompressionSaving(bytes) {
+  if (!bytes || bytes <= 0) return;
+  try {
+    const prev = Number(wx.getStorageSync(COMPRESS_SAVED_KEY)) || 0;
+    wx.setStorageSync(COMPRESS_SAVED_KEY, prev + bytes);
+  } catch (e) {}
+}
+
+function compressionSavedBytes() {
+  try {
+    return Number(wx.getStorageSync(COMPRESS_SAVED_KEY)) || 0;
+  } catch (e) {
+    return 0;
+  }
 }
 
 // 备份恢复时用于判断 local:// 文件是否还在本机
@@ -232,6 +286,9 @@ function savePhoto(tempFilePath, visitId, index) {
     saveToDir(prepared.path, visitId, index, PHOTO_DIR, photoExt, '')
       .then((rel) => {
         if (prepared.temp) cleanupTemp(prepared.path);
+        if (prepared.compressed && prepared.after > 0 && prepared.after < prepared.before) {
+          recordCompressionSaving(prepared.before - prepared.after);
+        }
         return rel;
       })
       .catch((err) => {
@@ -242,12 +299,23 @@ function savePhoto(tempFilePath, visitId, index) {
 }
 
 function saveVideo(tempFilePath, thumbFilePath, visitId, index) {
-  return saveToDir(tempFilePath, visitId, index, 'videos', videoExt, '').then((src) => {
-    if (!thumbFilePath) return { src: src, thumb: '' };
-    return saveToDir(thumbFilePath, visitId, index, 'videos', photoExt, '_thumb')
-      .then((thumb) => ({ src: src, thumb: thumb }))
-      .catch(() => ({ src: src, thumb: '' }));
-  });
+  return compressVideo(tempFilePath).then((prepared) =>
+    saveToDir(prepared.path, visitId, index, 'videos', videoExt, '')
+      .then((src) => {
+        if (prepared.temp) cleanupTemp(prepared.path);
+        if (prepared.compressed && prepared.after > 0 && prepared.after < prepared.before) {
+          recordCompressionSaving(prepared.before - prepared.after);
+        }
+        if (!thumbFilePath) return { src: src, thumb: '' };
+        return saveToDir(thumbFilePath, visitId, index, 'videos', photoExt, '_thumb')
+          .then((thumb) => ({ src: src, thumb: thumb }))
+          .catch(() => ({ src: src, thumb: '' }));
+      })
+      .catch((err) => {
+        if (prepared.temp) cleanupTemp(prepared.path);
+        throw err;
+      })
+  );
 }
 
 function removeFile(path) {
@@ -337,6 +405,9 @@ function clearAllMedia() {
     removeDir(fs, base + '/videos');
     removeDir(fs, base + '/album-tmp');
   } catch (e) {}
+  try {
+    wx.removeStorageSync(COMPRESS_SAVED_KEY);
+  } catch (e) {}
 }
 
 function formatBytes(bytes) {
@@ -393,6 +464,8 @@ module.exports = {
   COMPRESS_QUALITY,
   COMPRESS_MAX_WIDTH,
   COMPRESS_ESTIMATE,
+  COMPRESS_SAVED_KEY,
+  VIDEO_COMPRESS_THRESHOLD,
   resolvePhotoPath,
   chooseBatchLimit,
   formatDuration,
@@ -402,7 +475,9 @@ module.exports = {
   prepareForAlbum,
   cleanupAlbumFile,
   compressPhoto,
+  compressVideo,
   estimatePhotoBytes,
+  compressionSavedBytes,
   pathExists,
   savePhoto,
   saveVideo,

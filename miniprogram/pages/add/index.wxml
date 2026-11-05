@@ -41,7 +41,7 @@
           <text class="plus">＋</text><text class="hint">照片</text>
         </view>
       </view>
-      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingPhotoCount}} 张照片 · 本次最多再添加 {{photoLimit}} 张，保存在小程序本地</view>
+      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingPhotoCount}} 张照片 · 本次最多再添加 {{photoLimit}} 张，保存在小程序本地并自动压缩</view>
       <view class="photo-tip" wx:else>照片保存在小程序本地 · 每次最多选 {{batchLimit}} 张，可继续添加 · 保存时自动压缩节省空间</view>
     </view>
 
@@ -60,7 +60,7 @@
         </view>
       </view>
       <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingVideoCount}} 段视频 · 本次最多再添加 {{videoLimit}} 段，单段 ≤30 秒 / 50MB</view>
-      <view class="photo-tip" wx:else>视频保存在小程序本地 · 每段不超过 30 秒 / 50MB，最多 3 段</view>
+      <view class="photo-tip" wx:else>视频保存在小程序本地 · 超过 8MB 自动压缩 · 每段不超过 30 秒 / 50MB，最多 3 段</view>
     </view>
 
     <view class="field last">

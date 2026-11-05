@@ -8,7 +8,7 @@
   <view class="card">
     <view class="section">
       <view class="section-title">照片与视频</view>
-      <view class="paragraph">你选择的照片和视频只会复制到本机的小程序用户目录，用于城市相册和旅行海报展示，不会上传到任何服务器。</view>
+      <view class="paragraph">你选择的照片和视频只会复制到本机的小程序用户目录，用于城市相册和旅行海报展示，不会上传到任何服务器。照片在保存时会压缩到长边 1600px 以节省本地空间，原图不会被修改。</view>
     </view>
     <view class="section">
       <view class="section-title">权限用途</view>
@@ -17,6 +17,10 @@
     <view class="section">
       <view class="section-title">数据保存与删除</view>
       <view class="paragraph">旅程记录保存在微信本地缓存，媒体文件保存在小程序用户目录。删除照片、视频或整段旅程时，会同步删除对应本地文件；卸载或清除小程序也可能清除这些数据。</view>
+    </view>
+    <view class="section">
+      <view class="section-title">备份文件</view>
+      <view class="paragraph">只有你主动点击“导出并发送备份”时，才会生成包含旅程记录、备注和媒体路径的 JSON 文件，并通过微信的文件分享发送到你选择的聊天。备份不会上传到其他服务器；照片和视频本体不包含在备份文件里。</view>
     </view>
     <view class="section">
       <view class="section-title">位置信息</view>
