@@ -70,7 +70,10 @@
       </view>
     </view>
 
-    <view class="all-journeys" bindtap="openJourneys">查看全部旅程 ›</view>
+    <view class="quick-links">
+      <view class="quick-link" bindtap="openCalendar">旅行日历</view>
+      <view class="quick-link" bindtap="openJourneys">全部旅程</view>
+    </view>
   </block>
 
   <view class="empty" wx:else>
