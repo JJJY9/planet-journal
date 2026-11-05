@@ -164,6 +164,28 @@
   color: rgba(255, 217, 138, 0.8);
 }
 
+.demo-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2rpx 0 14rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 16rpx;
+  background: rgba(255, 205, 100, 0.08);
+  border: 1rpx dashed rgba(255, 205, 100, 0.26);
+}
+
+.demo-text {
+  font-size: 18rpx;
+  letter-spacing: 1rpx;
+  color: #8A93B2;
+}
+
+.demo-action {
+  font-size: 18rpx;
+  color: #FFD98A;
+}
+
 .bottom {
   position: absolute;
   left: 0;

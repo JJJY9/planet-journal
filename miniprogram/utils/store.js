@@ -245,6 +245,14 @@ function reset() {
   }
 }
 
+function clear() {
+  try {
+    wx.setStorageSync(KEY, []);
+  } catch (e) {
+    // ignore
+  }
+}
+
 function byCountry(list, countryId) {
   return list.filter((v) => v.countryId === countryId);
 }
@@ -295,6 +303,7 @@ module.exports = {
   update,
   merge,
   reset,
+  clear,
   byCountry,
   byPlace,
   recent,
