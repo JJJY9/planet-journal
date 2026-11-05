@@ -1,12 +1,14 @@
-<view class="city-page">
+<view class="city-page {{selectMode ? 'selecting' : ''}}">
   <view class="city-head">
     <view class="eyebrow">{{countryZh}}</view>
     <view class="title">{{place}}</view>
     <view class="summary">{{visits.length}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
-    <view class="storage">本地媒体 {{storageText}} · 长按照片可排序、设封面或写备注</view>
+    <view class="storage" wx:if="{{selectMode}}">点照片勾选 · 可全选后一次删除</view>
+    <view class="storage" wx:else>本地媒体 {{storageText}} · 长按照片可排序、设封面或写备注</view>
+    <view class="select-entry" wx:if="{{!selectMode && totalPhotos}}" bindtap="enterSelectMode">批量选择照片</view>
   </view>
 
-  <view class="head-buttons">
+  <view class="head-buttons" wx:if="{{!selectMode}}">
     <view class="add-trip" bindtap="goAdd">＋ 添加旅程</view>
     <view class="poster-btn" bindtap="goPoster">海报</view>
     <button class="share-btn" open-type="share">分享</button>
@@ -20,7 +22,7 @@
   <view class="visit" wx:for="{{visits}}" wx:for-item="visit" wx:for-index="vi" wx:key="id">
     <view class="visit-head">
       <text class="date">{{visit.date}}</text>
-      <view class="visit-actions">
+      <view class="visit-actions" wx:if="{{!selectMode}}">
         <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisitInfo">编辑</text>
         <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisit">补充</text>
         <text class="visit-delete" data-vindex="{{vi}}" bindtap="deleteVisit">删除旅程</text>
@@ -29,15 +31,16 @@
     <view class="note" wx:if="{{visit.note}}">{{visit.note}}</view>
 
     <view class="media-grid" wx:if="{{visit.photos.length}}">
-      <view class="media-item" wx:for="{{visit.photos}}" wx:for-item="photo" wx:for-index="pi" wx:key="path">
+      <view class="media-item {{photo.selected ? 'picked' : ''}}" wx:for="{{visit.photos}}" wx:for-item="photo" wx:for-index="pi" wx:key="path">
         <image class="media-photo" src="{{photo.src}}" mode="aspectFill" lazy-load="{{true}}"
-          data-vindex="{{vi}}" data-index="{{pi}}" bindtap="previewPhoto" bindlongpress="photoActions" />
+          data-vindex="{{vi}}" data-index="{{pi}}" bindtap="onPhotoTap" bindlongpress="photoActions" />
+        <view class="pick-badge" wx:if="{{selectMode}}">{{photo.selected ? '✓' : ''}}</view>
         <view class="photo-note" wx:if="{{photo.note}}">{{photo.note}}</view>
-        <view class="media-del" data-vindex="{{vi}}" data-index="{{pi}}" data-kind="photo" catchtap="removeMedia">×</view>
+        <view class="media-del" wx:if="{{!selectMode}}" data-vindex="{{vi}}" data-index="{{pi}}" data-kind="photo" catchtap="removeMedia">×</view>
       </view>
     </view>
 
-    <scroll-view class="video-row" scroll-x="{{true}}" wx:if="{{visit.videos.length}}">
+    <scroll-view class="video-row" scroll-x="{{true}}" wx:if="{{visit.videos.length && !selectMode}}">
       <view class="video-item" wx:for="{{visit.videos}}" wx:for-item="video" wx:for-index="vj" wx:key="src"
         data-vindex="{{vi}}" data-index="{{vj}}" bindtap="previewVideo">
         <image class="video-thumb" src="{{video.thumb}}" mode="aspectFill" wx:if="{{video.thumb}}" />
@@ -49,7 +52,14 @@
     </scroll-view>
 
     <view class="visit-foot" wx:if="{{!visit.photos.length && !visit.videos.length}}">这段旅程还没有照片或视频</view>
-    <view class="save-album" wx:if="{{visit.photoCount || visit.videoCount}}" data-vindex="{{vi}}" bindtap="saveVisitMedia">保存到手机相册</view>
+    <view class="save-album" wx:if="{{!selectMode && (visit.photoCount || visit.videoCount)}}" data-vindex="{{vi}}" bindtap="saveVisitMedia">保存到手机相册</view>
+  </view>
+
+  <view class="select-dock" wx:if="{{selectMode}}">
+    <text class="select-count">已选 {{selectionCount}} 张</text>
+    <text class="select-all" bindtap="toggleSelectAll">{{allSelected ? '取消全选' : '全选'}}</text>
+    <view class="select-delete {{selectionCount ? '' : 'disabled'}}" bindtap="deleteSelected">删除</view>
+    <text class="select-cancel" bindtap="cancelSelect">取消</text>
   </view>
 
   <view class="motto">去过的地方，都会发光。</view>
