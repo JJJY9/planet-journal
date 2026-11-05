@@ -11,6 +11,16 @@
     <view class="stat"><text class="num">{{stats.countries}}</text><text class="lbl">国家</text></view>
     <view class="stat"><text class="num">{{stats.cities}}</text><text class="lbl">城市</text></view>
     <view class="stat"><text class="num">{{stats.photos}}</text><text class="lbl">照片</text></view>
+    <view class="stat"><text class="num">{{stats.videos}}</text><text class="lbl">视频</text></view>
+  </view>
+
+  <view class="storage-card">
+    <view class="storage-head">
+      <text class="storage-title">本地媒体</text>
+      <text class="storage-used">{{storage.usedText}} / 200MB</text>
+    </view>
+    <view class="storage-bar"><view class="storage-fill" style="width: {{storage.percent}}%"></view></view>
+    <view class="storage-sub">照片 {{storage.photoText}} · 视频 {{storage.videoText}} · 保存在小程序本地</view>
   </view>
 
   <view class="list">
@@ -26,12 +36,12 @@
     </view>
     <view class="row" bindtap="resetDemo">
       <text class="row-title">重置演示数据</text>
-      <text class="row-sub">恢复 10 段示例旅程</text>
+      <text class="row-sub">恢复示例并清理本地媒体</text>
       <text class="chev">›</text>
     </view>
     <view class="row" bindtap="about">
       <text class="row-title">关于星球手账</text>
-      <text class="row-sub">v0.1 原型</text>
+      <text class="row-sub">v0.3</text>
       <text class="chev">›</text>
     </view>
   </view>

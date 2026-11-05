@@ -36,6 +36,7 @@
           </view>
         </scroll-view>
         <view class="no-photos" wx:if="{{!selectedCity.photos.length && !selectedCity.videos.length}}">这段旅程还没有照片或视频</view>
+        <view class="album-link" bindtap="openCityAlbum">查看全部旅程与相册 ›</view>
       </block>
     </view>
     <view class="empty-row" wx:if="{{empty}}"><view class="empty-pill">还没有点亮这里的城市，点一座城市去看看</view></view>

@@ -155,11 +155,89 @@ function removeVideo(video) {
   removeFile(video.thumb);
 }
 
+function dirBytes(fs, dir) {
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir) || [];
+  } catch (e) {
+    return 0;
+  }
+  let total = 0;
+  for (let i = 0; i < entries.length; i++) {
+    const full = dir + '/' + entries[i];
+    try {
+      const stat = fs.statSync(full);
+      const isDir = stat && (typeof stat.isDirectory === 'function' ? stat.isDirectory() : stat.isDirectory);
+      if (isDir) total += dirBytes(fs, full);
+      else total += (stat && stat.size) || 0;
+    } catch (e) {}
+  }
+  return total;
+}
+
+function storageUsage() {
+  try {
+    const fs = wx.getFileSystemManager();
+    const base = wx.env && wx.env.USER_DATA_PATH;
+    if (!fs || !base) return { bytes: 0, photoBytes: 0, videoBytes: 0 };
+    const photoBytes = dirBytes(fs, base + '/' + PHOTO_DIR);
+    const videoBytes = dirBytes(fs, base + '/videos');
+    return { bytes: photoBytes + videoBytes, photoBytes: photoBytes, videoBytes: videoBytes };
+  } catch (e) {
+    return { bytes: 0, photoBytes: 0, videoBytes: 0 };
+  }
+}
+
+function removeDir(fs, dir) {
+  try {
+    fs.rmdirSync(dir, true);
+    return;
+  } catch (e) {}
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir) || [];
+  } catch (e) {
+    return;
+  }
+  for (let i = 0; i < entries.length; i++) {
+    const full = dir + '/' + entries[i];
+    try {
+      const stat = fs.statSync(full);
+      const isDir = stat && (typeof stat.isDirectory === 'function' ? stat.isDirectory() : stat.isDirectory);
+      if (isDir) removeDir(fs, full);
+      else unlink(fs, full);
+    } catch (e) {}
+  }
+  try {
+    fs.rmdirSync(dir);
+  } catch (e) {}
+}
+
+function clearAllMedia() {
+  try {
+    const fs = wx.getFileSystemManager();
+    const base = wx.env && wx.env.USER_DATA_PATH;
+    if (!fs || !base) return;
+    removeDir(fs, base + '/' + PHOTO_DIR);
+    removeDir(fs, base + '/videos');
+  } catch (e) {}
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return n + 'B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + 'KB';
+  return (n / (1024 * 1024)).toFixed(1) + 'MB';
+}
+
 module.exports = {
   LOCAL_PREFIX,
   resolvePhotoPath,
   chooseBatchLimit,
   formatDuration,
+  formatBytes,
+  storageUsage,
+  clearAllMedia,
   savePhoto,
   saveVideo,
   removePhoto,

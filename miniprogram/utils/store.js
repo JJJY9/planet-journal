@@ -169,6 +169,42 @@ function add(visit) {
   return list;
 }
 
+function get(id) {
+  const list = all();
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].id === id) return list[i];
+  }
+  return null;
+}
+
+function remove(id) {
+  const list = all();
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].id === id) {
+      const removed = list.splice(i, 1)[0];
+      try {
+        wx.setStorageSync(KEY, list);
+      } catch (e) {}
+      return removed;
+    }
+  }
+  return null;
+}
+
+function update(id, patch) {
+  const list = all();
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].id === id) {
+      list[i] = Object.assign({}, list[i], patch);
+      try {
+        wx.setStorageSync(KEY, list);
+      } catch (e) {}
+      return list[i];
+    }
+  }
+  return null;
+}
+
 function reset() {
   try {
     wx.setStorageSync(KEY, SEED);
@@ -181,6 +217,18 @@ function byCountry(list, countryId) {
   return list.filter((v) => v.countryId === countryId);
 }
 
+function byPlace(list, countryId, place, lon, lat) {
+  const DEG = Math.PI / 180;
+  return list.filter((v) => {
+    if (v.countryId !== countryId) return false;
+    if (v.place === place) return true;
+    if (lon == null || lat == null || v.lon == null || v.lat == null) return false;
+    const dLat = Math.abs(v.lat - lat);
+    const dLon = Math.abs(v.lon - lon) * Math.cos(lat * DEG);
+    return Math.max(dLat, dLon) < 0.25;
+  });
+}
+
 function recent(list) {
   if (!list.length) return null;
   return list.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
@@ -190,16 +238,19 @@ function stats(list) {
   const countries = {};
   const cities = {};
   let photos = 0;
+  let videos = 0;
   for (let i = 0; i < list.length; i++) {
     const v = list[i];
     countries[v.countryId] = true;
     cities[v.countryId + '|' + (v.place || '')] = true;
     photos += (v.photos || []).length;
+    videos += (v.videos || []).length;
   }
   return {
     countries: Object.keys(countries).length,
     cities: Object.keys(cities).length,
-    photos
+    photos: photos,
+    videos: videos
   };
 }
 
@@ -207,8 +258,12 @@ module.exports = {
   KEY,
   all,
   add,
+  get,
+  remove,
+  update,
   reset,
   byCountry,
+  byPlace,
   recent,
   stats,
   ensureSeed
