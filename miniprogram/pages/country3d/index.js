@@ -99,6 +99,11 @@ Page({
     this.imageCache = {};
     this.buildings = {};
     this.selectedPlace = '';
+    this.terrainImg = null;
+    this.focusK = 1;
+    this.focusPanX = 0;
+    this.focusPanY = 0;
+    this.focusAnim = null;
     this.state = {
       yaw: -20 * sceneUtil.DEG,
       pitch: 52 * sceneUtil.DEG,
@@ -144,6 +149,10 @@ Page({
     const scene = sceneUtil.buildScene(this.country, visits);
     this.scene = scene;
     this.selectedPlace = '';
+    this.focusK = 1;
+    this.focusPanX = 0;
+    this.focusPanY = 0;
+    this.focusAnim = null;
     for (let i = 0; i < scene.cities.length; i++) {
       const city = scene.cities[i];
       if (!this.buildings[city.place]) {
@@ -190,9 +199,22 @@ Page({
       this.canvasReady = true;
       this.resizeScene();
       this.makeStars();
+      this.loadTerrain();
       this.loadImages();
       this.loop();
     });
+  },
+
+  loadTerrain() {
+    if (!this.canvas || this.terrainImg) return;
+    const img = this.canvas.createImage();
+    img.onload = () => {
+      this.terrainImg = img;
+    };
+    img.onerror = () => {
+      console.error('[country3d] terrain image load failed');
+    };
+    img.src = '/images/terrain/world-relief.jpg';
   },
 
   resizeScene() {
@@ -251,12 +273,13 @@ Page({
   draw(now) {
     const ctx = this.ctx;
     const st = this.state;
+    const focus = this.getFocus(now);
     const view = {
       yaw: st.yaw,
       pitch: st.pitch,
-      scale: this.baseScale * st.zoom,
-      cx: this.cx,
-      cy: this.baseCy
+      scale: this.baseScale * st.zoom * focus.k,
+      cx: this.cx + focus.panX,
+      cy: this.baseCy + focus.panY
     };
     this.view = view;
 
@@ -265,6 +288,23 @@ Page({
     this.drawSlab(ctx, view);
     this.drawCities(ctx, view, now);
     if (!this.scene.cities.length) this.drawEmpty(ctx, view, now);
+  },
+
+  getFocus(now) {
+    if (this.focusAnim) {
+      const a = this.focusAnim;
+      const t = Math.min(1, Math.max(0, (now - a.start) / a.dur));
+      const e = 1 - Math.pow(1 - t, 3);
+      this.focusK = a.fromK + (a.toK - a.fromK) * e;
+      this.focusPanX = a.fromX + (a.toX - a.fromX) * e;
+      this.focusPanY = a.fromY + (a.toY - a.fromY) * e;
+      if (t >= 1) this.focusAnim = null;
+    }
+    return {
+      k: this.focusK || 1,
+      panX: this.focusPanX || 0,
+      panY: this.focusPanY || 0
+    };
   },
 
   drawBackground(ctx, now) {
@@ -336,13 +376,7 @@ Page({
     ctx.fillStyle = sideGrad;
     ctx.fill();
 
-    ctx.beginPath();
-    for (let r = 0; r < projected.length; r++) {
-      const pts = projected[r];
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.closePath();
-    }
+    this.traceTopPath(ctx, projected);
     const topGrad = ctx.createLinearGradient(0, this.baseCy - 150, 0, this.baseCy + off + 100);
     topGrad.addColorStop(0, 'rgba(36,52,110,0.98)');
     topGrad.addColorStop(1, 'rgba(16,24,54,0.98)');
@@ -352,9 +386,58 @@ Page({
     ctx.fill();
     ctx.shadowBlur = 0;
 
+    if (this.terrainImg) {
+      ctx.save();
+      this.traceTopPath(ctx, projected);
+      ctx.clip();
+      this.drawTerrainTexture(ctx, view);
+      ctx.fillStyle = 'rgba(8,12,34,0.26)';
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+      this.traceTopPath(ctx, projected);
+    }
+
     ctx.strokeStyle = 'rgba(255,174,60,0.8)';
     ctx.lineWidth = 1;
     ctx.stroke();
+  },
+
+  traceTopPath(ctx, projected) {
+    ctx.beginPath();
+    for (let r = 0; r < projected.length; r++) {
+      const pts = projected[r];
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+    }
+  },
+
+  drawTerrainTexture(ctx, view) {
+    const img = this.terrainImg;
+    const geo = this.scene.geo;
+    if (!img || !img.width || !geo) return;
+    const W = img.width;
+    const H = img.height;
+    const u0 = ((geo.minLon + 180) / 360) * W;
+    const u1 = ((geo.maxLon + 180) / 360) * W;
+    const v0 = ((90 - geo.maxLat) / 180) * H;
+    const v1 = ((90 - geo.minLat) / 180) * H;
+    const sw = Math.max(1, u1 - u0);
+    const sh = Math.max(1, v1 - v0);
+    const l00 = sceneUtil.lonLatToLocal(geo, geo.minLon, geo.maxLat);
+    const l10 = sceneUtil.lonLatToLocal(geo, geo.maxLon, geo.maxLat);
+    const l01 = sceneUtil.lonLatToLocal(geo, geo.minLon, geo.minLat);
+    const p00 = sceneUtil.projectPoint(l00[0], l00[1], 0, view);
+    const p10 = sceneUtil.projectPoint(l10[0], l10[1], 0, view);
+    const p01 = sceneUtil.projectPoint(l01[0], l01[1], 0, view);
+    const a = (p10[0] - p00[0]) / sw;
+    const b = (p10[1] - p00[1]) / sw;
+    const c = (p01[0] - p00[0]) / sh;
+    const d = (p01[1] - p00[1]) / sh;
+    ctx.save();
+    ctx.transform(a, b, c, d, p00[0], p00[1]);
+    ctx.drawImage(img, u0, v0, sw, sh, 0, 0, sw, sh);
+    ctx.restore();
   },
 
   drawCities(ctx, view, now) {
@@ -372,9 +455,13 @@ Page({
     });
     this.screenCities = points;
     this.cardRects = {};
+    const focusK = this.focusK || 1;
     for (let i = 0; i < points.length; i++) {
+      const isSelected = points[i].city.place === this.selectedPlace;
+      ctx.globalAlpha = (!isSelected && focusK > 1.2) ? 0.35 : 1;
       this.drawCity(ctx, points[i], now);
     }
+    ctx.globalAlpha = 1;
   },
 
   drawCity(ctx, item, now) {
@@ -382,11 +469,20 @@ Page({
     const selected = this.selectedPlace === city.place;
     const sx = item.sx;
     const sy = item.sy;
+    const focusK = this.focusK || 1;
+    const scale = selected ? 1 + (focusK - 1) * 0.5 : 1;
+    ctx.save();
+    if (scale !== 1) {
+      ctx.translate(sx, sy);
+      ctx.scale(scale, scale);
+      ctx.translate(-sx, -sy);
+    }
     this.drawPad(ctx, sx, sy, selected, now, city.seed);
     this.drawBuildings(ctx, sx, sy, city);
     this.drawBeam(ctx, sx, sy, selected);
     this.drawCard(ctx, city, sx, sy, selected, now);
     this.drawNamePill(ctx, city.place, sx, sy, selected);
+    ctx.restore();
   },
 
   drawPad(ctx, sx, sy, selected, now, seed) {
@@ -715,6 +811,31 @@ Page({
 
   selectCity(city) {
     this.selectedPlace = city.place;
+    if (this.canvas && this.baseScale) {
+      const st = this.state;
+      if (st.zoom !== 1) st.zoom = 1;
+      const baseView = {
+        yaw: st.yaw,
+        pitch: st.pitch,
+        scale: this.baseScale,
+        cx: this.cx,
+        cy: this.baseCy
+      };
+      const p = sceneUtil.projectPoint(city.x, city.y, 0, baseView);
+      const K = 2.2;
+      const toX = this.width / 2 - (p[0] - this.cx) * K - this.cx;
+      const toY = this.height * 0.42 - (p[1] - this.baseCy) * K - this.baseCy;
+      this.focusAnim = {
+        start: Date.now(),
+        dur: 480,
+        fromK: this.focusK || 1,
+        toK: K,
+        fromX: this.focusPanX || 0,
+        toX: toX,
+        fromY: this.focusPanY || 0,
+        toY: toY
+      };
+    }
     this.setData({
       selectedCity: {
         place: city.place,
@@ -730,6 +851,16 @@ Page({
   clearCity() {
     this.selectedPlace = '';
     this.setData({ selectedCity: null });
+    this.focusAnim = {
+      start: Date.now(),
+      dur: 420,
+      fromK: this.focusK || 1,
+      toK: 1,
+      fromX: this.focusPanX || 0,
+      toX: 0,
+      fromY: this.focusPanY || 0,
+      toY: 0
+    };
   },
 
   previewPhoto(e) {

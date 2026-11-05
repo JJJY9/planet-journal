@@ -31,14 +31,14 @@
       <text class="sec-sub">{{stats.countries}} / 195 枚 · 未点亮的国家以幽灵章等待</text>
     </view>
     <view class="grid">
-      <view class="cell" wx:for="{{stamps}}" wx:key="zh">
+      <view class="cell" wx:for="{{stamps}}" wx:key="zh" data-id="{{item.id}}" bindtap="openCountry">
         <view class="stamp" style="border-color: {{item.color}}; color: {{item.color}}; transform: rotate({{item.rot}}deg);">
           <view class="stamp-ring"></view>
           <text class="stamp-zh">{{item.zh}}</text>
           <text class="stamp-year">{{item.year}}</text>
         </view>
       </view>
-      <view class="cell" wx:for="{{ghosts}}" wx:key="zh">
+      <view class="cell" wx:for="{{ghosts}}" wx:key="zh" data-id="{{item.id}}" bindtap="openCountry">
         <view class="stamp ghost" style="transform: rotate({{item.rot}}deg);">
           <view class="stamp-ring"></view>
           <text class="stamp-zh">{{item.zh}}</text>

@@ -143,8 +143,25 @@ function buildScene(country, visits) {
     rings,
     cities,
     bbox: [minX, minY, maxX, maxY],
-    center: [centerLon, centerLat]
+    center: [centerLon, centerLat],
+    geo: {
+      minLon,
+      minLat,
+      maxLon,
+      maxLat,
+      centerLon,
+      centerLat,
+      cosMid,
+      span
+    }
   };
+}
+
+function lonLatToLocal(geo, lon, lat) {
+  return [
+    ((lon - geo.centerLon) * geo.cosMid) / geo.span,
+    (lat - geo.centerLat) / geo.span
+  ];
 }
 
 function makeView(width, height, scene, opts) {
@@ -202,5 +219,6 @@ module.exports = {
   buildScene,
   makeView,
   projectPoint,
-  hitCity
+  hitCity,
+  lonLatToLocal
 };

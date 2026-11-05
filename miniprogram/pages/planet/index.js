@@ -158,6 +158,7 @@ Page({
         });
       }
       this.state.lastTime = Date.now();
+      console.log('[planet] canvas ready', width, height);
       this.loop();
     });
   },
@@ -412,22 +413,33 @@ Page({
   },
 
   touchPoint(e, useChanged) {
-    const list = useChanged ? e.changedTouches : e.touches;
-    const t = list && list[0];
-    if (!t) return { x: 0, y: 0 };
+    const first = (useChanged ? e.changedTouches : e.touches) || [];
+    const second = (useChanged ? e.touches : e.changedTouches) || [];
+    const t = first[0] || second[0];
+    if (!t) return null;
     let x = t.x;
     let y = t.y;
     if (x === undefined || x === null) {
-      x = (t.clientX || 0) - (this.canvasRect ? this.canvasRect.left : 0);
+      if (t.clientX !== undefined && t.clientX !== null) {
+        x = t.clientX - (this.canvasRect ? this.canvasRect.left : 0);
+      } else if (t.pageX !== undefined && t.pageX !== null) {
+        x = t.pageX - (this.canvasRect ? this.canvasRect.left : 0);
+      }
     }
     if (y === undefined || y === null) {
-      y = (t.clientY || 0) - (this.canvasRect ? this.canvasRect.top : 0);
+      if (t.clientY !== undefined && t.clientY !== null) {
+        y = t.clientY - (this.canvasRect ? this.canvasRect.top : 0);
+      } else if (t.pageY !== undefined && t.pageY !== null) {
+        y = t.pageY - (this.canvasRect ? this.canvasRect.top : 0);
+      }
     }
+    if (x === undefined || x === null || y === undefined || y === null) return null;
     return { x, y };
   },
 
   onTouchStart(e) {
     const pt = this.touchPoint(e, false);
+    if (!pt) return;
     const st = this.state;
     st.dragging = true;
     st.lastX = pt.x;
@@ -442,6 +454,7 @@ Page({
     const st = this.state;
     if (!st.dragging) return;
     const pt = this.touchPoint(e, false);
+    if (!pt) return;
     const dx = pt.x - st.lastX;
     if (Math.abs(pt.x - st.startX) > 6 || Math.abs(pt.y - st.startY) > 6) {
       st.moved = true;
@@ -455,7 +468,8 @@ Page({
     const pt = this.touchPoint(e, true);
     st.dragging = false;
     st.resumeAt = Date.now() + 2200;
-    if (!st.moved && Date.now() - st.startTime < 500) {
+    if (!pt) return;
+    if (!st.moved) {
       this.handleTap(pt.x, pt.y);
     }
   },
@@ -463,10 +477,12 @@ Page({
   handleTap(x, y) {
     const p = this.proj || this.currentProjection();
     if (!p) return;
+    console.log('[planet] tap', x, y);
     const pin = geo.nearestPin(this.state.pins, x, y, p, 22);
     if (pin) {
       const country = BY_ID[pin.countryId];
       if (country) {
+        console.log('[planet] hit pin', country.nz || country.n);
         this.addRipple(x, y);
         this.openCountry(country);
       }
@@ -478,6 +494,7 @@ Page({
       return;
     }
     const country = geo.hitCountry(WORLD, point.lon, point.lat);
+    console.log('[planet] hit', country ? (country.nz || country.n) : 'ocean', point.lon.toFixed(1), point.lat.toFixed(1));
     if (country) {
       this.addRipple(x, y);
       this.openCountry(country);
@@ -492,13 +509,24 @@ Page({
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (e) {}
-    setTimeout(() => {
-      this.opening = false;
-      wx.navigateTo({
-        url: '/pages/country3d/index?countryId=' + country.id,
-        fail: () => wx.showToast({ title: '打开失败，请重试', icon: 'none' })
-      });
-    }, 180);
+    console.log('[planet] open country', country.id, country.nz || country.n);
+    wx.navigateTo({
+      url: '/pages/country3d/index?countryId=' + country.id,
+      success: () => {
+        this.opening = false;
+        console.log('[planet] navigate ok');
+      },
+      fail: (err) => {
+        this.opening = false;
+        console.error('[planet] navigate fail', err);
+        wx.showModal({
+          title: '进入失败',
+          content: (err && err.errMsg) || '未知错误，请重新编译后再试',
+          showCancel: false,
+          confirmText: '知道了'
+        });
+      }
+    });
   },
 
   startTrip() {

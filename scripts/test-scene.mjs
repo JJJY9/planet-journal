@@ -32,6 +32,11 @@ check('photo captured', beijing && beijing.photo === '/a.jpg', beijing && beijin
 const inCountry = s.rings.some((ring) => geo.pointInRing(beijing.x, beijing.y, ring));
 check('beijing inside country rings', inCountry);
 
+const shanghai = s.cities.find((c) => c.place === '上海');
+const local = sceneUtil.lonLatToLocal(s.geo, 121.47, 31.23);
+check('lonLatToLocal matches city', Math.abs(local[0] - shanghai.x) < 1e-9 && Math.abs(local[1] - shanghai.y) < 1e-9);
+check('geo meta', s.geo.maxLon > s.geo.minLon && s.geo.span > 0);
+
 const view = sceneUtil.makeView(375, 700, s, { yawDeg: -20, pitchDeg: 52, zoom: 1 });
 check('scale positive', view.scale > 50, view.scale);
 const p = sceneUtil.projectPoint(0, 0, 0, view);
