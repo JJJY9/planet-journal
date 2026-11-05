@@ -27,6 +27,7 @@ Page({
     totalPhotos: 0,
     totalVideos: 0,
     storageText: '',
+    shareImage: '',
     loaded: false
   },
 
@@ -85,6 +86,8 @@ Page({
       totalVideos: totalVideos,
       countryZh: countryZh,
       storageText: photoUtil.formatBytes(usage.bytes),
+      shareImage: (visits[0] && visits[0].photos[0] && visits[0].photos[0].src) ||
+        (visits[0] && visits[0].videos[0] && visits[0].videos[0].thumb) || '',
       loaded: true
     });
     if (countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + countryZh });
@@ -365,5 +368,31 @@ Page({
     wx.navigateBack({
       fail: () => wx.switchTab({ url: '/pages/planet/index' })
     });
+  },
+
+  onShareAppMessage() {
+    const d = this.data;
+    let path = '/pages/city/index?countryId=' + encodeURIComponent(d.countryId) +
+      '&place=' + encodeURIComponent(d.place) +
+      '&countryZh=' + encodeURIComponent(d.countryZh || '');
+    if (d.lon != null && d.lat != null) path += '&lon=' + d.lon + '&lat=' + d.lat;
+    return {
+      title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
+      path: path,
+      imageUrl: d.shareImage || undefined
+    };
+  },
+
+  onShareTimeline() {
+    const d = this.data;
+    let query = 'countryId=' + encodeURIComponent(d.countryId) +
+      '&place=' + encodeURIComponent(d.place) +
+      '&countryZh=' + encodeURIComponent(d.countryZh || '');
+    if (d.lon != null && d.lat != null) query += '&lon=' + d.lon + '&lat=' + d.lat;
+    return {
+      title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
+      query: query,
+      imageUrl: d.shareImage || undefined
+    };
   }
 });

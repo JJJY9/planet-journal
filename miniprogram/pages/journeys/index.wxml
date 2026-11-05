@@ -5,11 +5,22 @@
     <view class="summary">{{total}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
   </view>
 
+  <view class="search-bar">
+    <text class="search-icon">⌕</text>
+    <input class="search-input" value="{{query}}" placeholder="搜索城市、国家或备注" placeholder-class="placeholder" bindinput="onInput" />
+    <view class="search-clear" wx:if="{{query}}" bindtap="clearQuery">×</view>
+  </view>
+
+  <scroll-view class="year-tabs" scroll-x="{{true}}">
+    <view class="year-tab {{activeYear === 'all' ? 'active' : ''}}" data-year="all" bindtap="selectYear">全部</view>
+    <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this" data-year="{{item}}" bindtap="selectYear">{{item}}</view>
+  </scroll-view>
+
   <view class="add" bindtap="goAdd">＋ 点亮新旅程</view>
 
   <view class="empty" wx:if="{{loaded && !groups.length}}">
-    <view class="empty-title">还没有旅程</view>
-    <view class="empty-sub">从一张照片或一段视频开始吧。</view>
+    <view class="empty-title">{{isFiltering ? '没有匹配的旅程' : '还没有旅程'}}</view>
+    <view class="empty-sub">{{isFiltering ? '换个城市、国家或年份试试。' : '从一张照片或一段视频开始吧。'}}</view>
   </view>
 
   <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:key="year">

@@ -7,8 +7,9 @@
   </view>
 
   <view class="head-buttons">
-    <view class="add-trip" bindtap="goAdd">＋ 再添一段旅程</view>
-    <view class="poster-btn" bindtap="goPoster">生成海报</view>
+    <view class="add-trip" bindtap="goAdd">＋ 添加旅程</view>
+    <view class="poster-btn" bindtap="goPoster">海报</view>
+    <button class="share-btn" open-type="share">分享</button>
   </view>
 
   <view class="empty" wx:if="{{loaded && !visits.length}}">
