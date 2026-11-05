@@ -17,7 +17,7 @@ Page({
     stats: { countries: 0, cities: 0, photos: 0 },
     badges: [],
     unlockedBadges: 0,
-    sinceYear: '2019',
+    sinceYear: String(new Date().getFullYear()),
     level: '环球探索者 I',
     stamps: [],
     ghosts: [],
@@ -55,11 +55,13 @@ Page({
       color: COLORS[i % COLORS.length],
       rot: ((i * 37) % 19) - 9
     }));
-    const ghosts = GHOSTS.map((g, i) => ({
-      id: g.id,
-      zh: g.zh,
-      rot: ((i * 53) % 17) - 8
-    }));
+    const ghosts = GHOSTS
+      .filter((g) => !by[g.id])
+      .map((g, i) => ({
+        id: g.id,
+        zh: g.zh,
+        rot: ((i * 53) % 17) - 8
+      }));
     const percent = ((stats.countries / 195) * 100).toFixed(1);
     let sinceYear = '';
     for (let i = 0; i < visits.length; i++) {
@@ -96,7 +98,7 @@ Page({
       },
       badges: badges,
       unlockedBadges: badges.filter((b) => b.unlocked).length,
-      sinceYear: sinceYear || '2019',
+      sinceYear: sinceYear || String(new Date().getFullYear()),
       level: level,
       stamps,
       ghosts,
