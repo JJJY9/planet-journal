@@ -47,6 +47,7 @@
     </scroll-view>
 
     <view class="visit-foot" wx:if="{{!visit.photos.length && !visit.videos.length}}">这段旅程还没有照片或视频</view>
+    <view class="save-album" wx:if="{{visit.photoCount || visit.videoCount}}" data-vindex="{{vi}}" bindtap="saveVisitMedia">保存到手机相册</view>
   </view>
 
   <view class="motto">去过的地方，都会发光。</view>

@@ -230,6 +230,47 @@ function formatBytes(bytes) {
   return (n / (1024 * 1024)).toFixed(1) + 'MB';
 }
 
+// 手机相册只接受本地文件；包内图片先复制到用户目录再导出
+function prepareForAlbum(path, kind) {
+  return new Promise((resolve, reject) => {
+    if (!path) {
+      reject(new Error('empty path'));
+      return;
+    }
+    let fs;
+    let base;
+    try {
+      fs = wx.getFileSystemManager();
+      base = wx.env && wx.env.USER_DATA_PATH;
+      if (!fs || !base) throw new Error('file system unavailable');
+    } catch (e) {
+      reject(e);
+      return;
+    }
+    const full = path.indexOf(LOCAL_PREFIX) === 0 ? base + '/' + path.slice(LOCAL_PREFIX.length) : path;
+    if (full.indexOf(base) === 0) {
+      resolve({ path: full, temp: false });
+      return;
+    }
+    const extFn = kind === 'video' ? videoExt : photoExt;
+    const ext = extFn(full);
+    const dir = base + '/album-tmp';
+    ensureDir(fs, dir);
+    const dest = dir + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    copyFile(fs, full, dest)
+      .then(() => resolve({ path: dest, temp: true }))
+      .catch(reject);
+  });
+}
+
+function cleanupAlbumFile(file) {
+  if (!file || !file.temp) return;
+  try {
+    const fs = wx.getFileSystemManager();
+    unlink(fs, file.path);
+  } catch (e) {}
+}
+
 module.exports = {
   LOCAL_PREFIX,
   resolvePhotoPath,
@@ -238,6 +279,8 @@ module.exports = {
   formatBytes,
   storageUsage,
   clearAllMedia,
+  prepareForAlbum,
+  cleanupAlbumFile,
   savePhoto,
   saveVideo,
   removePhoto,

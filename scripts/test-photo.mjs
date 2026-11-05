@@ -61,6 +61,12 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   photoUtil.removeVideo(video);
   check('remove local video does not throw', true);
 
+  const albumTemp = await photoUtil.prepareForAlbum('/images/seed/coast.jpg', 'image');
+  check('package photo copied for album export', albumTemp.temp && albumTemp.path.indexOf('wxfile://usr/album-tmp/') === 0, albumTemp.path);
+  photoUtil.cleanupAlbumFile(albumTemp);
+  const albumLocal = await photoUtil.prepareForAlbum('local://photos/392-123/0.jpg', 'image');
+  check('user photo used directly for album export', albumLocal.temp === false && albumLocal.path === 'wxfile://usr/photos/392-123/0.jpg');
+
   console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
   process.exit(failed ? 1 : 0);
 })();
