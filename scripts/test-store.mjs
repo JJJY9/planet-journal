@@ -66,6 +66,26 @@ check('remove visit', removed && removed.id === 'test-nz' && store.get('test-nz'
 list = store.all();
 check('remove updates list', list.length === 10, list.length);
 
+const mergeResult = store.merge([
+  { id: 'seed-jp-kyoto', countryId: '392', place: '京都', date: '2025-08-12', createdAt: 1 },
+  {
+    id: 'test-merge',
+    countryId: '250',
+    countryZh: '法国',
+    place: '里昂',
+    date: '2022-01-01',
+    photos: [],
+    videos: [],
+    createdAt: 1790000000000
+  }
+]);
+check(
+  'merge adds new and skips existing',
+  mergeResult.added === 1 && mergeResult.skipped === 1 && store.all().length === 11 && !!store.get('test-merge'),
+  JSON.stringify(mergeResult)
+);
+check('merge keeps newest first', store.all()[0].id === 'test-merge', store.all()[0].id);
+
 store.reset();
 check('reset', store.all().length === 10);
 

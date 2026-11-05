@@ -21,6 +21,7 @@
     <view class="visit-head">
       <text class="date">{{visit.date}}</text>
       <view class="visit-actions">
+        <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisitInfo">编辑</text>
         <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisit">补充</text>
         <text class="visit-delete" data-vindex="{{vi}}" bindtap="deleteVisit">删除旅程</text>
       </view>

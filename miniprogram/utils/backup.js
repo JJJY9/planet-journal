@@ -1,0 +1,142 @@
+// 旅程记录备份：只包含元数据与媒体路径；照片/视频本体请用「导出全部媒体」
+const APP_ID = 'planet-journal';
+const BACKUP_VERSION = 1;
+
+function stringList(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item) => typeof item === 'string' && item);
+}
+
+function normalizeVisit(visit) {
+  const photos = stringList(visit.photos);
+  const notes = {};
+  const rawNotes = visit.photoNotes || {};
+  for (let i = 0; i < photos.length; i++) {
+    const note = rawNotes[photos[i]];
+    if (typeof note === 'string' && note) notes[photos[i]] = note;
+  }
+  const videos = [];
+  const rawVideos = Array.isArray(visit.videos) ? visit.videos : [];
+  for (let i = 0; i < rawVideos.length; i++) {
+    const item = rawVideos[i];
+    if (!item || typeof item.src !== 'string' || !item.src) continue;
+    videos.push({
+      src: item.src,
+      thumb: typeof item.thumb === 'string' ? item.thumb : '',
+      duration: Number(item.duration) || 0,
+      size: Number(item.size) || 0
+    });
+  }
+  let dateStamp = 0;
+  if (visit.date) {
+    const parsed = new Date(visit.date + 'T00:00:00').getTime();
+    if (isFinite(parsed)) dateStamp = parsed;
+  }
+  const createdAt = Number(visit.createdAt) || dateStamp;
+  return {
+    id: String(visit.id || ''),
+    countryId: String(visit.countryId || ''),
+    countryZh: visit.countryZh || '',
+    countryEn: visit.countryEn || '',
+    place: visit.place || '',
+    date: visit.date || '',
+    note: visit.note || '',
+    lon: typeof visit.lon === 'number' && isFinite(visit.lon) ? visit.lon : null,
+    lat: typeof visit.lat === 'number' && isFinite(visit.lat) ? visit.lat : null,
+    photos: photos,
+    videos: videos,
+    photoNotes: notes,
+    createdAt: createdAt || 0
+  };
+}
+
+function buildBackup(visits, now) {
+  const list = Array.isArray(visits) ? visits : [];
+  return {
+    app: APP_ID,
+    version: BACKUP_VERSION,
+    exportedAt: new Date(now || Date.now()).toISOString(),
+    visits: list.map(normalizeVisit)
+  };
+}
+
+function parseBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return { ok: false, error: '不是有效的 JSON 备份文件' };
+  }
+  if (!data || data.app !== APP_ID) {
+    return { ok: false, error: '不是星球手账的备份文件' };
+  }
+  if (!Array.isArray(data.visits)) {
+    return { ok: false, error: '备份里没有旅程数据' };
+  }
+  const seen = {};
+  const visits = [];
+  let invalid = 0;
+  for (let i = 0; i < data.visits.length; i++) {
+    const raw = data.visits[i];
+    if (!raw || !raw.id || !raw.countryId || !raw.place) {
+      invalid++;
+      continue;
+    }
+    const visit = normalizeVisit(raw);
+    if (seen[visit.id]) {
+      invalid++;
+      continue;
+    }
+    seen[visit.id] = true;
+    visits.push(visit);
+  }
+  return {
+    ok: true,
+    version: Number(data.version) || 0,
+    exportedAt: data.exportedAt || '',
+    visits: visits,
+    invalid: invalid,
+    newer: Number(data.version) > BACKUP_VERSION
+  };
+}
+
+// 备份是在别的设备上生成时，local:// 文件不会跟过来；恢复前剔除，避免出现裂图
+function stripMissingMedia(visits, exists) {
+  const check = typeof exists === 'function' ? exists : () => true;
+  let missingPhotos = 0;
+  let missingVideos = 0;
+  const cleaned = [];
+  for (let i = 0; i < visits.length; i++) {
+    const visit = Object.assign({}, visits[i]);
+    const notes = visit.photoNotes || {};
+    const keptNotes = {};
+    visit.photos = (visit.photos || []).filter((path) => {
+      if (check(path)) {
+        if (notes[path]) keptNotes[path] = notes[path];
+        return true;
+      }
+      missingPhotos++;
+      return false;
+    });
+    visit.videos = (visit.videos || []).filter((video) => {
+      if (video && check(video.src)) return true;
+      missingVideos++;
+      return false;
+    });
+    visit.photoNotes = keptNotes;
+    cleaned.push(visit);
+  }
+  return {
+    visits: cleaned,
+    missingPhotos: missingPhotos,
+    missingVideos: missingVideos
+  };
+}
+
+module.exports = {
+  APP_ID,
+  BACKUP_VERSION,
+  buildBackup,
+  parseBackup,
+  stripMissingMedia
+};

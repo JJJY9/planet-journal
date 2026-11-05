@@ -1,0 +1,194 @@
+const store = require('../../utils/store');
+const photoUtil = require('../../utils/photo');
+const backupUtil = require('../../utils/backup');
+
+const LAST_BACKUP_KEY = 'pj_last_backup';
+const BACKUP_DIR = 'backup';
+
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+function stamp(date) {
+  return date.getFullYear() + pad(date.getMonth() + 1) + pad(date.getDate()) + '-' +
+    pad(date.getHours()) + pad(date.getMinutes());
+}
+
+function formatTime(ms) {
+  if (!ms) return '';
+  const d = new Date(Number(ms));
+  return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' +
+    pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+Page({
+  data: {
+    visitCount: 0,
+    photoCount: 0,
+    videoCount: 0,
+    lastBackupText: '还没有备份过',
+    exporting: false,
+    importing: false
+  },
+
+  onShow() {
+    const visits = store.all();
+    const stats = store.stats(visits);
+    this.setData({
+      visitCount: visits.length,
+      photoCount: stats.photos,
+      videoCount: stats.videos,
+      lastBackupText: formatTime(wx.getStorageSync(LAST_BACKUP_KEY)) || '还没有备份过'
+    });
+  },
+
+  exportBackup() {
+    if (this.data.exporting) return;
+    const visits = store.all();
+    const payload = backupUtil.buildBackup(visits, Date.now());
+    const json = JSON.stringify(payload, null, 2);
+    const name = '星球手账备份-' + stamp(new Date()) + '.json';
+
+    let filePath = '';
+    try {
+      const fs = wx.getFileSystemManager();
+      const base = wx.env.USER_DATA_PATH;
+      const dir = base + '/' + BACKUP_DIR;
+      try {
+        fs.mkdirSync(dir, true);
+      } catch (e) {}
+      // 只保留最近一份，避免备份目录越攒越大
+      try {
+        const old = fs.readdirSync(dir) || [];
+        for (let i = 0; i < old.length; i++) {
+          if (String(old[i]).indexOf('.json') >= 0) {
+            try {
+              fs.unlinkSync(dir + '/' + old[i]);
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      filePath = dir + '/' + name;
+      fs.writeFileSync(filePath, json, 'utf8');
+    } catch (e) {
+      wx.showToast({ title: '备份文件写入失败', icon: 'none' });
+      return;
+    }
+
+    const remember = () => {
+      try {
+        wx.setStorageSync(LAST_BACKUP_KEY, Date.now());
+      } catch (e) {}
+      this.onShow();
+    };
+
+    const fallback = () => {
+      wx.setClipboardData({
+        data: json,
+        success: () => wx.showModal({
+          title: '分享不可用',
+          content: '备份内容已复制到剪贴板，可以粘贴保存到备忘录或电脑。',
+          showCancel: false
+        }),
+        fail: () => wx.showModal({
+          title: '备份已生成',
+          content: '当前环境无法发送文件，可以稍后在真机上再试。',
+          showCancel: false
+        })
+      });
+    };
+
+    this.setData({ exporting: true });
+    if (!wx.shareFileMessage) {
+      this.setData({ exporting: false });
+      remember();
+      fallback();
+      return;
+    }
+    wx.shareFileMessage({
+      filePath: filePath,
+      fileName: name,
+      success: () => {
+        remember();
+        this.setData({ exporting: false });
+        wx.showToast({ title: '备份已发送', icon: 'success' });
+      },
+      fail: (err) => {
+        this.setData({ exporting: false });
+        remember();
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') >= 0) return;
+        fallback();
+      }
+    });
+  },
+
+  importBackup() {
+    if (this.data.importing) return;
+    if (!wx.chooseMessageFile) {
+      wx.showToast({ title: '当前微信版本不支持选择文件', icon: 'none' });
+      return;
+    }
+    this.setData({ importing: true });
+    wx.chooseMessageFile({
+      count: 1,
+      type: 'file',
+      extension: ['json'],
+      success: (res) => {
+        const file = res.tempFiles && res.tempFiles[0];
+        if (!file || !file.path) {
+          this.setData({ importing: false });
+          return;
+        }
+        this.readBackup(file.path);
+      },
+      fail: (err) => {
+        this.setData({ importing: false });
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') < 0) {
+          wx.showToast({ title: '没有选中备份文件', icon: 'none' });
+        }
+      }
+    });
+  },
+
+  readBackup(path) {
+    let text = '';
+    try {
+      text = wx.getFileSystemManager().readFileSync(path, 'utf8');
+    } catch (e) {
+      this.setData({ importing: false });
+      wx.showModal({ title: '读取失败', content: '无法读取这个文件，请确认它是星球手账的 JSON 备份。', showCancel: false });
+      return;
+    }
+    if (typeof text !== 'string') {
+      this.setData({ importing: false });
+      wx.showModal({ title: '读取失败', content: '备份文件编码不正确。', showCancel: false });
+      return;
+    }
+    const parsed = backupUtil.parseBackup(text);
+    if (!parsed.ok) {
+      this.setData({ importing: false });
+      wx.showModal({ title: '无法恢复', content: parsed.error, showCancel: false });
+      return;
+    }
+    const cleaned = backupUtil.stripMissingMedia(parsed.visits, photoUtil.pathExists);
+    const result = store.merge(cleaned.visits);
+    this.setData({ importing: false });
+    this.onShow();
+
+    let content = '新增 ' + result.added + ' 段旅程';
+    if (result.skipped) content += '，跳过 ' + result.skipped + ' 段本机已有的旅程';
+    if (cleaned.missingPhotos || cleaned.missingVideos) {
+      content += '\n\n有 ' + cleaned.missingPhotos + ' 张照片、' + cleaned.missingVideos +
+        ' 段视频的文件不在本机，已从记录中移除。照片和视频需要通过「导出全部媒体到手机相册」单独保存。';
+    }
+    if (parsed.invalid) content += '\n\n另有 ' + parsed.invalid + ' 条无法识别的记录已忽略。';
+    wx.showModal({
+      title: result.added ? '备份已恢复' : '没有新的旅程',
+      content: content,
+      showCancel: false,
+      confirmText: '知道了'
+    });
+  }
+});

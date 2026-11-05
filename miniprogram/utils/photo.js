@@ -1,6 +1,10 @@
 // 照片本地持久化：复制到小程序用户目录，元数据里只存 local:// 相对路径
 const LOCAL_PREFIX = 'local://';
 const PHOTO_DIR = 'photos';
+const COMPRESS_THRESHOLD = 500 * 1024;
+const COMPRESS_QUALITY = 80;
+const COMPRESS_MAX_WIDTH = 1600;
+const COMPRESS_ESTIMATE = 600 * 1024;
 
 function resolvePhotoPath(path) {
   if (!path || typeof path !== 'string') return '';
@@ -85,6 +89,107 @@ function unlink(fs, filePath) {
   } catch (e) {}
 }
 
+function sdkAtLeast(major, minor) {
+  try {
+    const info = wx.getSystemInfoSync();
+    const parts = String(info.SDKVersion || '0').split('.').map(Number);
+    return parts[0] > major || (parts[0] === major && parts[1] >= minor);
+  } catch (e) {
+    return false;
+  }
+}
+
+function fileSize(path) {
+  try {
+    const stat = wx.getFileSystemManager().statSync(path);
+    return (stat && stat.size) || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function shouldCompress(path, size) {
+  if (!path || typeof wx.compressImage !== 'function') return false;
+  // GIF 压缩后会丢失动图，直接保留原文件
+  if (photoExt(path) === 'gif') return false;
+  return !size || size > COMPRESS_THRESHOLD;
+}
+
+// 拍照/相册原图通常有几 MB，保存前压到长边 1600px，200MB 本地空间能放更多旅程
+function compressPhoto(src) {
+  return new Promise((resolve) => {
+    if (!shouldCompress(src, fileSize(src))) {
+      resolve({ path: src, temp: false, compressed: false });
+      return;
+    }
+    const done = (result) => resolve(result || { path: src, temp: false, compressed: false });
+    const fallback = () => done({ path: src, temp: false, compressed: false });
+    const options = {
+      src,
+      quality: COMPRESS_QUALITY,
+      success: (res) => {
+        const out = res && res.tempFilePath;
+        if (!out) {
+          fallback();
+          return;
+        }
+        const before = fileSize(src);
+        const after = fileSize(out);
+        if (before && after && after >= before) {
+          cleanupTemp(out);
+          fallback();
+          return;
+        }
+        done({ path: out, temp: true, compressed: true });
+      },
+      fail: fallback
+    };
+    if (sdkAtLeast(2, 26)) options.compressedWidth = COMPRESS_MAX_WIDTH;
+    try {
+      wx.compressImage(options);
+    } catch (e) {
+      fallback();
+    }
+  });
+}
+
+function cleanupTemp(path) {
+  if (!path) return;
+  try {
+    unlink(wx.getFileSystemManager(), path);
+  } catch (e) {}
+}
+
+// 保存前的容量预估：大图按长边 1600px 压缩后的经验体积估算
+function estimatePhotoBytes(path) {
+  const size = fileSize(path);
+  if (!size) return 0;
+  if (!shouldCompress(path, size)) return size;
+  return Math.min(size, COMPRESS_ESTIMATE);
+}
+
+// 备份恢复时用于判断 local:// 文件是否还在本机
+function pathExists(path) {
+  if (!path || typeof path !== 'string') return false;
+  if (path.indexOf(LOCAL_PREFIX) !== 0) return true;
+  const full = resolvePhotoPath(path);
+  if (!full) return false;
+  try {
+    const fs = wx.getFileSystemManager();
+    if (typeof fs.accessSync === 'function') {
+      fs.accessSync(full);
+      return true;
+    }
+    if (typeof fs.statSync === 'function') {
+      fs.statSync(full);
+      return true;
+    }
+  } catch (e) {
+    return false;
+  }
+  return true;
+}
+
 // 把选择器返回的临时文件复制到用户目录，返回可长期保存的 local:// 路径
 function saveToDir(tempFilePath, visitId, index, kind, extFn, suffix) {
   return new Promise((resolve, reject) => {
@@ -123,7 +228,17 @@ function saveToDir(tempFilePath, visitId, index, kind, extFn, suffix) {
 }
 
 function savePhoto(tempFilePath, visitId, index) {
-  return saveToDir(tempFilePath, visitId, index, PHOTO_DIR, photoExt, '');
+  return compressPhoto(tempFilePath).then((prepared) =>
+    saveToDir(prepared.path, visitId, index, PHOTO_DIR, photoExt, '')
+      .then((rel) => {
+        if (prepared.temp) cleanupTemp(prepared.path);
+        return rel;
+      })
+      .catch((err) => {
+        if (prepared.temp) cleanupTemp(prepared.path);
+        throw err;
+      })
+  );
 }
 
 function saveVideo(tempFilePath, thumbFilePath, visitId, index) {
@@ -274,6 +389,10 @@ function cleanupAlbumFile(file) {
 
 module.exports = {
   LOCAL_PREFIX,
+  COMPRESS_THRESHOLD,
+  COMPRESS_QUALITY,
+  COMPRESS_MAX_WIDTH,
+  COMPRESS_ESTIMATE,
   resolvePhotoPath,
   chooseBatchLimit,
   formatDuration,
@@ -282,6 +401,9 @@ module.exports = {
   clearAllMedia,
   prepareForAlbum,
   cleanupAlbumFile,
+  compressPhoto,
+  estimatePhotoBytes,
+  pathExists,
   savePhoto,
   saveVideo,
   removePhoto,

@@ -77,10 +77,24 @@ Page({
     });
   },
 
+  openInsights() {
+    wx.navigateTo({
+      url: '/pages/insights/index',
+      fail: () => wx.showToast({ title: '统计暂时不可用', icon: 'none' })
+    });
+  },
+
   openWallpaper() {
     wx.navigateTo({
       url: '/pages/wallpaper/index',
       fail: () => wx.showToast({ title: '壁纸暂时不可用', icon: 'none' })
+    });
+  },
+
+  openBackup() {
+    wx.navigateTo({
+      url: '/pages/backup/index',
+      fail: () => wx.showToast({ title: '备份页暂时不可用', icon: 'none' })
     });
   },
 
@@ -191,8 +205,8 @@ Page({
 
   about() {
     wx.showModal({
-      title: '星球手账 · v0.4',
-      content: '把去过的地方收进一本会发光的手账。照片和视频保存在本机的小程序用户目录，不会上传云端。',
+      title: '星球手账 · v0.5',
+      content: '把去过的地方收进一本会发光的手账。照片和视频保存在本机的小程序用户目录，照片会自动压缩；旅程记录可以导出备份，不会上传云端。',
       showCancel: false,
       confirmText: '知道了'
     });

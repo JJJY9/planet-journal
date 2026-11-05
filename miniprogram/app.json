@@ -6,9 +6,12 @@
     "pages/me/index",
     "pages/add/index",
     "pages/city/index",
+    "pages/edit/index",
     "pages/poster/index",
     "pages/search/index",
     "pages/journeys/index",
+    "pages/insights/index",
+    "pages/backup/index",
     "pages/wallpaper/index",
     "pages/privacy/index"
   ],

@@ -264,6 +264,15 @@ Page({
     });
   },
 
+  editVisitInfo(e) {
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const visit = this.data.visits[vi];
+    if (!visit) return;
+    wx.navigateTo({
+      url: '/pages/edit/index?visitId=' + encodeURIComponent(visit.id)
+    });
+  },
+
   editVisit(e) {
     const vi = Number(e.currentTarget.dataset.vindex);
     const visit = this.data.visits[vi];

@@ -1,0 +1,57 @@
+// 旅行统计纯逻辑测试
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+const insights = require('../miniprogram/utils/insights.js');
+
+let failed = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('ok   ' + name);
+  else {
+    console.log('FAIL ' + name + (extra ? ' — ' + extra : ''));
+    failed++;
+  }
+}
+
+const visits = [
+  { countryId: '392', countryZh: '日本', place: '京都', date: '2025-08-12', photos: ['a', 'b', 'c'], videos: [{ src: 'v' }] },
+  { countryId: '392', countryZh: '日本', place: '东京', date: '2025-08-15', photos: ['d', 'e'] },
+  { countryId: '250', countryZh: '法国', place: '巴黎', date: '2024-10-03', photos: [] },
+  { countryId: '392', countryZh: '日本', place: '京都', date: '2024-02-11', photos: ['f', 'g', 'h', 'i'] },
+  { countryId: '352', countryZh: '冰岛', place: '雷克雅未克', date: '2022-09-20', photos: ['j'] }
+];
+
+const stats = insights.buildInsights(visits);
+check('journey and place counts', stats.journeys === 5 && stats.countries === 3 && stats.cities === 4, JSON.stringify(stats));
+check('media counts', stats.photos === 10 && stats.videos === 1, stats.photos + '/' + stats.videos);
+check('average photos', stats.averagePhotos === 2, stats.averagePhotos);
+check('date range', stats.firstDate === '2022.09.20' && stats.lastDate === '2025.08.15', stats.firstDate + '—' + stats.lastDate);
+check('span days', stats.spanDays > 1000, stats.spanDays);
+check('active years and streak', stats.activeYears === 3 && stats.streak === 2, stats.activeYears + '/' + stats.streak);
+check('busiest year', stats.busiestYear === 2025 && stats.busiestYearJourneys === 2, stats.busiestYear + '/' + stats.busiestYearJourneys);
+check('peak month', stats.peakMonth === 8 && stats.peakMonthCount === 2, stats.peakMonth + '/' + stats.peakMonthCount);
+check('all months rendered', stats.months.length === 12 && stats.months[7].count === 2 && stats.months[0].count === 0);
+
+check('years sorted newest first', stats.years.map((y) => y.year).join(',') === '2025,2024,2022');
+const y2025 = stats.years[0];
+check('year country count', y2025.countryCount === 1 && y2025.journeys === 2 && y2025.photos === 5, JSON.stringify(y2025));
+check('year month bars', y2025.monthBars[7].count === 2 && y2025.monthBars[0].count === 0);
+check('year bar percent', y2025.barPercent === 100, y2025.barPercent);
+
+check('top country first', stats.topCountries[0].name === '日本' && stats.topCountries[0].journeys === 3, JSON.stringify(stats.topCountries));
+check('top country percent', stats.topCountries[0].percent === 100, stats.topCountries[0].percent);
+check('tie broken by photos', stats.topCountries[1].name === '冰岛', JSON.stringify(stats.topCountries.map((c) => c.name)));
+check('top city', stats.topCities[0].name === '京都' && stats.topCities[0].journeys === 2, JSON.stringify(stats.topCities));
+
+const empty = insights.buildInsights([]);
+check('empty insights safe', empty.journeys === 0 && empty.years.length === 0 && empty.months.length === 12 && empty.streak === 0);
+check('empty date range', empty.firstDate === '' && empty.spanDays === 0);
+
+check('streak with gap', insights.longestStreak([2019, 2020, 2021, 2023]) === 3);
+check('streak empty', insights.longestStreak([]) === 0);
+check('streak single', insights.longestStreak([2020]) === 1);
+check('same day span is one day', insights.daysBetween('2024-01-01', '2024-01-01') === 1);
+check('reversed span is zero', insights.daysBetween('2024-02-01', '2024-01-01') === 0);
+
+console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+process.exit(failed ? 1 : 0);
