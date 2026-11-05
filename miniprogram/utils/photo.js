@@ -252,6 +252,26 @@ function pathExists(path) {
   return true;
 }
 
+function mediaBytes(path) {
+  if (!path || typeof path !== 'string' || path.indexOf(LOCAL_PREFIX) !== 0) return 0;
+  const full = resolvePhotoPath(path);
+  if (!full) return 0;
+  return fileSize(full);
+}
+
+function visitBytes(visit) {
+  if (!visit) return 0;
+  let bytes = 0;
+  const photos = visit.photos || [];
+  for (let i = 0; i < photos.length; i++) bytes += mediaBytes(photos[i]);
+  const videos = visit.videos || [];
+  for (let i = 0; i < videos.length; i++) {
+    bytes += mediaBytes(videos[i] && videos[i].src);
+    bytes += mediaBytes(videos[i] && videos[i].thumb);
+  }
+  return bytes;
+}
+
 // 把选择器返回的临时文件复制到用户目录，返回可长期保存的 local:// 路径
 function saveToDir(tempFilePath, visitId, index, kind, extFn, suffix) {
   return new Promise((resolve, reject) => {
@@ -487,6 +507,8 @@ module.exports = {
   estimatePhotoBytes,
   compressionSavedBytes,
   pathExists,
+  mediaBytes,
+  visitBytes,
   savePhoto,
   saveVideo,
   removePhoto,

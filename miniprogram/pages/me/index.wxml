@@ -22,6 +22,13 @@
     <view class="storage-bar"><view class="storage-fill" style="width: {{storage.percent}}%"></view></view>
     <view class="storage-sub">照片 {{storage.photoText}} · 视频 {{storage.videoText}} · 保存在小程序本地</view>
     <view class="storage-sub saved" wx:if="{{compressSavedText}}">照片 / 视频压缩已节省 {{compressSavedText}}</view>
+    <view class="storage-top" wx:if="{{topStorage.length}}">
+      <view class="storage-top-head">占用最多</view>
+      <view class="storage-top-row" wx:for="{{topStorage}}" wx:key="id" data-index="{{index}}" bindtap="openStorageCity">
+        <text class="storage-top-place">{{item.place}} · {{item.countryZh}}</text>
+        <text class="storage-top-size">{{item.sizeText}} ›</text>
+      </view>
+    </view>
     <view class="storage-action" bindtap="exportAllMedia">导出全部媒体到手机相册 ›</view>
   </view>
 

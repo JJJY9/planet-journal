@@ -23,6 +23,7 @@ Page({
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 },
     compressSavedText: '',
+    topStorage: [],
     backupHint: '还没备份',
     backupWarn: true,
     reportYear: String(new Date().getFullYear()),
@@ -45,6 +46,22 @@ Page({
     const usage = photoUtil.storageUsage();
     const savedBytes = photoUtil.compressionSavedBytes();
     const hint = backupHint(wx.getStorageSync(backupUtil.LAST_BACKUP_KEY));
+    const storageRank = [];
+    for (let i = 0; i < visits.length; i++) {
+      const bytes = photoUtil.visitBytes(visits[i]);
+      if (bytes <= 0) continue;
+      storageRank.push({
+        id: visits[i].id,
+        countryId: visits[i].countryId,
+        countryZh: visits[i].countryZh || '',
+        place: visits[i].place || '旅行足迹',
+        lon: visits[i].lon,
+        lat: visits[i].lat,
+        bytes: bytes,
+        sizeText: photoUtil.formatBytes(bytes)
+      });
+    }
+    storageRank.sort((a, b) => b.bytes - a.bytes);
     this.setData({
       stats: {
         countries: stats.countries,
@@ -59,6 +76,7 @@ Page({
         percent: Math.min(100, Math.round((usage.bytes / STORAGE_LIMIT) * 1000) / 10)
       },
       compressSavedText: savedBytes > 0 ? photoUtil.formatBytes(savedBytes) : '',
+      topStorage: storageRank.slice(0, 3),
       backupHint: hint.text,
       backupWarn: hint.warn,
       reportYear: latestYear || String(new Date().getFullYear()),
@@ -93,6 +111,20 @@ Page({
     wx.navigateTo({
       url: '/pages/journeys/index',
       fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+    });
+  },
+
+  openStorageCity(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const item = this.data.topStorage[index];
+    if (!item) return;
+    let url = '/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
+      '&place=' + encodeURIComponent(item.place) +
+      '&countryZh=' + encodeURIComponent(item.countryZh || '');
+    if (item.lon != null && item.lat != null) url += '&lon=' + item.lon + '&lat=' + item.lat;
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '城市相册暂时不可用', icon: 'none' })
     });
   },
 
