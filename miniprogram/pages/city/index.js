@@ -175,6 +175,85 @@ Page({
     this.setData({ visits: visits }, () => this.refreshSelection());
   },
 
+  saveSelected() {
+    const paths = [];
+    const visits = this.data.visits || [];
+    for (let i = 0; i < visits.length; i++) {
+      const photos = visits[i].photos || [];
+      for (let j = 0; j < photos.length; j++) {
+        if (photos[j].selected) paths.push(photos[j].path);
+      }
+    }
+    if (!paths.length) {
+      wx.showToast({ title: '先选择要保存的照片', icon: 'none' });
+      return;
+    }
+    wx.showModal({
+      title: '保存到手机相册',
+      content: '将保存选中的 ' + paths.length + ' 张照片。',
+      confirmText: '保存',
+      success: (res) => {
+        if (!res.confirm) return;
+        this.exportPhotos(paths);
+      }
+    });
+  },
+
+  exportPhotos(paths) {
+    let index = 0;
+    let saved = 0;
+    wx.showLoading({ title: '保存到相册', mask: true });
+    const finish = () => {
+      wx.hideLoading();
+      wx.showToast({
+        title: saved ? '已保存 ' + saved + ' 张' : '没有保存成功',
+        icon: saved ? 'success' : 'none'
+      });
+    };
+    const next = () => {
+      if (index >= paths.length) {
+        finish();
+        return;
+      }
+      const path = paths[index++];
+      photoUtil.prepareForAlbum(path, 'image')
+        .then((file) => {
+          if (!wx.saveImageToPhotosAlbum) {
+            photoUtil.cleanupAlbumFile(file);
+            next();
+            return;
+          }
+          wx.saveImageToPhotosAlbum({
+            filePath: file.path,
+            success: () => {
+              photoUtil.cleanupAlbumFile(file);
+              saved++;
+              next();
+            },
+            fail: (err) => {
+              photoUtil.cleanupAlbumFile(file);
+              const msg = (err && err.errMsg) || '';
+              if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+                wx.hideLoading();
+                wx.showModal({
+                  title: '需要相册权限',
+                  content: '请在设置中允许保存图片到相册。',
+                  confirmText: '去设置',
+                  success: (r) => {
+                    if (r.confirm) wx.openSetting();
+                  }
+                });
+                return;
+              }
+              next();
+            }
+          });
+        })
+        .catch(() => next());
+    };
+    next();
+  },
+
   deleteSelected() {
     const selected = [];
     const visits = this.data.visits || [];
