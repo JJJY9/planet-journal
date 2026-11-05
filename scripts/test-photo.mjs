@@ -161,6 +161,18 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   check('existing local media is found', photoUtil.pathExists('local://photos/392-123/0.jpg'));
   check('missing local media is reported', !photoUtil.pathExists('local://photos/392-123/gone.jpg'));
   check('package media is treated as available', photoUtil.pathExists('/images/seed/coast.jpg'));
+  fakeSizes['wxfile://usr/photos/rank/0.jpg'] = 1000;
+  fakeSizes['wxfile://usr/videos/rank/0.mp4'] = 5000;
+  fakeSizes['wxfile://usr/videos/rank/0_thumb.jpg'] = 100;
+  check('media bytes for local file', photoUtil.mediaBytes('local://photos/rank/0.jpg') === 1000);
+  check('package media bytes are zero', photoUtil.mediaBytes('/images/seed/coast.jpg') === 0);
+  check(
+    'visit bytes sum photos and videos',
+    photoUtil.visitBytes({
+      photos: ['local://photos/rank/0.jpg'],
+      videos: [{ src: 'local://videos/rank/0.mp4', thumb: 'local://videos/rank/0_thumb.jpg' }]
+    }) === 6100
+  );
   photoUtil.clearAllMedia();
   check('clearing media resets compression saving', photoUtil.compressionSavedBytes() === 0);
 
