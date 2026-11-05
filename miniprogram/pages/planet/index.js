@@ -22,7 +22,7 @@ Page({
   data: {
     safeTop: 20,
     rightPad: 20,
-    stats: { countries: 0, cities: 0, photos: 0 },
+    stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     recent: null
   },
 
@@ -140,7 +140,8 @@ Page({
       stats: {
         countries: stats.countries,
         cities: stats.cities,
-        photos: formatNum(stats.photos)
+        photos: formatNum(stats.photos),
+        videos: formatNum(stats.videos || 0)
       },
       recent
     });
