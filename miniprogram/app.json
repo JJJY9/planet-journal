@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/planet/index",
+    "pages/country3d/index",
     "pages/passport/index",
     "pages/me/index",
     "pages/add/index"

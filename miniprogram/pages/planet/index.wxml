@@ -16,7 +16,7 @@
         <view class="stat"><text class="num">{{stats.photos}}</text><text class="unit">张</text></view>
       </view>
     </view>
-    <view class="hint-row"><view class="hint">拖动旋转星球 · 点一下国家就能点亮</view></view>
+    <view class="hint-row"><view class="hint">左右转星球 · 上下看南北半球 · 点国家进入 3D 场景</view></view>
   </view>
 
   <view class="bottom">
@@ -26,19 +26,7 @@
         <text class="fab-label">点亮</text>
       </view>
 
-      <view class="sheet" wx:if="{{selected}}">
-        <view class="handle"></view>
-        <view class="sheet-head"><text>已选国家</text><text class="sheet-date" bindtap="clearSelection">取消选择</text></view>
-        <view class="country-card">
-          <view class="country-info">
-            <view class="country-name"><text class="zh">{{selected.zh}}</text><text class="en">{{selected.en}}</text></view>
-            <view class="country-sub">{{selected.sub}}</view>
-          </view>
-          <view class="add-btn" catchtap="startTrip">＋ 添加旅程</view>
-        </view>
-      </view>
-
-      <view class="sheet" wx:elif="{{recent}}">
+      <view class="sheet" wx:if="{{recent}}">
         <view class="handle"></view>
         <view class="sheet-head"><text>最近旅程</text><text class="sheet-date">{{recent.dateText}} · {{recent.place}}</text></view>
         <view class="trip-card" bindtap="openRecent">

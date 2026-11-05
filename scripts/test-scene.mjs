@@ -1,0 +1,56 @@
+// 国家 3D 场景的映射、投影与拾取测试
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+const sceneUtil = require('../miniprogram/utils/scene.js');
+const geo = require('../miniprogram/utils/geo.js');
+const WORLD = require('../miniprogram/data/world.js');
+
+let failed = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('ok   ' + name);
+  else {
+    console.log('FAIL ' + name + (extra ? ' — ' + extra : ''));
+    failed++;
+  }
+}
+
+const china = WORLD.find((c) => c.id === '156');
+const visits = [
+  { place: '北京', lon: 116.4, lat: 39.9, date: '2023-12-01', photos: [] },
+  { place: '上海', lon: 121.47, lat: 31.23, date: '2024-05-01', photos: [] },
+  { place: '北京', lon: 116.5, lat: 39.95, date: '2025-01-01', photos: ['/a.jpg'] }
+];
+
+const s = sceneUtil.buildScene(china, visits);
+check('rings exist', s.rings.length > 0, s.rings.length);
+check('cities grouped', s.cities.length === 2, s.cities.map((c) => c.place).join(','));
+const beijing = s.cities.find((c) => c.place === '北京');
+check('visits merged', beijing && beijing.visits === 2, beijing && beijing.visits);
+check('photo captured', beijing && beijing.photo === '/a.jpg', beijing && beijing.photo);
+
+const inCountry = s.rings.some((ring) => geo.pointInRing(beijing.x, beijing.y, ring));
+check('beijing inside country rings', inCountry);
+
+const shanghai = s.cities.find((c) => c.place === '上海');
+const local = sceneUtil.lonLatToLocal(s.geo, 121.47, 31.23);
+check('lonLatToLocal matches city', Math.abs(local[0] - shanghai.x) < 1e-9 && Math.abs(local[1] - shanghai.y) < 1e-9);
+check('geo meta', s.geo.maxLon > s.geo.minLon && s.geo.span > 0);
+
+const view = sceneUtil.makeView(375, 700, s, { yawDeg: -20, pitchDeg: 52, zoom: 1 });
+check('scale positive', view.scale > 50, view.scale);
+const p = sceneUtil.projectPoint(0, 0, 0, view);
+check('center projects finite', isFinite(p[0]) && isFinite(p[1]), p.join(','));
+
+const points = [
+  { place: '北京', sx: p[0], sy: p[1] },
+  { place: '上海', sx: p[0] + 80, sy: p[1] + 20 }
+];
+check('hit nearest', sceneUtil.hitCity(points, p[0] + 5, p[1] - 3, 30) === points[0]);
+check('miss far', sceneUtil.hitCity(points, p[0] + 300, p[1] + 300, 30) === null);
+
+const empty = sceneUtil.buildScene(china, []);
+check('empty scene', empty.cities.length === 0);
+
+console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+process.exit(failed ? 1 : 0);

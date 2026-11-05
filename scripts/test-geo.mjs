@@ -34,6 +34,20 @@ for (const [lon, lat] of [[135.77, 35.01], [100.5, 13.75], [151.21, -33.87], [11
   );
 }
 
+// 1b. 上下拖动改变纬度视角后，投影仍可往返
+for (const tiltDeg of [-60, 0, 60]) {
+  const p2 = { rot: p.rot, tilt: tiltDeg * geo.DEG, cx: p.cx, cy: p.cy, R: p.R };
+  const lon = 108;
+  const lat = tiltDeg * 0.7;
+  const q = geo.project(lon, lat, p2);
+  const r = geo.unproject(q[0], q[1], p2);
+  check(
+    'tilt roundtrip ' + tiltDeg,
+    q[2] > 0 && r && Math.abs(r.lon - lon) < 0.3 && Math.abs(r.lat - lat) < 0.3,
+    r ? r.lon.toFixed(2) + ',' + r.lat.toFixed(2) : 'null'
+  );
+}
+
 // 2. 城市 → 国家命中
 const hits = [
   ['Japan', 139.69, 35.69],

@@ -7,6 +7,7 @@ for (let i = 0; i < WORLD.length; i++) BY_ID[WORLD[i].id] = WORLD[i];
 
 const HOME = { lon: 116.4, lat: 39.9 };
 const STAR_COLORS = ['#FFFFFF', '#CFE0FF', '#8FF7FF', '#FFD9A8'];
+const AUTO_ROTATE_MS = 10000;
 
 function formatNum(n) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -20,8 +21,7 @@ Page({
   data: {
     safeTop: 20,
     stats: { countries: 0, cities: 0, photos: 0 },
-    recent: null,
-    selected: null
+    recent: null
   },
 
   onLoad() {
@@ -36,7 +36,6 @@ Page({
       visits: [],
       pins: [],
       visited: {},
-      selectedId: '',
       recentId: '',
       dragging: false,
       lastX: 0,
@@ -48,16 +47,22 @@ Page({
       lastDraw: 0,
       ripples: [],
       resumeAt: 0,
+      autoUntil: Date.now() + AUTO_ROTATE_MS,
       hidden: false,
       alive: true
     };
+    this.loopRunning = false;
+    this.loopToken = 0;
+    this.rafId = null;
     this.loadData();
   },
 
   onShow() {
     if (!this.state) return;
     this.state.hidden = false;
+    this.state.autoUntil = Date.now() + AUTO_ROTATE_MS;
     this.loadData();
+    if (this.globe) this.startLoop();
   },
 
   onReady() {
@@ -65,11 +70,15 @@ Page({
   },
 
   onHide() {
-    if (this.state) this.state.hidden = true;
+    if (!this.state) return;
+    this.state.hidden = true;
+    this.stopLoop();
   },
 
   onUnload() {
-    if (this.state) this.state.alive = false;
+    if (!this.state) return;
+    this.state.alive = false;
+    this.stopLoop();
   },
 
   loadData() {
@@ -115,28 +124,6 @@ Page({
       },
       recent
     });
-    if (this.state.selectedId) this.refreshSelected();
-  },
-
-  refreshSelected() {
-    const country = BY_ID[this.state.selectedId];
-    if (!country) {
-      this.clearSelection();
-      return;
-    }
-    const visits = store.byCountry(this.state.visits, country.id);
-    let photos = 0;
-    for (let i = 0; i < visits.length; i++) photos += (visits[i].photos || []).length;
-    this.setData({
-      selected: {
-        id: country.id,
-        zh: country.nz || country.n,
-        en: country.n,
-        sub: visits.length
-          ? '去过 ' + visits.length + ' 次 · ' + photos + ' 张照片'
-          : '还没有点亮 · 收下第一段旅程'
-      }
-    });
   },
 
   initCanvas() {
@@ -168,7 +155,7 @@ Page({
         height,
         cx: width / 2,
         cy: height * 0.4,
-        R: Math.min(width * 0.56, height * 0.34)
+        R: Math.min(width * 0.43, height * 0.3)
       };
       this.stars = [];
       for (let i = 0; i < 100; i++) {
@@ -182,23 +169,64 @@ Page({
         });
       }
       this.state.lastTime = Date.now();
-      this.loop();
+      this.state.autoUntil = Date.now() + AUTO_ROTATE_MS;
+      console.log('[planet] canvas ready', width, height);
+      this.startLoop();
     });
   },
 
-  loop() {
-    if (!this.state || !this.state.alive || !this.globe) return;
+  startLoop() {
+    if (!this.state || !this.state.alive || !this.globe || this.state.hidden) return;
+    if (this.loopRunning) return;
+    this.loopRunning = true;
+    this.loopToken = (this.loopToken || 0) + 1;
+    this.state.lastTime = Date.now();
+    this.loop(this.loopToken);
+  },
+
+  stopLoop() {
+    this.loopRunning = false;
+    this.loopToken = (this.loopToken || 0) + 1;
+    if (this.rafId && this.globe && this.globe.canvas && this.globe.canvas.cancelAnimationFrame) {
+      try {
+        this.globe.canvas.cancelAnimationFrame(this.rafId);
+      } catch (e) {}
+    }
+    this.rafId = null;
+  },
+
+  loop(token) {
+    if (!this.state || !this.state.alive || !this.globe || token !== this.loopToken) {
+      if (token === this.loopToken) this.loopRunning = false;
+      return;
+    }
     const st = this.state;
     const now = Date.now();
     const dt = Math.min(64, now - (st.lastTime || now));
     st.lastTime = now;
-    if (!st.dragging && now > st.resumeAt) st.rot += 0.000035 * dt;
-    if (!st.hidden && now - st.lastDraw >= 46) {
+
+    const hasRipple = st.ripples && st.ripples.length > 0;
+    const auto = now < (st.autoUntil || 0);
+    const animating = st.dragging || hasRipple || auto;
+
+    // 空闲后彻底停下 RAF：省电，等触摸或切回页面再唤醒
+    if (st.hidden || !animating) {
+      this.stopLoop();
+      return;
+    }
+
+    if (!st.dragging && auto && now > st.resumeAt) {
+      st.rot += 0.000035 * dt;
+    }
+
+    const interval = st.dragging ? 32 : 46;
+    if (now - st.lastDraw >= interval) {
       st.lastDraw = now;
       this.draw(now);
     }
+
     const canvas = this.globe.canvas;
-    canvas.requestAnimationFrame(() => this.loop());
+    this.rafId = canvas.requestAnimationFrame(() => this.loop(token));
   },
 
   currentProjection() {
@@ -300,7 +328,6 @@ Page({
   },
 
   drawCountry(ctx, c, p, st) {
-    const selected = st.selectedId === c.id;
     const visited = !!st.visited[c.id];
     ctx.beginPath();
     const rings = c.p;
@@ -315,12 +342,12 @@ Page({
         } else open = false;
       }
     }
-    if (visited || selected) {
-      ctx.fillStyle = selected ? 'rgba(255,90,0,0.55)' : 'rgba(255,122,24,0.30)';
-      ctx.strokeStyle = selected ? '#FFE066' : 'rgba(255,174,60,0.95)';
-      ctx.lineWidth = selected ? 1.4 : 0.8;
+    if (visited) {
+      ctx.fillStyle = 'rgba(255,122,24,0.30)';
+      ctx.strokeStyle = 'rgba(255,174,60,0.95)';
+      ctx.lineWidth = 0.8;
       ctx.shadowColor = 'rgba(255,122,24,0.7)';
-      ctx.shadowBlur = selected ? 22 : 8;
+      ctx.shadowBlur = 8;
       ctx.fill();
       ctx.stroke();
       ctx.shadowBlur = 0;
@@ -437,41 +464,59 @@ Page({
   },
 
   touchPoint(e, useChanged) {
-    const list = useChanged ? e.changedTouches : e.touches;
-    const t = list && list[0];
-    if (!t) return { x: 0, y: 0 };
+    const first = (useChanged ? e.changedTouches : e.touches) || [];
+    const second = (useChanged ? e.touches : e.changedTouches) || [];
+    const t = first[0] || second[0];
+    if (!t) return null;
     let x = t.x;
     let y = t.y;
     if (x === undefined || x === null) {
-      x = (t.clientX || 0) - (this.canvasRect ? this.canvasRect.left : 0);
+      if (t.clientX !== undefined && t.clientX !== null) {
+        x = t.clientX - (this.canvasRect ? this.canvasRect.left : 0);
+      } else if (t.pageX !== undefined && t.pageX !== null) {
+        x = t.pageX - (this.canvasRect ? this.canvasRect.left : 0);
+      }
     }
     if (y === undefined || y === null) {
-      y = (t.clientY || 0) - (this.canvasRect ? this.canvasRect.top : 0);
+      if (t.clientY !== undefined && t.clientY !== null) {
+        y = t.clientY - (this.canvasRect ? this.canvasRect.top : 0);
+      } else if (t.pageY !== undefined && t.pageY !== null) {
+        y = t.pageY - (this.canvasRect ? this.canvasRect.top : 0);
+      }
     }
+    if (x === undefined || x === null || y === undefined || y === null) return null;
     return { x, y };
   },
 
   onTouchStart(e) {
     const pt = this.touchPoint(e, false);
+    if (!pt) return;
     const st = this.state;
     st.dragging = true;
     st.lastX = pt.x;
     st.startX = pt.x;
     st.startY = pt.y;
+    st.startTilt = st.tilt;
     st.startTime = Date.now();
     st.moved = false;
     st.resumeAt = 0;
+    st.autoUntil = Date.now() + AUTO_ROTATE_MS;
+    this.startLoop();
   },
 
   onTouchMove(e) {
     const st = this.state;
     if (!st.dragging) return;
     const pt = this.touchPoint(e, false);
+    if (!pt) return;
     const dx = pt.x - st.lastX;
+    const dy = pt.y - st.startY;
     if (Math.abs(pt.x - st.startX) > 6 || Math.abs(pt.y - st.startY) > 6) {
       st.moved = true;
     }
     st.rot -= dx * 0.0045;
+    const limit = 72 * geo.DEG;
+    st.tilt = Math.max(-limit, Math.min(limit, st.startTilt + dy * 0.005));
     st.lastX = pt.x;
   },
 
@@ -480,7 +525,10 @@ Page({
     const pt = this.touchPoint(e, true);
     st.dragging = false;
     st.resumeAt = Date.now() + 2200;
-    if (!st.moved && Date.now() - st.startTime < 500) {
+    st.autoUntil = Date.now() + AUTO_ROTATE_MS;
+    this.startLoop();
+    if (!pt) return;
+    if (!st.moved) {
       this.handleTap(pt.x, pt.y);
     }
   },
@@ -488,44 +536,60 @@ Page({
   handleTap(x, y) {
     const p = this.proj || this.currentProjection();
     if (!p) return;
+    console.log('[planet] tap', x, y);
     const pin = geo.nearestPin(this.state.pins, x, y, p, 22);
     if (pin) {
       const country = BY_ID[pin.countryId];
-      if (country) this.selectCountry(country, x, y);
+      if (country) {
+        console.log('[planet] hit pin', country.nz || country.n);
+        this.addRipple(x, y);
+        this.openCountry(country);
+      }
       return;
     }
     const point = geo.unproject(x, y, p);
     if (!point) {
-      this.clearSelection();
+      this.addRipple(x, y);
       return;
     }
     const country = geo.hitCountry(WORLD, point.lon, point.lat);
+    console.log('[planet] hit', country ? (country.nz || country.n) : 'ocean', point.lon.toFixed(1), point.lat.toFixed(1));
     if (country) {
-      this.selectCountry(country, x, y);
+      this.addRipple(x, y);
+      this.openCountry(country);
     } else {
       this.addRipple(x, y);
-      this.clearSelection();
     }
   },
 
-  selectCountry(country, x, y) {
-    this.state.selectedId = country.id;
-    this.refreshSelected();
-    this.addRipple(x, y);
+  openCountry(country) {
+    if (this.opening) return;
+    this.opening = true;
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (e) {}
-  },
-
-  clearSelection() {
-    this.state.selectedId = '';
-    this.setData({ selected: null });
+    console.log('[planet] open country', country.id, country.nz || country.n);
+    wx.navigateTo({
+      url: '/pages/country3d/index?countryId=' + country.id,
+      success: () => {
+        this.opening = false;
+        console.log('[planet] navigate ok');
+      },
+      fail: (err) => {
+        this.opening = false;
+        console.error('[planet] navigate fail', err);
+        wx.showModal({
+          title: '进入失败',
+          content: (err && err.errMsg) || '未知错误，请重新编译后再试',
+          showCancel: false,
+          confirmText: '知道了'
+        });
+      }
+    });
   },
 
   startTrip() {
-    const sel = this.data.selected;
-    const target = sel ? '?countryId=' + sel.id : '';
-    wx.navigateTo({ url: '/pages/add/index' + target });
+    wx.navigateTo({ url: '/pages/add/index' });
   },
 
   onFabTap() {

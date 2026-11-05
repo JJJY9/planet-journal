@@ -6,10 +6,12 @@
   "scripts": {
     "preview": "node scripts/static-server.mjs 5180",
     "build:world": "node scripts/build-world.mjs",
-    "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs"
+    "build:terrain": "node scripts/build-terrain.mjs",
+    "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs && node scripts/test-scene.mjs"
   },
   "devDependencies": {
     "i18n-iso-countries": "^7.14.0",
+    "sharp": "^0.35.5",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   }
