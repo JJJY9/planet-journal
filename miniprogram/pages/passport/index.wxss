@@ -175,6 +175,14 @@ page {
   color: #8C887E;
 }
 
+.poster-entry {
+  margin-top: 16rpx;
+  text-align: center;
+  font-size: 21rpx;
+  letter-spacing: 1rpx;
+  color: #8C6A28;
+}
+
 .section {
   margin-top: 34rpx;
 }
