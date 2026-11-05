@@ -169,6 +169,21 @@ page {
   max-height: 430rpx;
 }
 
+.city-filter {
+  height: 62rpx;
+  margin: 0 18rpx 10rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  color: #F4F1EA;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1rpx solid rgba(255, 255, 255, 0.1);
+}
+
+.city-filter-placeholder {
+  color: #6F7893;
+}
+
 .city-row {
   display: flex;
   align-items: center;

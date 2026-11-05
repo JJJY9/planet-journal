@@ -23,6 +23,7 @@
         <text class="city-sheet-count">{{cityList.length}} 座</text>
         <text class="city-sheet-close" bindtap="hideCityList">×</text>
       </view>
+      <input class="city-filter" value="{{cityFilter}}" placeholder="筛选城市或地标" placeholder-class="city-filter-placeholder" bindinput="onCityFilter" />
       <scroll-view class="city-sheet-scroll" scroll-y="{{true}}">
         <view class="city-row {{item.lit ? 'lit' : ''}}" wx:for="{{cityList}}" wx:key="place" data-place="{{item.place}}" bindtap="pickCity">
           <text class="city-row-name">{{item.place}}</text>
