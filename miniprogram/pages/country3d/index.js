@@ -1499,5 +1499,20 @@ Page({
       url: url,
       fail: () => wx.showToast({ title: '打开失败，请重试', icon: 'none' })
     });
+  },
+
+  openCityAlbum() {
+    const sel = this.data.selectedCity;
+    if (!sel) return;
+    let url = '/pages/city/index?countryId=' + encodeURIComponent(this.countryId) +
+      '&place=' + encodeURIComponent(sel.place) +
+      '&countryZh=' + encodeURIComponent(this.data.countryZh || '');
+    if (sel.lon != null && sel.lat != null) {
+      url += '&lon=' + sel.lon + '&lat=' + sel.lat;
+    }
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '打开相册失败', icon: 'none' })
+    });
   }
 });

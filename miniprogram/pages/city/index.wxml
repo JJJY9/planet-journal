@@ -1,0 +1,46 @@
+<view class="city-page">
+  <view class="city-head">
+    <view class="eyebrow">{{countryZh}}</view>
+    <view class="title">{{place}}</view>
+    <view class="summary">{{visits.length}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
+    <view class="storage">本地媒体 {{storageText}}</view>
+  </view>
+
+  <view class="add-trip" bindtap="goAdd">＋ 再添一段旅程</view>
+
+  <view class="empty" wx:if="{{loaded && !visits.length}}">
+    <view class="empty-title">这里还没有旅程</view>
+    <view class="empty-sub">从一次照片或视频开始，点亮这座城市。</view>
+  </view>
+
+  <view class="visit" wx:for="{{visits}}" wx:for-item="visit" wx:for-index="vi" wx:key="id">
+    <view class="visit-head">
+      <text class="date">{{visit.date}}</text>
+      <text class="visit-delete" data-vindex="{{vi}}" bindtap="deleteVisit">删除旅程</text>
+    </view>
+    <view class="note" wx:if="{{visit.note}}">{{visit.note}}</view>
+
+    <view class="media-grid" wx:if="{{visit.photos.length}}">
+      <view class="media-item" wx:for="{{visit.photos}}" wx:for-item="photo" wx:for-index="pi" wx:key="*this">
+        <image class="media-photo" src="{{photo}}" mode="aspectFill" lazy-load="{{true}}"
+          data-vindex="{{vi}}" data-index="{{pi}}" bindtap="previewPhoto" />
+        <view class="media-del" data-vindex="{{vi}}" data-index="{{pi}}" data-kind="photo" catchtap="removeMedia">×</view>
+      </view>
+    </view>
+
+    <scroll-view class="video-row" scroll-x="{{true}}" wx:if="{{visit.videos.length}}">
+      <view class="video-item" wx:for="{{visit.videos}}" wx:for-item="video" wx:for-index="vj" wx:key="src"
+        data-vindex="{{vi}}" data-index="{{vj}}" bindtap="previewVideo">
+        <image class="video-thumb" src="{{video.thumb}}" mode="aspectFill" wx:if="{{video.thumb}}" />
+        <view class="video-thumb video-placeholder" wx:else>▶</view>
+        <view class="video-play">▶</view>
+        <text class="video-time">{{video.durationText}}</text>
+        <view class="media-del video-del" data-vindex="{{vi}}" data-index="{{vj}}" data-kind="video" catchtap="removeMedia">×</view>
+      </view>
+    </scroll-view>
+
+    <view class="visit-foot" wx:if="{{!visit.photos.length && !visit.videos.length}}">这段旅程还没有照片或视频</view>
+  </view>
+
+  <view class="motto">去过的地方，都会发光。</view>
+</view>

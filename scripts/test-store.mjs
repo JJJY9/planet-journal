@@ -54,6 +54,18 @@ stats = store.stats(list);
 check('add visit', list.length === 11 && stats.countries === 11 && stats.photos === 6, JSON.stringify(stats));
 check('recent updated', store.recent(list).id === 'test-nz', store.recent(list).id);
 
+const updated = store.update('test-nz', { note: '改过的备注', videos: [{ src: 'local://videos/x.mp4', thumb: 'local://videos/x.jpg', duration: 8 }] });
+check('update visit', updated && updated.note === '改过的备注' && updated.videos.length === 1);
+let afterUpdate = store.stats(store.all());
+check('stats count videos', afterUpdate.videos === 1, JSON.stringify(afterUpdate));
+const nearby = store.byPlace(store.all(), '554', '皇后镇附近', 168.71, -45.01);
+check('byPlace proximity', nearby.length === 1 && nearby[0].id === 'test-nz', nearby.length);
+
+const removed = store.remove('test-nz');
+check('remove visit', removed && removed.id === 'test-nz' && store.get('test-nz') === null);
+list = store.all();
+check('remove updates list', list.length === 10, list.length);
+
 store.reset();
 check('reset', store.all().length === 10);
 
