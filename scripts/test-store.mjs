@@ -85,6 +85,17 @@ check(
   JSON.stringify(mergeResult)
 );
 check('merge keeps newest first', store.all()[0].id === 'test-merge', store.all()[0].id);
+check(
+  'recent follows travel date, not createdAt',
+  store.recent(store.all()).id === 'seed-jp-kyoto',
+  store.recent(store.all()).id
+);
+const ordered = store.byDateDesc([
+  { id: 'old', date: '2020-01-01' },
+  { id: 'new', date: '2024-01-01', createdAt: 200 },
+  { id: 'tie', date: '2024-01-01', createdAt: 100 }
+]);
+check('byDateDesc sorts by date then createdAt', ordered[0].id === 'new' && ordered[1].id === 'tie', JSON.stringify(ordered.map((v) => v.id)));
 
 store.clear();
 check('clear empties list', store.all().length === 0, store.all().length);

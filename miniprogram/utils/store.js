@@ -271,7 +271,16 @@ function byPlace(list, countryId, place, lon, lat) {
 
 function recent(list) {
   if (!list.length) return null;
-  return list.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
+  return byDateDesc(list)[0];
+}
+
+// 旅行日期优先；同一天再按创建时间倒序
+function byDateDesc(list) {
+  return (list || []).slice().sort((a, b) => {
+    const dateCompare = String(b.date || '').localeCompare(String(a.date || ''));
+    if (dateCompare) return dateCompare;
+    return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+  });
 }
 
 function stats(list) {
@@ -306,6 +315,7 @@ module.exports = {
   clear,
   byCountry,
   byPlace,
+  byDateDesc,
   recent,
   stats,
   ensureSeed

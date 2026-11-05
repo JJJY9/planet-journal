@@ -180,7 +180,7 @@ Page({
   },
 
   loadScene() {
-    const visits = store.byCountry(store.all(), this.countryId);
+    const visits = store.byDateDesc(store.byCountry(store.all(), this.countryId));
     const scene = sceneUtil.buildScene(this.country, visits);
     this.scene = scene;
     this.visibleCities = null;
