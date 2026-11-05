@@ -135,6 +135,10 @@ function compressPhoto(src) {
           fallback();
           return;
         }
+        if (out === src) {
+          fallback();
+          return;
+        }
         const before = fileSize(src);
         const after = fileSize(out);
         if (before && after && after >= before) {
@@ -178,6 +182,10 @@ function compressVideo(src) {
         success: (res) => {
           const out = res && res.tempFilePath;
           if (!out) {
+            fallback();
+            return;
+          }
+          if (out === src) {
             fallback();
             return;
           }
