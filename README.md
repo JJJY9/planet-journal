@@ -47,7 +47,7 @@ npm run preview
 
 > 游客 AppID（`touristappid`）在新版开发者工具里无法使用部分功能，所以仓库默认不写死 AppID。DevTools 登录的微信账号需要是该小程序的管理员或开发者。
 
-当前限制：数据只保存在本机；照片和视频保存在小程序本地用户目录（微信当前单小程序本地缓存 + 用户文件上限 200MB），尚未上云；备份文件只包含旅程记录、备注和媒体路径，不包含照片/视频本体，换设备时需要同时把媒体导出到手机相册；短视频单个限制 30 秒 / 50MB、每段旅程最多 3 段，超过 8MB 的视频会尝试压缩，保存前会按压缩后的预估体积做容量校验；得意黑字体尚未接入（暂用系统字体）；国家场景是 2.5D Canvas 实现，地形为真实高程生成的表面纹理而非几何起伏；城市候选来自 GeoNames cities15000（约 3.3 万座），展示数量由屏幕空间决定、不设固定上限，但不是所有建制市；地标为风格化图形（重点城市为专属地标，其余为通用形态），城市级高精度地形与城市相册页在后续版本；需在微信开发者工具中做真机验证。全量城市数据约 1MB，已和搜索、国家 3D 场景一起放入 `packageScene` 分包；主包约 0.74MB，分包约 1.05MB，首页只加载主包，进入国家场景或搜索时再加载分包，首页打开后再预下载分包。
+当前限制：数据只保存在本机；照片和视频保存在小程序本地用户目录（微信当前单小程序本地缓存 + 用户文件上限 200MB），尚未上云；备份文件只包含旅程记录、备注和媒体路径，不包含照片/视频本体，换设备时需要同时把媒体导出到手机相册；短视频单个限制 30 秒 / 50MB、每段旅程最多 3 段，超过 8MB 的视频会尝试压缩，保存前会按压缩后的预估体积做容量校验；得意黑字体尚未接入（暂用系统字体）；国家场景是 2.5D Canvas 实现，地形为真实高程生成的表面纹理而非几何起伏；城市候选来自 GeoNames cities15000（约 3.3 万座），展示数量由屏幕空间决定、不设固定上限，但不是所有建制市；地标为风格化图形（重点城市为专属地标，其余为通用形态），城市级高精度地形与城市相册页在后续版本；需在微信开发者工具中做真机验证。全量城市数据约 1MB，和搜索、国家 3D 场景、地形纹理一起放入 `packageScene` 分包；主包约 0.61MB，分包约 1.15MB，首页只加载主包，进入国家场景或搜索时再加载分包，首页打开后再预下载分包。
 
 ## 测试
 
@@ -77,7 +77,7 @@ npm run build:cities    # GeoNames 城市 → 全量城市/中文名/地标（�
 
 - 字体：得意黑 Smiley Sans（SIL OFL 1.1），`cn-fontsource` 的 woff2 分片
 - 地图：Natural Earth 110m，公有领域，经 npm 包 `world-atlas` 转出
-- 地形纹理：AWS Open Data Terrain Tiles（Mapzen Terrarium，基于 SRTM / ETOPO 等公开高程数据），`scripts/build-terrain.mjs` 生成 `miniprogram/images/terrain/world-relief.jpg`
+- 地形纹理：AWS Open Data Terrain Tiles（Mapzen Terrarium，基于 SRTM / ETOPO 等公开高程数据），`scripts/build-terrain.mjs` 生成 `miniprogram/packageScene/images/terrain/world-relief.jpg`
 - 城市数据：GeoNames cities15000（CC BY 4.0），`scripts/build-cities.mjs` 生成 `miniprogram/packageScene/data/cities.js`（约 3.3 万座城市、中文名与精选地标，紧凑数组）
 - 照片：Picsum 占位图，仅用于原型，正式产品需替换
 - 二维码：视觉占位，不可扫描；正式海报用 `wxacode.getUnlimited` 生成
