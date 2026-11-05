@@ -425,7 +425,7 @@ Page({
       img.onerror = (e) => {
         console.error('[country3d] terrain image load failed', e);
       };
-      img.src = '/images/terrain/world-relief.jpg';
+      img.src = '/packageScene/images/terrain/world-relief.jpg';
     } catch (e) {
       console.error('[country3d] createImage failed (terrain)', e);
     }

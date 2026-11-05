@@ -11,7 +11,7 @@ const MERC = N * TILE;
 const OUT_W = 2048;
 const OUT_H = 1024;
 const TILE_DIR = '.tmp/terrain/tiles';
-const OUT = 'miniprogram/images/terrain/world-relief.jpg';
+const OUT = 'miniprogram/packageScene/images/terrain/world-relief.jpg';
 
 fs.mkdirSync(TILE_DIR, { recursive: true });
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
