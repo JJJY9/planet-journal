@@ -28,6 +28,15 @@ Page({
   onShow() {
     const visits = store.all();
     const stats = store.stats(visits);
+    let notes = 0;
+    for (let i = 0; i < visits.length; i++) {
+      if (visits[i].note) notes++;
+      const photoNotes = visits[i].photoNotes || {};
+      const keys = Object.keys(photoNotes);
+      for (let j = 0; j < keys.length; j++) {
+        if (photoNotes[keys[j]]) notes++;
+      }
+    }
     const by = {};
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
@@ -72,8 +81,11 @@ Page({
       makeBadge('初次出发', '✈', stats.countries, 1, '国'),
       makeBadge('十国旅人', '10', stats.countries, 10, '国'),
       makeBadge('城市漫游', '◈', stats.cities, 10, '城'),
+      makeBadge('百城旅人', '100', stats.cities, 100, '城'),
       makeBadge('百张照片', '▣', stats.photos, 100, '张'),
       makeBadge('影音手账', '▶', stats.videos || 0, 1, '段'),
+      makeBadge('十段旅程', '✦', visits.length, 10, '段'),
+      makeBadge('手账作者', '✎', notes, 10, '条'),
       makeBadge('环球探索', '50', stats.countries, 50, '国')
     ];
     this.setData({
