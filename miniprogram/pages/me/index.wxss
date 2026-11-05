@@ -123,6 +123,16 @@ page {
   color: #A39B8A;
 }
 
+.storage-action {
+  margin-top: 16rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid rgba(120, 105, 80, 0.12);
+  text-align: center;
+  font-size: 21rpx;
+  letter-spacing: 1rpx;
+  color: #8C6A28;
+}
+
 .list {
   margin-top: 40rpx;
   border-radius: 28rpx;
