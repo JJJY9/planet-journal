@@ -25,7 +25,8 @@ Page({
     rightPad: 20,
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     recent: null,
-    memory: null
+    memory: null,
+    demoMode: false
   },
 
   onLoad() {
@@ -138,6 +139,7 @@ Page({
     this.state.visited = visited;
     this.state.pins = pins;
     this.state.recentId = recent ? recent.id : '';
+    const demoMode = visits.length > 0 && visits.every((v) => String(v.id || '').indexOf('seed-') === 0);
     this.setData({
       stats: {
         countries: stats.countries,
@@ -146,7 +148,8 @@ Page({
         videos: formatNum(stats.videos || 0)
       },
       recent,
-      memory: this.buildMemory(visits)
+      memory: this.buildMemory(visits),
+      demoMode: demoMode
     });
   },
 
@@ -648,6 +651,22 @@ Page({
 
   onFabTap() {
     this.startTrip();
+  },
+
+  startFresh() {
+    wx.showModal({
+      title: '开始我的星球',
+      content: '会清空 10 段示例旅程和本地媒体，从空白开始。之后可以在「我的 → 重置演示数据」恢复示例。',
+      confirmText: '开始',
+      confirmColor: '#D9482E',
+      success: (res) => {
+        if (!res.confirm) return;
+        store.clear();
+        photoUtil.clearAllMedia();
+        this.loadData();
+        wx.showToast({ title: '星球已清空', icon: 'success' });
+      }
+    });
   },
 
   openRecent() {

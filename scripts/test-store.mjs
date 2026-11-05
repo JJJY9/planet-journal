@@ -86,6 +86,9 @@ check(
 );
 check('merge keeps newest first', store.all()[0].id === 'test-merge', store.all()[0].id);
 
+store.clear();
+check('clear empties list', store.all().length === 0, store.all().length);
+
 store.reset();
 check('reset', store.all().length === 10);
 
