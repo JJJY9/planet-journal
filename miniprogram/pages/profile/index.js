@@ -12,10 +12,11 @@ Page({
 
   onLoad() {
     const profile = profileUtil.getProfile();
+    const avatar = profile.avatar && photoUtil.pathExists(profile.avatar) ? profile.avatar : '';
     this.setData({
       name: profile.name,
-      avatar: profile.avatar ? photoUtil.resolvePhotoPath(profile.avatar) : '',
-      avatarRaw: profile.avatar,
+      avatar: avatar ? photoUtil.resolvePhotoPath(avatar) : '',
+      avatarRaw: avatar,
       initial: profileUtil.initialOf(profile.name)
     });
     wx.setNavigationBarTitle({ title: '个人资料' });
