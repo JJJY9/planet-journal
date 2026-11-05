@@ -31,7 +31,7 @@
       <view class="num">04</view>
       <view class="body">
         <view class="item-title">整理照片</view>
-        <view class="text">长按照片可以前移、后移、设为封面、写单张备注、分享或删除；点「批量选择照片」可以一次勾选多张删除。每段旅程都可以编辑城市、日期和备注。</view>
+        <view class="text">长按照片可以前移、后移、设为封面、写单张备注、分享或删除；点「批量选择照片」可以一次勾选多张删除。每段旅程都可以编辑城市、日期和备注；旅行护照页还可以把成就和印章生成海报。</view>
       </view>
     </view>
     <view class="item last">
