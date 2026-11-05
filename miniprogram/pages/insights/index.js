@@ -22,6 +22,10 @@ Page({
     wx.navigateTo({ url: '/pages/journeys/index' });
   },
 
+  openCalendar() {
+    wx.navigateTo({ url: '/pages/calendar/index' });
+  },
+
   onShareAppMessage() {
     const stats = this.data.stats || {};
     return {

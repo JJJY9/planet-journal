@@ -1630,6 +1630,22 @@ Page({
     });
   },
 
+  onShareAppMessage() {
+    const zh = this.data.countryZh || '我的';
+    return {
+      title: zh + '城市场景 · 已点亮 ' + this.data.stats.lit + ' 座',
+      path: '/packageScene/pages/country3d/index?countryId=' + encodeURIComponent(this.countryId || '')
+    };
+  },
+
+  onShareTimeline() {
+    const zh = this.data.countryZh || '我的';
+    return {
+      title: zh + '城市场景 · 已点亮 ' + this.data.stats.lit + ' 座',
+      query: 'countryId=' + encodeURIComponent(this.countryId || '')
+    };
+  },
+
   goAdd() {
     let url = '/pages/add/index?countryId=' + this.countryId;
     const sel = this.data.selectedCity;
