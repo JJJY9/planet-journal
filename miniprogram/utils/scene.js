@@ -2,6 +2,8 @@
 const DEG = Math.PI / 180;
 const CITIES = require('../data/cities');
 
+const GENERIC_TYPES = ['tower', 'dome', 'skyscraper', 'pagoda', 'palace', 'castle', 'arch', 'bridge'];
+
 function hashString(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -9,6 +11,28 @@ function hashString(str) {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
+}
+
+function genericLandmarkType(name) {
+  return GENERIC_TYPES[hashString(name) % GENERIC_TYPES.length];
+}
+
+// 城市数据是紧凑数组：[经度, 纬度, 显示名] 或 [经度, 纬度, 显示名, 地标名, 地标类型]
+function readCity(rec) {
+  if (Array.isArray(rec)) {
+    return {
+      lon: rec[0],
+      lat: rec[1],
+      name: rec[2] || '',
+      landmark: rec[3] ? { z: rec[3], t: rec[4] || 'generic' } : null
+    };
+  }
+  return {
+    lon: rec.lon,
+    lat: rec.lat,
+    name: rec.z || rec.n || '',
+    landmark: rec.lm || null
+  };
 }
 
 function ringBox(flat) {
@@ -88,14 +112,47 @@ function buildScene(country, visits) {
     rings.push(out);
   }
 
-  const dataset = CITIES[country.id] || [];
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  for (let r = 0; r < rings.length; r++) {
+    const ring = rings[r];
+    for (let i = 0; i < ring.length; i += 2) {
+      if (ring[i] < minX) minX = ring[i];
+      if (ring[i] > maxX) maxX = ring[i];
+      if (ring[i + 1] < minY) minY = ring[i + 1];
+      if (ring[i + 1] > maxY) maxY = ring[i + 1];
+    }
+  }
+  const padX = Math.max(0.04, (maxX - minX) * 0.12);
+  const padY = Math.max(0.04, (maxY - minY) * 0.12);
+  function insideFocus(x, y) {
+    return x >= minX - padX && x <= maxX + padX && y >= minY - padY && y <= maxY + padY;
+  }
+
+  const dataset = [];
+  const rawDataset = CITIES[country.id] || [];
+  for (let ci = 0; ci < rawDataset.length; ci++) {
+    const c = readCity(rawDataset[ci]);
+    const p = toLocal(c.lon, c.lat);
+    if (!insideFocus(p[0], p[1])) continue;
+    c.x = p[0];
+    c.y = p[1];
+    dataset.push(c);
+  }
+  // 110m 简化地图可能漏掉小岛（如瓦努阿图首都所在岛）；至少把首都贴到国土边缘，避免空场景
+  if (!dataset.length && rawDataset.length) {
+    const c = readCity(rawDataset[0]);
+    const p = toLocal(c.lon, c.lat);
+    c.x = Math.min(maxX, Math.max(minX, p[0]));
+    c.y = Math.min(maxY, Math.max(minY, p[1]));
+    dataset.push(c);
+  }
   const matches = dataset.map(() => []);
   const unmatched = [];
 
   function nameMatches(v, c) {
     const p = (v.place || '').trim();
     if (!p) return false;
-    return p === c.z || p === c.n || (c.n && p.toLowerCase() === String(c.n).toLowerCase());
+    return p === c.name || (c.name && p.toLowerCase() === String(c.name).toLowerCase());
   }
 
   for (let vi = 0; vi < visits.length; vi++) {
@@ -138,19 +195,19 @@ function buildScene(country, visits) {
       if ((v.date || '') > date) date = v.date;
     }
     cities.push({
-      place: matched.length && matched[0].place ? matched[0].place : (c.z || c.n),
-      nameEn: c.n,
+      place: matched.length && matched[0].place ? matched[0].place : c.name,
+      nameEn: c.name,
       lon: c.lon,
       lat: c.lat,
-      x: p[0],
-      y: p[1],
+      x: c.x,
+      y: c.y,
       visits: matched.length,
       photos,
       date,
       lit: matched.length > 0,
-      cap: !!c.cap,
-      landmark: c.lm || { t: 'generic' },
-      seed: hashString(country.id + '|' + c.n),
+      cap: ci === 0,
+      landmark: c.landmark || { t: genericLandmarkType(c.name) },
+      seed: hashString(country.id + '|' + c.name),
       photo: photos[0] || ''
     });
   }
@@ -158,6 +215,7 @@ function buildScene(country, visits) {
   for (let vi = 0; vi < unmatched.length; vi++) {
     const v = unmatched[vi];
     const p = toLocal(v.lon, v.lat);
+    if (!insideFocus(p[0], p[1])) continue;
     const photos = (v.photos || []).slice();
     cities.push({
       place: v.place || '旅行足迹',
@@ -171,21 +229,10 @@ function buildScene(country, visits) {
       date: v.date || '',
       lit: true,
       cap: false,
-      landmark: { t: 'generic' },
+      landmark: { t: genericLandmarkType(v.place || 'visit') },
       seed: hashString(country.id + '|' + (v.place || 'visit')),
       photo: photos[0] || ''
     });
-  }
-
-  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-  for (let r = 0; r < rings.length; r++) {
-    const ring = rings[r];
-    for (let i = 0; i < ring.length; i += 2) {
-      if (ring[i] < minX) minX = ring[i];
-      if (ring[i] > maxX) maxX = ring[i];
-      if (ring[i + 1] < minY) minY = ring[i + 1];
-      if (ring[i + 1] > maxY) maxY = ring[i + 1];
-    }
   }
 
   return {
@@ -262,6 +309,96 @@ function hitCity(points, x, y, maxDist) {
   return best;
 }
 
+// 在当前视图下把城市铺到屏幕上：按优先级逐个放，和已放地标保持最小像素间距。
+// 点亮过的城市必定保留，其余城市能放多少放多少。
+function layoutCities(scene, view, opts) {
+  opts = opts || {};
+  const minDist = opts.minDist == null ? 18 : opts.minDist;
+  const width = opts.width || 402;
+  const height = opts.height || 656;
+  const pad = opts.pad == null ? minDist : opts.pad;
+  const selectedPlace = opts.selectedPlace || '';
+  const cities = (scene && scene.cities) || [];
+  if (!cities.length) return [];
+
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  const rings = (scene && scene.rings) || [];
+  for (let r = 0; r < rings.length; r++) {
+    const ring = rings[r];
+    for (let i = 0; i < ring.length; i += 2) {
+      const p = projectPoint(ring[i], ring[i + 1], 0, view);
+      if (!isFinite(p[0]) || !isFinite(p[1])) continue;
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    }
+  }
+  if (!isFinite(minX) || minX > maxX || minY > maxY) {
+    minX = -pad;
+    maxX = width + pad;
+    minY = -pad;
+    maxY = height + pad;
+  }
+  const bx0 = Math.max(-pad, minX - pad);
+  const bx1 = Math.min(width + pad, maxX + pad);
+  const by0 = Math.max(-pad, minY - pad);
+  const by1 = Math.min(height + pad, maxY + pad);
+
+  const points = [];
+  for (let i = 0; i < cities.length; i++) {
+    const city = cities[i];
+    const p = projectPoint(city.x, city.y, 0, view);
+    if (!isFinite(p[0]) || !isFinite(p[1])) continue;
+    if (p[0] < bx0 || p[0] > bx1 || p[1] < by0 || p[1] > by1) continue;
+    if (p[0] < -pad || p[0] > width + pad || p[1] < -pad || p[1] > height + pad) continue;
+    points.push({ city, sx: p[0], sy: p[1], index: i });
+  }
+
+  points.sort((a, b) => {
+    const ta = a.city.place === selectedPlace ? 0 : a.city.lit ? 1 : (a.city.cap || (a.city.landmark && a.city.landmark.z)) ? 2 : 3;
+    const tb = b.city.place === selectedPlace ? 0 : b.city.lit ? 1 : (b.city.cap || (b.city.landmark && b.city.landmark.z)) ? 2 : 3;
+    if (ta !== tb) return ta - tb;
+    return a.index - b.index;
+  });
+
+  const cell = minDist;
+  const grid = new Map();
+  const accepted = [];
+  const seen = new Set();
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (seen.has(p.city)) continue;
+    const gx = Math.floor(p.sx / cell);
+    const gy = Math.floor(p.sy / cell);
+    const keepAlways = p.city.place === selectedPlace || p.city.lit || p.city.cap || (p.city.landmark && p.city.landmark.z);
+    let clash = false;
+    if (!keepAlways) {
+      for (let ix = gx - 1; ix <= gx + 1 && !clash; ix++) {
+        for (let iy = gy - 1; iy <= gy + 1 && !clash; iy++) {
+          const bucket = grid.get(ix + ',' + iy);
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const dx = bucket[k][0] - p.sx;
+            const dy = bucket[k][1] - p.sy;
+            if (dx * dx + dy * dy < minDist * minDist) {
+              clash = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+    if (clash) continue;
+    seen.add(p.city);
+    const key = gx + ',' + gy;
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push([p.sx, p.sy]);
+    accepted.push(p.city);
+  }
+  return accepted;
+}
+
 module.exports = {
   DEG,
   hashString,
@@ -269,5 +406,7 @@ module.exports = {
   makeView,
   projectPoint,
   hitCity,
+  layoutCities,
+  genericLandmarkType,
   lonLatToLocal
 };

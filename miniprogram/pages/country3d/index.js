@@ -164,19 +164,13 @@ Page({
     const visits = store.byCountry(store.all(), this.countryId);
     const scene = sceneUtil.buildScene(this.country, visits);
     this.scene = scene;
-    this.densityScale = Math.min(1, Math.max(0.55, Math.sqrt(10 / Math.max(1, scene.cities.length))));
+    this.visibleCities = null;
     console.log('[country3d] scene', scene.rings.length, 'rings,', scene.cities.length, 'cities');
     this.selectedPlace = '';
     this.focusK = 1;
     this.focusPanX = 0;
     this.focusPanY = 0;
     this.focusAnim = null;
-    for (let i = 0; i < scene.cities.length; i++) {
-      const city = scene.cities[i];
-      if (!this.buildings[city.place]) {
-        this.buildings[city.place] = makeBuildings(city.seed);
-      }
-    }
     let photos = 0;
     let lit = 0;
     let recentPlace = '';
@@ -194,9 +188,10 @@ Page({
       }
     }
     this.recentPlace = recentPlace;
+    const layoutStats = this.computeCityLayout();
     this.setData({
-      stats: { lit: lit, total: scene.cities.length, photos: photos },
-      empty: lit === 0,
+      stats: layoutStats || { lit: lit, total: 0, photos: photos },
+      empty: (layoutStats ? layoutStats.lit : lit) === 0,
       selectedCity: null,
       addLabel: '＋ 添加旅程'
     }, () => {
@@ -212,6 +207,51 @@ Page({
         console.error('[country3d] loadImages failed', e);
       }
     }
+  },
+
+  // 全部城市按屏幕像素间距避让，能放多少放多少；点亮城市必定保留。
+  computeCityLayout() {
+    const W = this.layoutWidth || this.width;
+    const H = this.layoutHeight || this.height;
+    if (!this.scene || !W || !H) return null;
+    const view = sceneUtil.makeView(W, H, this.scene, {
+      yawDeg: -20,
+      pitchDeg: 52,
+      zoom: 1,
+      cyRatio: 0.53
+    });
+    const visible = sceneUtil.layoutCities(this.scene, view, {
+      width: W,
+      height: H,
+      minDist: 22,
+      selectedPlace: this.selectedPlace || ''
+    });
+    this.visibleCities = visible;
+    this.densityScale = Math.min(1, Math.max(0.4, Math.sqrt(12 / Math.max(1, visible.length))));
+    let lit = 0;
+    let photos = 0;
+    let recentPlace = '';
+    let recentDate = '';
+    for (let i = 0; i < visible.length; i++) {
+      const c = visible[i];
+      photos += c.photos.length;
+      if (c.lit) {
+        lit++;
+        const d = c.date || '';
+        if (!recentPlace || d > recentDate) {
+          recentPlace = c.place;
+          recentDate = d;
+        }
+      }
+    }
+    if (recentPlace) this.recentPlace = recentPlace;
+    console.log('[country3d] layout', visible.length, 'of', this.scene.cities.length, 'cities');
+    return { lit: lit, total: visible.length, photos: photos };
+  },
+
+  refreshCityLayout() {
+    const stats = this.computeCityLayout();
+    if (stats) this.setData({ stats: stats, empty: stats.lit === 0 });
   },
 
   initCanvas() {
@@ -244,10 +284,14 @@ Page({
       this.ctx = ctx;
       this.width = item.width;
       this.height = item.height;
+      this.layoutWidth = item.width;
+      this.layoutHeight = item.height;
       this.canvasRect = { left: item.left || 0, top: item.top || 0 };
       this.canvasReady = true;
       this.setData({ debugText: '' });
       this.resizeScene();
+      this.makeGlowSprites();
+      this.refreshCityLayout();
       this.makeStars();
       console.log('[country3d] canvas ready', this.width, this.height);
       // 先启动渲染循环，图片加载失败也不影响场景显示
@@ -332,10 +376,33 @@ Page({
     }
   },
 
+  // 城市多时每帧要画上百个光晕，缓存成两张离屏图，避免重复创建径向渐变
+  makeGlowSprites() {
+    if (this.glowSpritesTried) return;
+    this.glowSpritesTried = true;
+    const make = (stops) => {
+      try {
+        if (!wx.createOffscreenCanvas) return null;
+        const oc = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 });
+        const c = oc.getContext('2d');
+        const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+        for (let i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+        c.fillStyle = g;
+        c.fillRect(0, 0, 64, 64);
+        return oc;
+      } catch (e) {
+        return null;
+      }
+    };
+    this.glowLitSprite = make([[0, 'rgba(255,150,40,0.35)'], [1, 'rgba(255,107,26,0)']]);
+    this.glowDarkSprite = make([[0, 'rgba(90,120,220,0.16)'], [1, 'rgba(90,120,220,0)']]);
+  },
+
   loadImages() {
     if (!this.canvas || !this.scene) return;
-    for (let i = 0; i < this.scene.cities.length; i++) {
-      const city = this.scene.cities[i];
+    const cities = this.visibleCities || [];
+    for (let i = 0; i < cities.length; i++) {
+      const city = cities[i];
       if (!city.photo) continue;
       if (this.imageCache[city.photo] !== undefined) continue;
       try {
@@ -411,7 +478,8 @@ Page({
     this.drawBackground(ctx, now);
     this.drawSlab(ctx, view);
     this.drawCities(ctx, view, now);
-    if (!this.scene.cities.length) this.drawEmpty(ctx, view, now);
+    const visible = this.visibleCities || [];
+    if (!visible.length) this.drawEmpty(ctx, view, now);
   },
 
   getFocus(now) {
@@ -576,8 +644,9 @@ Page({
 
   drawCities(ctx, view, now) {
     const points = [];
-    for (let i = 0; i < this.scene.cities.length; i++) {
-      const city = this.scene.cities[i];
+    const cities = this.visibleCities || [];
+    for (let i = 0; i < cities.length; i++) {
+      const city = cities[i];
       const p = sceneUtil.projectPoint(city.x, city.y, 0, view);
       points.push({ city: city, sx: p[0], sy: p[1], depth: p[2] });
     }
@@ -620,6 +689,7 @@ Page({
       this.drawBuildings(ctx, sx, sy, city, lit);
     }
     this.drawLandmark(ctx, sx, sy, city, lit, selected, now);
+    ctx.restore();
     if (showCard) {
       this.drawBeam(ctx, sx, sy, selected);
       this.drawCard(ctx, city, sx, sy, selected, now);
@@ -627,23 +697,28 @@ Page({
     if (lit || selected) {
       this.drawNamePill(ctx, city.place, sx, sy, selected);
     }
-    ctx.restore();
   },
 
   drawPad(ctx, sx, sy, selected, now, seed, lit) {
     const pulse = 0.5 + 0.5 * Math.sin(now / 700 + (seed % 100));
-    const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, 26 + pulse * 6);
-    if (lit) {
-      glow.addColorStop(0, 'rgba(255,150,40,0.35)');
-      glow.addColorStop(1, 'rgba(255,107,26,0)');
+    const radius = 26 + pulse * 6;
+    const sprite = lit ? this.glowLitSprite : this.glowDarkSprite;
+    if (sprite) {
+      ctx.drawImage(sprite, sx - radius, sy - radius, radius * 2, radius * 2);
     } else {
-      glow.addColorStop(0, 'rgba(90,120,220,0.16)');
-      glow.addColorStop(1, 'rgba(90,120,220,0)');
+      const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, radius);
+      if (lit) {
+        glow.addColorStop(0, 'rgba(255,150,40,0.35)');
+        glow.addColorStop(1, 'rgba(255,107,26,0)');
+      } else {
+        glow.addColorStop(0, 'rgba(90,120,220,0.16)');
+        glow.addColorStop(1, 'rgba(90,120,220,0)');
+      }
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 26 + pulse * 6, 0, Math.PI * 2);
-    ctx.fill();
 
     ctx.save();
     ctx.translate(sx, sy);
@@ -660,7 +735,11 @@ Page({
   },
 
   drawBuildings(ctx, sx, sy, city, lit) {
-    const list = this.buildings[city.place] || [];
+    let list = this.buildings[city.place];
+    if (!list) {
+      list = makeBuildings(city.seed);
+      this.buildings[city.place] = list;
+    }
     const front = lit ? (CITY_FRONT) : '#141B36';
     const side = lit ? CITY_SIDE : '#0E1428';
     const top = lit ? CITY_TOP : '#1E2744';
@@ -1258,7 +1337,10 @@ Page({
         break;
       }
     }
-    if (!picked) picked = sceneUtil.hitCity(list, x, y, 34);
+    if (!picked) {
+      const density = this.densityScale || 1;
+      picked = sceneUtil.hitCity(list, x, y, Math.max(14, Math.min(26, 28 * density)));
+    }
     if (picked) this.selectCity(picked.city);
     else this.clearCity();
   },
