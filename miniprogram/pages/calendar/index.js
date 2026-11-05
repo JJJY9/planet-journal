@@ -1,0 +1,74 @@
+const store = require('../../utils/store');
+const calendarUtil = require('../../utils/calendar');
+
+const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
+
+Page({
+  data: {
+    years: [],
+    activeYear: 0,
+    calendar: null,
+    weekdays: WEEKDAYS,
+    hasData: false,
+    loaded: false
+  },
+
+  onShow() {
+    this.load();
+  },
+
+  load() {
+    const visits = store.all();
+    const years = calendarUtil.availableYears(visits);
+    const current = Number(this.data.activeYear);
+    const year = years.indexOf(current) >= 0 ? current : (years[0] || new Date().getFullYear());
+    this.setData({
+      years: years,
+      activeYear: year,
+      calendar: calendarUtil.buildYearCalendar(visits, year),
+      hasData: visits.length > 0,
+      loaded: true
+    });
+  },
+
+  selectYear(e) {
+    const year = Number(e.currentTarget.dataset.year);
+    if (!year || year === this.data.activeYear) return;
+    this.setData({
+      activeYear: year,
+      calendar: calendarUtil.buildYearCalendar(store.all(), year)
+    });
+  },
+
+  openDay(e) {
+    const date = e.currentTarget.dataset.date;
+    if (!date) return;
+    const visits = calendarUtil.visitsOnDate(store.all(), date);
+    if (!visits.length) return;
+    const open = (visit) => {
+      let url = '/pages/city/index?countryId=' + encodeURIComponent(visit.countryId) +
+        '&place=' + encodeURIComponent(visit.place || '') +
+        '&countryZh=' + encodeURIComponent(visit.countryZh || '');
+      if (visit.lon != null && visit.lat != null) url += '&lon=' + visit.lon + '&lat=' + visit.lat;
+      wx.navigateTo({
+        url: url,
+        fail: () => wx.showToast({ title: '打开失败', icon: 'none' })
+      });
+    };
+    if (visits.length === 1) {
+      open(visits[0]);
+      return;
+    }
+    wx.showActionSheet({
+      itemList: visits.map((v) => (v.place || '旅程') + ' · ' + (v.countryZh || '')),
+      success: (res) => {
+        const visit = visits[res.tapIndex];
+        if (visit) open(visit);
+      }
+    });
+  },
+
+  goAdd() {
+    wx.navigateTo({ url: '/pages/add/index' });
+  }
+});

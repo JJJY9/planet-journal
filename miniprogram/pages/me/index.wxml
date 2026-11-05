@@ -41,6 +41,11 @@
       <text class="row-sub">年度节奏</text>
       <text class="chev">›</text>
     </view>
+    <view class="row" bindtap="openCalendar">
+      <text class="row-title">旅行日历</text>
+      <text class="row-sub">按天回看</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="openYearReport">
       <text class="row-title">年度旅行报告</text>
       <text class="row-sub">{{reportYear}} · 查看</text>
@@ -63,7 +68,7 @@
     </view>
     <view class="row" bindtap="about">
       <text class="row-title">关于星球手账</text>
-      <text class="row-sub">v0.5</text>
+      <text class="row-sub">v0.6</text>
       <text class="chev">›</text>
     </view>
   </view>
