@@ -1,0 +1,205 @@
+// 旅行统计：纯函数，页面只负责渲染
+function dateText(value) {
+  return typeof value === 'string' ? value.slice(0, 10) : '';
+}
+
+function yearOf(date) {
+  const year = parseInt(date.slice(0, 4), 10);
+  return year >= 1900 && year <= 2100 ? year : 0;
+}
+
+function monthOf(date) {
+  const month = parseInt(date.slice(5, 7), 10);
+  return month >= 1 && month <= 12 ? month : 0;
+}
+
+function displayDate(date) {
+  return date ? date.replace(/-/g, '.') : '';
+}
+
+function daysBetween(first, last) {
+  if (!first || !last) return 0;
+  const a = new Date(first + 'T00:00:00').getTime();
+  const b = new Date(last + 'T00:00:00').getTime();
+  if (!isFinite(a) || !isFinite(b) || b < a) return 0;
+  return Math.round((b - a) / 86400000) + 1;
+}
+
+function longestStreak(years) {
+  const sorted = years.slice().sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  let prev = null;
+  for (let i = 0; i < sorted.length; i++) {
+    run = prev != null && sorted[i] === prev + 1 ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = sorted[i];
+  }
+  return best;
+}
+
+function topEntries(map, max, keyName) {
+  const list = Object.keys(map).map((key) => map[key]);
+  list.sort((a, b) => b.journeys - a.journeys || b.photos - a.photos || b.count - a.count);
+  return list.slice(0, max).map((entry, index) => ({
+    rank: index + 1,
+    name: entry.name,
+    journeys: entry.journeys,
+    photos: entry.photos,
+    videos: entry.videos,
+    percent: 0
+  }));
+}
+
+function buildInsights(visits) {
+  const list = Array.isArray(visits) ? visits : [];
+  const countries = {};
+  const cities = {};
+  const yearMap = {};
+  const allMonths = new Array(12).fill(0);
+  let photos = 0;
+  let videos = 0;
+  let firstDate = '';
+  let lastDate = '';
+
+  for (let i = 0; i < list.length; i++) {
+    const visit = list[i] || {};
+    const date = dateText(visit.date);
+    const year = yearOf(date);
+    const month = monthOf(date);
+    const photoCount = (visit.photos || []).length;
+    const videoCount = (visit.videos || []).length;
+    const countryKey = String(visit.countryId || '');
+    const cityKey = countryKey + '|' + (visit.place || '');
+    const countryName = visit.countryZh || visit.countryEn || '未知国家';
+    const cityName = visit.place || '未知城市';
+
+    photos += photoCount;
+    videos += videoCount;
+    if (date) {
+      if (!firstDate || date < firstDate) firstDate = date;
+      if (!lastDate || date > lastDate) lastDate = date;
+    }
+    if (!countries[countryKey]) {
+      countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
+    }
+    countries[countryKey].journeys++;
+    countries[countryKey].count++;
+    countries[countryKey].photos += photoCount;
+    countries[countryKey].videos += videoCount;
+
+    if (!cities[cityKey]) {
+      cities[cityKey] = { name: cityName, journeys: 0, photos: 0, videos: 0, count: 0 };
+    }
+    cities[cityKey].journeys++;
+    cities[cityKey].count++;
+    cities[cityKey].photos += photoCount;
+    cities[cityKey].videos += videoCount;
+
+    if (year) {
+      if (!yearMap[year]) {
+        yearMap[year] = {
+          year: year,
+          journeys: 0,
+          photos: 0,
+          videos: 0,
+          months: new Array(12).fill(0),
+          countries: {}
+        };
+      }
+      const bucket = yearMap[year];
+      bucket.journeys++;
+      bucket.photos += photoCount;
+      bucket.videos += videoCount;
+      bucket.countries[countryKey] = true;
+      if (month) {
+        bucket.months[month - 1]++;
+        allMonths[month - 1]++;
+      }
+    }
+  }
+
+  const years = Object.keys(yearMap).map((key) => yearMap[key]).sort((a, b) => b.year - a.year);
+  let maxYearJourneys = 0;
+  let maxYearMonth = 0;
+  for (let i = 0; i < years.length; i++) {
+    if (years[i].journeys > maxYearJourneys) maxYearJourneys = years[i].journeys;
+    for (let m = 0; m < 12; m++) {
+      if (years[i].months[m] > maxYearMonth) maxYearMonth = years[i].months[m];
+    }
+  }
+  const yearList = years.map((bucket) => ({
+    year: bucket.year,
+    journeys: bucket.journeys,
+    photos: bucket.photos,
+    videos: bucket.videos,
+    countryCount: Object.keys(bucket.countries).length,
+    barPercent: maxYearJourneys ? Math.round((bucket.journeys / maxYearJourneys) * 100) : 0,
+    monthBars: bucket.months.map((count, index) => ({
+      key: index,
+      count: count,
+      height: count ? Math.max(12, Math.round((count / (maxYearMonth || 1)) * 100)) : 0
+    }))
+  }));
+
+  let maxMonthCount = 0;
+  let peakMonth = 0;
+  for (let m = 0; m < 12; m++) {
+    if (allMonths[m] > maxMonthCount) {
+      maxMonthCount = allMonths[m];
+      peakMonth = m + 1;
+    }
+  }
+  const months = allMonths.map((count, index) => ({
+    label: String(index + 1),
+    count: count,
+    height: count ? Math.max(10, Math.round((count / (maxMonthCount || 1)) * 100)) : 0,
+    peak: count > 0 && index + 1 === peakMonth
+  }));
+
+  const topCountries = topEntries(countries, 5);
+  const topCities = topEntries(cities, 5);
+  if (topCountries.length) {
+    const max = topCountries[0].journeys || 1;
+    for (let i = 0; i < topCountries.length; i++) {
+      topCountries[i].percent = Math.max(10, Math.round((topCountries[i].journeys / max) * 100));
+    }
+  }
+  if (topCities.length) {
+    const max = topCities[0].journeys || 1;
+    for (let i = 0; i < topCities.length; i++) {
+      topCities[i].percent = Math.max(10, Math.round((topCities[i].journeys / max) * 100));
+    }
+  }
+
+  const activeYears = years.map((bucket) => bucket.year);
+  const busiest = years.slice().sort((a, b) => b.journeys - a.journeys)[0] || null;
+
+  return {
+    journeys: list.length,
+    countries: Object.keys(countries).length,
+    cities: Object.keys(cities).length,
+    photos: photos,
+    videos: videos,
+    firstDate: displayDate(firstDate),
+    lastDate: displayDate(lastDate),
+    spanDays: daysBetween(firstDate, lastDate),
+    activeYears: activeYears.length,
+    streak: longestStreak(activeYears),
+    busiestYear: busiest ? busiest.year : 0,
+    busiestYearJourneys: busiest ? busiest.journeys : 0,
+    averagePhotos: list.length ? Math.round((photos / list.length) * 10) / 10 : 0,
+    years: yearList,
+    months: months,
+    peakMonth: peakMonth,
+    peakMonthCount: maxMonthCount,
+    topCountries: topCountries,
+    topCities: topCities
+  };
+}
+
+module.exports = {
+  buildInsights,
+  longestStreak,
+  daysBetween
+};

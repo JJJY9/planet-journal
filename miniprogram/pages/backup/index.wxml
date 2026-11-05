@@ -1,0 +1,32 @@
+<view class="page">
+  <view class="intro">
+    <view class="intro-title">备份与恢复</view>
+    <view class="intro-sub">把旅程记录带走，换手机也不丢。</view>
+  </view>
+
+  <view class="stats">
+    <view class="stat"><text class="num">{{visitCount}}</text><text class="lbl">旅程</text></view>
+    <view class="stat"><text class="num">{{photoCount}}</text><text class="lbl">照片</text></view>
+    <view class="stat"><text class="num">{{videoCount}}</text><text class="lbl">视频</text></view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">导出旅程备份</view>
+    <view class="card-text">生成一个 JSON 文件并发送到微信聊天，包含旅程城市、日期、备注和媒体引用。在本机恢复时，仍存在的照片和视频会自动接回。</view>
+    <view class="action primary {{exporting ? 'disabled' : ''}}" bindtap="exportBackup">{{exporting ? '正在生成…' : '导出并发送备份'}}</view>
+    <view class="meta">上次备份：{{lastBackupText}}</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">从备份恢复</view>
+    <view class="card-text">从微信聊天里选择备份文件。本机已有的旅程会跳过；文件不在本机的照片和视频会被移除，避免出现裂图。</view>
+    <view class="action ghost {{importing ? 'disabled' : ''}}" bindtap="importBackup">{{importing ? '正在读取…' : '选择备份文件恢复'}}</view>
+  </view>
+
+  <view class="note-card">
+    <view class="note-title">照片和视频不在 JSON 里</view>
+    <view class="note-text">媒体文件体积大，备份文件只记录它们在本机的位置。换设备前，请先在「我的 → 导出全部媒体到手机相册」里保存照片和视频。</view>
+  </view>
+
+  <view class="motto">记录可以备份，路上的光要自己留着。</view>
+</view>

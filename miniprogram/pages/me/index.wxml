@@ -30,6 +30,16 @@
       <text class="row-sub">{{tripCount}} 段</text>
       <text class="chev">›</text>
     </view>
+    <view class="row" bindtap="openBackup">
+      <text class="row-title">备份与恢复</text>
+      <text class="row-sub">导出旅程记录</text>
+      <text class="chev">›</text>
+    </view>
+    <view class="row" bindtap="openInsights">
+      <text class="row-title">旅行统计</text>
+      <text class="row-sub">年度节奏</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="openYearReport">
       <text class="row-title">年度旅行报告</text>
       <text class="row-sub">{{reportYear}} · 查看</text>
@@ -52,7 +62,7 @@
     </view>
     <view class="row" bindtap="about">
       <text class="row-title">关于星球手账</text>
-      <text class="row-sub">v0.4</text>
+      <text class="row-sub">v0.5</text>
       <text class="chev">›</text>
     </view>
   </view>

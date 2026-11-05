@@ -1,0 +1,80 @@
+const store = require('../../utils/store');
+
+function decode(value) {
+  if (value == null) return '';
+  try {
+    return decodeURIComponent(value);
+  } catch (e) {
+    return String(value);
+  }
+}
+
+Page({
+  data: {
+    place: '',
+    date: '',
+    note: '',
+    countryZh: '',
+    photoCount: 0,
+    videoCount: 0,
+    loaded: false
+  },
+
+  onLoad(options) {
+    options = options || {};
+    const id = decode(options.visitId);
+    const visit = id ? store.get(id) : null;
+    if (!visit) {
+      wx.showToast({ title: '旅程不存在', icon: 'none' });
+      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) }), 600);
+      return;
+    }
+    this.visitId = visit.id;
+    const photoCount = (visit.photos || []).length;
+    const videoCount = (visit.videos || []).length;
+    this.setData({
+      place: visit.place || '',
+      date: visit.date || '',
+      note: visit.note || '',
+      countryZh: visit.countryZh || '',
+      photoCount: photoCount,
+      videoCount: videoCount,
+      loaded: true
+    });
+    wx.setNavigationBarTitle({ title: '编辑旅程' });
+  },
+
+  onPlace(e) {
+    this.setData({ place: e.detail.value });
+  },
+
+  onDate(e) {
+    this.setData({ date: e.detail.value });
+  },
+
+  onNote(e) {
+    this.setData({ note: e.detail.value });
+  },
+
+  save() {
+    const place = this.data.place.trim();
+    if (!place) {
+      wx.showToast({ title: '填一下城市或地点', icon: 'none' });
+      return;
+    }
+    if (!this.visitId) return;
+    store.update(this.visitId, {
+      place: place,
+      date: this.data.date,
+      note: this.data.note.trim()
+    });
+    wx.showToast({ title: '已保存', icon: 'success', duration: 600 });
+    setTimeout(() => {
+      wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) });
+    }, 600);
+  },
+
+  cancel() {
+    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) });
+  }
+});

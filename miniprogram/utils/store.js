@@ -205,6 +205,38 @@ function update(id, patch) {
   return null;
 }
 
+// 恢复备份：按 id 去重，保留本机已有数据
+function merge(incoming) {
+  const list = all();
+  const seen = {};
+  for (let i = 0; i < list.length; i++) seen[list[i].id] = true;
+  let added = 0;
+  let skipped = 0;
+  const next = list.slice();
+  const items = Array.isArray(incoming) ? incoming : [];
+  for (let i = 0; i < items.length; i++) {
+    const visit = items[i];
+    if (!visit || !visit.id) {
+      skipped++;
+      continue;
+    }
+    if (seen[visit.id]) {
+      skipped++;
+      continue;
+    }
+    seen[visit.id] = true;
+    next.push(visit);
+    added++;
+  }
+  if (added) {
+    next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    try {
+      wx.setStorageSync(KEY, next);
+    } catch (e) {}
+  }
+  return { added: added, skipped: skipped };
+}
+
 function reset() {
   try {
     wx.setStorageSync(KEY, SEED);
@@ -261,6 +293,7 @@ module.exports = {
   get,
   remove,
   update,
+  merge,
   reset,
   byCountry,
   byPlace,

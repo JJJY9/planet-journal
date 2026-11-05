@@ -12,10 +12,21 @@ function check(name, cond, extra) {
 }
 
 const fakeFiles = {};
+const fakeSizes = {};
 let sdkVersion = '3.17.6';
+let compressCalls = 0;
+let lastCompressOptions = null;
+let compressedPath = 'http://tmp/compressed.jpg';
+let compressedSize = 400 * 1024;
 global.wx = {
   env: { USER_DATA_PATH: 'wxfile://usr' },
   getSystemInfoSync: () => ({ SDKVersion: sdkVersion }),
+  compressImage(opts) {
+    compressCalls++;
+    lastCompressOptions = opts;
+    fakeSizes[compressedPath] = compressedSize;
+    if (opts.success) opts.success({ tempFilePath: compressedPath });
+  },
   getFileSystemManager: () => ({
     mkdirSync() {},
     copyFile(opts) {
@@ -24,6 +35,13 @@ global.wx = {
     },
     saveFile(opts) {
       if (opts.fail) opts.fail(new Error('not supported'));
+    },
+    statSync(path) {
+      if (Object.prototype.hasOwnProperty.call(fakeSizes, path)) return { size: fakeSizes[path] };
+      throw new Error('no such file');
+    },
+    accessSync(path) {
+      if (!Object.prototype.hasOwnProperty.call(fakeSizes, path)) throw new Error('no such file');
     },
     unlink() {}
   })
@@ -45,6 +63,53 @@ check('2.25.0 allows 20 per pick', photoUtil.chooseBatchLimit() === 20);
 check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && photoUtil.formatDuration(5) === '0:05');
 
 (async () => {
+  sdkVersion = '3.17.6';
+  fakeSizes['http://tmp/photo.jpg'] = 3 * 1024 * 1024;
+  const compressed = await photoUtil.compressPhoto('http://tmp/photo.jpg');
+  check('large photo is compressed', compressed.compressed && compressed.path === compressedPath);
+  check(
+    'compression uses quality and max width',
+    lastCompressOptions &&
+      lastCompressOptions.quality === photoUtil.COMPRESS_QUALITY &&
+      lastCompressOptions.compressedWidth === photoUtil.COMPRESS_MAX_WIDTH
+  );
+
+  fakeSizes['http://tmp/small.jpg'] = 200 * 1024;
+  const smallCalls = compressCalls;
+  const small = await photoUtil.compressPhoto('http://tmp/small.jpg');
+  check(
+    'small photo keeps original',
+    !small.compressed && small.path === 'http://tmp/small.jpg' && compressCalls === smallCalls
+  );
+
+  fakeSizes['http://tmp/anim.gif'] = 2 * 1024 * 1024;
+  const gifCalls = compressCalls;
+  const gif = await photoUtil.compressPhoto('http://tmp/anim.gif');
+  check('gif is not compressed', !gif.compressed && compressCalls === gifCalls);
+
+  fakeSizes['http://tmp/huge.jpg'] = 1024 * 1024;
+  const originalPath = compressedPath;
+  compressedPath = 'http://tmp/larger.jpg';
+  compressedSize = 2 * 1024 * 1024;
+  const larger = await photoUtil.compressPhoto('http://tmp/huge.jpg');
+  check('larger output keeps original', !larger.compressed && larger.path === 'http://tmp/huge.jpg');
+  compressedPath = originalPath;
+  compressedSize = 400 * 1024;
+
+  check(
+    'large photo estimated at compressed size',
+    photoUtil.estimatePhotoBytes('http://tmp/photo.jpg') === photoUtil.COMPRESS_ESTIMATE,
+    photoUtil.estimatePhotoBytes('http://tmp/photo.jpg')
+  );
+  check(
+    'small photo estimate stays exact',
+    photoUtil.estimatePhotoBytes('http://tmp/small.jpg') === 200 * 1024
+  );
+  check(
+    'gif estimate stays exact',
+    photoUtil.estimatePhotoBytes('http://tmp/anim.gif') === 2 * 1024 * 1024
+  );
+
   const rel = await photoUtil.savePhoto('http://tmp/photo.jpg', '392-123', 0);
   check('saved path uses local marker', /^local:\/\/photos\/392-123\/0_[a-z0-9]+\.jpg$/.test(rel), rel);
   check(
@@ -52,8 +117,19 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
     Object.keys(fakeFiles).some((p) => p.indexOf('wxfile://usr/photos/392-123/') === 0),
     Object.keys(fakeFiles).join(',')
   );
+  check(
+    'compressed temp file is what gets saved',
+    Object.keys(fakeFiles).some(
+      (p) => p.indexOf('wxfile://usr/photos/392-123/') === 0 && fakeFiles[p] === compressedPath
+    )
+  );
   photoUtil.removePhoto(rel);
   check('remove local photo does not throw', true);
+
+  fakeSizes['wxfile://usr/photos/392-123/0.jpg'] = 123;
+  check('existing local media is found', photoUtil.pathExists('local://photos/392-123/0.jpg'));
+  check('missing local media is reported', !photoUtil.pathExists('local://photos/392-123/gone.jpg'));
+  check('package media is treated as available', photoUtil.pathExists('/images/seed/coast.jpg'));
 
   const video = await photoUtil.saveVideo('http://tmp/clip.mp4', 'http://tmp/clip.jpg', '392-123', 0);
   check('saved video uses local marker', /^local:\/\/videos\/392-123\/0_[a-z0-9]+\.mp4$/.test(video.src), video.src);

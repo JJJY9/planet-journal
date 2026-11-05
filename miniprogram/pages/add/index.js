@@ -231,15 +231,9 @@ Page({
 
   estimateSelectedBytes() {
     let bytes = 0;
-    try {
-      const fs = wx.getFileSystemManager();
-      for (let i = 0; i < this.data.photos.length; i++) {
-        try {
-          const stat = fs.statSync(this.data.photos[i]);
-          bytes += (stat && stat.size) || 0;
-        } catch (e) {}
-      }
-    } catch (e) {}
+    for (let i = 0; i < this.data.photos.length; i++) {
+      bytes += photoUtil.estimatePhotoBytes(this.data.photos[i]);
+    }
     for (let i = 0; i < this.data.videos.length; i++) {
       bytes += Number(this.data.videos[i].size) || 0;
     }

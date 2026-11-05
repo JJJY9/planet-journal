@@ -42,7 +42,7 @@
         </view>
       </view>
       <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingPhotoCount}} 张照片 · 本次最多再添加 {{photoLimit}} 张，保存在小程序本地</view>
-      <view class="photo-tip" wx:else>照片保存在小程序本地 · 每次最多选 {{batchLimit}} 张，可继续添加</view>
+      <view class="photo-tip" wx:else>照片保存在小程序本地 · 每次最多选 {{batchLimit}} 张，可继续添加 · 保存时自动压缩节省空间</view>
     </view>
 
     <view class="field">

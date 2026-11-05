@@ -1,0 +1,32 @@
+<view class="page-paper">
+  <view class="intro">
+    <view class="intro-title">编辑这段旅程</view>
+    <view class="intro-sub">{{countryZh}} · {{photoCount}} 张照片 · {{videoCount}} 段视频</view>
+  </view>
+
+  <view class="card" wx:if="{{loaded}}">
+    <view class="field">
+      <view class="label">城市 / 地点</view>
+      <input class="field-value input" value="{{place}}" maxlength="20" placeholder="比如 京都" placeholder-class="placeholder" bindinput="onPlace" />
+    </view>
+
+    <view class="field">
+      <view class="label">日期</view>
+      <picker mode="date" value="{{date}}" bindchange="onDate">
+        <view class="field-value"><text>{{date}}</text><text class="chev">›</text></view>
+      </picker>
+    </view>
+
+    <view class="field last">
+      <view class="label">一句话 <text class="label-sub">可选</text></view>
+      <textarea class="note" value="{{note}}" maxlength="60" placeholder="这一程，想记住什么？" placeholder-class="placeholder" auto-height bindinput="onNote" />
+    </view>
+  </view>
+
+  <view class="tip">修改只影响旅程名称、日期和备注，不会动照片和视频。城市坐标保持不变。</view>
+
+  <view class="save-wrap">
+    <view class="cancel" bindtap="cancel">取消</view>
+    <view class="save" bindtap="save">保存修改</view>
+  </view>
+</view>

@@ -1,0 +1,92 @@
+// 备份/恢复纯逻辑测试
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+const backup = require('../miniprogram/utils/backup.js');
+
+let failed = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('ok   ' + name);
+  else {
+    console.log('FAIL ' + name + (extra ? ' — ' + extra : ''));
+    failed++;
+  }
+}
+
+const payload = backup.buildBackup([
+  {
+    id: 'v1',
+    countryId: '392',
+    countryZh: '日本',
+    place: '京都',
+    date: '2025-08-12',
+    note: '岚山',
+    lon: 135.7681,
+    lat: 35.0116,
+    photos: ['local://photos/v1/a.jpg', 42, ''],
+    videos: [
+      { src: 'local://videos/v1/a.mp4', thumb: 'local://videos/v1/a.jpg', duration: 8 },
+      { thumb: 'local://videos/v1/no-src.jpg' }
+    ],
+    photoNotes: {
+      'local://photos/v1/a.jpg': '竹林',
+      'local://photos/v1/gone.jpg': '已经没有这张'
+    },
+    createdAt: 1754966400000
+  }
+], 1760000000000);
+
+check('backup identity', payload.app === 'planet-journal' && payload.version === backup.BACKUP_VERSION);
+check('backup timestamp', payload.exportedAt === new Date(1760000000000).toISOString(), payload.exportedAt);
+check('invalid photo paths removed', payload.visits[0].photos.length === 1, JSON.stringify(payload.visits[0].photos));
+check('video without src removed', payload.visits[0].videos.length === 1, JSON.stringify(payload.visits[0].videos));
+check('notes kept only for existing photos', payload.visits[0].photoNotes['local://photos/v1/a.jpg'] === '竹林' &&
+  !payload.visits[0].photoNotes['local://photos/v1/gone.jpg']);
+
+const fromDate = backup.buildBackup([{ id: 'v2', countryId: '250', place: '巴黎', date: '2024-10-03' }], 0);
+check('createdAt falls back to date', fromDate.visits[0].createdAt > 0, fromDate.visits[0].createdAt);
+
+const badJson = backup.parseBackup('not json');
+check('invalid json rejected', !badJson.ok && badJson.error);
+const wrongApp = backup.parseBackup(JSON.stringify({ app: 'other', visits: [] }));
+check('other app rejected', !wrongApp.ok);
+const noVisits = backup.parseBackup(JSON.stringify({ app: 'planet-journal' }));
+check('missing visits rejected', !noVisits.ok);
+
+const parsed = backup.parseBackup(JSON.stringify(payload));
+check('valid backup parsed', parsed.ok && parsed.visits.length === 1 && parsed.invalid === 0, JSON.stringify(parsed));
+
+const dup = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [payload.visits[0], payload.visits[0], { id: 'bad' }]
+}));
+check('duplicate and invalid rows counted', dup.ok && dup.visits.length === 1 && dup.invalid === 2, JSON.stringify(dup));
+
+const newer = backup.parseBackup(JSON.stringify({ app: 'planet-journal', version: 99, visits: [] }));
+check('newer backup flagged', newer.ok && newer.newer === true);
+
+const cleaned = backup.stripMissingMedia([
+  {
+    id: 'v3',
+    countryId: '392',
+    place: '京都',
+    photos: ['local://photos/v3/here.jpg', 'local://photos/v3/gone.jpg'],
+    videos: [
+      { src: 'local://videos/v3/here.mp4', thumb: '' },
+      { src: 'local://videos/v3/gone.mp4', thumb: '' }
+    ],
+    photoNotes: {
+      'local://photos/v3/here.jpg': '还在',
+      'local://photos/v3/gone.jpg': '不在了'
+    }
+  }
+], (path) => path.indexOf('here') >= 0);
+
+check('missing photo stripped', cleaned.visits[0].photos.length === 1 && cleaned.missingPhotos === 1, JSON.stringify(cleaned));
+check('missing video stripped', cleaned.visits[0].videos.length === 1 && cleaned.missingVideos === 1, JSON.stringify(cleaned));
+check('notes for missing photo removed', cleaned.visits[0].photoNotes['local://photos/v3/here.jpg'] === '还在' &&
+  !cleaned.visits[0].photoNotes['local://photos/v3/gone.jpg']);
+
+console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+process.exit(failed ? 1 : 0);
