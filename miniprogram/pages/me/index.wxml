@@ -73,7 +73,7 @@
     </view>
     <view class="row" bindtap="about">
       <text class="row-title">关于星球手账</text>
-      <text class="row-sub">v0.6</text>
+      <text class="row-sub">v0.7</text>
       <text class="chev">›</text>
     </view>
   </view>
