@@ -15,6 +15,8 @@ function formatNum(n) {
 Page({
   data: {
     stats: { countries: 0, cities: 0, photos: 0 },
+    badges: [],
+    unlockedBadges: 0,
     stamps: [],
     ghosts: [],
     percent: '0.0',
@@ -48,12 +50,28 @@ Page({
       rot: ((i * 53) % 17) - 8
     }));
     const percent = ((stats.countries / 195) * 100).toFixed(1);
+    const makeBadge = (name, icon, current, target, unit) => ({
+      name: name,
+      icon: icon,
+      hint: current >= target ? '已解锁' : current + ' / ' + target + ' ' + unit,
+      unlocked: current >= target
+    });
+    const badges = [
+      makeBadge('初次出发', '✈', stats.countries, 1, '国'),
+      makeBadge('十国旅人', '10', stats.countries, 10, '国'),
+      makeBadge('城市漫游', '◈', stats.cities, 10, '城'),
+      makeBadge('百张照片', '▣', stats.photos, 100, '张'),
+      makeBadge('影音手账', '▶', stats.videos || 0, 1, '段'),
+      makeBadge('环球探索', '50', stats.countries, 50, '国')
+    ];
     this.setData({
       stats: {
         countries: stats.countries,
         cities: stats.cities,
         photos: formatNum(stats.photos)
       },
+      badges: badges,
+      unlockedBadges: badges.filter((b) => b.unlocked).length,
       stamps,
       ghosts,
       percent,
