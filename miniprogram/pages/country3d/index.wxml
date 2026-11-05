@@ -3,7 +3,7 @@
     <view class="back" bindtap="goBack">‹</view>
     <view class="title">
       <text class="zh">{{countryZh}}</text>
-      <text class="en">{{countryEn}} · {{stats.cities}} 城 · {{stats.photos}} 张</text>
+      <text class="en">{{countryEn}} · {{stats.lit}} / {{stats.total}} 城点亮 · {{stats.photos}} 张</text>
     </view>
     <view class="top-space"></view>
   </view>
@@ -12,7 +12,7 @@
     bindtouchstart="onTouchStart" bindtouchmove="onTouchMove"
     bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
 
-  <view class="hint" wx:if="{{!selectedCity}}">拖动旋转 · 双指缩放 · 点城市看照片</view>
+  <view class="hint" wx:if="{{!selectedCity}}">拖动旋转 · 双指缩放 · 点城市看地标与照片</view>
   <view class="debug" wx:if="{{debugText}}">{{debugText}}</view>
 
   <view class="bottom">
@@ -22,13 +22,15 @@
         <text class="city-close" bindtap="clearCity">×</text>
       </view>
       <view class="city-sub">{{selectedCity.sub}}</view>
-      <scroll-view class="photos" scroll-x="{{true}}" wx:if="{{selectedCity.photos.length}}">
-        <image class="photo" wx:for="{{selectedCity.photos}}" wx:key="*this" src="{{item}}"
-          mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
-      </scroll-view>
-      <view class="no-photos" wx:else>这段旅程还没有照片</view>
+      <block wx:if="{{selectedCity.lit}}">
+        <scroll-view class="photos" scroll-x="{{true}}" wx:if="{{selectedCity.photos.length}}">
+          <image class="photo" wx:for="{{selectedCity.photos}}" wx:key="*this" src="{{item}}"
+            mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
+        </scroll-view>
+        <view class="no-photos" wx:else>这段旅程还没有照片</view>
+      </block>
     </view>
-    <view class="empty-row" wx:if="{{empty}}"><view class="empty-pill">还没有点亮这里的城市</view></view>
-    <view class="add" bindtap="goAdd">＋ 添加旅程</view>
+    <view class="empty-row" wx:if="{{empty}}"><view class="empty-pill">还没有点亮这里的城市，点一座城市去看看</view></view>
+    <view class="add" bindtap="goAdd">{{addLabel}}</view>
   </view>
 </view>

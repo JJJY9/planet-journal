@@ -1,5 +1,6 @@
 // 国家 3D 场景的纯计算：经纬度映射、城市聚合、投影与拾取（可在 Node 中测试）
 const DEG = Math.PI / 180;
+const CITIES = require('../data/cities');
 
 function hashString(str) {
   let h = 2166136261;
@@ -87,46 +88,94 @@ function buildScene(country, visits) {
     rings.push(out);
   }
 
-  const groups = {};
-  const order = [];
-  for (let i = 0; i < visits.length; i++) {
-    const v = visits[i];
-    const place = v.place || '未知';
-    const key = place;
-    if (!groups[key]) {
-      groups[key] = {
-        place,
-        lonSum: 0,
-        latSum: 0,
-        n: 0,
-        photos: [],
-        date: '',
-        seed: hashString(country.id + '|' + place)
-      };
-      order.push(key);
-    }
-    const g = groups[key];
-    g.lonSum += v.lon || 0;
-    g.latSum += v.lat || 0;
-    g.n += 1;
-    g.photos = g.photos.concat(v.photos || []);
-    if ((v.date || '') > g.date) g.date = v.date;
+  const dataset = CITIES[country.id] || [];
+  const matches = dataset.map(() => []);
+  const unmatched = [];
+
+  function nameMatches(v, c) {
+    const p = (v.place || '').trim();
+    if (!p) return false;
+    return p === c.z || p === c.n || (c.n && p.toLowerCase() === String(c.n).toLowerCase());
   }
 
-  const cities = order.map((key) => {
-    const g = groups[key];
-    const p = toLocal(g.lonSum / g.n, g.latSum / g.n);
-    return {
-      place: g.place,
+  for (let vi = 0; vi < visits.length; vi++) {
+    const v = visits[vi];
+    if (v.lon == null || v.lat == null) continue;
+    let idx = -1;
+    for (let ci = 0; ci < dataset.length; ci++) {
+      if (nameMatches(v, dataset[ci])) {
+        idx = ci;
+        break;
+      }
+    }
+    if (idx < 0) {
+      let bestD = 0.25;
+      for (let ci = 0; ci < dataset.length; ci++) {
+        const c = dataset[ci];
+        const dLat = Math.abs(v.lat - c.lat);
+        const dLon = Math.abs(v.lon - c.lon) * Math.cos((v.lat || 0) * DEG);
+        const d = Math.max(dLat, dLon);
+        if (d < bestD) {
+          bestD = d;
+          idx = ci;
+        }
+      }
+    }
+    if (idx >= 0) matches[idx].push(v);
+    else unmatched.push(v);
+  }
+
+  const cities = [];
+  for (let ci = 0; ci < dataset.length; ci++) {
+    const c = dataset[ci];
+    const matched = matches[ci];
+    const p = toLocal(c.lon, c.lat);
+    const photos = [];
+    let date = '';
+    for (let mi = 0; mi < matched.length; mi++) {
+      const v = matched[mi];
+      photos.push.apply(photos, v.photos || []);
+      if ((v.date || '') > date) date = v.date;
+    }
+    cities.push({
+      place: matched.length && matched[0].place ? matched[0].place : (c.z || c.n),
+      nameEn: c.n,
+      lon: c.lon,
+      lat: c.lat,
       x: p[0],
       y: p[1],
-      visits: g.n,
-      photos: g.photos,
-      date: g.date,
-      seed: g.seed,
-      photo: g.photos[0] || ''
-    };
-  });
+      visits: matched.length,
+      photos,
+      date,
+      lit: matched.length > 0,
+      cap: !!c.cap,
+      landmark: c.lm || { t: 'generic' },
+      seed: hashString(country.id + '|' + c.n),
+      photo: photos[0] || ''
+    });
+  }
+
+  for (let vi = 0; vi < unmatched.length; vi++) {
+    const v = unmatched[vi];
+    const p = toLocal(v.lon, v.lat);
+    const photos = (v.photos || []).slice();
+    cities.push({
+      place: v.place || '旅行足迹',
+      nameEn: v.place || '',
+      lon: v.lon,
+      lat: v.lat,
+      x: p[0],
+      y: p[1],
+      visits: 1,
+      photos,
+      date: v.date || '',
+      lit: true,
+      cap: false,
+      landmark: { t: 'generic' },
+      seed: hashString(country.id + '|' + (v.place || 'visit')),
+      photo: photos[0] || ''
+    });
+  }
 
   let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
   for (let r = 0; r < rings.length; r++) {
