@@ -1,0 +1,758 @@
+const store = require('../../utils/store');
+const WORLD = require('../../data/world');
+const sceneUtil = require('../../utils/scene');
+
+const STAR_COLORS = ['#FFFFFF', '#CFE0FF', '#8FF7FF', '#FFD9A8'];
+const CITY_FRONT = '#22336E';
+const CITY_SIDE = '#16234F';
+const CITY_TOP = '#4A6FE0';
+const CITY_LANDMARK_FRONT = '#3A4C9A';
+const CITY_LANDMARK_TOP = '#7C9BFF';
+
+function formatNum(n) {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function monthText(date) {
+  return date ? date.replace(/-/g, '.').slice(0, 7) : '';
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function makeBuildings(seed) {
+  let s = (seed >>> 0) || 1;
+  const rnd = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const list = [];
+  const n = 4 + Math.floor(rnd() * 3);
+  for (let i = 0; i < n; i++) {
+    list.push({
+      dx: (rnd() - 0.5) * 24,
+      dy: (rnd() - 0.5) * 14,
+      w: 4 + rnd() * 4,
+      h: 7 + rnd() * 14,
+      side: 2 + rnd() * 2
+    });
+  }
+  list.push({
+    dx: 2,
+    dy: -1,
+    w: 6,
+    h: 20 + (seed % 6) * 2,
+    side: 3,
+    landmark: true
+  });
+  list.sort((a, b) => a.dy - b.dy);
+  return list;
+}
+
+Page({
+  data: {
+    safeTop: 20,
+    rightPad: 20,
+    countryZh: '',
+    countryEn: '',
+    stats: { cities: 0, photos: 0 },
+    selectedCity: null,
+    empty: true
+  },
+
+  onLoad(options) {
+    let info = {};
+    try {
+      info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    } catch (e) {}
+    let rightPad = 20;
+    try {
+      const menu = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null;
+      const winW = info.windowWidth || 375;
+      if (menu && menu.left) rightPad = Math.max(20, winW - menu.left + 6);
+    } catch (e) {}
+    this.setData({ safeTop: info.statusBarHeight || 20, rightPad: rightPad });
+
+    this.countryId = (options && options.countryId) || '';
+    this.country = WORLD.find((c) => c.id === this.countryId);
+    if (!this.country) {
+      wx.showToast({ title: '没有找到这个国家', icon: 'none' });
+      setTimeout(() => {
+        wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) });
+      }, 600);
+      return;
+    }
+
+    this.setData({
+      countryZh: this.country.nz || this.country.n,
+      countryEn: this.country.n
+    });
+
+    this.imageCache = {};
+    this.buildings = {};
+    this.selectedPlace = '';
+    this.state = {
+      yaw: -20 * sceneUtil.DEG,
+      pitch: 52 * sceneUtil.DEG,
+      zoom: 1,
+      dragging: false,
+      moved: false,
+      pinch: false,
+      startX: 0,
+      startY: 0,
+      startYaw: 0,
+      startPitch: 0,
+      startTime: 0,
+      startDist: 0,
+      startZoom: 1,
+      lastDraw: 0,
+      hidden: false,
+      alive: true
+    };
+
+    this.loadScene();
+  },
+
+  onReady() {
+    this.initCanvas();
+  },
+
+  onShow() {
+    if (!this.state) return;
+    this.state.hidden = false;
+    if (this.canvasReady) this.loadScene();
+  },
+
+  onHide() {
+    if (this.state) this.state.hidden = true;
+  },
+
+  onUnload() {
+    if (this.state) this.state.alive = false;
+  },
+
+  loadScene() {
+    const visits = store.byCountry(store.all(), this.countryId);
+    const scene = sceneUtil.buildScene(this.country, visits);
+    this.scene = scene;
+    this.selectedPlace = '';
+    for (let i = 0; i < scene.cities.length; i++) {
+      const city = scene.cities[i];
+      if (!this.buildings[city.place]) {
+        this.buildings[city.place] = makeBuildings(city.seed);
+      }
+    }
+    let photos = 0;
+    for (let i = 0; i < scene.cities.length; i++) photos += scene.cities[i].photos.length;
+    this.setData({
+      stats: { cities: scene.cities.length, photos: photos },
+      empty: scene.cities.length === 0,
+      selectedCity: null
+    });
+    if (this.canvasReady) {
+      this.resizeScene();
+      this.loadImages();
+    }
+  },
+
+  initCanvas() {
+    if (this.canvas) return;
+    const query = wx.createSelectorQuery().in(this);
+    query.select('#scene').fields({ node: true, size: true, rect: true }).exec((res) => {
+      const item = res && res[0];
+      if (!item || !item.node || !item.width || !item.height) {
+        setTimeout(() => this.initCanvas(), 150);
+        return;
+      }
+      const canvas = item.node;
+      const ctx = canvas.getContext('2d');
+      let dpr = 2;
+      try {
+        const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+        dpr = info.pixelRatio || 2;
+      } catch (e) {}
+      canvas.width = Math.round(item.width * dpr);
+      canvas.height = Math.round(item.height * dpr);
+      ctx.scale(dpr, dpr);
+      this.canvas = canvas;
+      this.ctx = ctx;
+      this.width = item.width;
+      this.height = item.height;
+      this.canvasRect = { left: item.left || 0, top: item.top || 0 };
+      this.canvasReady = true;
+      this.resizeScene();
+      this.makeStars();
+      this.loadImages();
+      this.loop();
+    });
+  },
+
+  resizeScene() {
+    if (!this.scene || !this.width) return;
+    const view = sceneUtil.makeView(this.width, this.height, this.scene, {
+      yawDeg: -20,
+      pitchDeg: 52,
+      zoom: 1,
+      cyRatio: 0.53
+    });
+    this.baseScale = view.baseScale;
+    this.baseCy = view.cy;
+    this.cx = view.cx;
+  },
+
+  makeStars() {
+    this.stars = [];
+    for (let i = 0; i < 90; i++) {
+      this.stars.push({
+        x: Math.random() * this.width,
+        y: Math.random() * this.height,
+        r: 0.4 + Math.random() * 1.2,
+        a: 0.12 + Math.random() * 0.45,
+        p: Math.random() * Math.PI * 2,
+        c: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)]
+      });
+    }
+  },
+
+  loadImages() {
+    if (!this.canvas || !this.scene) return;
+    for (let i = 0; i < this.scene.cities.length; i++) {
+      const city = this.scene.cities[i];
+      if (!city.photo) continue;
+      if (this.imageCache[city.photo] !== undefined) continue;
+      const img = this.canvas.createImage();
+      this.imageCache[city.photo] = null;
+      img.onload = () => {
+        this.imageCache[city.photo] = img;
+      };
+      img.onerror = () => {};
+      img.src = city.photo;
+    }
+  },
+
+  loop() {
+    if (!this.state || !this.state.alive || !this.canvas) return;
+    const now = Date.now();
+    if (!this.state.hidden && now - this.state.lastDraw >= 33) {
+      this.state.lastDraw = now;
+      this.draw(now);
+    }
+    this.canvas.requestAnimationFrame(() => this.loop());
+  },
+
+  draw(now) {
+    const ctx = this.ctx;
+    const st = this.state;
+    const view = {
+      yaw: st.yaw,
+      pitch: st.pitch,
+      scale: this.baseScale * st.zoom,
+      cx: this.cx,
+      cy: this.baseCy
+    };
+    this.view = view;
+
+    ctx.clearRect(0, 0, this.width, this.height);
+    this.drawBackground(ctx, now);
+    this.drawSlab(ctx, view);
+    this.drawCities(ctx, view, now);
+    if (!this.scene.cities.length) this.drawEmpty(ctx, view, now);
+  },
+
+  drawBackground(ctx, now) {
+    const W = this.width;
+    const H = this.height;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0A0D24');
+    g.addColorStop(0.55, '#0C1330');
+    g.addColorStop(1, '#070810');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < this.stars.length; i++) {
+      const s = this.stars[i];
+      ctx.globalAlpha = s.a * (0.65 + 0.35 * Math.sin(now / 1600 + s.p));
+      ctx.fillStyle = s.c;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    const rg = ctx.createRadialGradient(W / 2, this.baseCy, 10, W / 2, this.baseCy, W * 0.75);
+    rg.addColorStop(0, 'rgba(61,242,224,0.10)');
+    rg.addColorStop(0.5, 'rgba(255,107,26,0.06)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  },
+
+  drawSlab(ctx, view) {
+    const rings = this.scene.rings;
+    const projected = [];
+    for (let r = 0; r < rings.length; r++) {
+      const flat = rings[r];
+      const pts = [];
+      for (let i = 0; i < flat.length; i += 2) {
+        pts.push(sceneUtil.projectPoint(flat[i], flat[i + 1], 0, view));
+      }
+      if (pts.length >= 3) projected.push(pts);
+    }
+    if (!projected.length) return;
+
+    const off = view.thickness * Math.cos(view.pitch) * view.scale;
+    const bw = (this.scene.bbox[2] - this.scene.bbox[0]) * view.scale;
+
+    ctx.save();
+    ctx.translate(this.cx, this.baseCy + off + 44);
+    ctx.scale(1, 0.32);
+    const sh = ctx.createRadialGradient(0, 0, 8, 0, 0, Math.max(80, bw * 0.62));
+    sh.addColorStop(0, 'rgba(0,0,0,0.5)');
+    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(80, bw * 0.62), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const sideGrad = ctx.createLinearGradient(0, this.baseCy, 0, this.baseCy + off + 90);
+    sideGrad.addColorStop(0, 'rgba(28,40,86,0.98)');
+    sideGrad.addColorStop(1, 'rgba(8,12,30,0.98)');
+    ctx.beginPath();
+    for (let r = 0; r < projected.length; r++) {
+      const pts = projected[r];
+      ctx.moveTo(pts[0][0], pts[0][1] + off);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1] + off);
+      ctx.closePath();
+    }
+    ctx.fillStyle = sideGrad;
+    ctx.fill();
+
+    ctx.beginPath();
+    for (let r = 0; r < projected.length; r++) {
+      const pts = projected[r];
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+    }
+    const topGrad = ctx.createLinearGradient(0, this.baseCy - 150, 0, this.baseCy + off + 100);
+    topGrad.addColorStop(0, 'rgba(36,52,110,0.98)');
+    topGrad.addColorStop(1, 'rgba(16,24,54,0.98)');
+    ctx.fillStyle = topGrad;
+    ctx.shadowColor = 'rgba(255,122,24,0.35)';
+    ctx.shadowBlur = 26;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = 'rgba(255,174,60,0.8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  },
+
+  drawCities(ctx, view, now) {
+    const points = [];
+    for (let i = 0; i < this.scene.cities.length; i++) {
+      const city = this.scene.cities[i];
+      const p = sceneUtil.projectPoint(city.x, city.y, 0, view);
+      points.push({ city: city, sx: p[0], sy: p[1], depth: p[2] });
+    }
+    points.sort((a, b) => {
+      const sa = a.city.place === this.selectedPlace ? 1 : 0;
+      const sb = b.city.place === this.selectedPlace ? 1 : 0;
+      if (sa !== sb) return sa - sb;
+      return b.depth - a.depth;
+    });
+    this.screenCities = points;
+    this.cardRects = {};
+    for (let i = 0; i < points.length; i++) {
+      this.drawCity(ctx, points[i], now);
+    }
+  },
+
+  drawCity(ctx, item, now) {
+    const city = item.city;
+    const selected = this.selectedPlace === city.place;
+    const sx = item.sx;
+    const sy = item.sy;
+    this.drawPad(ctx, sx, sy, selected, now, city.seed);
+    this.drawBuildings(ctx, sx, sy, city);
+    this.drawBeam(ctx, sx, sy, selected);
+    this.drawCard(ctx, city, sx, sy, selected, now);
+    this.drawNamePill(ctx, city.place, sx, sy, selected);
+  },
+
+  drawPad(ctx, sx, sy, selected, now, seed) {
+    const pulse = 0.5 + 0.5 * Math.sin(now / 700 + (seed % 100));
+    const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, 26 + pulse * 6);
+    glow.addColorStop(0, 'rgba(255,150,40,0.35)');
+    glow.addColorStop(1, 'rgba(255,107,26,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 26 + pulse * 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1, 0.4);
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fillStyle = selected ? 'rgba(255,150,40,0.35)' : 'rgba(255,122,24,0.2)';
+    ctx.fill();
+    ctx.strokeStyle = selected ? '#FFE066' : 'rgba(255,174,60,0.7)';
+    ctx.lineWidth = selected ? 1.5 : 1;
+    ctx.stroke();
+    ctx.restore();
+  },
+
+  drawBuildings(ctx, sx, sy, city) {
+    const list = this.buildings[city.place] || [];
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      const x = sx + b.dx;
+      const y = sy + b.dy;
+      const w = b.w;
+      const h = b.h;
+      const side = b.side;
+
+      ctx.fillStyle = b.landmark ? CITY_LANDMARK_FRONT : CITY_FRONT;
+      ctx.fillRect(x - w / 2, y - h, w, h);
+
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y - h);
+      ctx.lineTo(x + w / 2 + side, y - h - side * 0.55);
+      ctx.lineTo(x + w / 2 + side, y - side * 0.55);
+      ctx.lineTo(x + w / 2, y);
+      ctx.closePath();
+      ctx.fillStyle = CITY_SIDE;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, y - h);
+      ctx.lineTo(x - w / 2 + side, y - h - side * 0.55);
+      ctx.lineTo(x + w / 2 + side, y - h - side * 0.55);
+      ctx.lineTo(x + w / 2, y - h);
+      ctx.closePath();
+      ctx.fillStyle = b.landmark ? CITY_LANDMARK_TOP : CITY_TOP;
+      ctx.fill();
+
+      if (w >= 4 && h >= 7) {
+        ctx.fillStyle = 'rgba(255,217,138,0.75)';
+        const cols = Math.max(1, Math.floor(w / 2.4));
+        const rows = Math.max(1, Math.floor(h / 4));
+        for (let cx = 0; cx < cols; cx++) {
+          for (let ry = 0; ry < rows; ry++) {
+            if (((cx + ry + city.seed) & 3) === 0) {
+              ctx.fillRect(x - w / 2 + 1 + cx * 2.4, y - h + 2 + ry * 4, 1, 1.4);
+            }
+          }
+        }
+      }
+
+      if (b.landmark) {
+        ctx.beginPath();
+        ctx.moveTo(x + side * 0.5, y - h - side * 0.55);
+        ctx.lineTo(x + side * 0.5, y - h - side * 0.55 - 8);
+        ctx.strokeStyle = 'rgba(255,180,90,0.8)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#FFD98A';
+        ctx.beginPath();
+        ctx.arc(x + side * 0.5, y - h - side * 0.55 - 8, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  },
+
+  drawBeam(ctx, sx, sy, selected) {
+    ctx.save();
+    ctx.setLineDash([2, 4]);
+    ctx.strokeStyle = selected ? 'rgba(255,224,120,0.8)' : 'rgba(255,174,60,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 4);
+    ctx.lineTo(sx, sy - 46);
+    ctx.stroke();
+    ctx.restore();
+  },
+
+  drawCard(ctx, city, sx, sy, selected, now) {
+    const w = selected ? 94 : 76;
+    const h = selected ? 114 : 94;
+    const bob = Math.sin(now / 900 + (city.seed % 360)) * 2.5;
+    const cardX = sx - w / 2;
+    const cardY = Math.max(sy - 48 - h + bob, 96);
+    const cardBottom = cardY + h;
+    this.cardRects[city.place] = { x: cardX, y: cardY, w: w, h: h };
+
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 46);
+    ctx.lineTo(sx, cardBottom);
+    ctx.strokeStyle = selected ? 'rgba(255,224,120,0.55)' : 'rgba(255,174,60,0.28)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 8;
+    roundRectPath(ctx, cardX, cardY, w, h, 7);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.fill();
+    ctx.restore();
+
+    const pad = 6;
+    const capH = 20;
+    const px = cardX + pad;
+    const py = cardY + pad;
+    const pw = w - pad * 2;
+    const ph = h - pad * 2 - capH;
+
+    const img = city.photo ? this.imageCache[city.photo] : null;
+    if (img && img.width) {
+      this.drawCover(ctx, img, px, py, pw, ph, 3);
+    } else {
+      const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
+      g.addColorStop(0, '#2A3566');
+      g.addColorStop(0.6, '#1A2450');
+      g.addColorStop(1, '#FF7A18');
+      ctx.save();
+      roundRectPath(ctx, px, py, pw, ph, 3);
+      ctx.clip();
+      ctx.fillStyle = g;
+      ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = 'rgba(255,217,138,0.9)';
+      ctx.font = '600 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✺', px + pw / 2, py + ph / 2 - 4);
+      ctx.font = '8px sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillText('等待照片', px + pw / 2, py + ph / 2 + 12);
+      ctx.restore();
+    }
+
+    ctx.fillStyle = '#3A352C';
+    ctx.font = '600 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(city.place, cardX + w / 2, cardY + h - 7);
+
+    ctx.save();
+    ctx.translate(cardX + w / 2, cardY + 2);
+    ctx.rotate(-0.08);
+    ctx.fillStyle = 'rgba(255,212,0,0.72)';
+    ctx.fillRect(-16, -4, 32, 9);
+    ctx.restore();
+
+    if (selected) {
+      roundRectPath(ctx, cardX - 3, cardY - 3, w + 6, h + 6, 9);
+      ctx.strokeStyle = '#FFE066';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  },
+
+  drawCover(ctx, img, x, y, w, h, r) {
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.clip();
+    const iw = img.width;
+    const ih = img.height;
+    const s = Math.max(w / iw, h / ih);
+    const dw = iw * s;
+    const dh = ih * s;
+    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    ctx.restore();
+  },
+
+  drawNamePill(ctx, place, sx, sy, selected) {
+    ctx.font = '600 9px sans-serif';
+    const tw = ctx.measureText(place).width;
+    const w = tw + 18;
+    const h = 18;
+    const x = sx - w / 2;
+    const y = sy + 10;
+    roundRectPath(ctx, x, y, w, h, 9);
+    ctx.fillStyle = 'rgba(8,12,34,0.82)';
+    ctx.fill();
+    ctx.strokeStyle = selected ? 'rgba(255,224,102,0.9)' : 'rgba(255,174,60,0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.fillStyle = selected ? '#FFE066' : '#FFD98A';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(place, sx, y + h / 2 + 0.5);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  },
+
+  drawEmpty(ctx, view, now) {
+    const c = sceneUtil.projectPoint(0, 0, 0, view);
+    const pulse = 0.5 + 0.5 * Math.sin(now / 700);
+    ctx.save();
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = 'rgba(255,174,60,' + (0.35 + pulse * 0.25).toFixed(2) + ')';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(c[0], c[1], 26 + pulse * 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(255,217,138,0.85)';
+    ctx.font = '600 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('＋', c[0], c[1] - 1);
+    ctx.font = '9px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillText('点亮第一座城市', c[0], c[1] + 40);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  },
+
+  touchPoint(e, useChanged) {
+    const list = useChanged ? e.changedTouches : e.touches;
+    const t = list && list[0];
+    if (!t) return { x: 0, y: 0 };
+    let x = t.x;
+    let y = t.y;
+    if (x === undefined || x === null) {
+      x = (t.clientX || 0) - (this.canvasRect ? this.canvasRect.left : 0);
+    }
+    if (y === undefined || y === null) {
+      y = (t.clientY || 0) - (this.canvasRect ? this.canvasRect.top : 0);
+    }
+    return { x: x, y: y };
+  },
+
+  touchDist(touches) {
+    if (!touches || touches.length < 2) return 0;
+    const a = touches[0];
+    const b = touches[1];
+    const x1 = a.x === undefined ? a.clientX : a.x;
+    const y1 = a.y === undefined ? a.clientY : a.y;
+    const x2 = b.x === undefined ? b.clientX : b.x;
+    const y2 = b.y === undefined ? b.clientY : b.y;
+    return Math.sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
+  },
+
+  onTouchStart(e) {
+    const st = this.state;
+    if (e.touches.length >= 2) {
+      st.pinch = true;
+      st.dragging = false;
+      st.startDist = this.touchDist(e.touches);
+      st.startZoom = st.zoom;
+      st.moved = true;
+      return;
+    }
+    st.pinch = false;
+    st.dragging = true;
+    st.moved = false;
+    const p = this.touchPoint(e, false);
+    st.startX = p.x;
+    st.startY = p.y;
+    st.startYaw = st.yaw;
+    st.startPitch = st.pitch;
+    st.startTime = Date.now();
+  },
+
+  onTouchMove(e) {
+    const st = this.state;
+    if (st.pinch && e.touches.length >= 2) {
+      const d = this.touchDist(e.touches);
+      if (st.startDist > 0) {
+        st.zoom = Math.min(2.2, Math.max(0.7, st.startZoom * (d / st.startDist)));
+      }
+      return;
+    }
+    if (!st.dragging) return;
+    const p = this.touchPoint(e, false);
+    const dx = p.x - st.startX;
+    const dy = p.y - st.startY;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) st.moved = true;
+    st.yaw = st.startYaw + dx * 0.006;
+    st.pitch = Math.min(68 * sceneUtil.DEG, Math.max(30 * sceneUtil.DEG, st.startPitch - dy * 0.002));
+  },
+
+  onTouchEnd(e) {
+    const st = this.state;
+    if (st.pinch) {
+      st.pinch = false;
+      return;
+    }
+    st.dragging = false;
+    if (!st.moved && Date.now() - st.startTime < 450) {
+      const p = this.touchPoint(e, true);
+      this.handleTap(p.x, p.y);
+    }
+  },
+
+  handleTap(x, y) {
+    const list = this.screenCities || [];
+    let picked = null;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const rect = this.cardRects[list[i].city.place];
+      if (rect && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h) {
+        picked = list[i];
+        break;
+      }
+    }
+    if (!picked) picked = sceneUtil.hitCity(list, x, y, 34);
+    if (picked) this.selectCity(picked.city);
+    else this.clearCity();
+  },
+
+  selectCity(city) {
+    this.selectedPlace = city.place;
+    this.setData({
+      selectedCity: {
+        place: city.place,
+        photos: city.photos,
+        sub: city.visits + ' 次旅程 · ' + city.photos.length + ' 张照片' + (city.date ? ' · ' + monthText(city.date) : '')
+      }
+    });
+    try {
+      wx.vibrateShort({ type: 'light' });
+    } catch (e) {}
+  },
+
+  clearCity() {
+    this.selectedPlace = '';
+    this.setData({ selectedCity: null });
+  },
+
+  previewPhoto(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const urls = this.data.selectedCity ? this.data.selectedCity.photos : [];
+    if (!urls.length) return;
+    wx.previewImage({
+      urls: urls,
+      current: urls[index],
+      fail: () => wx.showToast({ title: '照片暂时无法预览', icon: 'none' })
+    });
+  },
+
+  goBack() {
+    wx.navigateBack({
+      fail: () => wx.switchTab({ url: '/pages/planet/index' })
+    });
+  },
+
+  goAdd() {
+    wx.navigateTo({
+      url: '/pages/add/index?countryId=' + this.countryId,
+      fail: () => wx.showToast({ title: '打开失败，请重试', icon: 'none' })
+    });
+  }
+});

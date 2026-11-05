@@ -6,7 +6,7 @@
   "scripts": {
     "preview": "node scripts/static-server.mjs 5180",
     "build:world": "node scripts/build-world.mjs",
-    "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs"
+    "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs && node scripts/test-scene.mjs"
   },
   "devDependencies": {
     "i18n-iso-countries": "^7.14.0",

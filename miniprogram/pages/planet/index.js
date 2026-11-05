@@ -20,8 +20,7 @@ Page({
   data: {
     safeTop: 20,
     stats: { countries: 0, cities: 0, photos: 0 },
-    recent: null,
-    selected: null
+    recent: null
   },
 
   onLoad() {
@@ -36,7 +35,6 @@ Page({
       visits: [],
       pins: [],
       visited: {},
-      selectedId: '',
       recentId: '',
       dragging: false,
       lastX: 0,
@@ -114,28 +112,6 @@ Page({
         photos: formatNum(stats.photos)
       },
       recent
-    });
-    if (this.state.selectedId) this.refreshSelected();
-  },
-
-  refreshSelected() {
-    const country = BY_ID[this.state.selectedId];
-    if (!country) {
-      this.clearSelection();
-      return;
-    }
-    const visits = store.byCountry(this.state.visits, country.id);
-    let photos = 0;
-    for (let i = 0; i < visits.length; i++) photos += (visits[i].photos || []).length;
-    this.setData({
-      selected: {
-        id: country.id,
-        zh: country.nz || country.n,
-        en: country.n,
-        sub: visits.length
-          ? '去过 ' + visits.length + ' 次 · ' + photos + ' 张照片'
-          : '还没有点亮 · 收下第一段旅程'
-      }
     });
   },
 
@@ -300,7 +276,6 @@ Page({
   },
 
   drawCountry(ctx, c, p, st) {
-    const selected = st.selectedId === c.id;
     const visited = !!st.visited[c.id];
     ctx.beginPath();
     const rings = c.p;
@@ -315,12 +290,12 @@ Page({
         } else open = false;
       }
     }
-    if (visited || selected) {
-      ctx.fillStyle = selected ? 'rgba(255,90,0,0.55)' : 'rgba(255,122,24,0.30)';
-      ctx.strokeStyle = selected ? '#FFE066' : 'rgba(255,174,60,0.95)';
-      ctx.lineWidth = selected ? 1.4 : 0.8;
+    if (visited) {
+      ctx.fillStyle = 'rgba(255,122,24,0.30)';
+      ctx.strokeStyle = 'rgba(255,174,60,0.95)';
+      ctx.lineWidth = 0.8;
       ctx.shadowColor = 'rgba(255,122,24,0.7)';
-      ctx.shadowBlur = selected ? 22 : 8;
+      ctx.shadowBlur = 8;
       ctx.fill();
       ctx.stroke();
       ctx.shadowBlur = 0;
@@ -491,41 +466,43 @@ Page({
     const pin = geo.nearestPin(this.state.pins, x, y, p, 22);
     if (pin) {
       const country = BY_ID[pin.countryId];
-      if (country) this.selectCountry(country, x, y);
+      if (country) {
+        this.addRipple(x, y);
+        this.openCountry(country);
+      }
       return;
     }
     const point = geo.unproject(x, y, p);
     if (!point) {
-      this.clearSelection();
+      this.addRipple(x, y);
       return;
     }
     const country = geo.hitCountry(WORLD, point.lon, point.lat);
     if (country) {
-      this.selectCountry(country, x, y);
+      this.addRipple(x, y);
+      this.openCountry(country);
     } else {
       this.addRipple(x, y);
-      this.clearSelection();
     }
   },
 
-  selectCountry(country, x, y) {
-    this.state.selectedId = country.id;
-    this.refreshSelected();
-    this.addRipple(x, y);
+  openCountry(country) {
+    if (this.opening) return;
+    this.opening = true;
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (e) {}
-  },
-
-  clearSelection() {
-    this.state.selectedId = '';
-    this.setData({ selected: null });
+    setTimeout(() => {
+      this.opening = false;
+      wx.navigateTo({
+        url: '/pages/country3d/index?countryId=' + country.id,
+        fail: () => wx.showToast({ title: '打开失败，请重试', icon: 'none' })
+      });
+    }, 180);
   },
 
   startTrip() {
-    const sel = this.data.selected;
-    const target = sel ? '?countryId=' + sel.id : '';
-    wx.navigateTo({ url: '/pages/add/index' + target });
+    wx.navigateTo({ url: '/pages/add/index' });
   },
 
   onFabTap() {
