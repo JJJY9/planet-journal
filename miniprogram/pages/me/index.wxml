@@ -24,6 +24,11 @@
   </view>
 
   <view class="list">
+    <view class="row" bindtap="openJourneys">
+      <text class="row-title">全部旅程</text>
+      <text class="row-sub">{{tripCount}} 段</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="openYearReport">
       <text class="row-title">年度旅行报告</text>
       <text class="row-sub">{{reportYear}} · 查看</text>

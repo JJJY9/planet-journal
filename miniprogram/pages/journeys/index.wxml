@@ -1,0 +1,32 @@
+<view class="journeys-page">
+  <view class="head">
+    <view class="eyebrow">ALL JOURNEYS</view>
+    <view class="title">全部旅程</view>
+    <view class="summary">{{total}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
+  </view>
+
+  <view class="add" bindtap="goAdd">＋ 点亮新旅程</view>
+
+  <view class="empty" wx:if="{{loaded && !groups.length}}">
+    <view class="empty-title">还没有旅程</view>
+    <view class="empty-sub">从一张照片或一段视频开始吧。</view>
+  </view>
+
+  <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:key="year">
+    <view class="year">{{group.year}}</view>
+    <view class="trip" wx:for="{{group.items}}" wx:for-item="trip" wx:key="id"
+      data-country="{{trip.countryId}}" data-place="{{trip.place}}" data-country-zh="{{trip.countryZh}}"
+      data-lon="{{trip.lon}}" data-lat="{{trip.lat}}" bindtap="openVisit">
+      <image class="cover" wx:if="{{trip.cover}}" src="{{trip.cover}}" mode="aspectFill" lazy-load="{{true}}" />
+      <view class="cover cover-empty" wx:else>✺</view>
+      <view class="meta">
+        <view class="trip-title">{{trip.place}} · {{trip.countryZh}}</view>
+        <view class="trip-sub">{{trip.date}}{{trip.photoCount ? ' · ' + trip.photoCount + ' 张照片' : ''}}{{trip.videoCount ? ' · ' + trip.videoCount + ' 段视频' : ''}}</view>
+        <view class="trip-note" wx:if="{{trip.note}}">{{trip.note}}</view>
+      </view>
+      <text class="chev">›</text>
+    </view>
+  </view>
+
+  <view class="motto">去过的地方，都会发光。</view>
+</view>
