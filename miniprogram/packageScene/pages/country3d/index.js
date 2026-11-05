@@ -1,7 +1,7 @@
-const store = require('../../utils/store');
-const WORLD = require('../../data/world');
+const store = require('../../../utils/store');
+const WORLD = require('../../../data/world');
 const sceneUtil = require('../../utils/scene');
-const photoUtil = require('../../utils/photo');
+const photoUtil = require('../../../utils/photo');
 
 const STAR_COLORS = ['#FFFFFF', '#CFE0FF', '#8FF7FF', '#FFD9A8'];
 const CITY_FRONT = '#22336E';

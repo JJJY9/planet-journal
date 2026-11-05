@@ -439,7 +439,7 @@ for (const id of Object.keys(out)) {
 
 const missing = Object.keys(CURATED).filter((k) => !usedCurated.has(k));
 const js = 'module.exports=' + JSON.stringify(out) + ';';
-fs.writeFileSync(new URL('../miniprogram/data/cities.js', import.meta.url), js);
+fs.writeFileSync(new URL('../miniprogram/packageScene/data/cities.js', import.meta.url), js);
 console.log('countries:', Object.keys(out).length);
 console.log('cities:', totalCities, '| curated landmarks:', withLandmark, '| zh names:', withZh);
 console.log('size KB:', Math.round(js.length / 1024));
