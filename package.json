@@ -8,6 +8,8 @@
     "build:world": "node scripts/build-world.mjs",
     "build:terrain": "node scripts/build-terrain.mjs",
     "build:cities": "node scripts/build-cities.mjs",
+    "check:size": "node scripts/check-size.mjs",
+    "check:app": "node scripts/check-app.mjs",
     "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs && node scripts/test-scene.mjs && node scripts/test-layout.mjs && node scripts/test-photo.mjs && node scripts/test-backup.mjs && node scripts/test-insights.mjs && node scripts/test-memory.mjs && node scripts/test-calendar.mjs && node scripts/test-profile.mjs"
   },
   "devDependencies": {
