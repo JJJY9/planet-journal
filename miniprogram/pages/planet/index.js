@@ -723,5 +723,18 @@ Page({
       current: urls[0],
       fail: () => wx.showToast({ title: '照片暂时无法预览', icon: 'none' })
     });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: '我的星球已点亮 ' + this.data.stats.countries + ' 个国家',
+      path: '/pages/planet/index'
+    };
+  },
+
+  onShareTimeline() {
+    return {
+      title: '我的星球已点亮 ' + this.data.stats.countries + ' 个国家'
+    };
   }
 });

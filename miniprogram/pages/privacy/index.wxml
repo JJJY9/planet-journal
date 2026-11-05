@@ -23,6 +23,10 @@
       <view class="paragraph">只有你主动点击“导出并发送备份”时，才会生成包含旅程记录、备注和媒体路径的 JSON 文件，并通过微信的文件分享发送到你选择的聊天。备份不会上传到其他服务器；照片和视频本体不包含在备份文件里。</view>
     </view>
     <view class="section">
+      <view class="section-title">地图与城市数据</view>
+      <view class="paragraph">世界地图与国家边界来自 Natural Earth 公开数据，城市与地标信息来自 GeoNames 公开数据，仅用于旅行足迹示意，不作为导航、测绘或行政区划依据。</view>
+    </view>
+    <view class="section">
       <view class="section-title">位置信息</view>
       <view class="paragraph">城市经纬度来自公开城市数据，或在添加旅程时由你选择的城市生成；本小程序不会在后台读取你的实时位置。</view>
     </view>

@@ -70,5 +70,20 @@ Page({
 
   goAdd() {
     wx.navigateTo({ url: '/pages/add/index' });
+  },
+
+  onShareAppMessage() {
+    const calendar = this.data.calendar || {};
+    return {
+      title: '我的 ' + this.data.activeYear + ' 年旅行日历 · ' + (calendar.daysTraveled || 0) + ' 天在路上',
+      path: '/pages/calendar/index'
+    };
+  },
+
+  onShareTimeline() {
+    const calendar = this.data.calendar || {};
+    return {
+      title: '我的 ' + this.data.activeYear + ' 年旅行日历 · ' + (calendar.daysTraveled || 0) + ' 天在路上'
+    };
   }
 });
