@@ -35,6 +35,8 @@ function seeded(seed) {
 
 Page({
   data: {
+    mode: 'city',
+    year: '',
     place: '',
     countryZh: '',
     tripCount: 0,
@@ -42,6 +44,7 @@ Page({
     videoCount: 0,
     dateText: '',
     note: '',
+    hint: '海报使用当前城市的本地照片生成，不会上传云端',
     ready: false,
     posterPath: '',
     saving: false
@@ -49,6 +52,10 @@ Page({
 
   onLoad(options) {
     options = options || {};
+    if (options.year) {
+      this.loadYear(String(options.year));
+      return;
+    }
     const countryId = options.countryId || '';
     const place = decode(options.place);
     const countryZh = decode(options.countryZh);
@@ -80,6 +87,7 @@ Page({
     };
     this.photoUrls = photos;
     this.setData({
+      mode: 'city',
       place: place,
       countryZh: countryZh,
       tripCount: raw.length,
@@ -87,6 +95,51 @@ Page({
       videoCount: videoCount,
       dateText: dateText,
       note: note,
+      hint: '海报使用当前城市的本地照片生成，不会上传云端',
+      ready: true
+    });
+  },
+
+  loadYear(year) {
+    const raw = store.all().filter((v) => v && String(v.date || '').slice(0, 4) === year);
+    const photos = [];
+    const countries = {};
+    const cities = {};
+    const cityPhotos = {};
+    let photoCount = 0;
+    let videoCount = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const v = raw[i];
+      countries[v.countryId] = true;
+      cities[v.countryId + '|' + v.place] = true;
+      const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+      photoCount += list.length;
+      videoCount += (v.videos || []).length;
+      const key = v.place || '';
+      cityPhotos[key] = (cityPhotos[key] || 0) + list.length + (v.videos || []).length;
+      for (let j = 0; j < list.length && photos.length < 3; j++) photos.push(list[j]);
+    }
+    let topCity = '';
+    let topCount = 0;
+    Object.keys(cityPhotos).forEach((name) => {
+      if (cityPhotos[name] > topCount) {
+        topCount = cityPhotos[name];
+        topCity = name;
+      }
+    });
+    this.query = { year: year };
+    this.photoUrls = photos;
+    this.setData({
+      mode: 'year',
+      year: year,
+      place: year,
+      countryZh: '年度旅行报告',
+      tripCount: raw.length,
+      photoCount: photoCount,
+      videoCount: videoCount,
+      dateText: Object.keys(countries).length + ' 个国家 · ' + Object.keys(cities).length + ' 座城市',
+      note: topCity ? '最常出现：' + topCity : '这一年，去过的地方都会发光。',
+      hint: '海报使用 ' + year + ' 年的本地照片生成，不会上传云端',
       ready: true
     });
   },
@@ -180,7 +233,7 @@ Page({
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = 'rgba(255,217,138,0.8)';
     ctx.font = '600 10px sans-serif';
-    ctx.fillText('PLANET JOURNAL · 星球手账', pad, 42);
+    ctx.fillText(this.data.mode === 'year' ? 'PLANET JOURNAL · 年度报告' : 'PLANET JOURNAL · 星球手账', pad, 42);
 
     ctx.fillStyle = '#F8F2E7';
     ctx.font = '800 34px sans-serif';
@@ -381,6 +434,13 @@ Page({
 
   onShareAppMessage() {
     const q = this.query || {};
+    if (this.data.mode === 'year') {
+      return {
+        title: (this.data.year || '') + ' · 年度旅行报告',
+        path: '/pages/poster/index?year=' + encodeURIComponent(this.data.year || ''),
+        imageUrl: this.data.posterPath || undefined
+      };
+    }
     let path = '/pages/poster/index?countryId=' + encodeURIComponent(q.countryId || '') +
       '&place=' + encodeURIComponent(q.place || '') +
       '&countryZh=' + encodeURIComponent(q.countryZh || '');

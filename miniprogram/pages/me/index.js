@@ -10,11 +10,18 @@ function formatNum(n) {
 Page({
   data: {
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
-    storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 }
+    storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 },
+    reportYear: String(new Date().getFullYear())
   },
 
   onShow() {
-    const stats = store.stats(store.all());
+    const visits = store.all();
+    let latestYear = '';
+    for (let i = 0; i < visits.length; i++) {
+      const year = String(visits[i].date || '').slice(0, 4);
+      if (year && year > latestYear) latestYear = year;
+    }
+    const stats = store.stats(visits);
     const usage = photoUtil.storageUsage();
     this.setData({
       stats: {
@@ -28,7 +35,15 @@ Page({
         photoText: photoUtil.formatBytes(usage.photoBytes),
         videoText: photoUtil.formatBytes(usage.videoBytes),
         percent: Math.min(100, Math.round((usage.bytes / STORAGE_LIMIT) * 1000) / 10)
-      }
+      },
+      reportYear: latestYear || String(new Date().getFullYear())
+    });
+  },
+
+  openYearReport() {
+    wx.navigateTo({
+      url: '/pages/poster/index?year=' + encodeURIComponent(this.data.reportYear),
+      fail: () => wx.showToast({ title: '报告暂时不可用', icon: 'none' })
     });
   },
 

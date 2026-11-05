@@ -24,9 +24,9 @@
   </view>
 
   <view class="list">
-    <view class="row" bindtap="comingSoon" data-name="年度旅行报告">
+    <view class="row" bindtap="openYearReport">
       <text class="row-title">年度旅行报告</text>
-      <text class="row-sub">2026 · 即将上线</text>
+      <text class="row-sub">{{reportYear}} · 查看</text>
       <text class="chev">›</text>
     </view>
     <view class="row" bindtap="comingSoon" data-name="足迹壁纸">
