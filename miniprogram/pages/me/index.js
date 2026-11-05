@@ -107,6 +107,88 @@ Page({
     });
   },
 
+  exportAllMedia() {
+    const visits = store.all();
+    const jobs = [];
+    let photoCount = 0;
+    let videoCount = 0;
+    for (let i = 0; i < visits.length; i++) {
+      const v = visits[i];
+      for (let j = 0; j < (v.photos || []).length; j++) {
+        jobs.push({ path: v.photos[j], kind: 'image' });
+        photoCount++;
+      }
+      for (let j = 0; j < (v.videos || []).length; j++) {
+        if (v.videos[j] && v.videos[j].src) {
+          jobs.push({ path: v.videos[j].src, kind: 'video' });
+          videoCount++;
+        }
+      }
+    }
+    if (!jobs.length) {
+      wx.showToast({ title: '还没有可导出的媒体', icon: 'none' });
+      return;
+    }
+    wx.showModal({
+      title: '导出到手机相册',
+      content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。',
+      confirmText: '导出',
+      success: (res) => {
+        if (!res.confirm) return;
+        let index = 0;
+        let saved = 0;
+        wx.showLoading({ title: '保存到相册', mask: true });
+        const finish = () => {
+          wx.hideLoading();
+          wx.showToast({ title: saved ? '已保存 ' + saved + ' 项' : '没有保存成功', icon: saved ? 'success' : 'none' });
+        };
+        const next = () => {
+          if (index >= jobs.length) {
+            finish();
+            return;
+          }
+          const job = jobs[index++];
+          photoUtil.prepareForAlbum(job.path, job.kind)
+            .then((file) => {
+              const api = job.kind === 'video' ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum;
+              if (!api) {
+                photoUtil.cleanupAlbumFile(file);
+                next();
+                return;
+              }
+              api({
+                filePath: file.path,
+                success: () => {
+                  photoUtil.cleanupAlbumFile(file);
+                  saved++;
+                  next();
+                },
+                fail: (err) => {
+                  photoUtil.cleanupAlbumFile(file);
+                  const msg = (err && err.errMsg) || '';
+                  if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+                    wx.hideLoading();
+                    wx.showModal({
+                      title: '需要相册权限',
+                      content: '请在设置中允许保存图片/视频到相册。',
+                      confirmText: '去设置',
+                      success: (r) => {
+                        if (r.confirm) wx.openSetting();
+                      }
+                    });
+                    return;
+                  }
+                  next();
+                }
+              });
+            })
+            .catch(() => next());
+        };
+        next();
+      }
+    });
+  },
+
   about() {
     wx.showModal({
       title: '星球手账 · v0.4',
