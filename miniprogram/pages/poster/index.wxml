@@ -7,5 +7,5 @@
     <button class="btn share" open-type="share">分享</button>
   </view>
 
-  <view class="hint">海报使用当前城市的本地照片生成，不会上传云端</view>
+  <view class="hint">{{hint}}</view>
 </view>
