@@ -101,7 +101,7 @@ Page({
     const id = e.currentTarget.dataset.id;
     if (!id) return;
     wx.navigateTo({
-      url: '/pages/country3d/index?countryId=' + id,
+      url: '/packageScene/pages/country3d/index?countryId=' + id,
       fail: (err) => {
         wx.showModal({
           title: '进入失败',

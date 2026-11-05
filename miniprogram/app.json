@@ -1,14 +1,12 @@
 {
   "pages": [
     "pages/planet/index",
-    "pages/country3d/index",
     "pages/passport/index",
     "pages/me/index",
     "pages/add/index",
     "pages/city/index",
     "pages/edit/index",
     "pages/poster/index",
-    "pages/search/index",
     "pages/journeys/index",
     "pages/insights/index",
     "pages/calendar/index",
@@ -16,6 +14,21 @@
     "pages/wallpaper/index",
     "pages/privacy/index"
   ],
+  "subpackages": [
+    {
+      "root": "packageScene",
+      "pages": [
+        "pages/country3d/index",
+        "pages/search/index"
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/planet/index": {
+      "network": "all",
+      "packages": ["packageScene"]
+    }
+  },
   "window": {
     "navigationBarBackgroundColor": "#0A0D24",
     "navigationBarTextStyle": "white",

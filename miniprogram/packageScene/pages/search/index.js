@@ -1,5 +1,5 @@
-const store = require('../../utils/store');
-const WORLD = require('../../data/world');
+const store = require('../../../utils/store');
+const WORLD = require('../../../data/world');
 const CITIES = require('../../data/cities');
 
 const DEG = Math.PI / 180;
@@ -176,7 +176,7 @@ Page({
     if (!id) return;
     this.remember(this.data.query);
     wx.navigateTo({
-      url: '/pages/country3d/index?countryId=' + id,
+      url: '/packageScene/pages/country3d/index?countryId=' + id,
       fail: () => wx.showToast({ title: '打开失败', icon: 'none' })
     });
   },
@@ -184,7 +184,7 @@ Page({
   openCity(e) {
     const d = e.currentTarget.dataset;
     this.remember(this.data.query);
-    const url = '/pages/country3d/index?countryId=' + encodeURIComponent(d.country) +
+    const url = '/packageScene/pages/country3d/index?countryId=' + encodeURIComponent(d.country) +
       '&place=' + encodeURIComponent(d.place) +
       '&lon=' + d.lon + '&lat=' + d.lat;
     wx.navigateTo({

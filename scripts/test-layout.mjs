@@ -2,9 +2,9 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
-const sceneUtil = require('../miniprogram/utils/scene.js');
+const sceneUtil = require('../miniprogram/packageScene/utils/scene.js');
 const WORLD = require('../miniprogram/data/world.js');
-const CITIES = require('../miniprogram/data/cities.js');
+const CITIES = require('../miniprogram/packageScene/data/cities.js');
 
 let failed = 0;
 function check(name, cond, extra) {

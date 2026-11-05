@@ -620,7 +620,7 @@ Page({
     } catch (e) {}
     console.log('[planet] open country', country.id, country.nz || country.n);
     wx.navigateTo({
-      url: '/pages/country3d/index?countryId=' + country.id,
+      url: '/packageScene/pages/country3d/index?countryId=' + country.id,
       success: () => {
         this.opening = false;
         console.log('[planet] navigate ok');
@@ -644,7 +644,7 @@ Page({
 
   openSearch() {
     wx.navigateTo({
-      url: '/pages/search/index',
+      url: '/packageScene/pages/search/index',
       fail: () => wx.showToast({ title: '搜索暂时不可用', icon: 'none' })
     });
   },
