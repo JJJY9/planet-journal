@@ -23,6 +23,10 @@
       <view class="paragraph">旅程记录保存在微信本地缓存，媒体文件保存在小程序用户目录。删除照片、视频或整段旅程时，会同步删除对应本地文件；卸载或清除小程序也可能清除这些数据。</view>
     </view>
     <view class="section">
+      <view class="section-title">生成图片</view>
+      <view class="paragraph">城市海报、年度报告、足迹壁纸和旅行护照海报都在本机 Canvas 生成；只有你主动保存到相册或分享时，图片才会离开小程序。</view>
+    </view>
+    <view class="section">
       <view class="section-title">备份文件</view>
       <view class="paragraph">只有你主动点击“导出并发送备份”时，才会生成包含旅程记录、备注和媒体路径的 JSON 文件，并通过微信的文件分享发送到你选择的聊天。备份不会上传到其他服务器；照片和视频本体不包含在备份文件里。</view>
     </view>
