@@ -2,6 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const backupUtil = require('../../utils/backup');
 const profileUtil = require('../../utils/profile');
+const levelUtil = require('../../utils/level');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -25,6 +26,7 @@ Page({
     profileName: '旅行者',
     profileInitial: '旅',
     profileAvatar: '',
+    level: '环球探索者 I',
     storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 },
     compressSavedText: '',
     topStorage: [],
@@ -74,6 +76,7 @@ Page({
       profileName: profile.name,
       profileInitial: profileUtil.initialOf(profile.name),
       profileAvatar: profileAvatar,
+      level: levelUtil.travelerLevel(stats.countries),
       stats: {
         countries: stats.countries,
         cities: stats.cities,
