@@ -3,7 +3,8 @@ const KEY = 'pj_profile';
 const DEFAULT_NAME = '旅行者';
 
 function normalizeName(value) {
-  const name = String(value == null ? '' : value).trim().slice(0, 12);
+  const chars = Array.from(String(value == null ? '' : value).trim());
+  const name = chars.slice(0, 12).join('');
   return name || DEFAULT_NAME;
 }
 
@@ -33,8 +34,8 @@ function saveProfile(profile) {
 }
 
 function initialOf(name) {
-  const text = normalizeName(name);
-  return text.slice(0, 1).toUpperCase();
+  const chars = Array.from(normalizeName(name));
+  return (chars[0] || '旅').toUpperCase();
 }
 
 module.exports = {
