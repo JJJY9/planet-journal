@@ -1,0 +1,40 @@
+<view class="me">
+  <view class="profile">
+    <view class="avatar">D</view>
+    <view class="who">
+      <view class="name">DONG</view>
+      <view class="sub">星球手账 · 早期旅行者</view>
+    </view>
+  </view>
+
+  <view class="stats">
+    <view class="stat"><text class="num">{{stats.countries}}</text><text class="lbl">国家</text></view>
+    <view class="stat"><text class="num">{{stats.cities}}</text><text class="lbl">城市</text></view>
+    <view class="stat"><text class="num">{{stats.photos}}</text><text class="lbl">照片</text></view>
+  </view>
+
+  <view class="list">
+    <view class="row" bindtap="comingSoon" data-name="年度旅行报告">
+      <text class="row-title">年度旅行报告</text>
+      <text class="row-sub">2026 · 即将上线</text>
+      <text class="chev">›</text>
+    </view>
+    <view class="row" bindtap="comingSoon" data-name="足迹壁纸">
+      <text class="row-title">足迹壁纸</text>
+      <text class="row-sub">即将上线</text>
+      <text class="chev">›</text>
+    </view>
+    <view class="row" bindtap="resetDemo">
+      <text class="row-title">重置演示数据</text>
+      <text class="row-sub">恢复 10 段示例旅程</text>
+      <text class="chev">›</text>
+    </view>
+    <view class="row" bindtap="about">
+      <text class="row-title">关于星球手账</text>
+      <text class="row-sub">v0.1 原型</text>
+      <text class="chev">›</text>
+    </view>
+  </view>
+
+  <view class="motto">去过的地方，都会发光。</view>
+</view>

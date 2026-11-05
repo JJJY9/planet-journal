@@ -1,0 +1,9 @@
+{
+  "desc": "星球手账 sitemap",
+  "rules": [
+    {
+      "action": "allow",
+      "page": "*"
+    }
+  ]
+}

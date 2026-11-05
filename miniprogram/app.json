@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "pages/planet/index",
+    "pages/passport/index",
+    "pages/me/index",
+    "pages/add/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#0A0D24",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "星球手账",
+    "backgroundColor": "#070810",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#6F7893",
+    "selectedColor": "#FF6B1A",
+    "backgroundColor": "#0B0F20",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/planet/index", "text": "星球" },
+      { "pagePath": "pages/passport/index", "text": "护照" },
+      { "pagePath": "pages/me/index", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

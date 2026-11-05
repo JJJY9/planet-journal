@@ -1,0 +1,17 @@
+{
+  "description": "星球手账 · 旅行照片地图微信小程序",
+  "miniprogramRoot": "miniprogram/",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "planet-journal",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": false,
+    "coverView": true,
+    "compileHotReLoad": true
+  },
+  "condition": {}
+}
