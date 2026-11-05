@@ -1,6 +1,7 @@
 const geo = require('../../utils/geo');
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
+const memoryUtil = require('../../utils/memory');
 const WORLD = require('../../data/world');
 
 const BY_ID = {};
@@ -23,7 +24,8 @@ Page({
     safeTop: 20,
     rightPad: 20,
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
-    recent: null
+    recent: null,
+    memory: null
   },
 
   onLoad() {
@@ -143,8 +145,32 @@ Page({
         photos: formatNum(stats.photos),
         videos: formatNum(stats.videos || 0)
       },
-      recent
+      recent,
+      memory: this.buildMemory(visits)
     });
+  },
+
+  buildMemory(visits) {
+    const match = memoryUtil.findOnThisDay(visits, new Date());
+    if (!match) return null;
+    const v = match.visit;
+    const photos = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+    const videos = v.videos || [];
+    const cover = photos[0] ||
+      (videos[0] && videos[0].thumb ? photoUtil.resolvePhotoPath(videos[0].thumb) : '');
+    return {
+      id: v.id,
+      countryId: v.countryId,
+      place: v.place || '旅行足迹',
+      countryZh: v.countryZh || '',
+      lon: v.lon,
+      lat: v.lat,
+      yearsAgo: match.yearsAgo,
+      dateText: match.dateText,
+      cover: cover,
+      photoCount: photos.length,
+      videoCount: videos.length
+    };
   },
 
   initCanvas() {
@@ -640,6 +666,21 @@ Page({
     wx.navigateTo({
       url: url,
       fail: () => this.previewRecent()
+    });
+  },
+
+  openMemory() {
+    const memory = this.data.memory;
+    if (!memory || !memory.countryId) return;
+    let url = '/pages/city/index?countryId=' + encodeURIComponent(memory.countryId) +
+      '&place=' + encodeURIComponent(memory.place || '') +
+      '&countryZh=' + encodeURIComponent(memory.countryZh || '');
+    if (memory.lon != null && memory.lat != null) {
+      url += '&lon=' + memory.lon + '&lat=' + memory.lat;
+    }
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '打开失败', icon: 'none' })
     });
   },
 

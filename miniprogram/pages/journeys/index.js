@@ -120,6 +120,15 @@ Page({
     });
   },
 
+  editTrip(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({
+      url: '/pages/edit/index?visitId=' + encodeURIComponent(id),
+      fail: () => wx.showToast({ title: '编辑页打开失败', icon: 'none' })
+    });
+  },
+
   goAdd() {
     wx.navigateTo({ url: '/pages/add/index' });
   }
