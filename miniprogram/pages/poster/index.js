@@ -61,7 +61,7 @@ Page({
     const countryZh = decode(options.countryZh);
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
-    const raw = store.byPlace(store.all(), countryId, place, lon, lat);
+    const raw = store.byDateDesc(store.byPlace(store.all(), countryId, place, lon, lat));
     const photos = [];
     let videoCount = 0;
     let note = '';
@@ -107,7 +107,7 @@ Page({
   },
 
   loadYear(year) {
-    const raw = store.all().filter((v) => v && String(v.date || '').slice(0, 4) === year);
+    const raw = store.byDateDesc(store.all().filter((v) => v && String(v.date || '').slice(0, 4) === year));
     const photos = [];
     const countries = {};
     const cities = {};

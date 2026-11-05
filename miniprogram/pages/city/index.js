@@ -51,7 +51,7 @@ Page({
 
   load() {
     const d = this.data;
-    const raw = store.byPlace(store.all(), d.countryId, d.place, d.lon, d.lat);
+    const raw = store.byDateDesc(store.byPlace(store.all(), d.countryId, d.place, d.lon, d.lat));
     const visits = [];
     let totalPhotos = 0;
     let totalVideos = 0;

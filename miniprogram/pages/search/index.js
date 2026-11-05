@@ -37,7 +37,7 @@ Page({
   },
 
   onLoad() {
-    this.visits = store.all();
+    this.visits = store.byDateDesc(store.all());
     const visited = {};
     for (let i = 0; i < this.visits.length; i++) visited[this.visits[i].countryId] = true;
     this.visitedCountries = visited;
