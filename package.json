@@ -1,6 +1,6 @@
 {
   "name": "planet-journal",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "星球手账 — 旅行照片地图微信小程序 · 视觉方向、原型与国家/城市 3D 场景",
   "scripts": {
