@@ -111,6 +111,8 @@ Page({
     const raw = store.get(visit.id);
     if (!raw || !raw.photos || !raw.photos[index]) return;
     const actions = [];
+    if (index > 0) actions.push('前移一张');
+    if (index < raw.photos.length - 1) actions.push('后移一张');
     if (index > 0) actions.push('设为封面');
     actions.push('写备注');
     actions.push('删除照片');
@@ -118,7 +120,16 @@ Page({
       itemList: actions,
       success: (res) => {
         const action = actions[res.tapIndex];
-        if (action === '设为封面') {
+        if (action === '前移一张' || action === '后移一张') {
+          const photos = raw.photos.slice();
+          const target = action === '前移一张' ? index - 1 : index + 1;
+          const tmp = photos[target];
+          photos[target] = photos[index];
+          photos[index] = tmp;
+          store.update(raw.id, { photos: photos });
+          this.load();
+          wx.showToast({ title: '顺序已调整', icon: 'success' });
+        } else if (action === '设为封面') {
           const photos = raw.photos.slice();
           const cover = photos.splice(index, 1)[0];
           photos.unshift(cover);
