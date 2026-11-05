@@ -3,7 +3,7 @@
     <view class="eyebrow">{{countryZh}}</view>
     <view class="title">{{place}}</view>
     <view class="summary">{{visits.length}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
-    <view class="storage">本地媒体 {{storageText}} · 长按照片可设封面或写备注</view>
+    <view class="storage">本地媒体 {{storageText}} · 长按照片可排序、设封面或写备注</view>
   </view>
 
   <view class="head-buttons">
