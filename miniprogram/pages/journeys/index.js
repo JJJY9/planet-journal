@@ -7,6 +7,10 @@ function monthText(date) {
 
 Page({
   data: {
+    query: '',
+    years: [],
+    activeYear: 'all',
+    isFiltering: false,
     groups: [],
     total: 0,
     totalPhotos: 0,
@@ -20,43 +24,86 @@ Page({
 
   load() {
     const list = store.all().slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-    const groups = [];
-    const byYear = {};
-    let totalPhotos = 0;
-    let totalVideos = 0;
+    const entries = [];
+    const yearSet = {};
     for (let i = 0; i < list.length; i++) {
       const v = list[i];
       const photos = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
       const videos = v.videos || [];
-      totalPhotos += photos.length;
-      totalVideos += videos.length;
       const cover = photos[0] || (videos[0] && videos[0].thumb ? photoUtil.resolvePhotoPath(videos[0].thumb) : '');
       const year = String(v.date || '').slice(0, 4) || '未标日期';
-      if (!byYear[year]) {
-        byYear[year] = { year: year, items: [] };
-        groups.push(byYear[year]);
-      }
-      byYear[year].items.push({
+      const place = v.place || '旅行足迹';
+      const countryZh = v.countryZh || '';
+      yearSet[year] = true;
+      entries.push({
         id: v.id,
         countryId: v.countryId,
-        countryZh: v.countryZh || '',
-        place: v.place || '旅行足迹',
+        countryZh: countryZh,
+        place: place,
         date: monthText(v.date),
         note: v.note || '',
         cover: cover,
         photoCount: photos.length,
         videoCount: videos.length,
         lon: v.lon,
-        lat: v.lat
+        lat: v.lat,
+        year: year,
+        searchText: (place + ' ' + countryZh + ' ' + (v.note || '') + ' ' + (v.date || '')).toLowerCase()
       });
+    }
+    this.entries = entries;
+    const years = Object.keys(yearSet).sort().reverse();
+    this.setData({ years: years });
+    this.render();
+  },
+
+  render() {
+    const entries = this.entries || [];
+    const q = String(this.data.query || '').trim().toLowerCase();
+    const activeYear = this.data.activeYear;
+    const groups = [];
+    const byYear = {};
+    let totalPhotos = 0;
+    let totalVideos = 0;
+    let total = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (activeYear !== 'all' && e.year !== activeYear) continue;
+      if (q && e.searchText.indexOf(q) < 0) continue;
+      total++;
+      totalPhotos += e.photoCount;
+      totalVideos += e.videoCount;
+      if (!byYear[e.year]) {
+        byYear[e.year] = { year: e.year, items: [] };
+        groups.push(byYear[e.year]);
+      }
+      byYear[e.year].items.push(e);
     }
     this.setData({
       groups: groups,
-      total: list.length,
+      total: total,
       totalPhotos: totalPhotos,
       totalVideos: totalVideos,
+      isFiltering: !!q || activeYear !== 'all',
       loaded: true
     });
+  },
+
+  onInput(e) {
+    this.setData({ query: e.detail.value });
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.render(), 120);
+  },
+
+  clearQuery() {
+    this.setData({ query: '' });
+    this.render();
+  },
+
+  selectYear(e) {
+    const year = e.currentTarget.dataset.year;
+    this.setData({ activeYear: year });
+    this.render();
   },
 
   openVisit(e) {
