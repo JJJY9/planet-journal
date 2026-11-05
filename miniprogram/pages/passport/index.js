@@ -110,5 +110,18 @@ Page({
         });
       }
     });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: '我的旅行护照 · 已点亮 ' + this.data.stats.countries + ' 个国家',
+      path: '/pages/passport/index'
+    };
+  },
+
+  onShareTimeline() {
+    return {
+      title: '我的旅行护照 · 已点亮 ' + this.data.stats.countries + ' 个国家'
+    };
   }
 });
