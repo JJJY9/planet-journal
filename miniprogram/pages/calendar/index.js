@@ -44,7 +44,10 @@ Page({
     const date = e.currentTarget.dataset.date;
     if (!date) return;
     const visits = calendarUtil.visitsOnDate(store.all(), date);
-    if (!visits.length) return;
+    if (!visits.length) {
+      wx.showToast({ title: date.replace(/-/g, '.') + ' 还没有旅程', icon: 'none' });
+      return;
+    }
     const open = (visit) => {
       let url = '/pages/city/index?countryId=' + encodeURIComponent(visit.countryId) +
         '&place=' + encodeURIComponent(visit.place || '') +
