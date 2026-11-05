@@ -3,6 +3,7 @@ const WORLD = require('../../data/world');
 const CITIES = require('../../data/cities');
 
 const DEG = Math.PI / 180;
+const HISTORY_KEY = 'pj_search_history';
 const BY_ID = {};
 for (let i = 0; i < WORLD.length; i++) BY_ID[WORLD[i].id] = WORLD[i];
 
@@ -26,6 +27,7 @@ Page({
     cities: [],
     hasQuery: false,
     hot: HOT,
+    history: [],
     visitedCountries: 0
   },
 
@@ -34,7 +36,40 @@ Page({
     const visited = {};
     for (let i = 0; i < this.visits.length; i++) visited[this.visits[i].countryId] = true;
     this.visitedCountries = visited;
-    this.setData({ visitedCountries: Object.keys(visited).length });
+    let history = [];
+    try {
+      const saved = wx.getStorageSync(HISTORY_KEY);
+      if (Array.isArray(saved)) history = saved.slice(0, 8);
+    } catch (e) {}
+    this.setData({ visitedCountries: Object.keys(visited).length, history: history });
+  },
+
+  remember(word) {
+    const q = String(word || '').trim();
+    if (!q) return;
+    const history = [q].concat((this.data.history || []).filter((item) => item !== q)).slice(0, 8);
+    try {
+      wx.setStorageSync(HISTORY_KEY, history);
+    } catch (e) {}
+    this.setData({ history: history });
+  },
+
+  onConfirm() {
+    this.remember(this.data.query);
+  },
+
+  useHistory(e) {
+    const word = e.currentTarget.dataset.word || '';
+    this.setData({ query: word });
+    this.search(word);
+    this.remember(word);
+  },
+
+  clearHistory() {
+    try {
+      wx.removeStorageSync(HISTORY_KEY);
+    } catch (e) {}
+    this.setData({ history: [] });
   },
 
   onInput(e) {
@@ -48,6 +83,7 @@ Page({
     const word = e.currentTarget.dataset.word || '';
     this.setData({ query: word });
     this.search(word);
+    this.remember(word);
   },
 
   search(value) {
@@ -112,6 +148,7 @@ Page({
   openCountry(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
+    this.remember(this.data.query);
     wx.navigateTo({
       url: '/pages/country3d/index?countryId=' + id,
       fail: () => wx.showToast({ title: '打开失败', icon: 'none' })
@@ -120,6 +157,7 @@ Page({
 
   openCity(e) {
     const d = e.currentTarget.dataset;
+    this.remember(this.data.query);
     const url = '/pages/country3d/index?countryId=' + encodeURIComponent(d.country) +
       '&place=' + encodeURIComponent(d.place) +
       '&lon=' + d.lon + '&lat=' + d.lat;
