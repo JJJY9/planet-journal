@@ -144,7 +144,7 @@ Page({
         height,
         cx: width / 2,
         cy: height * 0.4,
-        R: Math.min(width * 0.56, height * 0.34)
+        R: Math.min(width * 0.43, height * 0.3)
       };
       this.stars = [];
       for (let i = 0; i < 100; i++) {
