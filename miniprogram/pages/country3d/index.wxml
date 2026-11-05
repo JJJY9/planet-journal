@@ -27,7 +27,15 @@
           <image class="photo" wx:for="{{selectedCity.photos}}" wx:key="*this" src="{{item}}"
             mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
         </scroll-view>
-        <view class="no-photos" wx:else>这段旅程还没有照片</view>
+        <scroll-view class="videos" scroll-x="{{true}}" wx:if="{{selectedCity.videos.length}}">
+          <view class="video-card" wx:for="{{selectedCity.videos}}" wx:key="src" data-index="{{index}}" bindtap="previewVideo">
+            <image class="video-poster" src="{{item.thumb}}" mode="aspectFill" wx:if="{{item.thumb}}" />
+            <view class="video-poster video-empty" wx:else>▶</view>
+            <view class="video-play">▶</view>
+            <text class="video-time">{{item.durationText}}</text>
+          </view>
+        </scroll-view>
+        <view class="no-photos" wx:if="{{!selectedCity.photos.length && !selectedCity.videos.length}}">这段旅程还没有照片或视频</view>
       </block>
     </view>
     <view class="empty-row" wx:if="{{empty}}"><view class="empty-pill">还没有点亮这里的城市，点一座城市去看看</view></view>

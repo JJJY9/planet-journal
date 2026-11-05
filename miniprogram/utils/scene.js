@@ -188,10 +188,12 @@ function buildScene(country, visits) {
     const matched = matches[ci];
     const p = toLocal(c.lon, c.lat);
     const photos = [];
+    const videos = [];
     let date = '';
     for (let mi = 0; mi < matched.length; mi++) {
       const v = matched[mi];
       photos.push.apply(photos, v.photos || []);
+      videos.push.apply(videos, v.videos || []);
       if ((v.date || '') > date) date = v.date;
     }
     cities.push({
@@ -203,12 +205,13 @@ function buildScene(country, visits) {
       y: c.y,
       visits: matched.length,
       photos,
+      videos,
       date,
       lit: matched.length > 0,
       cap: ci === 0,
       landmark: c.landmark || { t: genericLandmarkType(c.name) },
       seed: hashString(country.id + '|' + c.name),
-      photo: photos[0] || ''
+      photo: photos[0] || (videos[0] && videos[0].thumb) || ''
     });
   }
 
@@ -217,6 +220,7 @@ function buildScene(country, visits) {
     const p = toLocal(v.lon, v.lat);
     if (!insideFocus(p[0], p[1])) continue;
     const photos = (v.photos || []).slice();
+    const videos = (v.videos || []).slice();
     cities.push({
       place: v.place || '旅行足迹',
       nameEn: v.place || '',
@@ -226,12 +230,13 @@ function buildScene(country, visits) {
       y: p[1],
       visits: 1,
       photos,
+      videos,
       date: v.date || '',
       lit: true,
       cap: false,
       landmark: { t: genericLandmarkType(v.place || 'visit') },
       seed: hashString(country.id + '|' + (v.place || 'visit')),
-      photo: photos[0] || ''
+      photo: photos[0] || (videos[0] && videos[0].thumb) || ''
     });
   }
 
