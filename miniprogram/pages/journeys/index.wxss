@@ -1,0 +1,139 @@
+page {
+  background: #F6EDDC;
+  color: #20201E;
+}
+
+.journeys-page {
+  min-height: 100vh;
+  padding: 34rpx 32rpx 70rpx;
+  background:
+    radial-gradient(120% 60% at 18% 0%, rgba(255, 255, 255, 0.55), transparent 60%),
+    linear-gradient(180deg, #FBF6E9, #F0E4CE);
+  box-sizing: border-box;
+}
+
+.eyebrow {
+  font-size: 19rpx;
+  letter-spacing: 4rpx;
+  color: #A39B8A;
+}
+
+.title {
+  margin-top: 6rpx;
+  font-size: 50rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+}
+
+.summary {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #7D776C;
+}
+
+.add {
+  margin-top: 26rpx;
+  height: 82rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  letter-spacing: 2rpx;
+  color: #FFFDF7;
+  background: linear-gradient(120deg, #20201E, #3A352C);
+  box-shadow: 0 12rpx 26rpx rgba(32, 32, 30, 0.18);
+}
+
+.empty {
+  margin-top: 100rpx;
+  text-align: center;
+}
+
+.empty-title {
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.empty-sub {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #8C887E;
+}
+
+.group {
+  margin-top: 30rpx;
+}
+
+.year {
+  margin-bottom: 12rpx;
+  font-size: 22rpx;
+  letter-spacing: 4rpx;
+  color: #A39B8A;
+}
+
+.trip {
+  display: flex;
+  align-items: center;
+  padding: 18rpx;
+  margin-bottom: 14rpx;
+  border-radius: 24rpx;
+  background: rgba(255, 253, 247, 0.88);
+  border: 1rpx solid rgba(120, 105, 80, 0.14);
+}
+
+.cover {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 16rpx;
+  flex-shrink: 0;
+}
+
+.cover-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  color: #A8792E;
+  background: #E9DDC7;
+}
+
+.meta {
+  flex: 1;
+  min-width: 0;
+  margin-left: 18rpx;
+}
+
+.trip-title {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.trip-sub {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #8C887E;
+}
+
+.trip-note {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #B0A58F;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chev {
+  margin-left: 10rpx;
+  font-size: 30rpx;
+  color: #B0A58F;
+}
+
+.motto {
+  margin-top: 56rpx;
+  text-align: center;
+  font-size: 20rpx;
+  letter-spacing: 4rpx;
+  color: #B2A992;
+}

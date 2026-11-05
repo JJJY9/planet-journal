@@ -11,7 +11,8 @@ Page({
   data: {
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 },
-    reportYear: String(new Date().getFullYear())
+    reportYear: String(new Date().getFullYear()),
+    tripCount: 0
   },
 
   onShow() {
@@ -36,7 +37,8 @@ Page({
         videoText: photoUtil.formatBytes(usage.videoBytes),
         percent: Math.min(100, Math.round((usage.bytes / STORAGE_LIMIT) * 1000) / 10)
       },
-      reportYear: latestYear || String(new Date().getFullYear())
+      reportYear: latestYear || String(new Date().getFullYear()),
+      tripCount: visits.length
     });
   },
 
@@ -44,6 +46,13 @@ Page({
     wx.navigateTo({
       url: '/pages/poster/index?year=' + encodeURIComponent(this.data.reportYear),
       fail: () => wx.showToast({ title: '报告暂时不可用', icon: 'none' })
+    });
+  },
+
+  openJourneys() {
+    wx.navigateTo({
+      url: '/pages/journeys/index',
+      fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
     });
   },
 
