@@ -27,6 +27,20 @@
 
   <view class="section">
     <view class="sec-head">
+      <text class="sec-title">旅行成就</text>
+      <text class="sec-sub">{{unlockedBadges}} / {{badges.length}} 枚已解锁</text>
+    </view>
+    <view class="badges">
+      <view class="badge {{item.unlocked ? 'on' : ''}}" wx:for="{{badges}}" wx:key="name">
+        <view class="badge-icon">{{item.icon}}</view>
+        <text class="badge-name">{{item.name}}</text>
+        <text class="badge-hint">{{item.hint}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="sec-head">
       <text class="sec-title">印章收藏</text>
       <text class="sec-sub">{{stats.countries}} / 195 枚 · 未点亮的国家以幽灵章等待</text>
     </view>
