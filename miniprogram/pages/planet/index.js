@@ -605,6 +605,13 @@ Page({
     wx.navigateTo({ url: '/pages/add/index' });
   },
 
+  openSearch() {
+    wx.navigateTo({
+      url: '/pages/search/index',
+      fail: () => wx.showToast({ title: '搜索暂时不可用', icon: 'none' })
+    });
+  },
+
   onFabTap() {
     this.startTrip();
   },

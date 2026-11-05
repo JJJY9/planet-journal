@@ -1,0 +1,48 @@
+<view class="search-page">
+  <view class="search-bar">
+    <text class="search-icon">⌕</text>
+    <input class="search-input" value="{{query}}" focus="{{true}}" placeholder="搜索国家或城市，比如 京都"
+      placeholder-class="placeholder" bindinput="onInput" confirm-type="search" />
+    <view class="clear" wx:if="{{query}}" bindtap="clearQuery">×</view>
+  </view>
+
+  <view class="hot" wx:if="{{!hasQuery}}">
+    <view class="section-title">试试搜索</view>
+    <view class="chips">
+      <view class="chip" wx:for="{{hot}}" wx:key="*this" data-word="{{item}}" bindtap="useHot">{{item}}</view>
+    </view>
+    <view class="hint">已点亮 {{visitedCountries}} 个国家 · 搜索国家或城市进入 3D 场景</view>
+  </view>
+
+  <block wx:if="{{hasQuery}}">
+    <view class="section" wx:if="{{countries.length}}">
+      <view class="section-title">国家 / 地区</view>
+      <view class="row" wx:for="{{countries}}" wx:key="id" data-id="{{item.id}}" bindtap="openCountry">
+        <view class="row-main">
+          <text class="row-title">{{item.zh}}</text>
+          <text class="row-sub">{{item.en}}</text>
+        </view>
+        <text class="visited" wx:if="{{item.visited}}">已点亮</text>
+        <text class="chev">›</text>
+      </view>
+    </view>
+
+    <view class="section" wx:if="{{cities.length}}">
+      <view class="section-title">城市</view>
+      <view class="row" wx:for="{{cities}}" wx:key="key" data-country="{{item.countryId}}"
+        data-place="{{item.place}}" data-lon="{{item.lon}}" data-lat="{{item.lat}}" bindtap="openCity">
+        <view class="row-main">
+          <text class="row-title">{{item.place}}</text>
+          <text class="row-sub">{{item.countryZh}}</text>
+        </view>
+        <text class="visited" wx:if="{{item.visited}}">去过</text>
+        <text class="chev">›</text>
+      </view>
+    </view>
+
+    <view class="empty" wx:if="{{!countries.length && !cities.length}}">
+      <view class="empty-title">没有找到「{{query}}」</view>
+      <view class="empty-sub">试试国家名、城市中文名或城市地标。</view>
+    </view>
+  </block>
+</view>
