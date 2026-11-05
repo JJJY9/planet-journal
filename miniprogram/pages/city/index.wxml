@@ -14,6 +14,12 @@
     <button class="share-btn" open-type="share">分享</button>
   </view>
 
+  <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{!selectMode && years.length > 1}}">
+    <view class="year-tab {{activeYear === 'all' ? 'active' : ''}}" data-year="all" bindtap="selectYear">全部</view>
+    <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this"
+      data-year="{{item}}" bindtap="selectYear">{{item}}</view>
+  </scroll-view>
+
   <view class="empty" wx:if="{{loaded && !visits.length}}">
     <view class="empty-title">这里还没有旅程</view>
     <view class="empty-sub">从一次照片或视频开始，点亮这座城市。</view>

@@ -24,6 +24,8 @@ Page({
     lon: null,
     lat: null,
     visits: [],
+    years: [],
+    activeYear: 'all',
     totalPhotos: 0,
     totalVideos: 0,
     storageText: '',
@@ -51,7 +53,17 @@ Page({
 
   load() {
     const d = this.data;
-    const raw = store.byDateDesc(store.byPlace(store.all(), d.countryId, d.place, d.lon, d.lat));
+    const allRaw = store.byDateDesc(store.byPlace(store.all(), d.countryId, d.place, d.lon, d.lat));
+    const yearSet = {};
+    for (let i = 0; i < allRaw.length; i++) {
+      const year = String(allRaw[i].date || '').slice(0, 4);
+      if (year) yearSet[year] = true;
+    }
+    const years = Object.keys(yearSet).sort().reverse();
+    const activeYear = d.activeYear === 'all' || yearSet[d.activeYear] ? d.activeYear : 'all';
+    const raw = activeYear === 'all'
+      ? allRaw
+      : allRaw.filter((v) => String(v.date || '').slice(0, 4) === activeYear);
     const visits = [];
     let totalPhotos = 0;
     let totalVideos = 0;
@@ -98,6 +110,8 @@ Page({
     }
     this.setData({
       visits: visits,
+      years: years,
+      activeYear: activeYear,
       totalPhotos: totalPhotos,
       totalVideos: totalVideos,
       countryZh: countryZh,
@@ -135,6 +149,13 @@ Page({
   enterSelectMode() {
     if (!this.data.totalPhotos) return;
     this.setData({ selectMode: true, selectionCount: 0, allSelected: false });
+  },
+
+  selectYear(e) {
+    const year = e.currentTarget.dataset.year || 'all';
+    if (year === this.data.activeYear) return;
+    this.setData({ activeYear: year });
+    this.load();
   },
 
   cancelSelect() {
