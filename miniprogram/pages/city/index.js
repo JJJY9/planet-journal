@@ -192,6 +192,15 @@ Page({
     wx.navigateTo({ url: url });
   },
 
+  goPoster() {
+    const d = this.data;
+    let url = '/pages/poster/index?countryId=' + encodeURIComponent(d.countryId) +
+      '&place=' + encodeURIComponent(d.place) +
+      '&countryZh=' + encodeURIComponent(d.countryZh || '');
+    if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
+    wx.navigateTo({ url: url });
+  },
+
   goBack() {
     wx.navigateBack({
       fail: () => wx.switchTab({ url: '/pages/planet/index' })

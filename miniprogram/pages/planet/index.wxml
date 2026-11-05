@@ -30,7 +30,7 @@
         <view class="handle"></view>
         <view class="sheet-head"><text>最近旅程</text><text class="sheet-date">{{recent.dateText}} · {{recent.place}}</text></view>
         <view class="trip-card" bindtap="openRecent">
-          <view class="thumbs">
+          <view class="thumbs" catchtap="previewRecent">
             <view class="thumb-wrap" wx:for="{{recent.thumbs}}" wx:key="key">
               <image class="thumb" src="{{item.src}}" mode="aspectFill" />
               <view class="thumb-play" wx:if="{{item.video}}">▶</view>

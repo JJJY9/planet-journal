@@ -5,7 +5,8 @@
     "pages/passport/index",
     "pages/me/index",
     "pages/add/index",
-    "pages/city/index"
+    "pages/city/index",
+    "pages/poster/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#0A0D24",
