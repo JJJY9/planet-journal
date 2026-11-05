@@ -17,6 +17,8 @@ Page({
     stats: { countries: 0, cities: 0, photos: 0 },
     badges: [],
     unlockedBadges: 0,
+    sinceYear: '2019',
+    level: '环球探索者 I',
     stamps: [],
     ghosts: [],
     percent: '0.0',
@@ -50,6 +52,16 @@ Page({
       rot: ((i * 53) % 17) - 8
     }));
     const percent = ((stats.countries / 195) * 100).toFixed(1);
+    let sinceYear = '';
+    for (let i = 0; i < visits.length; i++) {
+      const y = String(visits[i].date || '').slice(0, 4);
+      if (y && (!sinceYear || y < sinceYear)) sinceYear = y;
+    }
+    let level = '环球探索者 I';
+    if (stats.countries >= 50) level = '环球探索者 V';
+    else if (stats.countries >= 20) level = '环球探索者 IV';
+    else if (stats.countries >= 10) level = '环球探索者 III';
+    else if (stats.countries >= 5) level = '环球探索者 II';
     const makeBadge = (name, icon, current, target, unit) => ({
       name: name,
       icon: icon,
@@ -72,6 +84,8 @@ Page({
       },
       badges: badges,
       unlockedBadges: badges.filter((b) => b.unlocked).length,
+      sinceYear: sinceYear || '2019',
+      level: level,
       stamps,
       ghosts,
       percent,
