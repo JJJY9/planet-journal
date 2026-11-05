@@ -13,19 +13,37 @@ function check(name, cond, extra) {
 
 const fakeFiles = {};
 const fakeSizes = {};
+const fakeStorage = {};
 let sdkVersion = '3.17.6';
 let compressCalls = 0;
 let lastCompressOptions = null;
 let compressedPath = 'http://tmp/compressed.jpg';
 let compressedSize = 400 * 1024;
+let videoCompressCalls = 0;
+let compressedVideoPath = 'http://tmp/clip-small.mp4';
+let compressedVideoSize = 8 * 1024 * 1024;
 global.wx = {
   env: { USER_DATA_PATH: 'wxfile://usr' },
   getSystemInfoSync: () => ({ SDKVersion: sdkVersion }),
+  getStorageSync(key) {
+    return fakeStorage[key] === undefined ? '' : fakeStorage[key];
+  },
+  setStorageSync(key, value) {
+    fakeStorage[key] = value;
+  },
+  removeStorageSync(key) {
+    delete fakeStorage[key];
+  },
   compressImage(opts) {
     compressCalls++;
     lastCompressOptions = opts;
     fakeSizes[compressedPath] = compressedSize;
     if (opts.success) opts.success({ tempFilePath: compressedPath });
+  },
+  compressVideo(opts) {
+    videoCompressCalls++;
+    fakeSizes[compressedVideoPath] = compressedVideoSize;
+    if (opts.success) opts.success({ tempFilePath: compressedVideoPath, size: compressedVideoSize / 1024 });
   },
   getFileSystemManager: () => ({
     mkdirSync() {},
@@ -123,6 +141,11 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
       (p) => p.indexOf('wxfile://usr/photos/392-123/') === 0 && fakeFiles[p] === compressedPath
     )
   );
+  check(
+    'compression saving recorded',
+    photoUtil.compressionSavedBytes() === 3 * 1024 * 1024 - 400 * 1024,
+    photoUtil.compressionSavedBytes()
+  );
   photoUtil.removePhoto(rel);
   check('remove local photo does not throw', true);
 
@@ -130,9 +153,31 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   check('existing local media is found', photoUtil.pathExists('local://photos/392-123/0.jpg'));
   check('missing local media is reported', !photoUtil.pathExists('local://photos/392-123/gone.jpg'));
   check('package media is treated as available', photoUtil.pathExists('/images/seed/coast.jpg'));
+  photoUtil.clearAllMedia();
+  check('clearing media resets compression saving', photoUtil.compressionSavedBytes() === 0);
 
+  fakeSizes['http://tmp/small.mp4'] = 2 * 1024 * 1024;
+  const smallVideoCalls = videoCompressCalls;
+  const smallVideo = await photoUtil.compressVideo('http://tmp/small.mp4');
+  check(
+    'small video keeps original',
+    !smallVideo.compressed && smallVideo.path === 'http://tmp/small.mp4' && videoCompressCalls === smallVideoCalls
+  );
+
+  fakeSizes['http://tmp/clip.mp4'] = 20 * 1024 * 1024;
   const video = await photoUtil.saveVideo('http://tmp/clip.mp4', 'http://tmp/clip.jpg', '392-123', 0);
   check('saved video uses local marker', /^local:\/\/videos\/392-123\/0_[a-z0-9]+\.mp4$/.test(video.src), video.src);
+  check(
+    'compressed video is what gets saved',
+    Object.keys(fakeFiles).some(
+      (p) => p.indexOf('wxfile://usr/videos/392-123/') === 0 && fakeFiles[p] === compressedVideoPath
+    )
+  );
+  check(
+    'video compression saving recorded',
+    photoUtil.compressionSavedBytes() === 12 * 1024 * 1024,
+    photoUtil.compressionSavedBytes()
+  );
   check('saved video thumb uses local marker', /^local:\/\/videos\/392-123\/0_thumb_[a-z0-9]+\.jpg$/.test(video.thumb), video.thumb);
   photoUtil.removeVideo(video);
   check('remove local video does not throw', true);

@@ -2,7 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const backupUtil = require('../../utils/backup');
 
-const LAST_BACKUP_KEY = 'pj_last_backup';
+const LAST_BACKUP_KEY = backupUtil.LAST_BACKUP_KEY;
 const BACKUP_DIR = 'backup';
 
 function pad(n) {

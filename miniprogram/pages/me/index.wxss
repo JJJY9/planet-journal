@@ -123,6 +123,10 @@ page {
   color: #A39B8A;
 }
 
+.storage-sub.saved {
+  color: #8C6A28;
+}
+
 .storage-action {
   margin-top: 16rpx;
   padding-top: 14rpx;
@@ -162,6 +166,10 @@ page {
   margin-right: 12rpx;
   font-size: 20rpx;
   color: #A39B8A;
+}
+
+.row-sub.warn {
+  color: #C2542D;
 }
 
 .chev {

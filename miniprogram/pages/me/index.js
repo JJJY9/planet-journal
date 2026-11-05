@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
+const backupUtil = require('../../utils/backup');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -7,10 +8,23 @@ function formatNum(n) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+function backupHint(lastBackup) {
+  if (!lastBackup) return { text: '还没备份', warn: true };
+  const days = Math.floor((Date.now() - Number(lastBackup)) / 86400000);
+  if (!isFinite(days) || days < 0 || days >= 30) {
+    return { text: days >= 30 ? days + ' 天前备份' : '该备份了', warn: true };
+  }
+  if (days <= 0) return { text: '今天已备份', warn: false };
+  return { text: days + ' 天前备份', warn: false };
+}
+
 Page({
   data: {
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 },
+    compressSavedText: '',
+    backupHint: '还没备份',
+    backupWarn: true,
     reportYear: String(new Date().getFullYear()),
     reportYears: [],
     tripCount: 0
@@ -29,6 +43,8 @@ Page({
     const reportYears = Object.keys(yearSet).sort().reverse();
     const stats = store.stats(visits);
     const usage = photoUtil.storageUsage();
+    const savedBytes = photoUtil.compressionSavedBytes();
+    const hint = backupHint(wx.getStorageSync(backupUtil.LAST_BACKUP_KEY));
     this.setData({
       stats: {
         countries: stats.countries,
@@ -42,6 +58,9 @@ Page({
         videoText: photoUtil.formatBytes(usage.videoBytes),
         percent: Math.min(100, Math.round((usage.bytes / STORAGE_LIMIT) * 1000) / 10)
       },
+      compressSavedText: savedBytes > 0 ? photoUtil.formatBytes(savedBytes) : '',
+      backupHint: hint.text,
+      backupWarn: hint.warn,
       reportYear: latestYear || String(new Date().getFullYear()),
       reportYears: reportYears,
       tripCount: visits.length

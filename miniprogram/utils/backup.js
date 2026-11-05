@@ -1,6 +1,7 @@
 // 旅程记录备份：只包含元数据与媒体路径；照片/视频本体请用「导出全部媒体」
 const APP_ID = 'planet-journal';
 const BACKUP_VERSION = 1;
+const LAST_BACKUP_KEY = 'pj_last_backup';
 
 function stringList(value) {
   if (!Array.isArray(value)) return [];
@@ -136,6 +137,7 @@ function stripMissingMedia(visits, exists) {
 module.exports = {
   APP_ID,
   BACKUP_VERSION,
+  LAST_BACKUP_KEY,
   buildBackup,
   parseBackup,
   stripMissingMedia
