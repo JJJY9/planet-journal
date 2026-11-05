@@ -15,6 +15,10 @@
       <view class="paragraph">相机 / 相册权限只在你主动添加照片或视频时使用；保存到相册权限只在你点击“保存到相册”时使用。</view>
     </view>
     <view class="section">
+      <view class="section-title">个人资料</view>
+      <view class="paragraph">昵称和头像只保存在本机；头像会复制到小程序用户目录，用于「我的」和旅行护照展示，不会上传服务器。你可以随时在「我的 → 个人资料」中更换。</view>
+    </view>
+    <view class="section">
       <view class="section-title">数据保存与删除</view>
       <view class="paragraph">旅程记录保存在微信本地缓存，媒体文件保存在小程序用户目录。删除照片、视频或整段旅程时，会同步删除对应本地文件；卸载或清除小程序也可能清除这些数据。</view>
     </view>

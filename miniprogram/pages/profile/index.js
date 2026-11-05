@@ -27,6 +27,10 @@ Page({
     this.setData({ avatar: url, avatarTemp: url });
   },
 
+  removeAvatar() {
+    this.setData({ avatar: '', avatarTemp: '', avatarRemoved: true });
+  },
+
   onName(e) {
     const name = e.detail.value;
     this.setData({ name: name, initial: profileUtil.initialOf(name) });
@@ -56,6 +60,11 @@ Page({
           this.setData({ saving: false });
           wx.showToast({ title: '头像保存失败，请重试', icon: 'none' });
         });
+      return;
+    }
+    if (this.data.avatarRemoved && this.data.avatarRaw) {
+      photoUtil.removePhoto(this.data.avatarRaw);
+      finish('');
       return;
     }
     finish(this.data.avatarRaw || '');

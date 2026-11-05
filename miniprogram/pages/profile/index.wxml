@@ -10,6 +10,7 @@
       <view class="avatar avatar-empty" wx:else>{{initial}}</view>
       <view class="avatar-tip">点击更换头像</view>
     </button>
+    <view class="remove-avatar" wx:if="{{avatar}}" bindtap="removeAvatar">移除头像</view>
 
     <view class="field">
       <view class="label">昵称</view>
