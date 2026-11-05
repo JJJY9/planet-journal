@@ -67,10 +67,13 @@ Page({
     }
     storageRank.sort((a, b) => b.bytes - a.bytes);
     const profile = profileUtil.getProfile();
+    const profileAvatar = profile.avatar && photoUtil.pathExists(profile.avatar)
+      ? photoUtil.resolvePhotoPath(profile.avatar)
+      : '';
     this.setData({
       profileName: profile.name,
       profileInitial: profileUtil.initialOf(profile.name),
-      profileAvatar: profile.avatar ? photoUtil.resolvePhotoPath(profile.avatar) : '',
+      profileAvatar: profileAvatar,
       stats: {
         countries: stats.countries,
         cities: stats.cities,

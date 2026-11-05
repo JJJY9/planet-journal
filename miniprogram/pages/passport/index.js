@@ -98,6 +98,9 @@ Page({
     ];
     const profile = profileUtil.getProfile();
     const latinName = profile.name.replace(/[^A-Za-z]/g, '').toUpperCase();
+    const profileAvatar = profile.avatar && photoUtil.pathExists(profile.avatar)
+      ? photoUtil.resolvePhotoPath(profile.avatar)
+      : '';
     this.setData({
       stats: {
         countries: stats.countries,
@@ -106,7 +109,7 @@ Page({
       },
       profileName: profile.name,
       profileInitial: profileUtil.initialOf(profile.name),
-      profileAvatar: profile.avatar ? photoUtil.resolvePhotoPath(profile.avatar) : '',
+      profileAvatar: profileAvatar,
       mrzName: latinName || 'TRAVELER',
       badges: badges,
       unlockedBadges: badges.filter((b) => b.unlocked).length,
