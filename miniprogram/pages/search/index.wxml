@@ -50,9 +50,21 @@
       </view>
     </view>
 
-    <view class="empty" wx:if="{{!countries.length && !cities.length}}">
+    <view class="section" wx:if="{{myVisits.length}}">
+      <view class="section-title">我的足迹</view>
+      <view class="row" wx:for="{{myVisits}}" wx:key="id" data-country="{{item.countryId}}"
+        data-country-zh="{{item.countryZh}}" data-place="{{item.place}}" data-lon="{{item.lon}}" data-lat="{{item.lat}}" bindtap="openMyVisit">
+        <view class="row-main">
+          <text class="row-title">{{item.place}}</text>
+          <text class="row-sub">{{item.countryZh}}{{item.date ? ' · ' + item.date : ''}}</text>
+        </view>
+        <text class="chev">›</text>
+      </view>
+    </view>
+
+    <view class="empty" wx:if="{{!countries.length && !cities.length && !myVisits.length}}">
       <view class="empty-title">没有找到「{{query}}」</view>
-      <view class="empty-sub">试试国家名、城市中文名或城市地标。</view>
+      <view class="empty-sub">试试国家名、城市中文名、备注或照片备注。</view>
     </view>
   </block>
 </view>

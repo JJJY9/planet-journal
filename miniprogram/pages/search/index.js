@@ -13,6 +13,10 @@ function placeOf(c) {
   return c.nz || c.n || '';
 }
 
+function monthText(date) {
+  return date ? date.replace(/-/g, '.') : '';
+}
+
 function isNear(visit, lon, lat) {
   if (visit.lon == null || visit.lat == null || lon == null || lat == null) return false;
   const dLat = Math.abs(visit.lat - lat);
@@ -25,6 +29,7 @@ Page({
     query: '',
     countries: [],
     cities: [],
+    myVisits: [],
     hasQuery: false,
     hot: HOT,
     history: [],
@@ -89,7 +94,7 @@ Page({
   search(value) {
     const q = String(value || '').trim().toLowerCase();
     if (!q) {
-      this.setData({ countries: [], cities: [], hasQuery: false });
+      this.setData({ countries: [], cities: [], myVisits: [], hasQuery: false });
       return;
     }
     const countries = [];
@@ -143,6 +148,27 @@ Page({
     }
 
     this.setData({ countries: countries, cities: cities, hasQuery: true });
+
+    const cityKeys = {};
+    for (let i = 0; i < cities.length; i++) cityKeys[cities[i].countryId + '|' + cities[i].place] = true;
+    const myVisits = [];
+    for (let i = 0; i < this.visits.length && myVisits.length < 10; i++) {
+      const v = this.visits[i];
+      const photoNotes = v.photoNotes ? Object.keys(v.photoNotes).map((key) => v.photoNotes[key]).join(' ') : '';
+      const text = (v.place + ' ' + (v.countryZh || '') + ' ' + (v.note || '') + ' ' + photoNotes + ' ' + (v.date || '')).toLowerCase();
+      if (text.indexOf(q) < 0) continue;
+      if (cityKeys[v.countryId + '|' + v.place]) continue;
+      myVisits.push({
+        id: v.id,
+        countryId: v.countryId,
+        countryZh: v.countryZh || '',
+        place: v.place || '旅行足迹',
+        date: monthText(v.date),
+        lon: v.lon,
+        lat: v.lat
+      });
+    }
+    this.setData({ myVisits: myVisits });
   },
 
   openCountry(e) {
@@ -161,6 +187,19 @@ Page({
     const url = '/pages/country3d/index?countryId=' + encodeURIComponent(d.country) +
       '&place=' + encodeURIComponent(d.place) +
       '&lon=' + d.lon + '&lat=' + d.lat;
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '打开失败', icon: 'none' })
+    });
+  },
+
+  openMyVisit(e) {
+    const d = e.currentTarget.dataset;
+    this.remember(this.data.query);
+    let url = '/pages/city/index?countryId=' + encodeURIComponent(d.country) +
+      '&place=' + encodeURIComponent(d.place) +
+      '&countryZh=' + encodeURIComponent(d.countryZh || '');
+    if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '打开失败', icon: 'none' })
