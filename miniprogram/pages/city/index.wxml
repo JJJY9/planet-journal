@@ -59,6 +59,7 @@
   <view class="select-dock" wx:if="{{selectMode}}">
     <text class="select-count">已选 {{selectionCount}} 张</text>
     <text class="select-all" bindtap="toggleSelectAll">{{allSelected ? '取消全选' : '全选'}}</text>
+    <text class="select-save" bindtap="saveSelected">存相册</text>
     <view class="select-delete {{selectionCount ? '' : 'disabled'}}" bindtap="deleteSelected">删除</view>
     <text class="select-cancel" bindtap="cancelSelect">取消</text>
   </view>

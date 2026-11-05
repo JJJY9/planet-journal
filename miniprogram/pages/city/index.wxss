@@ -378,9 +378,15 @@ page {
 }
 
 .select-all {
-  margin-right: 22rpx;
+  margin-right: 18rpx;
   font-size: 22rpx;
   color: #FFD9A8;
+}
+
+.select-save {
+  margin-right: 18rpx;
+  font-size: 22rpx;
+  color: #8FF7FF;
 }
 
 .select-delete {
