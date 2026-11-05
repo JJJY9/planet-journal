@@ -175,6 +175,15 @@ Page({
     });
   },
 
+  editVisit(e) {
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const visit = this.data.visits[vi];
+    if (!visit) return;
+    wx.navigateTo({
+      url: '/pages/add/index?visitId=' + encodeURIComponent(visit.id)
+    });
+  },
+
   goAdd() {
     const d = this.data;
     let url = '/pages/add/index?countryId=' + encodeURIComponent(d.countryId) +

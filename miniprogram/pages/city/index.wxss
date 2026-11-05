@@ -96,6 +96,17 @@ page {
   color: #C04A32;
 }
 
+.visit-actions {
+  display: flex;
+  align-items: center;
+}
+
+.visit-edit {
+  margin-right: 20rpx;
+  font-size: 20rpx;
+  color: #8C6A28;
+}
+
 .note {
   margin-top: 12rpx;
   font-size: 26rpx;

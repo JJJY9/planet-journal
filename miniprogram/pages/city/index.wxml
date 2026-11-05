@@ -16,7 +16,10 @@
   <view class="visit" wx:for="{{visits}}" wx:for-item="visit" wx:for-index="vi" wx:key="id">
     <view class="visit-head">
       <text class="date">{{visit.date}}</text>
-      <text class="visit-delete" data-vindex="{{vi}}" bindtap="deleteVisit">删除旅程</text>
+      <view class="visit-actions">
+        <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisit">补充</text>
+        <text class="visit-delete" data-vindex="{{vi}}" bindtap="deleteVisit">删除旅程</text>
+      </view>
     </view>
     <view class="note" wx:if="{{visit.note}}">{{visit.note}}</view>
 
