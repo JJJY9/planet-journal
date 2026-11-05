@@ -4,7 +4,7 @@
     bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
 
   <view class="overlay" style="padding-top: {{safeTop + 10}}px;">
-    <view class="nav">
+    <view class="nav" style="padding-right: {{rightPad}}px;">
       <view class="brand"><view class="mark"></view><text>星球手账</text></view>
       <view class="search-entry" bindtap="openSearch">⌕</view>
     </view>

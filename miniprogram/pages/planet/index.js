@@ -21,6 +21,7 @@ function monthText(date) {
 Page({
   data: {
     safeTop: 20,
+    rightPad: 20,
     stats: { countries: 0, cities: 0, photos: 0 },
     recent: null
   },
@@ -30,7 +31,13 @@ Page({
     try {
       info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     } catch (e) {}
-    this.setData({ safeTop: info.statusBarHeight || 20 });
+    let rightPad = 20;
+    try {
+      const menu = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null;
+      const winW = info.windowWidth || 375;
+      if (menu && menu.left) rightPad = Math.max(20, winW - menu.left + 6);
+    } catch (e) {}
+    this.setData({ safeTop: info.statusBarHeight || 20, rightPad: rightPad });
     this.state = {
       rot: 108 * geo.DEG,
       tilt: 20 * geo.DEG,
