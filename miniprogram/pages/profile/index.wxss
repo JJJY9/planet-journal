@@ -72,6 +72,13 @@ page {
   color: #A39B8A;
 }
 
+.remove-avatar {
+  margin-top: 6rpx;
+  text-align: center;
+  font-size: 19rpx;
+  color: #C2542D;
+}
+
 .field {
   margin-top: 30rpx;
   padding: 26rpx 4rpx;
