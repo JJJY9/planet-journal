@@ -45,6 +45,10 @@ Page({
   exportBackup() {
     if (this.data.exporting) return;
     const visits = store.all();
+    if (!visits.length) {
+      wx.showToast({ title: '还没有旅程可备份', icon: 'none' });
+      return;
+    }
     const payload = backupUtil.buildBackup(visits, Date.now());
     const json = JSON.stringify(payload, null, 2);
     const name = '星球手账备份-' + stamp(new Date()) + '.json';

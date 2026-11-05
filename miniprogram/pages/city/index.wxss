@@ -132,6 +132,20 @@ page {
   color: #8C887E;
 }
 
+.empty-btn {
+  width: 360rpx;
+  height: 84rpx;
+  margin: 34rpx auto 0;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  letter-spacing: 2rpx;
+  color: #FFFDF7;
+  background: linear-gradient(120deg, #20201E, #3A352C);
+}
+
 .visit {
   margin-top: 26rpx;
   padding: 24rpx;
