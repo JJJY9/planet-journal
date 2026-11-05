@@ -7,6 +7,7 @@ for (let i = 0; i < WORLD.length; i++) BY_ID[WORLD[i].id] = WORLD[i];
 
 const HOME = { lon: 116.4, lat: 39.9 };
 const STAR_COLORS = ['#FFFFFF', '#CFE0FF', '#8FF7FF', '#FFD9A8'];
+const AUTO_ROTATE_MS = 10000;
 
 function formatNum(n) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -46,16 +47,22 @@ Page({
       lastDraw: 0,
       ripples: [],
       resumeAt: 0,
+      autoUntil: Date.now() + AUTO_ROTATE_MS,
       hidden: false,
       alive: true
     };
+    this.loopRunning = false;
+    this.loopToken = 0;
+    this.rafId = null;
     this.loadData();
   },
 
   onShow() {
     if (!this.state) return;
     this.state.hidden = false;
+    this.state.autoUntil = Date.now() + AUTO_ROTATE_MS;
     this.loadData();
+    if (this.globe) this.startLoop();
   },
 
   onReady() {
@@ -63,11 +70,15 @@ Page({
   },
 
   onHide() {
-    if (this.state) this.state.hidden = true;
+    if (!this.state) return;
+    this.state.hidden = true;
+    this.stopLoop();
   },
 
   onUnload() {
-    if (this.state) this.state.alive = false;
+    if (!this.state) return;
+    this.state.alive = false;
+    this.stopLoop();
   },
 
   loadData() {
@@ -158,24 +169,64 @@ Page({
         });
       }
       this.state.lastTime = Date.now();
+      this.state.autoUntil = Date.now() + AUTO_ROTATE_MS;
       console.log('[planet] canvas ready', width, height);
-      this.loop();
+      this.startLoop();
     });
   },
 
-  loop() {
-    if (!this.state || !this.state.alive || !this.globe) return;
+  startLoop() {
+    if (!this.state || !this.state.alive || !this.globe || this.state.hidden) return;
+    if (this.loopRunning) return;
+    this.loopRunning = true;
+    this.loopToken = (this.loopToken || 0) + 1;
+    this.state.lastTime = Date.now();
+    this.loop(this.loopToken);
+  },
+
+  stopLoop() {
+    this.loopRunning = false;
+    this.loopToken = (this.loopToken || 0) + 1;
+    if (this.rafId && this.globe && this.globe.canvas && this.globe.canvas.cancelAnimationFrame) {
+      try {
+        this.globe.canvas.cancelAnimationFrame(this.rafId);
+      } catch (e) {}
+    }
+    this.rafId = null;
+  },
+
+  loop(token) {
+    if (!this.state || !this.state.alive || !this.globe || token !== this.loopToken) {
+      if (token === this.loopToken) this.loopRunning = false;
+      return;
+    }
     const st = this.state;
     const now = Date.now();
     const dt = Math.min(64, now - (st.lastTime || now));
     st.lastTime = now;
-    if (!st.dragging && now > st.resumeAt) st.rot += 0.000035 * dt;
-    if (!st.hidden && now - st.lastDraw >= 46) {
+
+    const hasRipple = st.ripples && st.ripples.length > 0;
+    const auto = now < (st.autoUntil || 0);
+    const animating = st.dragging || hasRipple || auto;
+
+    // 空闲后彻底停下 RAF：省电，等触摸或切回页面再唤醒
+    if (st.hidden || !animating) {
+      this.stopLoop();
+      return;
+    }
+
+    if (!st.dragging && auto && now > st.resumeAt) {
+      st.rot += 0.000035 * dt;
+    }
+
+    const interval = st.dragging ? 32 : 46;
+    if (now - st.lastDraw >= interval) {
       st.lastDraw = now;
       this.draw(now);
     }
+
     const canvas = this.globe.canvas;
-    canvas.requestAnimationFrame(() => this.loop());
+    this.rafId = canvas.requestAnimationFrame(() => this.loop(token));
   },
 
   currentProjection() {
@@ -449,6 +500,8 @@ Page({
     st.startTime = Date.now();
     st.moved = false;
     st.resumeAt = 0;
+    st.autoUntil = Date.now() + AUTO_ROTATE_MS;
+    this.startLoop();
   },
 
   onTouchMove(e) {
@@ -472,6 +525,8 @@ Page({
     const pt = this.touchPoint(e, true);
     st.dragging = false;
     st.resumeAt = Date.now() + 2200;
+    st.autoUntil = Date.now() + AUTO_ROTATE_MS;
+    this.startLoop();
     if (!pt) return;
     if (!st.moved) {
       this.handleTap(pt.x, pt.y);
