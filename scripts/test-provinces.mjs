@@ -177,6 +177,13 @@ for (const code of Object.keys(prefectures)) {
   }
 }
 check('all prefecture units resolve and count', unresolvedPrefs.length === 0, JSON.stringify(unresolvedPrefs.slice(0, 5)));
+const badProvinceNames = [];
+for (const code of data.order) {
+  const name = data.names[code];
+  const resolved = china.provinceForVisit({ countryId: '156', place: name });
+  if (!resolved || resolved.code !== code) badProvinceNames.push([name, resolved && resolved.code]);
+}
+check('all province names resolve', badProvinceNames.length === 0, JSON.stringify(badProvinceNames));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
