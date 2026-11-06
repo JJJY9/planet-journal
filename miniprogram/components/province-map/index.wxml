@@ -1,0 +1,4 @@
+<view class="province-map">
+  <canvas type="2d" id="province-canvas" class="province-canvas" bindtouchstart="onTouch"></canvas>
+  <view class="pm-hint">点城市光点 · 去过的城市会发光</view>
+</view>

@@ -1,0 +1,58 @@
+<view class="province-page" wx:if="{{ready}}">
+  <view class="hero" style="background: linear-gradient(150deg, #0B1230 0%, #141D46 55%, #0C2036 100%)">
+    <view class="hero-head">
+      <view>
+        <view class="hero-eyebrow" style="color: {{region.color}}">{{region.name}} · PROVINCE</view>
+        <view class="hero-title">{{province.name}}</view>
+      </view>
+      <view class="hero-badge" style="background: {{region.color}}">{{visitedCityCount}} / {{cityTotal}}</view>
+    </view>
+
+    <province-map wx:if="{{mapEnabled}}" code="{{code}}" cities="{{mapCities}}" color="{{region.color}}" bindselect="onCitySelect" />
+    <view class="map-off" wx:else>地图已关闭 · 下方查看城市与地貌信息</view>
+
+    <view class="terrain-info">
+      <view class="terrain-tags">
+        <text class="terrain-tag" wx:for="{{terrain.tags}}" wx:key="*this" style="background: {{region.soft}}; color: #171A2E">{{item}}</text>
+      </view>
+      <view class="terrain-desc">{{terrain.desc}}</view>
+      <view class="terrain-source" wx:if="{{mapEnabled}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber : '地形浮雕 · 非标准地图'}}</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-head">
+      <view>
+        <view class="section-title">城市</view>
+        <view class="section-sub">{{visitedCityCount}} / {{cityTotal}} 座已点亮</view>
+      </view>
+      <view class="section-progress"><view class="section-progress-fill" style="width: {{progress}}%; background: {{region.color}}"></view></view>
+    </view>
+
+    <view class="city-grid">
+      <view class="city-card" wx:for="{{visibleCities}}" wx:key="name" data-index="{{index}}" bindtap="openCity">
+        <view class="city-visual" style="background: linear-gradient(160deg, {{region.soft}}, #FFFDF8)">
+          <image wx:if="{{item.cover}}" class="city-cover" src="{{item.cover}}" mode="aspectFill" lazy-load="{{true}}" />
+          <block wx:else>
+            <view class="sky-sun" style="background: {{region.color}}"></view>
+            <view class="sky-hill" style="background: {{region.wash}}"></view>
+            <view class="skyline">
+              <view class="sky-bar" wx:for="{{item.bars}}" wx:for-item="bar" wx:key="id" style="height: {{bar.h}}rpx; width: {{bar.w}}rpx; background: {{bar.color}}"></view>
+            </view>
+          </block>
+          <view class="city-state {{item.visited ? 'lit' : ''}}" style="{{item.visited ? 'background: ' + region.color + '; color: #FFFDF8' : ''}}">{{item.visited ? '已点亮' : '未点亮'}}</view>
+        </view>
+        <view class="city-meta">
+          <view class="city-name">{{item.name}}</view>
+          <view class="city-sub" wx:if="{{item.visited}}">{{item.tripCount}} 段旅程 · {{item.photoCount}} 张照片</view>
+          <view class="city-sub" wx:else>等你点亮</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="more" wx:if="{{remaining || showAll}}" bindtap="toggleAll">{{showAll ? '收起城市' : '查看全部 ' + cityTotal + ' 座城市'}}</view>
+
+    <view class="add-cta" bindtap="goAdd" style="background: linear-gradient(110deg, {{region.color}}, #6C4BF4)">＋ 记录一段旅程</view>
+    <view class="motto"><text class="motto-dot" style="background: {{region.color}}"></text>去过的地方，都会发光。</view>
+  </view>
+</view>

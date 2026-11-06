@@ -1,0 +1,222 @@
+const store = require('../../utils/store');
+const photoUtil = require('../../utils/photo');
+const favoriteUtil = require('../../utils/favorites');
+const chinaUtil = require('../../utils/china');
+const terrainData = require('../../data/terrain');
+const config = require('../../utils/config');
+
+const PREVIEW_COUNT = 12;
+
+function decode(value) {
+  if (value == null) return '';
+  try {
+    return decodeURIComponent(value);
+  } catch (e) {
+    return String(value);
+  }
+}
+
+function hexToRgba(hex, alpha) {
+  const value = String(hex || '').replace('#', '');
+  if (value.length !== 6) return 'rgba(255, 122, 24, ' + alpha + ')';
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+}
+
+function hashOf(text) {
+  let hash = 7;
+  for (let i = 0; i < text.length; i++) {
+    hash = (hash * 31 + text.charCodeAt(i)) % 100000;
+  }
+  return hash || 11;
+}
+
+function skylineBars(name, color) {
+  let state = hashOf(name);
+  const bars = [];
+  for (let i = 0; i < 5; i++) {
+    state = (state * 9301 + 49297) % 233280;
+    const h = 18 + Math.floor((state / 233280) * 46);
+    state = (state * 9301 + 49297) % 233280;
+    const w = 9 + Math.floor((state / 233280) * 10);
+    bars.push({
+      id: i,
+      h: h,
+      w: w,
+      color: i === 2 ? color : (i % 2 === 0 ? '#2C3556' : '#4A5578')
+    });
+  }
+  return bars;
+}
+
+function coverOf(visits) {
+  for (let i = 0; i < visits.length; i++) {
+    const v = visits[i];
+    const ordered = favoriteUtil.order(v);
+    const thumbs = v.photoThumbs || {};
+    for (let j = 0; j < ordered.length; j++) {
+      const src = photoUtil.resolvePhotoPath(thumbs[ordered[j]] || ordered[j]);
+      if (src) return src;
+    }
+    const videos = v.videos || [];
+    for (let j = 0; j < videos.length; j++) {
+      if (videos[j] && videos[j].thumb) {
+        const src = photoUtil.resolvePhotoPath(videos[j].thumb);
+        if (src) return src;
+      }
+    }
+  }
+  return '';
+}
+
+Page({
+  data: {
+    ready: false,
+    mapEnabled: config.MAP_ENABLED,
+    mapReviewNumber: config.MAP_REVIEW_NUMBER,
+    code: '',
+    province: { name: '', code: '' },
+    region: { name: '', color: '#F0523D', soft: '#FFE5DF', wash: 'rgba(240,82,61,.16)' },
+    terrain: { tags: [], desc: '' },
+    cityTotal: 0,
+    visitedCityCount: 0,
+    progress: 0,
+    mapCities: [],
+    visibleCities: [],
+    remaining: 0,
+    showAll: false
+  },
+
+  onLoad(options) {
+    this.code = decode(options && options.code);
+    wx.setNavigationBarTitle({ title: '省份足迹' });
+  },
+
+  onShow() {
+    if (this.code) this.load();
+  },
+
+  load(showAllOverride) {
+    const stats = chinaUtil.buildStats(store.all());
+    const province = stats.provinces.find((p) => p.code === this.code);
+    if (!province) {
+      wx.showToast({ title: '省份不存在', icon: 'none' });
+      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) }), 600);
+      return;
+    }
+    const region = chinaUtil.regionOf(province.code);
+    const terrain = terrainData.terrainFor(province.code);
+    const allVisits = store.all();
+    const cities = province.cities.map((city) => {
+      const visits = store.byDateDesc(store.byPlace(allVisits, city.countryId, city.name, city.lon, city.lat));
+      let photoCount = 0;
+      let videoCount = 0;
+      for (let i = 0; i < visits.length; i++) {
+        photoCount += (visits[i].photos || []).length;
+        videoCount += (visits[i].videos || []).length;
+      }
+      return {
+        name: city.name,
+        lon: city.lon,
+        lat: city.lat,
+        countryId: city.countryId,
+        countryZh: city.countryZh,
+        visited: !!city.visited,
+        tripCount: visits.length,
+        photoCount: photoCount,
+        videoCount: videoCount,
+        cover: coverOf(visits),
+        bars: skylineBars(city.name, region.color)
+      };
+    });
+    const showAll = typeof showAllOverride === 'boolean' ? showAllOverride : this.data.showAll;
+    const visibleCities = showAll ? cities : cities.slice(0, PREVIEW_COUNT);
+    this.setData({
+      ready: true,
+      code: province.code,
+      province: { name: province.name, code: province.code },
+      region: {
+        name: region.name,
+        color: region.color,
+        soft: region.soft,
+        wash: hexToRgba(region.color, 0.16)
+      },
+      terrain: terrain,
+      cityTotal: province.cities.length,
+      visitedCityCount: province.visited,
+      progress: Math.round((province.progress || 0) * 100),
+      mapCities: province.cities.map((city) => ({
+        name: city.name,
+        lon: city.lon,
+        lat: city.lat,
+        countryId: city.countryId,
+        countryZh: city.countryZh,
+        visited: !!city.visited
+      })),
+      visibleCities: visibleCities,
+      remaining: cities.length - visibleCities.length,
+      showAll: showAll
+    });
+    wx.setNavigationBarTitle({ title: province.name + ' · 足迹' });
+  },
+
+  onCitySelect(e) {
+    const city = e && e.detail && e.detail.city;
+    if (!city) return;
+    this.openCityFor(city);
+  },
+
+  openCity(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const city = this.data.visibleCities[index];
+    if (!city) return;
+    this.openCityFor(city);
+  },
+
+  openCityFor(city) {
+    let url;
+    if (city.visited) {
+      url = '/pages/city/index?countryId=' + encodeURIComponent(city.countryId) +
+        '&place=' + encodeURIComponent(city.name) +
+        '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
+        '&lon=' + city.lon + '&lat=' + city.lat;
+    } else {
+      url = '/pages/add/index?countryId=' + encodeURIComponent(city.countryId || '156') +
+        '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
+        '&place=' + encodeURIComponent(city.name) +
+        '&lon=' + city.lon + '&lat=' + city.lat;
+    }
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '页面暂时不可用', icon: 'none' })
+    });
+  },
+
+  toggleAll() {
+    const showAll = !this.data.showAll;
+    this.setData({ showAll: showAll });
+    this.load(showAll);
+  },
+
+  goAdd() {
+    wx.navigateTo({
+      url: '/pages/add/index?countryId=156&countryZh=' + encodeURIComponent('中国'),
+      fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
+    });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: (this.data.province.name || '中国') + ' · 我的足迹',
+      path: '/pages/province/index?code=' + encodeURIComponent(this.data.code)
+    };
+  },
+
+  onShareTimeline() {
+    return {
+      title: (this.data.province.name || '中国') + ' · 我的足迹'
+    };
+  }
+});

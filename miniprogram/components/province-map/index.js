@@ -1,0 +1,256 @@
+const mapUtil = require('../../utils/map');
+
+const MAP = mapUtil.MAP;
+const SEA_CODE = 'JD';
+const IMG_W = 1440;
+const IMG_H = 1036;
+const NATIONAL = mapUtil.BOUNDS;
+
+function tracePaths(ctx, paths) {
+  for (let i = 0; i < paths.length; i++) {
+    const path = paths[i];
+    if (!path.length) continue;
+    ctx.moveTo(path[0][0], path[0][1]);
+    for (let j = 1; j < path.length; j++) ctx.lineTo(path[j][0], path[j][1]);
+    ctx.closePath();
+  }
+}
+
+function hexToRgba(hex, alpha) {
+  const value = String(hex || '').replace('#', '');
+  if (value.length !== 6) return 'rgba(255, 122, 24, ' + alpha + ')';
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+}
+
+function featureBounds(feature) {
+  let minLon = 999;
+  let maxLon = -999;
+  let minLat = 999;
+  let maxLat = -999;
+  for (let i = 0; i < feature.rings.length; i++) {
+    const ring = feature.rings[i];
+    for (let j = 0; j < ring.length; j += 2) {
+      const lon = ring[j];
+      const lat = ring[j + 1];
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+  }
+  const pad = 0.35;
+  minLon -= pad;
+  maxLon += pad;
+  minLat -= pad;
+  maxLat += pad;
+  const minSpan = 2.4;
+  const cx = (minLon + maxLon) / 2;
+  const cy = (minLat + maxLat) / 2;
+  if (maxLon - minLon < minSpan) {
+    minLon = cx - minSpan / 2;
+    maxLon = cx + minSpan / 2;
+  }
+  if (maxLat - minLat < minSpan) {
+    minLat = cy - minSpan / 2;
+    maxLat = cy + minSpan / 2;
+  }
+  return {
+    lonMin: Math.max(NATIONAL.lonMin, minLon),
+    lonMax: Math.min(NATIONAL.lonMax, maxLon),
+    latMin: Math.max(NATIONAL.latMin, minLat),
+    latMax: Math.min(NATIONAL.latMax, maxLat)
+  };
+}
+
+Component({
+  properties: {
+    code: { type: String, value: '' },
+    cities: { type: Array, value: [] },
+    color: { type: String, value: '#FF7A18' }
+  },
+
+  data: {
+    ready: false
+  },
+
+  lifetimes: {
+    ready() {
+      this.initCanvas();
+    }
+  },
+
+  observers: {
+    'code, cities'() {
+      this.draw();
+    }
+  },
+
+  methods: {
+    initCanvas() {
+      if (this.ctx) return;
+      this.createSelectorQuery()
+        .select('#province-canvas')
+        .fields({ node: true, size: true })
+        .exec((res) => {
+          const info = res && res[0];
+          if (!info || !info.node || !info.width || !info.height) {
+            this.retry = (this.retry || 0) + 1;
+            if (this.retry < 4) setTimeout(() => this.initCanvas(), 120);
+            return;
+          }
+          const dpr = (wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : wx.getSystemInfoSync().pixelRatio) || 2;
+          const canvas = info.node;
+          canvas.width = Math.round(info.width * dpr);
+          canvas.height = Math.round(info.height * dpr);
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          this.canvas = canvas;
+          this.ctx = ctx;
+          this.width = info.width;
+          this.height = info.height;
+          this.setData({ ready: true });
+          const img = canvas.createImage();
+          img.onload = () => {
+            this.relief = img;
+            this.draw();
+          };
+          img.onerror = () => {
+            this.relief = null;
+            this.draw();
+          };
+          img.src = '/images/cn-relief.jpg';
+          this.draw();
+        });
+    },
+
+    draw() {
+      const ctx = this.ctx;
+      if (!ctx || !this.width || !this.height) return;
+      const w = this.width;
+      const h = this.height;
+      const code = this.data.code;
+      const feature = MAP.features.find((f) => f.code === code);
+      if (!feature || code === SEA_CODE) return;
+      ctx.clearRect(0, 0, w, h);
+
+      const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.7);
+      glow.addColorStop(0, hexToRgba(this.data.color, 0.2));
+      glow.addColorStop(1, hexToRgba(this.data.color, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      const bounds = featureBounds(feature);
+      const view = mapUtil.makeView(bounds, w, h, 16);
+      const rectX = view.offsetX;
+      const rectY = view.offsetY;
+      const rectW = (bounds.lonMax - bounds.lonMin) * view.cosLat * view.scale;
+      const rectH = (bounds.latMax - bounds.latMin) * view.scale;
+      const paths = mapUtil.pathsFor(feature, view);
+
+      ctx.save();
+      ctx.beginPath();
+      tracePaths(ctx, paths);
+      ctx.clip();
+      if (this.relief) {
+        const sx = (bounds.lonMin - NATIONAL.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * IMG_W;
+        const sy = (NATIONAL.latMax - bounds.latMax) / (NATIONAL.latMax - NATIONAL.latMin) * IMG_H;
+        const sw = (bounds.lonMax - bounds.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * IMG_W;
+        const sh = (bounds.latMax - bounds.latMin) / (NATIONAL.latMax - NATIONAL.latMin) * IMG_H;
+        ctx.drawImage(this.relief, sx, sy, sw, sh, rectX, rectY, rectW, rectH);
+        const shade = ctx.createLinearGradient(0, rectY, 0, rectY + rectH);
+        shade.addColorStop(0, 'rgba(7, 12, 30, 0.18)');
+        shade.addColorStop(0.5, 'rgba(7, 12, 30, 0)');
+        shade.addColorStop(1, 'rgba(7, 12, 30, 0.55)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(rectX, rectY, rectW, rectH);
+      } else {
+        const fallback = ctx.createLinearGradient(rectX, rectY, rectX + rectW, rectY + rectH);
+        fallback.addColorStop(0, hexToRgba(this.data.color, 0.55));
+        fallback.addColorStop(1, 'rgba(34, 48, 90, 0.95)');
+        ctx.fillStyle = fallback;
+        ctx.fillRect(rectX, rectY, rectW, rectH);
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      tracePaths(ctx, paths);
+      ctx.strokeStyle = this.data.color;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = this.data.color;
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      ctx.restore();
+
+      const cities = this.data.cities || [];
+      const hitAreas = [];
+      const labels = [];
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < cities.length; i++) {
+        const city = cities[i];
+        if (city.lon == null || city.lat == null) continue;
+        const p = mapUtil.project(city.lon, city.lat, view);
+        if (p[0] < rectX - 6 || p[0] > rectX + rectW + 6 || p[1] < rectY - 6 || p[1] > rectY + rectH + 6) continue;
+        if (city.visited) {
+          ctx.beginPath();
+          ctx.arc(p[0], p[1], 4, 0, Math.PI * 2);
+          ctx.fillStyle = this.data.color;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 253, 247, 0.95)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p[0], p[1], 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 253, 247, 0.5)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(7, 12, 30, 0.55)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+        hitAreas.push({ city: city, x: p[0], y: p[1], radius: 14 });
+        if (city.visited) {
+          labels.push({ name: city.name, x: p[0] + 7, y: p[1] - 1 });
+        }
+      }
+
+      ctx.font = '700 10px sans-serif';
+      for (let i = 0; i < labels.length; i++) {
+        const label = labels[i];
+        const width = ctx.measureText(label.name).width;
+        let conflict = false;
+        for (let j = 0; j < i; j++) {
+          if (Math.abs(label.x - labels[j].x) < 24 && Math.abs(label.y - labels[j].y) < 12) {
+            conflict = true;
+            break;
+          }
+        }
+        if (conflict) continue;
+        ctx.save();
+        ctx.shadowColor = 'rgba(7, 12, 30, 0.75)';
+        ctx.shadowBlur = 3;
+        ctx.fillStyle = '#FFFDF8';
+        ctx.fillText(label.name, label.x, label.y);
+        ctx.restore();
+      }
+
+      this.hitAreas = hitAreas;
+    },
+
+    onTouch(e) {
+      const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      if (!touch || touch.x == null || touch.y == null) return;
+      const city = mapUtil.hitCity(this.hitAreas || [], touch.x, touch.y);
+      if (city) {
+        try {
+          wx.vibrateShort({ type: 'light', fail() {} });
+        } catch (err) {}
+        this.triggerEvent('select', { city: city });
+      }
+    }
+  }
+});

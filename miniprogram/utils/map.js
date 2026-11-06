@@ -76,6 +76,23 @@ function hitArea(areas, x, y) {
   return null;
 }
 
+function hitCity(areas, x, y) {
+  const list = areas || [];
+  let best = null;
+  let bestDistance = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const area = list[i];
+    const dx = x - area.x;
+    const dy = y - area.y;
+    const distance = dx * dx + dy * dy;
+    if (distance < area.radius * area.radius && distance < bestDistance) {
+      best = area;
+      bestDistance = distance;
+    }
+  }
+  return best ? best.city : null;
+}
+
 module.exports = {
   MAP,
   BOUNDS,
@@ -85,5 +102,6 @@ module.exports = {
   pathsFor,
   pointInRing,
   pointInPaths,
-  hitArea
+  hitArea,
+  hitCity
 };

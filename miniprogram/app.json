@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/china/index",
+    "pages/province/index",
     "pages/welcome/index",
     "pages/passport/index",
     "pages/me/index",

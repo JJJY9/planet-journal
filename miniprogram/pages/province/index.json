@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "省份足迹",
+  "navigationBarBackgroundColor": "#FFF8ED",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#FFF8ED",
+  "usingComponents": {
+    "province-map": "../../components/province-map/index"
+  }
+}

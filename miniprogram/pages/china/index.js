@@ -1,10 +1,6 @@
 const store = require('../../utils/store');
 const chinaUtil = require('../../utils/china');
-
-// 地图上线前必须完成审图；没有审图号时组件会标注“非标准地图”。
-// 如果决定先不展示地图，把 MAP_ENABLED 改为 false 即可回到纯省份卡片版。
-const MAP_ENABLED = true;
-const MAP_REVIEW_NUMBER = '';
+const config = require('../../utils/config');
 
 Page({
   data: {
@@ -15,11 +11,8 @@ Page({
     totalProvinces: chinaUtil.PROVINCE_TOTAL,
     regions: chinaUtil.REGIONS,
     unknownCount: 0,
-    sheetOpen: false,
-    activeProvince: { code: '', name: '', visited: 0, total: 0, color: '#F0523D', soft: '#FFE5DF', regionName: '' },
-    activeCities: [],
-    mapEnabled: MAP_ENABLED,
-    mapReviewNumber: MAP_REVIEW_NUMBER,
+    mapEnabled: config.MAP_ENABLED,
+    mapReviewNumber: config.MAP_REVIEW_NUMBER,
     loaded: false
   },
 
@@ -61,8 +54,7 @@ Page({
       visitedCityCount: stats.visitedCityCount,
       provincePercent: Math.round((stats.visitedProvinceCount / chinaUtil.PROVINCE_TOTAL) * 100),
       unknownCount: stats.unknownCities.length,
-      loaded: true,
-      sheetOpen: false
+      loaded: true
     });
   },
 
@@ -70,30 +62,10 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const province = this.provinceData && this.provinceData[index];
     if (!province) return;
-    const region = chinaUtil.regionOf(province.code);
-    const visited = [];
-    const rest = [];
-    for (let i = 0; i < province.cities.length; i++) {
-      if (province.cities[i].visited) visited.push(province.cities[i]);
-      else rest.push(province.cities[i]);
-    }
-    this.setData({
-      sheetOpen: true,
-      activeProvince: {
-        code: province.code,
-        name: province.name,
-        visited: province.visited,
-        total: province.total,
-        color: region.color,
-        soft: region.soft,
-        regionName: region.name
-      },
-      activeCities: visited.concat(rest)
+    wx.navigateTo({
+      url: '/pages/province/index?code=' + encodeURIComponent(province.code),
+      fail: () => wx.showToast({ title: '省份页暂时不可用', icon: 'none' })
     });
-  },
-
-  closeSheet() {
-    this.setData({ sheetOpen: false });
   },
 
   onMapSelect(e) {
@@ -107,27 +79,10 @@ Page({
     }
   },
 
-  openCity(e) {
-    const index = Number(e.currentTarget.dataset.index);
-    const city = this.data.activeCities[index];
-    if (!city) return;
-    let url = city.visited ? '/pages/city/index' : '/pages/add/index';
-    url += '?countryId=' + encodeURIComponent(city.countryId) +
-      '&place=' + encodeURIComponent(city.name) +
-      '&countryZh=' + encodeURIComponent(city.countryZh) +
-      '&lon=' + city.lon + '&lat=' + city.lat;
-    wx.navigateTo({
-      url: url,
-      fail: () => wx.showToast({ title: '页面暂时不可用', icon: 'none' })
-    });
-  },
-
   goAdd() {
     wx.navigateTo({
       url: '/pages/add/index?countryId=156&countryZh=' + encodeURIComponent('中国'),
       fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
     });
-  },
-
-  noop() {}
+  }
 });

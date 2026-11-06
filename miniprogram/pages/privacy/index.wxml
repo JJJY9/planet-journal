@@ -40,7 +40,7 @@
     </view>
     <view class="section">
       <view class="section-title">地图与城市数据</view>
-      <view class="paragraph">首页的省份示意图仅用于旅行足迹展示，不作为导航、测绘或行政区划依据；地图来源与审图号（如有）以页面标注为准。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示。</view>
+      <view class="paragraph">首页与省份页的足迹地图、地形浮雕仅用于旅行记录展示，不作为导航、测绘或行政区划依据；地图来源与审图号（如有）以页面标注为准。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示。</view>
     </view>
     <view class="section">
       <view class="section-title">位置信息</view>
