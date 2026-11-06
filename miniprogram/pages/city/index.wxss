@@ -116,6 +116,14 @@ page {
   border: none;
 }
 
+.city-map-source {
+  margin-top: 6rpx;
+  text-align: right;
+  font-size: 17rpx;
+  letter-spacing: 1rpx;
+  color: #A09A8E;
+}
+
 .district-block {
   margin-top: 18rpx;
   padding: 20rpx;

@@ -1,7 +1,8 @@
 <template name="pageContent">
   <block wx:if="{{page.type === 'cover'}}">
     <view class="cover-page">
-      <image class="cover-photo" src="{{page.cover}}" mode="aspectFill" />
+      <image class="cover-photo" wx:if="{{page.cover}}" src="{{page.cover}}" mode="aspectFill" />
+      <view class="cover-photo cover-fallback" wx:else><text class="cover-fallback-mark">✦</text></view>
       <view class="cover-shade"></view>
       <view class="cover-copy">
         <view class="cover-eyebrow">PHOTO FLIPBOOK</view>
@@ -20,7 +21,7 @@
         <text class="photo-place">{{page.place}}</text>
         <text class="photo-date">{{page.date}}</text>
       </view>
-      <view class="photo-frame">
+      <view class="photo-frame" bindlongpress="onLongPress">
         <image class="photo-img" src="{{page.src}}" mode="aspectFit" />
       </view>
       <view class="photo-foot">
@@ -37,8 +38,12 @@
         <text class="photo-place">{{page.place}}</text>
         <text class="photo-date">{{page.date}}</text>
       </view>
-      <view class="video-frame">
-        <image class="video-thumb" src="{{page.thumb}}" mode="aspectFit" />
+      <view class="video-frame" catchtap="playVideo" bindlongpress="onLongPress" aria-role="button" aria-label="播放视频">
+        <image class="video-thumb" wx:if="{{page.thumb}}" src="{{page.thumb}}" mode="aspectFit" />
+        <view class="video-thumb video-fallback" wx:else>
+          <view class="video-fallback-mark">▤</view>
+          <view class="video-fallback-text">视频</view>
+        </view>
         <view class="video-play">▶</view>
         <view class="video-duration" wx:if="{{page.durationText}}">{{page.durationText}}</view>
       </view>
@@ -64,7 +69,7 @@
 
 <view class="flip-page">
   <view class="flip-stage" wx:if="{{pages.length}}">
-    <view class="book {{prevAnim ? 'prev-in' : ''}}" catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" bindtap="onTap" bindlongpress="onLongPress">
+    <view class="book {{prevAnim ? 'prev-in' : ''}}" bindtouchstart="onTouchStart" bindtouchmove="onTouchMove" bindtouchend="onTouchEnd" bindtouchcancel="onTouchCancel" bindtap="onTap">
       <view class="book-page page-under">
         <template is="pageContent" data="{{page: dragging ? dragUnder : pages[index]}}" />
       </view>
@@ -78,13 +83,13 @@
     </view>
 
     <view class="flip-hud">
-      <view class="hud-btn {{index === 0 ? 'disabled' : ''}}" catchtap="prev">‹</view>
+      <view class="hud-btn {{index === 0 ? 'disabled' : ''}}" catchtap="prev" aria-role="button" aria-label="上一页">‹</view>
       <view class="hud-center">
         <view class="hud-count">{{index + 1}} / {{pages.length}}</view>
-        <view class="hud-hint">{{index === 0 ? '轻触或右滑翻开' : (index === pages.length - 1 ? '分享这本小书' : '左滑翻页')}}</view>
-        <view class="hud-tip" wx:if="{{pages[index].type === 'photo'}}">长按照片可保存或分享</view>
+        <view class="hud-hint">{{index === 0 ? '轻触或右滑翻开' : (index === pages.length - 1 ? '已经读到最后一页' : '左滑翻页')}}</view>
+        <view class="hud-tip">{{pages[index].type === 'photo' ? '长按照片可保存或分享' : (pages[index].type === 'video' ? '轻触画面播放视频' : '')}}</view>
       </view>
-      <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next">›</view>
+      <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next" aria-role="button" aria-label="下一页">›</view>
     </view>
 
     <view class="progress-track" wx:if="{{pages.length > 1}}">
@@ -99,7 +104,8 @@
     <scroll-view class="thumb-strip" scroll-x="{{true}}" scroll-into-view="{{thumbAnchor}}" scroll-with-animation="{{true}}" wx:if="{{thumbs.length}}">
       <view class="thumb-item {{index === item.pageIndex ? 'active' : ''}}" wx:for="{{thumbs}}" wx:key="pageIndex"
         id="thumb-{{item.pageIndex}}" data-index="{{item.pageIndex}}" catchtap="jumpTo">
-        <image class="thumb-img" src="{{item.thumb}}" mode="aspectFill" lazy-load="{{true}}" />
+        <image class="thumb-img" wx:if="{{item.thumb}}" src="{{item.thumb}}" mode="aspectFill" lazy-load="{{true}}" />
+        <view class="thumb-img thumb-fallback" wx:else>▶</view>
         <view class="thumb-play" wx:if="{{item.type === 'video'}}">▶</view>
       </view>
     </scroll-view>
@@ -108,14 +114,16 @@
 
     <view class="flip-actions" wx:if="{{index === pages.length - 1}}">
       <button class="flip-share" open-type="share">分享这本小书</button>
-      <view class="flip-back" catchtap="backToCity">{{mode === 'year' ? '回到旅行统计' : '回到 ' + place}}</view>
+      <view class="flip-back" catchtap="backToCity">返回</view>
     </view>
   </view>
 
   <view class="flip-empty" wx:else>
     <view class="empty-mark">▤</view>
-    <view class="empty-title">{{fromShare ? '照片在朋友的手机里' : (mode === 'year' ? '这一年还没有照片' : '这本小书还没有照片')}}</view>
-    <view class="empty-sub">{{fromShare ? '分享页不会上传照片；你可以记录自己的 ' + place + '。' : (mode === 'year' ? '先为这一年添加一段带照片的旅程，再回来翻开。' : '先为 ' + place + ' 添加一段带照片的旅程，再回来翻开。')}}</view>
-    <view class="empty-btn" bindtap="goAdd">{{fromShare ? (mode === 'year' ? '记录我的旅程' : '记录我的 ' + place) : '＋ 添加旅程'}}</view>
+    <view class="empty-title">{{fromShare ? '照片在朋友的手机里' : (mode === 'year' ? (year + ' 年还没有照片') : '这本小书还没有照片')}}</view>
+    <view class="empty-sub">{{fromShare ? (mode === 'year' ? '翻页手账只读取本机照片；添加一段发生在 ' + year + ' 年的旅程，就能翻开自己的年度手账。' : '翻页手账只读取本机照片；添加你在' + place + '的旅程，就能翻开自己的小书。') : (mode === 'year' ? '先添加一段发生在 ' + year + ' 年的旅程，日期可以在添加页修改。' : '先为' + place + '添加一段带照片的旅程，再回来翻开。')}}</view>
+    <view class="empty-btn" bindtap="goAdd">{{fromShare ? '记录我的旅程' : (mode === 'year' ? '＋ 添加 ' + year + ' 年的旅程' : '＋ 添加旅程')}}</view>
   </view>
+
+  <privacy-gate id="privacy-gate" />
 </view>

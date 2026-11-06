@@ -3,7 +3,7 @@
     <view class="eyebrow">{{region || countryZh}}</view>
     <view class="title">{{place}}</view>
     <view class="summary" wx:if="{{guest}}">朋友分享的城市手账</view>
-    <view class="summary" wx:else>{{visits.length}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
+    <view class="summary" wx:else>{{visits.length}} 段旅程 · {{shownPhotos}} 张照片 · {{shownVideos}} 段视频</view>
     <view class="storage" wx:if="{{selectMode}}">点照片勾选 · 可全选后一次删除</view>
     <view class="storage" wx:elif="{{guest}}">照片只保存在每位旅行者自己的手机里</view>
     <view class="storage" wx:elif="{{visits.length}}">本机媒体共 {{storageText}} · 长按照片可设精选、排序或写备注</view>
@@ -16,7 +16,8 @@
     <button class="share-btn" open-type="share">分享</button>
   </view>
 
-  <city-map wx:if="{{(mapPoints.length > 2 || mapBoundary.length) && !selectMode}}" districts="{{districts}}" points="{{mapPoints}}" boundary="{{mapBoundary}}" active-district="{{activeDistrict}}" color="{{districtColor}}" bindselect="onMapDistrict" />
+  <city-map wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length) && !selectMode}}" districts="{{districts}}" points="{{mapPoints}}" boundary="{{mapBoundary}}" active-district="{{activeDistrict}}" color="{{districtColor}}" bindselect="onMapDistrict" />
+  <view class="city-map-source" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length) && !selectMode}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber : '城市边界 · 非标准地图'}}</view>
 
   <view class="district-block" wx:if="{{districts.length && !selectMode}}">
     <view class="district-head">
@@ -36,14 +37,16 @@
     <view class="district-filter-note" wx:if="{{activeDistrict}}">只看 {{activeDistrict}} · 再点一次取消</view>
   </view>
 
-  <view class="flip-entry" wx:if="{{totalPhotos && !selectMode}}" bindtap="goFlipbook">
-    <view class="flip-mark">▤</view>
-    <view class="flip-copy">
-      <view class="flip-title">翻页手账</view>
-      <view class="flip-sub">把 {{place}} 的 {{totalPhotos}} 张照片翻成一本小书</view>
+  <block wx:if="{{!selectMode}}">
+    <view class="flip-entry" wx:if="{{totalPhotos || totalVideos}}" bindtap="goFlipbook">
+      <view class="flip-mark">▤</view>
+      <view class="flip-copy">
+        <view class="flip-title">翻页手账</view>
+        <view class="flip-sub">把 {{place}} 的 {{totalPhotos}} 张照片<text wx:if="{{totalVideos}}"> · {{totalVideos}} 段视频</text>，翻成一本小书</view>
+      </view>
+      <text class="flip-chev">›</text>
     </view>
-    <text class="flip-chev">›</text>
-  </view>
+  </block>
 
   <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{!selectMode && years.length > 1}}">
     <view class="year-tab {{activeYear === 'all' ? 'active' : ''}}" data-year="all" bindtap="selectYear">全部</view>

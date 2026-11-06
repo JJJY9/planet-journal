@@ -62,15 +62,33 @@ for (const code of Object.keys(PREFECTURES)) {
   PREFECTURE_INDEX[code] = { list: list, alias: alias };
 }
 
+const PREFECTURE_NAME_PROVINCE = {};
 const PREFECTURE_ALIAS_PROVINCE = {};
-for (const code of Object.keys(PREFECTURE_INDEX)) {
+const PREFECTURE_ALIAS_SEEN = {};for (const code of Object.keys(PREFECTURE_INDEX)) {
   const index = PREFECTURE_INDEX[code];
   for (let i = 0; i < index.list.length; i++) {
-    const aliases = index.list[i].aliases || [];
+    const pref = index.list[i];
+    // 地级市/州/盟全名优先于任何简称与区县别名，避免被同名区县覆盖。
+    if (pref.name) PREFECTURE_NAME_PROVINCE[pref.name] = code;
+    const aliases = pref.aliases || [];
     for (let j = 0; j < aliases.length; j++) {
-      if (aliases[j]) PREFECTURE_ALIAS_PROVINCE[aliases[j]] = code;
+      const alias = aliases[j];
+      if (!alias) continue;
+      if (!PREFECTURE_ALIAS_SEEN[alias]) {
+        PREFECTURE_ALIAS_SEEN[alias] = code;
+        PREFECTURE_ALIAS_PROVINCE[alias] = code;
+      } else if (PREFECTURE_ALIAS_SEEN[alias] !== code) {
+        // 同名区县（如朝阳区、市中区）不跨省猜测。
+        PREFECTURE_ALIAS_PROVINCE[alias] = null;
+      }
     }
   }
+}
+
+const PROVINCE_CODE_BY_NAME = {};
+for (let i = 0; i < PROVINCES.order.length; i++) {
+  const code = PROVINCES.order[i];
+  if (PROVINCES.names[code]) PROVINCE_CODE_BY_NAME[PROVINCES.names[code]] = code;
 }
 
 function prefectureForVisit(visit) {
@@ -151,13 +169,22 @@ for (let i = 0; i < SPECIALS.length; i++) {
 }
 
 function buildStats(visits) {
-  return provinceUtil.buildStats(visits || [], {
+  const list = visits || [];
+  const provinceByPlace = {};
+  for (let i = 0; i < list.length; i++) {
+    const place = String((list[i] && list[i].place) || '').trim();
+    if (!place) continue;
+    const province = provinceForVisit(list[i]);
+    if (province) provinceByPlace[place] = province.code;
+  }
+  return provinceUtil.buildStats(list, {
     order: PROVINCES.order,
     names: PROVINCES.names,
     cityProvince: PROVINCES.cityProvince,
     citiesByProvince: cityByProvince,
     municipalities: MUNICIPALITIES,
-    specials: SPECIALS
+    specials: SPECIALS,
+    provinceByPlace: provinceByPlace
   });
 }
 
@@ -167,6 +194,38 @@ function provinceForVisit(visit) {
   const countryId = String(visit.countryId || '');
   const place = String(visit.place || '').trim();
   if (countryId === '158') return SPECIAL_BY_CODE.TW;
+  const provinceNameCode = PROVINCE_CODE_BY_NAME[place];
+  if (provinceNameCode) {
+    return {
+      code: provinceNameCode,
+      name: place,
+      countryId: '156',
+      countryZh: '中国'
+    };
+  }
+  // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
+  const prefNameCode = PREFECTURE_NAME_PROVINCE[place];
+  if (prefNameCode) {
+    if (SPECIAL_BY_CODE[prefNameCode]) return SPECIAL_BY_CODE[prefNameCode];
+    return {
+      code: prefNameCode,
+      name: PROVINCES.names[prefNameCode] || place,
+      countryId: '156',
+      countryZh: '中国'
+    };
+  }
+  const explicit = String(visit.provinceCode || '');
+  if (explicit) {
+    if (SPECIAL_BY_CODE[explicit]) return SPECIAL_BY_CODE[explicit];
+    if (PROVINCES.names[explicit]) {
+      return {
+        code: explicit,
+        name: PROVINCES.names[explicit],
+        countryId: countryId || '156',
+        countryZh: '中国'
+      };
+    }
+  }
   if (countryId !== '156') return null;
   const code = PROVINCES.cityProvince[place];
   if (code) {

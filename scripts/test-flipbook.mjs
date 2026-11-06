@@ -37,6 +37,16 @@ const withVideo = flipbook.buildPages([
 check('video page built', withVideo.pages.length === 4 && withVideo.pages[2].type === 'video' && withVideo.pages[2].src === 'v.mp4' && withVideo.pages[2].durationText === '0:36', JSON.stringify(withVideo.pages.map((p) => p.type)));
 check('video counts', withVideo.photoCount === 1 && withVideo.videoCount === 1, withVideo.photoCount + '/' + withVideo.videoCount);
 check('duration format', flipbook.formatDuration(66) === '1:06');
+const photoCover = flipbook.buildPages([
+  { type: 'video', src: 'v.mp4', thumb: 'v.jpg' },
+  { type: 'photo', src: 'p.jpg' }
+], '北京', '');
+check('cover prefers photo', photoCover.pages[0].cover === 'p.jpg', photoCover.pages[0].cover);
+const noThumb = flipbook.buildPages([{ type: 'video', src: 'v.mp4', thumb: '' }], '北京', '');
+check('video without thumb kept', noThumb.pages.length === 3 && noThumb.pages[1].type === 'video', JSON.stringify(noThumb.pages.map((p) => p.type)));
+check('video-only without thumb has fallback cover', noThumb.pages[0].cover === '');
+const thumbBook = flipbook.buildPages([{ type: 'photo', src: 'p.jpg', thumb: 'pt.jpg' }], '北京', '');
+check('photo strip uses thumbnail', flipbook.thumbnailList(thumbBook.pages)[1].thumb === 'pt.jpg');
 const yearVisits = flipbook.visitsInYear([
   { date: '2024-12-31', photos: ['a'] },
   { date: '2025-01-01', photos: ['b'] },

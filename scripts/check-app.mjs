@@ -53,6 +53,7 @@ const PRIVACY_PAGES = [
   'pages/add/index',
   'pages/backup/index',
   'pages/city/index',
+  'pages/flipbook/index',
   'pages/highlights/index',
   'pages/me/index',
   'pages/poster/index',

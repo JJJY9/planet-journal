@@ -43,11 +43,12 @@ function buildStats(visits, options) {
   const citiesByProvince = opts.citiesByProvince || {};
   const municipalities = opts.municipalities || {};
   const specials = opts.specials || [];
+  const provinceByPlace = opts.provinceByPlace || {};
   const cnPlaces = uniquePlaces(list, '156');
   const touchedProvince = {};
   const cnNames = Object.keys(cnPlaces);
   for (let i = 0; i < cnNames.length; i++) {
-    const code = cityProvince[cnNames[i]];
+    const code = cityProvince[cnNames[i]] || provinceByPlace[cnNames[i]];
     if (code) touchedProvince[code] = true;
   }
   const provinces = [];
@@ -83,6 +84,11 @@ function buildStats(visits, options) {
     const special = specials[i];
     const countryId = String(special.countryId || '');
     const places = uniquePlaces(list, countryId, special.aliases);
+    // 台湾旅程可能以 156 或 158 保存，统一按解析结果归入台湾。
+    const extraPlaces = Object.keys(provinceByPlace);
+    for (let j = 0; j < extraPlaces.length; j++) {
+      if (provinceByPlace[extraPlaces[j]] === special.code) places[extraPlaces[j]] = true;
+    }
     const cities = special.cities || [];
     const stats = cities.map((city) => toCity(city, places, countryId, special.countryZh || ''));
     let visited = 0;
@@ -108,7 +114,7 @@ function buildStats(visits, options) {
   }
   const keys = Object.keys(cnPlaces);
   for (let i = 0; i < keys.length; i++) {
-    if (!cityProvince[keys[i]] && !specialAliases[keys[i]]) unknown[keys[i]] = true;
+    if (!cityProvince[keys[i]] && !provinceByPlace[keys[i]] && !specialAliases[keys[i]]) unknown[keys[i]] = true;
   }
 
   return {
