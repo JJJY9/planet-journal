@@ -50,6 +50,8 @@ check('favorites kept only for existing photos', payload.visits[0].favorites.len
 check('cover kept when photo exists', payload.visits[0].cover === 'local://photos/v1/a.jpg', payload.visits[0].cover);
 const invalidCover = backup.buildBackup([{ id: 'vc', countryId: '392', place: '京都', photos: ['a.jpg'], cover: 'gone.jpg' }], 0);
 check('missing cover dropped', invalidCover.visits[0].cover === '', invalidCover.visits[0].cover);
+const attributed = backup.buildBackup([{ id: 'va', countryId: '156', place: '市中区', provinceCode: '32', prefecture: '内江' }], 0);
+check('province and prefecture kept', attributed.visits[0].provinceCode === '32' && attributed.visits[0].prefecture === '内江', JSON.stringify(attributed.visits[0]));
 check('video without src removed', payload.visits[0].videos.length === 1, JSON.stringify(payload.visits[0].videos));
 check('notes kept only for existing photos', payload.visits[0].photoNotes['local://photos/v1/a.jpg'] === '竹林' &&
   !payload.visits[0].photoNotes['local://photos/v1/gone.jpg']);
