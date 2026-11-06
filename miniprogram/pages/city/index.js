@@ -70,10 +70,19 @@ Page({
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
       const notes = v.photoNotes || {};
+      const photoThumbs = v.photoThumbs || {};
       const photos = (v.photos || [])
         .map((path, rawIndex) => {
           const src = photoUtil.resolvePhotoPath(path);
-          return src ? { src: src, path: path, rawIndex: rawIndex, note: notes[path] || '', selected: false } : null;
+          if (!src) return null;
+          return {
+            src: src,
+            thumb: photoThumbs[path] ? photoUtil.resolvePhotoPath(photoThumbs[path]) : '',
+            path: path,
+            rawIndex: rawIndex,
+            note: notes[path] || '',
+            selected: false
+          };
         })
         .filter(Boolean);
       const videos = (v.videos || []).map((item) => ({
@@ -321,13 +330,22 @@ Page({
           for (let j = 0; j < paths.length; j++) remove[paths[j]] = true;
           const photos = (raw.photos || []).filter((path) => !remove[path]);
           const notes = Object.assign({}, raw.photoNotes || {});
-          for (let j = 0; j < paths.length; j++) delete notes[paths[j]];
-          store.update(ids[i], { photos: photos, photoNotes: notes });
+          const thumbs = Object.assign({}, raw.photoThumbs || {});
+          const removedThumbs = [];
+          for (let j = 0; j < paths.length; j++) {
+            delete notes[paths[j]];
+            if (thumbs[paths[j]]) {
+              removedThumbs.push(thumbs[paths[j]]);
+              delete thumbs[paths[j]];
+            }
+          }
+          store.update(ids[i], { photos: photos, photoNotes: notes, photoThumbs: thumbs });
           if (!store.lastWriteOk()) {
             persistFailed = true;
             continue;
           }
           for (let j = 0; j < paths.length; j++) photoUtil.removePhoto(paths[j]);
+          for (let j = 0; j < removedThumbs.length; j++) photoUtil.removePhoto(removedThumbs[j]);
         }
         this.load();
         if (persistFailed) {
@@ -493,13 +511,17 @@ Page({
           const photos = (raw.photos || []).slice();
           const removed = photos.splice(rawIndex, 1)[0];
           const notes = Object.assign({}, raw.photoNotes || {});
+          const thumbs = Object.assign({}, raw.photoThumbs || {});
+          const removedThumb = thumbs[removed];
           delete notes[removed];
-          store.update(raw.id, { photos: photos, photoNotes: notes });
+          delete thumbs[removed];
+          store.update(raw.id, { photos: photos, photoNotes: notes, photoThumbs: thumbs });
           if (!store.lastWriteOk()) {
             this.persistError();
             return;
           }
           photoUtil.removePhoto(removed);
+          if (removedThumb) photoUtil.removePhoto(removedThumb);
         }
         this.load();
         wx.showToast({ title: '已删除', icon: 'success' });
@@ -526,6 +548,9 @@ Page({
         }
         if (raw) {
           for (let i = 0; i < (raw.photos || []).length; i++) photoUtil.removePhoto(raw.photos[i]);
+          const thumbs = raw.photoThumbs || {};
+          const thumbKeys = Object.keys(thumbs);
+          for (let i = 0; i < thumbKeys.length; i++) photoUtil.removePhoto(thumbs[thumbKeys[i]]);
           for (let i = 0; i < (raw.videos || []).length; i++) photoUtil.removeVideo(raw.videos[i]);
         }
         this.load();

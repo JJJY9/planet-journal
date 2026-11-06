@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
+const onboarding = require('../../utils/onboarding');
 const WORLD = require('../../data/world');
 
 const MAX_PHOTOS = 200;
@@ -135,6 +136,23 @@ Page({
     } catch (e) {}
   },
 
+  ensureMediaPrimer(callback) {
+    if (onboarding.hasMediaPrimer()) {
+      callback();
+      return;
+    }
+    wx.showModal({
+      title: '访问相册和相机',
+      content: '用于选择旅行照片和视频。媒体只复制到小程序本机，不会上传云端。',
+      confirmText: '继续',
+      success: (res) => {
+        if (!res.confirm) return;
+        onboarding.markMediaPrimer();
+        callback();
+      }
+    });
+  },
+
   choosePhotos() {
     const remain = this.data.photoLimit - this.data.photos.length;
     if (remain <= 0) {
@@ -145,6 +163,10 @@ Page({
       return;
     }
     const count = Math.min(remain, this.data.batchLimit || 9);
+    this.ensureMediaPrimer(() => this.pickPhotos(count));
+  },
+
+  pickPhotos(count) {
     wx.chooseMedia({
       count,
       mediaType: ['image'],
@@ -177,6 +199,10 @@ Page({
     const chooseCount = Math.min(remain, 9);
     const currentSize = (this.existingVideoBytes || 0) +
       this.data.videos.reduce((sum, v) => sum + (Number(v.size) || 0), 0);
+    this.ensureMediaPrimer(() => this.pickVideos(chooseCount, currentSize));
+  },
+
+  pickVideos(chooseCount, currentSize) {
     wx.chooseMedia({
       count: chooseCount,
       mediaType: ['video'],
@@ -314,8 +340,15 @@ Page({
 
     const saved = [];
     const savedVideos = [];
+    const savedThumbs = {};
+    const removeSavedPhotos = () => {
+      for (let i = 0; i < saved.length; i++) {
+        photoUtil.removePhoto(saved[i]);
+        if (savedThumbs[saved[i]]) photoUtil.removePhoto(savedThumbs[saved[i]]);
+      }
+    };
     const failPersist = () => {
-      for (let i = 0; i < saved.length; i++) photoUtil.removePhoto(saved[i]);
+      removeSavedPhotos();
       for (let i = 0; i < savedVideos.length; i++) photoUtil.removeVideo(savedVideos[i]);
       if (mediaTotal) wx.hideLoading();
       this.setData({ saving: false, savingText: '' });
@@ -336,7 +369,8 @@ Page({
           lon: lon,
           lat: lat,
           photos: (appendVisit.photos || []).concat(saved),
-          videos: (appendVisit.videos || []).concat(savedVideos)
+          videos: (appendVisit.videos || []).concat(savedVideos),
+          photoThumbs: Object.assign({}, appendVisit.photoThumbs || {}, savedThumbs)
         });
       } else {
         store.add({
@@ -351,6 +385,7 @@ Page({
           lat: lat,
           photos: saved,
           videos: savedVideos,
+          photoThumbs: savedThumbs,
           createdAt: Date.now()
         });
       }
@@ -368,7 +403,7 @@ Page({
       }, 700);
     };
     const fail = () => {
-      for (let i = 0; i < saved.length; i++) photoUtil.removePhoto(saved[i]);
+      removeSavedPhotos();
       for (let i = 0; i < savedVideos.length; i++) photoUtil.removeVideo(savedVideos[i]);
       if (mediaTotal) wx.hideLoading();
       this.setData({ saving: false, savingText: '' });
@@ -403,9 +438,10 @@ Page({
         return;
       }
       this.setData({ savingText: '保存照片 ' + (i + 1) + ' / ' + photoTotal });
-      photoUtil.savePhoto(d.photos[i], visitId, i)
-        .then((rel) => {
-          saved.push(rel);
+      photoUtil.savePhotoSet(d.photos[i], visitId, i)
+        .then((photo) => {
+          saved.push(photo.src);
+          if (photo.thumb) savedThumbs[photo.src] = photo.thumb;
           stepPhotos(i + 1);
         })
         .catch(fail);

@@ -19,6 +19,8 @@ let compressCalls = 0;
 let lastCompressOptions = null;
 let compressedPath = 'http://tmp/compressed.jpg';
 let compressedSize = 400 * 1024;
+let thumbPath = 'http://tmp/thumb.jpg';
+let thumbSize = 50 * 1024;
 let videoCompressCalls = 0;
 let compressedVideoPath = 'http://tmp/clip-small.mp4';
 let compressedVideoSize = 8 * 1024 * 1024;
@@ -37,6 +39,11 @@ global.wx = {
   compressImage(opts) {
     compressCalls++;
     lastCompressOptions = opts;
+    if (opts.compressedWidth === photoUtil.THUMB_WIDTH) {
+      fakeSizes[thumbPath] = thumbSize;
+      if (opts.success) opts.success({ tempFilePath: thumbPath });
+      return;
+    }
     fakeSizes[compressedPath] = compressedSize;
     if (opts.success) opts.success({ tempFilePath: compressedPath });
   },
@@ -165,6 +172,22 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   photoUtil.removePhoto(rel);
   check('remove local photo does not throw', true);
 
+  const photoSet = await photoUtil.savePhotoSet('http://tmp/photo.jpg', '392-123', 0);
+  check('photo set saves source', /^local:\/\/photos\/392-123\/0_[a-z0-9]+\.jpg$/.test(photoSet.src), photoSet.src);
+  check(
+    'photo set saves thumbnail',
+    /^local:\/\/photos\/thumbs\/392-123\/0_thumb_[a-z0-9]+\.jpg$/.test(photoSet.thumb),
+    photoSet.thumb
+  );
+  check(
+    'thumbnail copied from thumb output',
+    Object.keys(fakeFiles).some(
+      (p) => p.indexOf('wxfile://usr/photos/thumbs/392-123/') === 0 && fakeFiles[p] === thumbPath
+    )
+  );
+  photoUtil.removePhoto(photoSet.src);
+  photoUtil.removePhoto(photoSet.thumb);
+
   const avatar = await photoUtil.saveAvatar('http://tmp/avatar.png');
   check('avatar saved under local avatar dir', /^local:\/\/avatar\/profile\/0_[a-z0-9]+\.png$/.test(avatar), avatar);
   photoUtil.removePhoto(avatar);
@@ -174,16 +197,18 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   check('missing local media is reported', !photoUtil.pathExists('local://photos/392-123/gone.jpg'));
   check('package media is treated as available', photoUtil.pathExists('/images/seed/coast.jpg'));
   fakeSizes['wxfile://usr/photos/rank/0.jpg'] = 1000;
+  fakeSizes['wxfile://usr/photos/thumbs/rank/0_thumb.jpg'] = 50;
   fakeSizes['wxfile://usr/videos/rank/0.mp4'] = 5000;
   fakeSizes['wxfile://usr/videos/rank/0_thumb.jpg'] = 100;
   check('media bytes for local file', photoUtil.mediaBytes('local://photos/rank/0.jpg') === 1000);
   check('package media bytes are zero', photoUtil.mediaBytes('/images/seed/coast.jpg') === 0);
   check(
-    'visit bytes sum photos and videos',
+    'visit bytes sum photos, thumbnails and videos',
     photoUtil.visitBytes({
       photos: ['local://photos/rank/0.jpg'],
+      photoThumbs: { 'local://photos/rank/0.jpg': 'local://photos/thumbs/rank/0_thumb.jpg' },
       videos: [{ src: 'local://videos/rank/0.mp4', thumb: 'local://videos/rank/0_thumb.jpg' }]
-    }) === 6100
+    }) === 6150
   );
   photoUtil.clearAllMedia();
   check('clearing media resets compression saving', photoUtil.compressionSavedBytes() === 0);

@@ -12,9 +12,13 @@ function normalizeVisit(visit) {
   const photos = stringList(visit.photos);
   const notes = {};
   const rawNotes = visit.photoNotes || {};
+  const thumbs = {};
+  const rawThumbs = visit.photoThumbs || {};
   for (let i = 0; i < photos.length; i++) {
     const note = rawNotes[photos[i]];
     if (typeof note === 'string' && note) notes[photos[i]] = note;
+    const thumb = rawThumbs[photos[i]];
+    if (typeof thumb === 'string' && thumb) thumbs[photos[i]] = thumb;
   }
   const videos = [];
   const rawVideos = Array.isArray(visit.videos) ? visit.videos : [];
@@ -47,6 +51,7 @@ function normalizeVisit(visit) {
     photos: photos,
     videos: videos,
     photoNotes: notes,
+    photoThumbs: thumbs,
     createdAt: createdAt || 0
   };
 }
@@ -123,10 +128,13 @@ function stripMissingMedia(visits, exists) {
   for (let i = 0; i < visits.length; i++) {
     const visit = Object.assign({}, visits[i]);
     const notes = visit.photoNotes || {};
+    const thumbs = visit.photoThumbs || {};
     const keptNotes = {};
+    const keptThumbs = {};
     visit.photos = (visit.photos || []).filter((path) => {
       if (check(path)) {
         if (notes[path]) keptNotes[path] = notes[path];
+        if (thumbs[path] && check(thumbs[path])) keptThumbs[path] = thumbs[path];
         return true;
       }
       missingPhotos++;
@@ -138,6 +146,7 @@ function stripMissingMedia(visits, exists) {
       return false;
     });
     visit.photoNotes = keptNotes;
+    visit.photoThumbs = keptThumbs;
     cleaned.push(visit);
   }
   return {

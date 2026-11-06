@@ -6,6 +6,8 @@ const COMPRESS_QUALITY = 80;
 const COMPRESS_MAX_WIDTH = 1600;
 const COMPRESS_ESTIMATE = 600 * 1024;
 const COMPRESS_SAVED_KEY = 'pj_compress_saved';
+const THUMB_WIDTH = 480;
+const THUMB_QUALITY = 70;
 const VIDEO_COMPRESS_THRESHOLD = 8 * 1024 * 1024;
 const VIDEO_COMPRESS_ESTIMATE = 100 * 1024 * 1024;
 
@@ -270,8 +272,12 @@ function mediaBytes(path) {
 function visitBytes(visit) {
   if (!visit) return 0;
   let bytes = 0;
+  const thumbs = visit.photoThumbs || {};
   const photos = visit.photos || [];
-  for (let i = 0; i < photos.length; i++) bytes += mediaBytes(photos[i]);
+  for (let i = 0; i < photos.length; i++) {
+    bytes += mediaBytes(photos[i]);
+    bytes += mediaBytes(thumbs[photos[i]]);
+  }
   const videos = visit.videos || [];
   for (let i = 0; i < videos.length; i++) {
     bytes += mediaBytes(videos[i] && videos[i].src);
@@ -338,6 +344,77 @@ function savePhoto(tempFilePath, visitId, index) {
         throw err;
       })
   );
+}
+
+function makeThumb(src) {
+  return new Promise((resolve) => {
+    const fallback = () => resolve('');
+    if (!src || typeof wx.compressImage !== 'function' || !sdkAtLeast(2, 26)) {
+      fallback();
+      return;
+    }
+    try {
+      wx.compressImage({
+        src: src,
+        quality: THUMB_QUALITY,
+        compressedWidth: THUMB_WIDTH,
+        success: (res) => {
+          const out = res && res.tempFilePath;
+          if (!out || out === src) {
+            fallback();
+            return;
+          }
+          const before = fileSize(src);
+          const after = fileSize(out);
+          if (before && after && after >= before) {
+            cleanupTemp(out);
+            fallback();
+            return;
+          }
+          resolve(out);
+        },
+        fail: fallback
+      });
+    } catch (e) {
+      fallback();
+    }
+  });
+}
+
+// 保存照片并生成相册缩略图；缩略图失败时退回原图显示
+function savePhotoSet(tempFilePath, visitId, index) {
+  return compressPhoto(tempFilePath).then((prepared) => {
+    const cleanupPrepared = () => {
+      if (prepared.temp) cleanupTemp(prepared.path);
+    };
+    return saveToDir(prepared.path, visitId, index, PHOTO_DIR, photoExt, '')
+      .then((src) => {
+        if (prepared.compressed && prepared.after > 0 && prepared.after < prepared.before) {
+          recordCompressionSaving(prepared.before - prepared.after);
+        }
+        return makeThumb(prepared.path).then((thumbTemp) => {
+          if (!thumbTemp) {
+            cleanupPrepared();
+            return { src: src, thumb: '' };
+          }
+          return saveToDir(thumbTemp, visitId, index, PHOTO_DIR + '/thumbs', photoExt, '_thumb')
+            .then((thumb) => {
+              cleanupTemp(thumbTemp);
+              cleanupPrepared();
+              return { src: src, thumb: thumb };
+            })
+            .catch(() => {
+              cleanupTemp(thumbTemp);
+              cleanupPrepared();
+              return { src: src, thumb: '' };
+            });
+        });
+      })
+      .catch((err) => {
+        cleanupPrepared();
+        throw err;
+      });
+  });
 }
 
 function saveAvatar(tempFilePath) {
@@ -515,6 +592,8 @@ module.exports = {
   COMPRESS_MAX_WIDTH,
   COMPRESS_ESTIMATE,
   COMPRESS_SAVED_KEY,
+  THUMB_WIDTH,
+  THUMB_QUALITY,
   VIDEO_COMPRESS_THRESHOLD,
   VIDEO_COMPRESS_ESTIMATE,
   resolvePhotoPath,
@@ -529,6 +608,7 @@ module.exports = {
   compressVideo,
   estimatePhotoBytes,
   estimateVideoBytes,
+  savePhotoSet,
   compressionSavedBytes,
   pathExists,
   mediaBytes,
