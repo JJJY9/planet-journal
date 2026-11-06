@@ -106,6 +106,8 @@ const prefCodes = Object.keys(prefectures);
 const allPrefs = prefCodes.reduce((list, code) => list.concat(prefectures[code] || []), []);
 check('prefecture data covers 34 province keys', prefCodes.length === 34, prefCodes.length);
 check('prefecture data has 380 cities', allPrefs.length === 380, allPrefs.length);
+check('Hubei direct-administered cities are flagged', (prefectures['12'] || []).filter((p) => p.direct).length === 4 && (prefectures['12'] || []).filter((p) => !p.direct).length === 13);
+check('Hainan direct-administered counties are flagged', (prefectures['31'] || []).filter((p) => p.direct).length === 15 && (prefectures['31'] || []).filter((p) => !p.direct).length === 4);
 check('every prefecture has name and coordinates', allPrefs.every((p) => p.name && typeof p.lon === 'number' && typeof p.lat === 'number'));
 check('Beijing prefecture has districts', (prefectures['22'] || []).find((p) => p.name === '北京').districts.length >= 10);
 check('Shanghai prefecture has districts', (prefectures['23'] || []).find((p) => p.name === '上海').districts.length >= 10);

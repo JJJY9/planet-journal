@@ -76,7 +76,7 @@ npm run check
 ## 数据来源
 
 - 城市数据：GeoNames cities15000（CC BY 4.0），经脚本提取中国大陆、香港、澳门、台湾的城市并映射到省级行政区；生成结果已提交在 `miniprogram/data/cn-cities.js` 与 `miniprogram/data/cn-provinces.js`。
-- 地级市区划：modood/Administrative-divisions-of-China（WTFPL），经 `scripts/build-prefectures.mjs` 生成 `miniprogram/data/cn-prefectures.js`，覆盖 380 个地级市/自治州/盟/地区及其下辖的 3219 个区县/县级市；港澳台主要城市为手工补充。
+- 地级市区划：modood/Administrative-divisions-of-China（WTFPL），经 `scripts/build-prefectures.mjs` 生成 `miniprogram/data/cn-prefectures.js`，覆盖 348 个地级市/自治州/盟/地区、32 个省直辖县级市/县，以及 3219 个下辖区县/县级市；港澳台主要城市为手工补充。
 - 地图边界：DataV GeoAtlas（阿里云公开数据）的 `100000_full.json`，经 `scripts/build-china-map.mjs` 简化后生成 `miniprogram/data/cn-map.js`。**该数据仅用于开发预览，不是标准地图，正式提审前必须替换。**
 - 地形浮雕：Mapzen Terrarium 高程瓦片（AWS Open Data，ETOPO1 等公开高程数据），经 `scripts/build-terrain.mjs` 生成 `miniprogram/images/cn-relief.jpg`。**同样仅用于开发预览，正式提审前需替换为标准/审核通过的地形数据或关闭地图。**
 - 照片：Picsum 占位图，仅用于示例旅程，正式发布前应替换为自有或授权素材。
