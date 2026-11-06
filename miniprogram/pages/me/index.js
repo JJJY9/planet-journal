@@ -370,7 +370,7 @@ Page({
 
   about() {
     wx.showModal({
-      title: '星球手账 · v0.12',
+      title: '星球手账 · v0.13',
       content: '把去过的地方收进一本会发光的手账。照片和视频保存在本机的小程序用户目录，照片会自动压缩；旅程记录可以导出备份，不会上传云端。',
       showCancel: false,
       confirmText: '知道了'
