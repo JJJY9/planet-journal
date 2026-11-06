@@ -41,8 +41,15 @@
           <text class="plus">＋</text><text class="hint">照片</text>
         </view>
       </view>
-      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingPhotoCount}} 张照片 · 本次最多再添加 {{photoLimit}} 张，保存在小程序本地并自动压缩</view>
-      <view class="photo-tip" wx:else>照片保存在小程序本地 · 最多 {{photoLimit}} 张 · 每次最多选 {{batchLimit}} 张，可继续添加 · 保存时自动压缩节省空间</view>
+      <view class="quality-row">
+        <view class="quality-info">
+          <view class="quality-title">照片原图</view>
+          <view class="quality-sub">开启后不压缩，占用更多空间；关闭后自动压到长边 1600px</view>
+        </view>
+        <switch class="quality-switch" checked="{{originalPhoto}}" color="#FF6B1A" bindchange="onOriginalPhotoChange" />
+      </view>
+      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingPhotoCount}} 张照片 · 本次最多再添加 {{photoLimit}} 张，保存在小程序本地</view>
+      <view class="photo-tip" wx:else>照片保存在小程序本地 · 最多 {{photoLimit}} 张 · 每次最多选 {{batchLimit}} 张，可继续添加</view>
     </view>
 
     <view class="field">

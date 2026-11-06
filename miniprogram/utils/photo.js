@@ -210,9 +210,10 @@ function compressVideo(src) {
 }
 
 // 保存前的容量预估：大图按长边 1600px 压缩后的经验体积估算
-function estimatePhotoBytes(path) {
+function estimatePhotoBytes(path, compress) {
   const size = fileSize(path);
   if (!size) return 0;
+  if (compress === false) return size;
   if (!shouldCompress(path, size)) return size;
   return Math.min(size, COMPRESS_ESTIMATE);
 }
@@ -382,17 +383,20 @@ function makeThumb(src) {
 }
 
 // 保存照片并生成相册缩略图；缩略图失败时退回原图显示
-function savePhotoSet(tempFilePath, visitId, index) {
-  return compressPhoto(tempFilePath).then((prepared) => {
+function savePhotoSet(tempFilePath, visitId, index, compress) {
+  const prepared = compress === false
+    ? Promise.resolve({ path: tempFilePath, temp: false, compressed: false, before: 0, after: 0 })
+    : compressPhoto(tempFilePath);
+  return prepared.then((preparedPhoto) => {
     const cleanupPrepared = () => {
-      if (prepared.temp) cleanupTemp(prepared.path);
+      if (preparedPhoto.temp) cleanupTemp(preparedPhoto.path);
     };
-    return saveToDir(prepared.path, visitId, index, PHOTO_DIR, photoExt, '')
+    return saveToDir(preparedPhoto.path, visitId, index, PHOTO_DIR, photoExt, '')
       .then((src) => {
-        if (prepared.compressed && prepared.after > 0 && prepared.after < prepared.before) {
-          recordCompressionSaving(prepared.before - prepared.after);
+        if (preparedPhoto.compressed && preparedPhoto.after > 0 && preparedPhoto.after < preparedPhoto.before) {
+          recordCompressionSaving(preparedPhoto.before - preparedPhoto.after);
         }
-        return makeThumb(prepared.path).then((thumbTemp) => {
+        return makeThumb(preparedPhoto.path).then((thumbTemp) => {
           if (!thumbTemp) {
             cleanupPrepared();
             return { src: src, thumb: '' };

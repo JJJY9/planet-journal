@@ -8,7 +8,7 @@
   <view class="card">
     <view class="section">
       <view class="section-title">照片与视频</view>
-      <view class="paragraph">你选择的照片和视频只会复制到本机的小程序用户目录，用于城市相册和旅行海报展示，不会上传到任何服务器。照片保存时会压缩到长边 1600px 以节省本地空间；视频默认按原文件保存，关闭「视频原画质」后保存压缩副本，原文件不会被修改。</view>
+      <view class="paragraph">你选择的照片和视频只会复制到本机的小程序用户目录，用于城市相册和旅行海报展示，不会上传到任何服务器。照片默认压缩到长边 1600px 以节省本地空间，可开启「照片原图」保留原图；视频默认按原文件保存，关闭「视频原画质」后保存压缩副本，原文件不会被修改。</view>
     </view>
     <view class="section">
       <view class="section-title">权限用途</view>
