@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
+const districtUtil = require('../../utils/districts');
 const prefectureData = require('../../data/cn-prefectures');
 const flipbookUtil = require('../../utils/flipbook');
 const bookCover = require('../../utils/bookcover');
@@ -50,12 +51,15 @@ Page({
       place: decode(options.place),
       countryZh: decode(options.countryZh),
       provinceCode: decode(options.provinceCode),
+      filterYear: /^\d{4}$/.test(options.filterYear || '') ? options.filterYear : '',
+      district: decode(options.district),
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
     };
     this.fromShare = options.from === 'share';
     this.mode = options.mode === 'year' ? 'year' : 'place';
     this.year = this.mode === 'year' && /^\d{4}$/.test(options.year || '') ? options.year : '';
+    this.shownOnce = false;
     this.windowWidth = (wx.getWindowInfo ? wx.getWindowInfo().windowWidth : wx.getSystemInfoSync().windowWidth) || 375;
     this.bookWidth = (this.windowWidth * 610) / 750;
     wx.setNavigationBarTitle({ title: this.mode === 'year' ? '年度手账' : '翻页手账' });
@@ -65,10 +69,38 @@ Page({
   },
 
   onShow() {
-    if (this.loadedOnce) this.load();
+    if (!this.loadedOnce) return;
+    if (!this.shownOnce) {
+      this.shownOnce = true;
+      return;
+    }
+    this.load({ keepIndex: true });
   },
 
-  load() {
+  load(options) {
+    if (this.flipTimer) {
+      clearTimeout(this.flipTimer);
+      this.flipTimer = null;
+    }
+    if (this.prevTimer) {
+      clearTimeout(this.prevTimer);
+      this.prevTimer = null;
+    }
+    if (this.dragTimer) {
+      clearTimeout(this.dragTimer);
+      this.dragTimer = null;
+    }
+    if (this.autoTimer) {
+      clearInterval(this.autoTimer);
+      this.autoTimer = null;
+    }
+    this.dragging = false;
+    this.dragSettling = false;
+    this.touchStart = null;
+    this.touchMoved = false;
+    this.touchId = null;
+    const keepIndex = !!(options && options.keepIndex) && this.loadedOnce;
+    const previousIndex = this.data.index || 0;
     const q = this.query;
     const isYear = this.mode === 'year';
     const province = isYear ? null : chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
@@ -87,24 +119,34 @@ Page({
       const aliasSet = {};
       for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
       visits = source.filter((visit) => {
-        if (visit.countryId !== q.countryId) return false;
+        if (store.countryKey(visit.countryId) !== store.countryKey(q.countryId)) return false;
         return !!aliasSet[String(visit.place || '').trim()];
       });
     } else {
       visits = store.byPlace(source, q.countryId, q.place, q.lon, q.lat);
     }
+    if (q.filterYear) {
+      visits = visits.filter((visit) => String((visit && visit.date) || '').slice(0, 4) === q.filterYear);
+    }
+    if (q.district) {
+      visits = visits.filter((visit) => districtUtil.matchesDistrict(visit.place, q.district));
+    }
     visits = store.byDateDesc(visits).reverse();
 
     const media = [];
+    const dates = [];
     for (let i = 0; i < visits.length; i++) {
       const visit = visits[i];
+      const before = media.length;
       const ordered = favoriteUtil.order(visit);
       for (let j = 0; j < ordered.length; j++) {
         const src = photoUtil.resolvePhotoPath(ordered[j]);
         if (!src) continue;
+        const rawThumb = (visit.photoThumbs && visit.photoThumbs[ordered[j]]) || ordered[j];
         media.push({
           type: 'photo',
           src: src,
+          thumb: photoUtil.resolvePhotoPath(rawThumb) || src,
           raw: ordered[j],
           date: visit.date || '',
           place: visit.place || q.place,
@@ -115,14 +157,14 @@ Page({
       const videos = visit.videos || [];
       for (let j = 0; j < videos.length; j++) {
         const video = videos[j];
-        if (!video || !video.src || !video.thumb) continue;
+        if (!video || !video.src) continue;
         const src = photoUtil.resolvePhotoPath(video.src);
-        const thumb = photoUtil.resolvePhotoPath(video.thumb);
-        if (!src || !thumb) continue;
+        if (!src) continue;
+        const thumb = video.thumb ? photoUtil.resolvePhotoPath(video.thumb) : '';
         media.push({
           type: 'video',
           src: src,
-          thumb: thumb,
+          thumb: thumb || '',
           durationText: flipbookUtil.formatDuration(video.duration),
           date: visit.date || '',
           place: visit.place || q.place,
@@ -130,6 +172,7 @@ Page({
           visitId: visit.id || ''
         });
       }
+      if (media.length > before && visit.date) dates.push(visit.date);
     }
 
     const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (q.place || '旅行手账');
@@ -142,17 +185,18 @@ Page({
         }
       }
     }
-    const dates = [];
-    for (let i = 0; i < visits.length; i++) if (visits[i].date) dates.push(visits[i].date);
     const range = flipbookUtil.dateRange(dates);
     const built = flipbookUtil.buildPages(media, place, range);
+    const targetIndex = keepIndex && built.pages.length
+      ? Math.min(previousIndex, built.pages.length - 1)
+      : 0;
     this.loadedOnce = true;
     this.setData({
       ready: true,
       pages: built.pages,
       thumbs: flipbookUtil.thumbnailList(built.pages),
-      thumbAnchor: built.pages.length ? 'thumb-0' : '',
-      index: 0,
+      thumbAnchor: built.pages.length ? 'thumb-' + targetIndex : '',
+      index: targetIndex,
       flipPage: null,
       flipping: false,
       dragging: false,
@@ -211,14 +255,21 @@ Page({
 
   onTouchStart(e) {
     this.stopAuto();
-    if (this.dragSettling) {
-      this.touchStart = null;
-      return;
-    }
+    if (this.dragging || this.dragSettling || this.touchStart) return;
     const touch = e.touches && e.touches[0];
     if (!touch) return;
+    this.touchId = touch.identifier != null ? touch.identifier : 0;
     this.touchStart = { x: touch.clientX, y: touch.clientY };
     this.touchMoved = false;
+  },
+
+  touchFor(list) {
+    if (!list || !list.length) return null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].identifier === this.touchId) return list[i];
+    }
+    if (list.length === 1 && list[0].identifier == null) return list[0];
+    return null;
   },
 
   canDragNext() {
@@ -247,11 +298,14 @@ Page({
     this.setData({ dragAngle: Math.round(angle * 10) / 10 });
   },
 
-  finishDrag() {
-    const complete = this.data.dragAngle <= -62;
+  finishDrag(forceCancel) {
+    const d = this.data;
+    const complete = !forceCancel && (this.lastDragDx <= -45 || d.dragAngle <= -30);
     if (complete) sound.play();
     this.dragging = false;
     this.dragSettling = true;
+    this.touchStart = null;
+    this.touchMoved = false;
     this.setData({ dragRelease: true, dragAngle: complete ? -175 : 0 });
     if (this.dragTimer) clearTimeout(this.dragTimer);
     this.dragTimer = setTimeout(() => {
@@ -278,8 +332,9 @@ Page({
   },
 
   onTouchMove(e) {
-    const touch = e.touches && e.touches[0];
-    if (!touch || !this.touchStart || this.dragSettling) return;
+    if (!this.touchStart || this.dragSettling) return;
+    const touch = this.touchFor(e.touches);
+    if (!touch) return;
     const dx = touch.clientX - this.touchStart.x;
     const dy = touch.clientY - this.touchStart.y;
     if (Math.abs(dx) > 8 || Math.abs(dy) > 8) this.touchMoved = true;
@@ -291,13 +346,16 @@ Page({
 
   onTouchEnd(e) {
     if (this.dragSettling) return;
-    const touch = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
-    if (!touch || !this.touchStart) return;
+    if (!this.touchStart) return;
+    const touch = this.touchFor(e.changedTouches) || this.touchFor(e.touches);
+    if (!touch) return;
     const dx = touch.clientX - this.touchStart.x;
     const dy = touch.clientY - this.touchStart.y;
     const moved = this.touchMoved || Math.abs(dx) > 45;
+    const wasDragging = this.dragging;
     this.touchStart = null;
-    if (this.dragging) {
+    this.touchId = null;
+    if (wasDragging) {
       this.lastTouchAt = Date.now();
       this.finishDrag();
       return;
@@ -307,23 +365,32 @@ Page({
     if (moved) {
       if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
         if (dx < 0) this.next();
+        else if (this.data.index === 0) this.next();
         else this.prev();
       }
       return;
     }
-    if (touch.clientX < this.windowWidth * 0.26) this.prev();
+    if (touch.clientX < this.windowWidth * 0.26 && this.data.index > 0) this.prev();
     else this.next();
+  },
+
+  onTouchCancel() {
+    this.touchStart = null;
+    this.touchMoved = false;
+    this.touchId = null;
+    if (this.dragging) this.finishDrag(true);
   },
 
   onTap(e) {
     if (this.data.flipping || this.dragging || this.dragSettling) return;
     if (Date.now() - (this.lastTouchAt || 0) < 500) return;
     const x = e && e.detail && e.detail.x != null ? e.detail.x : this.windowWidth / 2;
-    if (x < this.windowWidth * 0.26) this.prev();
+    if (x < this.windowWidth * 0.26 && this.data.index > 0) this.prev();
     else this.next();
   },
 
   playVideo() {
+    this.stopAuto();
     const page = this.data.pages[this.data.index];
     if (!page || page.type !== 'video' || !page.src) return;
     if (typeof wx.previewMedia !== 'function') {
@@ -331,7 +398,7 @@ Page({
       return;
     }
     wx.previewMedia({
-      sources: [{ url: page.src, type: 'video', thumb: page.thumb }],
+      sources: [{ url: page.src, type: 'video', poster: page.thumb }],
       current: 0,
       fail: () => wx.showToast({ title: '视频暂时无法预览', icon: 'none' })
     });
@@ -499,7 +566,7 @@ Page({
     const q = this.query;
     let url;
     if (this.mode === 'year') {
-      url = '/pages/add/index';
+      url = '/pages/add/index' + (this.year ? '?date=' + this.year + '-01-01' : '');
     } else {
       url = '/pages/add/index?countryId=' + encodeURIComponent(q.countryId || '156') +
         '&countryZh=' + encodeURIComponent(q.countryZh || '中国') +
@@ -543,25 +610,33 @@ Page({
     this.stopAuto();
   },
 
-  onShareAppMessage() {
-    const q = this.query;
-    let path;
+  shareQuery() {
     if (this.mode === 'year') {
-      path = '/pages/flipbook/index?from=share&mode=year&year=' + encodeURIComponent(this.year);
-    } else {
-      path = '/pages/flipbook/index?from=share&countryId=' + encodeURIComponent(q.countryId || '156') +
-        '&place=' + encodeURIComponent(q.place) +
-        '&countryZh=' + encodeURIComponent(q.countryZh || '') +
-        '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
-      if (q.lon != null && q.lat != null) path += '&lon=' + q.lon + '&lat=' + q.lat;
+      return 'from=share&mode=year&year=' + encodeURIComponent(this.year);
     }
+    const q = this.query;
+    let query = 'from=share&countryId=' + encodeURIComponent(q.countryId || '156') +
+      '&place=' + encodeURIComponent(q.place) +
+      '&countryZh=' + encodeURIComponent(q.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+    if (q.filterYear) query += '&filterYear=' + encodeURIComponent(q.filterYear);
+    if (q.district) query += '&district=' + encodeURIComponent(q.district);
+    if (q.lon != null && q.lat != null) query += '&lon=' + q.lon + '&lat=' + q.lat;
+    return query;
+  },
+
+  shareTitle() {
+    return (this.data.place || '旅行') + ' · ' + (this.mode === 'year' ? '年度手账' : '翻页手账');
+  },
+
+  onShareAppMessage() {
     return {
-      title: (this.data.place || '旅行') + ' · 翻页手账',
-      path: path
+      title: this.shareTitle(),
+      path: '/pages/flipbook/index?' + this.shareQuery()
     };
   },
 
   onShareTimeline() {
-    return { title: (this.data.place || '旅行') + ' · 翻页手账' };
+    return { title: this.shareTitle(), query: this.shareQuery() };
   }
 });

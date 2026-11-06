@@ -41,6 +41,8 @@ Page({
 
   onLoad(options) {
     options = options || {};
+    const rawProvince = String(options.provinceCode || '');
+    this.provinceCode = /^([A-Z]{2}|\d{2})$/.test(rawProvince) ? rawProvince : '';
     let place = '';
     if (options.place) {
       try {
@@ -388,6 +390,7 @@ Page({
       if (appendVisit) {
         store.update(appendVisit.id, {
           place: d.place.trim(),
+          provinceCode: this.provinceCode || appendVisit.provinceCode || '',
           date: d.date,
           note: d.note.trim(),
           lon: lon,
@@ -403,6 +406,7 @@ Page({
           countryZh: country.zh,
           countryEn: country.en,
           place: d.place.trim(),
+          provinceCode: this.provinceCode || '',
           date: d.date,
           note: d.note.trim(),
           lon: lon,

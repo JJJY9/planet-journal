@@ -4,6 +4,7 @@ const profileUtil = require('../../utils/profile');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
+const prefectureData = require('../../data/cn-prefectures');
 
 const THEME_KEY = 'pj_poster_theme';
 const THEMES = {
@@ -182,11 +183,28 @@ Page({
     }
     const countryId = options.countryId || '';
     const place = decode(options.place);
-    const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place });
+    const explicitProvince = decode(options.provinceCode);
+    const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place, provinceCode: explicitProvince });
+    const provinceCode = explicitProvince || (province ? province.code : '');
     const countryZh = province ? (province.name === place ? '中国' : province.name) : decode(options.countryZh);
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
-    const raw = store.byDateDesc(store.byPlace(this.fromShare ? store.realVisits(store.all()) : store.all(), countryId, place, lon, lat));
+    const source = this.fromShare ? store.realVisits(store.all()) : store.all();
+    const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
+    const prefecture = prefectures.find((p) => p.name === place) || null;
+    let raw;
+    if (prefecture) {
+      const aliasSet = {};
+      const aliases = prefecture.aliases || [];
+      for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
+      raw = source.filter((visit) => {
+        if (store.countryKey(visit.countryId) !== store.countryKey(countryId)) return false;
+        return !!aliasSet[String(visit.place || '').trim()];
+      });
+    } else {
+      raw = store.byPlace(source, countryId, place, lon, lat);
+    }
+    raw = store.byDateDesc(raw);
     if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = {
         countryId: countryId,

@@ -37,6 +37,12 @@ for (const feature of mapData.features) {
 for (const code of ['HK', 'MO']) provinceCenter[code] = code === 'HK' ? [114.17, 22.32] : [113.54, 22.2];
 provinceCenter.TW = [121.0, 23.7];
 
+// 省直辖县级市在 DataV 中心点中缺失时手工补坐标，避免回退到省中心。
+const DIRECT_CENTER = {
+  '新星': [93.746, 42.795],
+  '白杨': [82.896, 46.725]
+};
+
 const ETHNIC = ['蒙古族', '蒙古', '回族', '藏族', '维吾尔族', '维吾尔', '苗族', '彝族', '壮族', '布依族', '侗族', '白族', '傣族', '景颇族', '傈僳族', '羌族', '土家族', '哈尼族', '朝鲜族', '柯尔克孜', '哈萨克族', '哈萨克'];
 
 function normalizePrefecture(name) {
@@ -299,7 +305,10 @@ for (const province of pca) {
   for (const entry of entries) {
     const datav = centers[pcode + '|' + entry.name];
     const seat = entry.seat && cityByCode[entry.seat] ? cityByCode[entry.seat] : null;
-    const center = datav ? { lon: datav[0], lat: datav[1] } : (seat || (provinceCenter[pcode] ? { lon: provinceCenter[pcode][0], lat: provinceCenter[pcode][1] } : { lon: 104.35, lat: 36.9 }));
+    const directCenter = entry.direct ? DIRECT_CENTER[entry.name] : null;
+    const center = directCenter
+      ? { lon: directCenter[0], lat: directCenter[1] }
+      : (datav ? { lon: datav[0], lat: datav[1] } : (seat || (provinceCenter[pcode] ? { lon: provinceCenter[pcode][0], lat: provinceCenter[pcode][1] } : { lon: 104.35, lat: 36.9 })));
     entry.lon = Number(center.lon.toFixed(3));
     entry.lat = Number(center.lat.toFixed(3));
     entry.aliases = aliasesFor(entry.name, entry.seat, entry.districts);

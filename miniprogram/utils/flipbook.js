@@ -34,8 +34,13 @@ function buildPages(media, place, range) {
     if (list[i].type === 'video') videoCount++;
     else photoCount++;
   }
-  const first = list[0];
-  const cover = first.type === 'video' ? (first.thumb || first.src) : first.src;
+  let cover = '';
+  for (let i = 0; i < list.length && !cover; i++) {
+    if (list[i].type !== 'video' && list[i].src) cover = list[i].src;
+  }
+  for (let i = 0; i < list.length && !cover; i++) {
+    if (list[i].type === 'video' && list[i].thumb) cover = list[i].thumb;
+  }
   pages.push({
     type: 'cover',
     place: place || '旅行手账',
@@ -69,8 +74,8 @@ function thumbnailList(pages) {
   for (let i = 0; i < (pages || []).length; i++) {
     const page = pages[i];
     if (page.type === 'cover') list.push({ pageIndex: i, type: 'cover', thumb: page.cover });
-    else if (page.type === 'photo') list.push({ pageIndex: i, type: 'photo', thumb: page.src });
-    else if (page.type === 'video') list.push({ pageIndex: i, type: 'video', thumb: page.thumb });
+    else if (page.type === 'photo') list.push({ pageIndex: i, type: 'photo', thumb: page.thumb || page.src });
+    else if (page.type === 'video') list.push({ pageIndex: i, type: 'video', thumb: page.thumb || '' });
   }
   return list;
 }

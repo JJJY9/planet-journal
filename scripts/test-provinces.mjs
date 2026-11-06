@@ -119,6 +119,35 @@ check('Hong Kong label', china.regionLabel(hk, '香港', '中国') === '香港�
 const tw = china.provinceForVisit({ countryId: '158', place: '台北' });
 check('Taiwan province label', china.regionLabel(tw, '台北', '中国台湾省') === '台湾', china.regionLabel(tw, '台北', '中国台湾省'));
 check('unknown region falls back', china.regionLabel(null, '未知', '中国') === '中国');
+const gannan = china.provinceForVisit({ countryId: '156', place: '甘南' });
+check('Gannan resolves to Gansu', gannan && gannan.name === '甘肃', JSON.stringify(gannan));
+const xingan = china.provinceForVisit({ countryId: '156', place: '兴安' });
+check('Xingan resolves to Inner Mongolia', xingan && xingan.name === '内蒙古', JSON.stringify(xingan));
+const shuanghe = china.provinceForVisit({ countryId: '156', place: '双河' });
+check('Shuanghe resolves to Xinjiang', shuanghe && shuanghe.name === '新疆', JSON.stringify(shuanghe));
+const huzhou = china.provinceForVisit({ countryId: '156', place: '湖州' });
+check('Huzhou resolves to Zhejiang', huzhou && huzhou.name === '浙江', JSON.stringify(huzhou));
+check('ambiguous district not guessed', china.provinceForVisit({ countryId: '156', place: '朝阳区' }) === null);
+const hainan = china.provinceForVisit({ countryId: '156', place: '海南' });
+check('province name wins over same-name prefecture', hainan && hainan.name === '海南', JSON.stringify(hainan));
+const tq = china.provinceForVisit({ countryId: '156', place: '台北' });
+check('156 Taipei normalizes to Taiwan', tq && tq.code === 'TW', JSON.stringify(tq));
+const tqPref = china.prefectureForVisit({ countryId: '156', place: '台北' });
+check('156 Taipei prefecture', tqPref && tqPref.name === '台北', JSON.stringify(tqPref));
+const statsNew = china.buildStats([
+  { countryId: '156', place: '湖州' },
+  { countryId: '156', place: '台北' }
+]);
+check('prefecture-only province counted', statsNew.visitedProvinceCount === 2, statsNew.visitedProvinceCount);
+check('prefecture-only visit not unknown', statsNew.unknownCities.length === 0, JSON.stringify(statsNew.unknownCities));
+const twStat = statsNew.provinces.find((p) => p.code === 'TW');
+check('156 Taipei lights Taiwan stamp', twStat && twStat.visited === 1, twStat && JSON.stringify(twStat.visited));
+const prefectures = require('../miniprogram/data/cn-prefectures.js');
+const xinjiang = prefectures['13'] || [];
+const xinxing = xinjiang.find((p) => p.name === '新星');
+const baiyang = xinjiang.find((p) => p.name === '白杨');
+check('direct city centers patched', xinxing && baiyang && xinxing.lon === 93.746 && baiyang.lon === 82.896, JSON.stringify([xinxing, baiyang].map((p) => p && [p.lon, p.lat])));
+check('direct city centers distinct', xinxing && baiyang && (xinxing.lon !== baiyang.lon || xinxing.lat !== baiyang.lat));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

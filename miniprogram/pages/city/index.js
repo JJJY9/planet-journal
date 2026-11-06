@@ -5,6 +5,7 @@ const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const prefectureData = require('../../data/cn-prefectures');
 const districtUtil = require('../../utils/districts');
+const config = require('../../utils/config');
 
 const DEG = Math.PI / 180;
 
@@ -42,13 +43,17 @@ Page({
     favoriteCount: 0,
     totalPhotos: 0,
     totalVideos: 0,
+    shownPhotos: 0,
+    shownVideos: 0,
     storageText: '',
     shareImage: '',
     selectMode: false,
     selectionCount: 0,
     allSelected: false,
     loaded: false,
-    guest: false
+    guest: false,
+    mapEnabled: config.MAP_ENABLED,
+    mapReviewNumber: config.MAP_REVIEW_NUMBER
   },
 
   onLoad(options) {
@@ -56,8 +61,13 @@ Page({
     this.fromShare = options.from === 'share';
     const countryZh = decode(options.countryZh);
     const place = decode(options.place);
-    const province = chinaUtil.provinceForVisit({ countryId: options.countryId || '', place: place });
-    const provinceCode = decode(options.provinceCode) || (province ? province.code : '');
+    const explicitProvince = decode(options.provinceCode);
+    const province = chinaUtil.provinceForVisit({
+      countryId: options.countryId || '',
+      place: place,
+      provinceCode: explicitProvince
+    });
+    const provinceCode = explicitProvince || (province ? province.code : '');
     const region = province ? chinaUtil.regionOf(province.code) : null;
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     const prefecture = prefectures.find((p) => p.name === place) || null;
@@ -96,7 +106,7 @@ Page({
       const aliasSet = {};
       for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
       allRaw = store.byDateDesc(source.filter((visit) => {
-        if (visit.countryId !== d.countryId) return false;
+        if (store.countryKey(visit.countryId) !== store.countryKey(d.countryId)) return false;
         return !!aliasSet[String(visit.place || '').trim()];
       }));
     } else {
@@ -113,6 +123,8 @@ Page({
         favoriteCount: 0,
         totalPhotos: 0,
         totalVideos: 0,
+        shownPhotos: 0,
+        shownVideos: 0,
         countryZh: d.countryZh,
         storageText: '',
         shareImage: '',
@@ -213,8 +225,14 @@ Page({
         if (shareImage) break;
       }
     }
+    let shownPhotos = 0;
+    let shownVideos = 0;
+    for (let i = 0; i < visits.length; i++) {
+      shownPhotos += (visits[i].photos || []).length;
+      shownVideos += (visits[i].videos || []).length;
+    }
     this.loadedOnce = true;
-    this.lastLoadKey = store.dataVersion() + '|' + activeYear + '|' + activeFilter;
+    this.lastLoadKey = store.dataVersion() + '|' + activeYear + '|' + activeFilter + '|' + d.activeDistrict;
     this.setData({
       visits: visits,
       years: years,
@@ -223,6 +241,8 @@ Page({
       favoriteCount: favoriteCount,
       totalPhotos: totalPhotos,
       totalVideos: totalVideos,
+      shownPhotos: shownPhotos,
+      shownVideos: shownVideos,
       countryZh: countryZh,
       storageText: photoUtil.formatBytes(usage.bytes),
       shareImage: shareImage,
@@ -883,6 +903,8 @@ Page({
       '&place=' + encodeURIComponent(d.place) +
       '&countryZh=' + encodeURIComponent(d.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
+    if (d.activeYear && d.activeYear !== 'all') url += '&filterYear=' + encodeURIComponent(d.activeYear);
+    if (d.activeDistrict) url += '&district=' + encodeURIComponent(d.activeDistrict);
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
     wx.navigateTo({
       url: url,
@@ -907,8 +929,10 @@ Page({
 
   goAdd() {
     const d = this.data;
+    const place = d.activeDistrict || d.place;
     let url = '/pages/add/index?countryId=' + encodeURIComponent(d.countryId) +
-      '&place=' + encodeURIComponent(d.place);
+      '&place=' + encodeURIComponent(place) +
+      '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
     wx.navigateTo({ url: url });
   },
@@ -917,7 +941,8 @@ Page({
     const d = this.data;
     let url = '/pages/poster/index?countryId=' + encodeURIComponent(d.countryId) +
       '&place=' + encodeURIComponent(d.place) +
-      '&countryZh=' + encodeURIComponent(d.countryZh || '');
+      '&countryZh=' + encodeURIComponent(d.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
     wx.navigateTo({ url: url });
   },
@@ -932,7 +957,8 @@ Page({
     const d = this.data;
     let path = '/pages/city/index?countryId=' + encodeURIComponent(d.countryId) +
       '&place=' + encodeURIComponent(d.place) +
-      '&countryZh=' + encodeURIComponent(d.countryZh || '');
+      '&countryZh=' + encodeURIComponent(d.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
     if (d.lon != null && d.lat != null) path += '&lon=' + d.lon + '&lat=' + d.lat;
     path += '&from=share';
     return {

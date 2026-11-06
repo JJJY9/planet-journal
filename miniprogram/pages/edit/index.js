@@ -65,11 +65,17 @@ Page({
       return;
     }
     if (!this.visitId) return;
-    store.update(this.visitId, {
+    const current = store.get(this.visitId) || {};
+    const patch = {
       place: place,
       date: this.data.date,
       note: this.data.note.trim()
-    });
+    };
+    if (place !== String(current.place || '').trim()) {
+      const province = chinaUtil.provinceForVisit({ countryId: current.countryId, place: place });
+      patch.provinceCode = province ? province.code : '';
+    }
+    store.update(this.visitId, patch);
     if (!store.lastWriteOk()) {
       wx.showModal({
         title: '保存失败',

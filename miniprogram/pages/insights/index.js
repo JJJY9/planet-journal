@@ -29,6 +29,21 @@ Page({
   openYearBook(e) {
     const year = Number(e.currentTarget.dataset.year);
     if (!isFinite(year) || year < 1900 || year > 2100) return;
+    const stats = this.data.stats || {};
+    const bucket = (stats.years || []).find((item) => item.year === year);
+    if (!bucket || (!bucket.photos && !bucket.videos)) {
+      wx.showModal({
+        title: year + ' 年还没有照片',
+        content: '先添加一段发生在这一年的旅程，再回来翻开年度手账。',
+        confirmText: '去添加',
+        success: (res) => {
+          if (res.confirm) {
+            wx.navigateTo({ url: '/pages/add/index?date=' + year + '-01-01' });
+          }
+        }
+      });
+      return;
+    }
     wx.navigateTo({ url: '/pages/flipbook/index?mode=year&year=' + year });
   },
 
