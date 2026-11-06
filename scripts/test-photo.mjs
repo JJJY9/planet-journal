@@ -206,6 +206,18 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   photoUtil.removeVideo(video);
   check('remove local video does not throw', true);
 
+  const videoCallsBefore = videoCompressCalls;
+  fakeSizes['http://tmp/original.mp4'] = 20 * 1024 * 1024;
+  const originalVideo = await photoUtil.saveVideo('http://tmp/original.mp4', 'http://tmp/original.jpg', '392-123', 1, false);
+  check('original video bypasses compression', videoCompressCalls === videoCallsBefore, videoCompressCalls);
+  check(
+    'original video is what gets saved',
+    Object.keys(fakeFiles).some(
+      (p) => p.indexOf('wxfile://usr/videos/392-123/') === 0 && fakeFiles[p] === 'http://tmp/original.mp4'
+    )
+  );
+  photoUtil.removeVideo(originalVideo);
+
   const albumTemp = await photoUtil.prepareForAlbum('/images/seed/coast.jpg', 'image');
   check('package photo copied for album export', albumTemp.temp && albumTemp.path.indexOf('wxfile://usr/album-tmp/') === 0, albumTemp.path);
   photoUtil.cleanupAlbumFile(albumTemp);
