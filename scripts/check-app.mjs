@@ -55,9 +55,7 @@ const PRIVACY_PAGES = [
   'pages/city/index',
   'pages/highlights/index',
   'pages/me/index',
-  'pages/passport-poster/index',
   'pages/poster/index',
-  'pages/wallpaper/index',
   'pages/profile/index'
 ];
 for (const page of PRIVACY_PAGES) {

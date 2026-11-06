@@ -1,24 +1,13 @@
 {
   "name": "planet-journal",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
-  "description": "星球手账 — 旅行照片地图微信小程序 · 视觉方向、原型与国家/城市 3D 场景",
+  "description": "星球手账 — 中国省级足迹、旅行照片与手账微信小程序",
   "scripts": {
     "preview": "node scripts/static-server.mjs 5180",
-    "build:world": "node scripts/build-world.mjs",
-    "build:terrain": "node scripts/build-terrain.mjs",
-    "build:cities": "node scripts/build-cities.mjs",
-    "build:provinces": "node scripts/build-provinces.mjs",
     "check:size": "node scripts/check-size.mjs",
     "check:app": "node scripts/check-app.mjs",
     "check": "npm test && npm run check:size && npm run check:app",
-    "test": "node scripts/test-geo.mjs && node scripts/test-store.mjs && node scripts/test-scene.mjs && node scripts/test-layout.mjs && node scripts/test-cities.mjs && node scripts/test-landmarks.mjs && node scripts/test-provinces.mjs && node scripts/test-photo.mjs && node scripts/test-favorites.mjs && node scripts/test-backup.mjs && node scripts/test-insights.mjs && node scripts/test-memory.mjs && node scripts/test-calendar.mjs && node scripts/test-profile.mjs && node scripts/test-privacy.mjs && node scripts/test-level.mjs && node scripts/test-achievements.mjs && node scripts/test-onboarding.mjs"
-  },
-  "devDependencies": {
-    "i18n-iso-countries": "^7.14.0",
-    "opencc-js": "^1.4.2",
-    "sharp": "^0.35.5",
-    "topojson-client": "^3.1.0",
-    "world-atlas": "^2.0.2"
+    "test": "node scripts/test-store.mjs && node scripts/test-provinces.mjs && node scripts/test-photo.mjs && node scripts/test-favorites.mjs && node scripts/test-backup.mjs && node scripts/test-insights.mjs && node scripts/test-memory.mjs && node scripts/test-calendar.mjs && node scripts/test-profile.mjs && node scripts/test-privacy.mjs && node scripts/test-level.mjs && node scripts/test-achievements.mjs && node scripts/test-onboarding.mjs"
   }
 }

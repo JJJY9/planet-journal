@@ -10,7 +10,7 @@
   <view class="banner" wx:if="{{!visitedProvinceCount}}">
     <view class="banner-title">从第一座城市开始</view>
     <view class="banner-sub">点亮省份后，这里会出现你的中国足迹。</view>
-    <view class="banner-btn" bindtap="goChina3d">打开中国 3D</view>
+    <view class="banner-btn" bindtap="goAdd">＋ 记录第一段旅程</view>
   </view>
 
   <view class="grid">
@@ -28,7 +28,7 @@
 
   <view class="unknown" wx:if="{{unknownCount}}">另有 {{unknownCount}} 座手动添加的城市未归类</view>
 
-  <view class="open-3d" bindtap="goChina3d">打开中国 3D · 看城市地标 ›</view>
+  <view class="open-3d" bindtap="goAdd">＋ 添加一段旅程</view>
   <view class="motto">去过的地方，都会发光。</view>
 
   <view class="sheet-mask" wx:if="{{sheetOpen}}" catchtouchmove="noop" bindtap="closeSheet">

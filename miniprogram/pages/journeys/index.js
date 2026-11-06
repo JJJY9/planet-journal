@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
+const chinaUtil = require('../../utils/china');
 
 function monthText(date) {
   return date ? date.replace(/-/g, '.') : '';
@@ -45,11 +46,14 @@ Page({
       const year = String(v.date || '').slice(0, 4) || '未标日期';
       const place = v.place || '旅行足迹';
       const countryZh = v.countryZh || '';
+      const province = chinaUtil.provinceForVisit(v);
+      const region = province ? province.name : countryZh;
       yearSet[year] = true;
       entries.push({
         id: v.id,
         countryId: v.countryId,
         countryZh: countryZh,
+        region: region,
         place: place,
         date: monthText(v.date),
         note: v.note || '',
@@ -59,7 +63,7 @@ Page({
         lon: v.lon,
         lat: v.lat,
         year: year,
-        searchText: (place + ' ' + countryZh + ' ' + (v.note || '') + ' ' + (v.date || '')).toLowerCase()
+        searchText: (place + ' ' + region + ' ' + (v.note || '') + ' ' + (v.date || '')).toLowerCase()
       });
     }
     this.entries = entries;

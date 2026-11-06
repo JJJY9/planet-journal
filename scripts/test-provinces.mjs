@@ -11,18 +11,20 @@ function check(name, cond, extra) {
   }
 }
 
-const data = require('../miniprogram/packageScene/data/cn-provinces.js');
-const cities = require('../miniprogram/packageScene/data/cities.js');
-const compact = require('../miniprogram/packageScene/data/cn-cities.js');
-const util = require('../miniprogram/packageScene/utils/provinces.js');
+const data = require('../miniprogram/data/cn-provinces.js');
+const compact = require('../miniprogram/data/cn-cities.js');
+const util = require('../miniprogram/utils/provinces.js');
 
-const cnCities = cities['156'] || [];
+const cnCities = compact['156'] || [];
+const compactNames = {};
+for (let i = 0; i < cnCities.length; i++) compactNames[cnCities[i][2]] = true;
 const codes = Object.keys(data.names);
 check('31 mainland provinces', data.order.length === 31 && codes.length === 31, data.order.length + '/' + codes.length);
 check('province order matches names', data.order.every((code) => !!data.names[code]));
 check('all city names mapped', Object.keys(data.cityProvince).length === cnCities.length, Object.keys(data.cityProvince).length + '/' + cnCities.length);
 check('every mapped city belongs to China', cnCities.every((rec) => !!data.cityProvince[rec[2]]));
 check('every mapping has a province', Object.keys(data.cityProvince).every((name) => !!data.names[data.cityProvince[name]]));
+check('every mapped city exists in compact data', Object.keys(data.cityProvince).every((name) => !!compactNames[name]));
 check('Beijing is 22', data.cityProvince['北京'] === '22');
 check('Shanghai is 23', data.cityProvince['上海'] === '23');
 check('Guangdong is 30', data.cityProvince['广州'] === '30');
@@ -35,12 +37,8 @@ for (const name of Object.keys(data.cityProvince)) {
 }
 const countSum = Object.keys(counts).reduce((sum, code) => sum + counts[code], 0);
 check('city counts sum to all cities', countSum === cnCities.length, countSum);
-check('compact CN city data matches', (compact['156'] || []).length === cnCities.length);
-check('compact TW city data present', (compact['158'] || []).length === (cities['158'] || []).length);
-check(
-  'compact city names match',
-  (compact['156'] || []).every((rec, i) => rec[2] === cnCities[i][2] && rec[0] === cnCities[i][0] && rec[1] === cnCities[i][1])
-);
+check('compact CN city data present', cnCities.length === 2035, cnCities.length);
+check('compact TW city data present', (compact['158'] || []).length > 50, (compact['158'] || []).length);
 
 const options = {
   order: ['22', '02'],

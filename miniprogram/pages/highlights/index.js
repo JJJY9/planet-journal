@@ -222,7 +222,7 @@ Page({
   goJourneys() {
     wx.navigateTo({
       url: '/pages/journeys/index',
-      fail: () => wx.switchTab({ url: '/pages/planet/index' })
+      fail: () => wx.switchTab({ url: '/pages/china/index' })
     });
   }
 });

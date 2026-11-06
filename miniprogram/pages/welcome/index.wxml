@@ -5,28 +5,28 @@
   <view class="skip" bindtap="skip">跳过</view>
 
   <view class="title">把去过的地方，<text class="title-line">收进一本会发光的手账。</text></view>
-  <view class="sub">世界地图 · 3D 城市 · 照片手账</view>
+  <view class="sub">中国省份 · 城市手账 · 照片归类</view>
 
   <view class="steps">
     <view class="step">
       <view class="step-icon">◎</view>
       <view class="step-main">
-        <view class="step-title">转动星球</view>
-        <view class="step-text">左右拖动旋转，上下拖动看南北半球；去过的国家会发光。</view>
+        <view class="step-title">点亮中国省份</view>
+        <view class="step-text">在「中国足迹」里查看省份，去过的省份会亮起来。</view>
       </view>
     </view>
     <view class="step">
       <view class="step-icon">◇</view>
       <view class="step-main">
-        <view class="step-title">走进 3D 城市</view>
-        <view class="step-text">点国家进入城市场景，每座城市有一座地标，去过的城市会被点亮。</view>
+        <view class="step-title">走进城市</view>
+        <view class="step-text">点省份展开城市列表，记录每座去过的城市和旅程。</view>
       </view>
     </view>
     <view class="step">
       <view class="step-icon">✺</view>
       <view class="step-main">
         <view class="step-title">收好照片与视频</view>
-        <view class="step-text">每段旅程最多 200 张照片、12 段视频，可生成海报、壁纸和旅行护照。</view>
+        <view class="step-text">每段旅程最多 200 张照片、12 段视频，可生成海报与旅行护照。</view>
       </view>
     </view>
   </view>

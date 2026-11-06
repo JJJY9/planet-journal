@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 相册（仅选择） | `wx.chooseMedia`（image） | 选择旅行照片，加入对应城市旅程 | 复制到小程序本地用户目录，不上传服务器 |
 | 摄像头 | `wx.chooseMedia`（camera） | 拍摄旅行照片或视频 | 同上 |
-| 相册（仅写入） | `wx.saveImageToPhotosAlbum`、`wx.saveVideoToPhotosAlbum` | 保存旅行海报、壁纸、护照海报或旅程媒体到手机相册 | 仅在你点击保存时写入，不上传服务器 |
+| 相册（仅写入） | `wx.saveImageToPhotosAlbum`、`wx.saveVideoToPhotosAlbum` | 保存旅行海报、年度/月度回顾或旅程媒体到手机相册 | 仅在你点击保存时写入，不上传服务器 |
 | 选中的文件 | `wx.chooseMessageFile` | 从聊天选择星球手账备份 JSON 进行恢复 | 仅在本机解析，不上传服务器 |
 | 剪切板 | `wx.setClipboardData` | 文件分享不可用时，把备份内容复制到剪贴板 | 仅在你确认复制时写入，不上传服务器 |
 | 昵称、头像 | `<button open-type="chooseAvatar">`、`<input type="nickname">` | 在「我的」和旅行护照中本地展示 | 只保存在本机，不上传服务器 |

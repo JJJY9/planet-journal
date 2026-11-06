@@ -5,6 +5,7 @@ const profileUtil = require('../../utils/profile');
 const levelUtil = require('../../utils/level');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
+const chinaUtil = require('../../utils/china');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -28,7 +29,7 @@ Page({
     profileName: '旅行者',
     profileInitial: '旅',
     profileAvatar: '',
-    level: '环球探索者 I',
+    level: '中国探索者 I',
     storage: { usedText: '0B', photoText: '0B', videoText: '0B', percent: 0 },
     compressSavedText: '',
     topStorage: [],
@@ -51,7 +52,14 @@ Page({
       if (year > latestYear) latestYear = year;
     }
     const reportYears = Object.keys(yearSet).sort().reverse();
-    const stats = store.stats(visits);
+    const base = store.stats(visits);
+    const china = chinaUtil.buildStats(visits);
+    const stats = {
+      countries: china.visitedProvinceCount,
+      cities: china.visitedCityCount,
+      photos: base.photos,
+      videos: base.videos
+    };
     const usage = photoUtil.storageUsage();
     const savedBytes = photoUtil.compressionSavedBytes();
     const hint = backupHint(wx.getStorageSync(backupUtil.LAST_BACKUP_KEY));
@@ -143,10 +151,14 @@ Page({
     });
   },
 
-  openChinaProvinces() {
-    wx.navigateTo({
-      url: '/packageScene/pages/provinces/index',
-      fail: () => wx.showToast({ title: '中国足迹暂时不可用', icon: 'none' })
+  promptAddTrip() {
+    wx.showModal({
+      title: '还没有旅程',
+      content: '先点亮一段旅程，再来生成旅行回忆。',
+      confirmText: '去中国',
+      success: (res) => {
+        if (res.confirm) wx.switchTab({ url: '/pages/china/index' });
+      }
     });
   },
 
@@ -182,28 +194,6 @@ Page({
     wx.navigateTo({
       url: '/pages/calendar/index',
       fail: () => wx.showToast({ title: '日历暂时不可用', icon: 'none' })
-    });
-  },
-
-  openWallpaper() {
-    if (!this.data.tripCount) {
-      this.promptAddTrip();
-      return;
-    }
-    wx.navigateTo({
-      url: '/pages/wallpaper/index',
-      fail: () => wx.showToast({ title: '壁纸暂时不可用', icon: 'none' })
-    });
-  },
-
-  promptAddTrip() {
-    wx.showModal({
-      title: '还没有旅程',
-      content: '先点亮一段旅程，再来生成旅行回忆。',
-      confirmText: '去星球',
-      success: (res) => {
-        if (res.confirm) wx.switchTab({ url: '/pages/planet/index' });
-      }
     });
   },
 
@@ -368,7 +358,7 @@ Page({
 
   about() {
     wx.showModal({
-      title: '星球手账 · v0.7',
+      title: '星球手账 · v0.8',
       content: '把去过的地方收进一本会发光的手账。照片和视频保存在本机的小程序用户目录，照片会自动压缩；旅程记录可以导出备份，不会上传云端。',
       showCancel: false,
       confirmText: '知道了'

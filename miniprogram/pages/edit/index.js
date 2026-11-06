@@ -1,4 +1,5 @@
 const store = require('../../utils/store');
+const chinaUtil = require('../../utils/china');
 
 function decode(value) {
   if (value == null) return '';
@@ -14,7 +15,7 @@ Page({
     place: '',
     date: '',
     note: '',
-    countryZh: '',
+    region: '',
     photoCount: 0,
     videoCount: 0,
     loaded: false
@@ -26,17 +27,18 @@ Page({
     const visit = id ? store.get(id) : null;
     if (!visit) {
       wx.showToast({ title: '旅程不存在', icon: 'none' });
-      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) }), 600);
+      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) }), 600);
       return;
     }
     this.visitId = visit.id;
     const photoCount = (visit.photos || []).length;
     const videoCount = (visit.videos || []).length;
+    const province = chinaUtil.provinceForVisit(visit);
     this.setData({
       place: visit.place || '',
       date: visit.date || '',
       note: visit.note || '',
-      countryZh: visit.countryZh || '',
+      region: province ? province.name : (visit.countryZh || ''),
       photoCount: photoCount,
       videoCount: videoCount,
       loaded: true
@@ -78,11 +80,11 @@ Page({
     }
     wx.showToast({ title: '已保存', icon: 'success', duration: 600 });
     setTimeout(() => {
-      wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) });
+      wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
     }, 600);
   },
 
   cancel() {
-    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/planet/index' }) });
+    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
   }
 });

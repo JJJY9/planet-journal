@@ -10,7 +10,7 @@
   </view>
 
   <view class="stats">
-    <view class="stat"><text class="num">{{stats.countries}}</text><text class="lbl">国家</text></view>
+    <view class="stat"><text class="num">{{stats.countries}}</text><text class="lbl">省份</text></view>
     <view class="stat"><text class="num">{{stats.cities}}</text><text class="lbl">城市</text></view>
     <view class="stat"><text class="num">{{stats.photos}}</text><text class="lbl">照片</text></view>
     <view class="stat"><text class="num">{{stats.videos}}</text><text class="lbl">视频</text></view>
@@ -45,11 +45,6 @@
       <text class="row-sub">{{highlightCount ? highlightCount + ' 张' : '还没有'}}</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openChinaProvinces">
-      <text class="row-title">中国足迹</text>
-      <text class="row-sub">省级印章</text>
-      <text class="chev">›</text>
-    </view>
     <view class="row" bindtap="openBackup">
       <text class="row-title">备份与恢复</text>
       <text class="row-sub {{backupWarn ? 'warn' : ''}}">{{backupHint}}</text>
@@ -68,11 +63,6 @@
     <view class="row" bindtap="openYearReport">
       <text class="row-title">年度旅行报告</text>
       <text class="row-sub">{{reportYear}} · 查看</text>
-      <text class="chev">›</text>
-    </view>
-    <view class="row" bindtap="openWallpaper">
-      <text class="row-title">足迹壁纸</text>
-      <text class="row-sub">生成手机壁纸</text>
       <text class="chev">›</text>
     </view>
     <view class="row" bindtap="resetDemo">

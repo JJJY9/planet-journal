@@ -8,6 +8,7 @@ const MAIN_LIMIT = 1.8 * 1024 * 1024;
 const SUB_LIMIT = 1.9 * 1024 * 1024;
 
 function dirSize(dir) {
+  if (!fs.existsSync(dir)) return 0;
   let total = 0;
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {

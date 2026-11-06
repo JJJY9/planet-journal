@@ -1,4 +1,4 @@
-// 旅行成就：护照页与护照海报共用
+// 旅行成就：护照与「我的」共用
 function countNotes(visits) {
   let notes = 0;
   const list = Array.isArray(visits) ? visits : [];
@@ -23,15 +23,15 @@ function buildBadges(stats, visits) {
     unlocked: current >= target
   });
   return [
-    makeBadge('初次出发', '✈', s.countries || 0, 1, '国'),
-    makeBadge('十国旅人', '10', s.countries || 0, 10, '国'),
+    makeBadge('初次出发', '✈', s.countries || 0, 1, '省'),
+    makeBadge('五省旅人', '5', s.countries || 0, 5, '省'),
     makeBadge('城市漫游', '◈', s.cities || 0, 10, '城'),
     makeBadge('百城旅人', '100', s.cities || 0, 100, '城'),
     makeBadge('百张照片', '▣', s.photos || 0, 100, '张'),
     makeBadge('影音手账', '▶', s.videos || 0, 1, '段'),
     makeBadge('十段旅程', '✦', (visits || []).length, 10, '段'),
     makeBadge('手账作者', '✎', notes, 10, '条'),
-    makeBadge('环球探索', '50', s.countries || 0, 50, '国')
+    makeBadge('走遍中国', '34', s.countries || 0, 34, '省')
   ];
 }
 

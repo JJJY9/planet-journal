@@ -25,136 +25,133 @@ function lastWriteOk() {
 
 const SEED = [
   {
-    id: 'seed-jp-kyoto',
-    countryId: '392',
-    countryZh: '日本',
-    countryEn: 'Japan',
-    place: '京都',
-    date: '2025-08-12',
-    note: '岚山与保津川',
-    lon: 135.7681,
-    lat: 35.0116,
-    photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg', '/images/seed/fields.jpg'],
-    favorites: ['/images/seed/bamboo.jpg'],
-    createdAt: 1754966400000
-  },
-  {
-    id: 'seed-fr-paris',
-    countryId: '250',
-    countryZh: '法国',
-    countryEn: 'France',
-    place: '巴黎',
-    date: '2024-10-03',
-    note: '塞纳河的黄昏',
-    lon: 2.3522,
-    lat: 48.8566,
-    photos: [],
-    createdAt: 1727913600000
-  },
-  {
-    id: 'seed-is-reykjavik',
-    countryId: '352',
-    countryZh: '冰岛',
-    countryEn: 'Iceland',
-    place: '雷克雅未克',
-    date: '2024-09-20',
-    note: '极光没有出现',
-    lon: -21.9426,
-    lat: 64.1466,
-    photos: ['/images/seed/coast.jpg'],
-    favorites: ['/images/seed/coast.jpg'],
-    createdAt: 1726790400000
-  },
-  {
-    id: 'seed-au-sydney',
-    countryId: '036',
-    countryZh: '澳大利亚',
-    countryEn: 'Australia',
-    place: '悉尼',
-    date: '2024-02-11',
-    note: '第一次在南半球过夏天',
-    lon: 151.2093,
-    lat: -33.8688,
-    photos: [],
-    createdAt: 1707609600000
-  },
-  {
     id: 'seed-cn-beijing',
     countryId: '156',
     countryZh: '中国',
     countryEn: 'China',
     place: '北京',
-    date: '2023-12-01',
-    note: '从家出发',
+    date: '2025-08-12',
+    note: '故宫与胡同',
     lon: 116.4074,
     lat: 39.9042,
-    photos: [],
+    photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg', '/images/seed/fields.jpg'],
+    createdAt: 1754966400000
+  },
+  {
+    id: 'seed-cn-shanghai',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '上海',
+    date: '2024-10-03',
+    note: '外滩夜色',
+    lon: 121.4737,
+    lat: 31.2304,
+    photos: ['/images/seed/leaf.jpg', '/images/seed/coast.jpg'],
+    createdAt: 1727913600000
+  },
+  {
+    id: 'seed-cn-hangzhou',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '杭州',
+    date: '2024-09-20',
+    note: '西湖边散步',
+    lon: 120.1551,
+    lat: 30.2741,
+    photos: ['/images/seed/fields.jpg'],
+    createdAt: 1726790400000
+  },
+  {
+    id: 'seed-cn-chengdu',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '成都',
+    date: '2024-02-11',
+    note: '火锅与熊猫',
+    lon: 104.0665,
+    lat: 30.5728,
+    photos: ['/images/seed/bamboo.jpg'],
+    createdAt: 1707609600000
+  },
+  {
+    id: 'seed-cn-xian',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '西安',
+    date: '2023-12-01',
+    note: '城墙与雁塔',
+    lon: 108.9398,
+    lat: 34.3416,
+    photos: ['/images/seed/fields.jpg'],
     createdAt: 1701388800000
   },
   {
-    id: 'seed-th-bangkok',
-    countryId: '764',
-    countryZh: '泰国',
-    countryEn: 'Thailand',
-    place: '曼谷',
+    id: 'seed-cn-xiamen',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '厦门',
     date: '2023-05-18',
-    note: '雨季的第一天',
-    lon: 100.5018,
-    lat: 13.7563,
-    photos: [],
+    note: '海风与骑楼',
+    lon: 118.0894,
+    lat: 24.4798,
+    photos: ['/images/seed/coast.jpg'],
     createdAt: 1684368000000
   },
   {
-    id: 'seed-it-rome',
-    countryId: '380',
-    countryZh: '意大利',
-    countryEn: 'Italy',
-    place: '罗马',
+    id: 'seed-cn-qingdao',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '青岛',
     date: '2023-04-06',
-    note: '许愿池边的人潮',
-    lon: 12.4964,
-    lat: 41.9028,
-    photos: [],
+    note: '栈桥边看海',
+    lon: 120.3826,
+    lat: 36.0671,
+    photos: ['/images/seed/coast.jpg'],
     createdAt: 1680739200000
   },
   {
-    id: 'seed-us-nyc',
-    countryId: '840',
-    countryZh: '美国',
-    countryEn: 'United States of America',
-    place: '纽约',
+    id: 'seed-cn-dali',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '大理',
     date: '2019-10-01',
-    note: '第一次看到曼哈顿',
-    lon: -74.006,
-    lat: 40.7128,
-    photos: ['/images/seed/nyc.jpg'],
-    favorites: ['/images/seed/nyc.jpg'],
+    note: '洱海的风',
+    lon: 100.2676,
+    lat: 25.6065,
+    photos: ['/images/seed/fields.jpg'],
     createdAt: 1569888000000
   },
   {
-    id: 'seed-gb-london',
-    countryId: '826',
-    countryZh: '英国',
-    countryEn: 'United Kingdom',
-    place: '伦敦',
+    id: 'seed-cn-chongqing',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '重庆',
     date: '2019-09-22',
-    note: '红色双层巴士',
-    lon: -0.1278,
-    lat: 51.5074,
-    photos: [],
+    note: '山城夜色',
+    lon: 106.5516,
+    lat: 29.5630,
+    photos: ['/images/seed/leaf.jpg'],
     createdAt: 1569110400000
   },
   {
-    id: 'seed-es-barcelona',
-    countryId: '724',
-    countryZh: '西班牙',
-    countryEn: 'Spain',
-    place: '巴塞罗那',
+    id: 'seed-cn-lhasa',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '拉萨',
     date: '2019-06-15',
-    note: '高迪的房子',
-    lon: 2.1686,
-    lat: 41.3874,
-    photos: [],
+    note: '布达拉宫',
+    lon: 91.1409,
+    lat: 29.6456,
+    photos: ['/images/seed/leaf.jpg'],
     createdAt: 1560556800000
   }
 ];
@@ -168,10 +165,22 @@ function readRaw() {
   }
 }
 
+function isChinaSeed(visit) {
+  return isSeed(visit) && String(visit.id || '').indexOf('seed-cn-') === 0;
+}
+
 function ensureSeed() {
-  if (!readRaw()) {
+  const current = readRaw();
+  if (!current) {
     persist(SEED);
+    return;
   }
+  // 世界版示例的 id 不是 seed-cn-*；升级到中国限定版时清掉旧示例，保留用户自己的旅程
+  const hasWorldSeed = current.some((v) => isSeed(v) && !isChinaSeed(v));
+  if (!hasWorldSeed) return;
+  const next = current.filter((v) => !isSeed(v)).concat(SEED);
+  next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+  persist(next);
 }
 
 function all() {

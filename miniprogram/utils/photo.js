@@ -53,10 +53,23 @@ function formatDuration(seconds) {
   return m + ':' + String(s).padStart(2, '0');
 }
 
+function sdkVersion() {
+  try {
+    if (typeof wx.getAppBaseInfo === 'function') {
+      const info = wx.getAppBaseInfo();
+      if (info && info.SDKVersion) return info.SDKVersion;
+    }
+  } catch (e) {}
+  try {
+    return wx.getSystemInfoSync().SDKVersion || '0';
+  } catch (e) {
+    return '0';
+  }
+}
+
 function chooseBatchLimit() {
   try {
-    const info = wx.getSystemInfoSync();
-    const parts = String(info.SDKVersion || '0').split('.').map(Number);
+    const parts = String(sdkVersion()).split('.').map(Number);
     if (parts[0] > 2 || (parts[0] === 2 && parts[1] >= 25)) return 20;
   } catch (e) {}
   return 9;
@@ -104,8 +117,7 @@ function unlink(fs, filePath) {
 
 function sdkAtLeast(major, minor) {
   try {
-    const info = wx.getSystemInfoSync();
-    const parts = String(info.SDKVersion || '0').split('.').map(Number);
+    const parts = String(sdkVersion()).split('.').map(Number);
     return parts[0] > major || (parts[0] === major && parts[1] >= minor);
   } catch (e) {
     return false;

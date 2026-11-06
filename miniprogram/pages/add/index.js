@@ -2,7 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const onboarding = require('../../utils/onboarding');
 const privacyUtil = require('../../utils/privacy');
-const WORLD = require('../../data/world');
+const CHINA = require('../../utils/china').CHINA;
 
 const MAX_PHOTOS = 200;
 const MAX_VIDEOS = 12;
@@ -21,9 +21,6 @@ function today() {
 
 Page({
   data: {
-    countries: [],
-    countryIndex: -1,
-    countryLabel: '选择国家 / 地区',
     place: '',
     date: today(),
     note: '',
@@ -44,13 +41,6 @@ Page({
 
   onLoad(options) {
     options = options || {};
-    const countries = WORLD
-      .map((c) => ({ id: c.id, zh: c.nz || c.n, en: c.n, lon: c.c[0], lat: c.c[1] }))
-      .sort((a, b) => a.zh.localeCompare(b.zh, 'zh'));
-    let index = -1;
-    if (options.countryId) {
-      index = countries.findIndex((c) => c.id === options.countryId);
-    }
     let place = '';
     if (options.place) {
       try {
@@ -72,7 +62,6 @@ Page({
     if (options.visitId) {
       appendVisit = store.get(options.visitId);
       if (appendVisit) {
-        index = countries.findIndex((c) => c.id === appendVisit.countryId);
         place = appendVisit.place || place;
         date = appendVisit.date || date;
         note = appendVisit.note || '';
@@ -106,9 +95,6 @@ Page({
     }
     this.existingVideoBytes = existingVideoBytes;
     this.setData({
-      countries,
-      countryIndex: index,
-      countryLabel: index >= 0 ? countries[index].zh : '选择国家 / 地区',
       place: place || this.data.place,
       date: date,
       note: note,
@@ -121,15 +107,6 @@ Page({
       existingVideoCount: existingVideoCount,
       photoLimit: Math.max(0, MAX_PHOTOS - existingPhotoCount),
       videoLimit: Math.max(0, MAX_VIDEOS - existingVideoCount)
-    });
-  },
-
-  onCountryChange(e) {
-    const index = Number(e.detail.value);
-    this.coords = null;
-    this.setData({
-      countryIndex: index,
-      countryLabel: this.data.countries[index].zh
     });
   },
 
@@ -338,10 +315,6 @@ Page({
 
   save() {
     const d = this.data;
-    if (d.countryIndex < 0) {
-      wx.showToast({ title: '先选一个国家', icon: 'none' });
-      return;
-    }
     if (!d.place.trim()) {
       wx.showToast({ title: '填一下城市或地点', icon: 'none' });
       return;
@@ -372,7 +345,7 @@ Page({
       return;
     }
 
-    const country = d.countries[d.countryIndex];
+    const country = CHINA;
     const appendVisit = this.appendVisit;
     const visitId = appendVisit ? appendVisit.id : country.id + '-' + Date.now();
     const photoTotal = d.photos.length;
@@ -449,7 +422,7 @@ Page({
       wx.showToast({ title: appendVisit ? '补充成功' : '点亮成功', icon: 'success', duration: 600 });
       setTimeout(() => {
         wx.navigateBack({
-          fail: () => wx.switchTab({ url: '/pages/planet/index' })
+          fail: () => wx.switchTab({ url: '/pages/china/index' })
         });
       }, 700);
     };
