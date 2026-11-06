@@ -87,6 +87,11 @@ check('last book set/get', lastBook.set({ path: '/pages/flipbook/index?mode=year
   lastBook.get().name === '2025 年' && lastBook.get().cover === 'c.jpg');
 check('last book rejects invalid', lastBook.set({}) === false);
 check('last book clear', lastBook.clear() && lastBook.get() === null);
+check('resume year validation', lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2025' }, [], [{ date: '2025-08-01' }]) &&
+  !lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2024' }, [], [{ date: '2025-08-01' }]));
+check('resume month validation', lastBook.isValid({ path: '/pages/flipbook/index?mode=month&month=2025-08' }, [], [{ date: '2025-08-01' }]));
+check('resume place validation', lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('北京') }, [{ name: '北京' }], []) &&
+  !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('南京') }, [{ name: '北京' }], []));
 delete globalThis.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

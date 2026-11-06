@@ -65,7 +65,7 @@ Page({
     let filterProvince = this.data.filterProvince;
     if (filterProvince !== 'all' && !provinceMap[filterProvince]) filterProvince = 'all';
     let resume = lastBook.get();
-    if (!allBooks.length) {
+    if (!allBooks.length || !lastBook.isValid(resume, allBooks, visits)) {
       lastBook.clear();
       resume = null;
     }
