@@ -419,7 +419,7 @@ Page({
     this.lastTouchAt = Date.now();
     this.stopAuto();
     if (page.type === 'video') {
-      this.playVideo();
+      this.videoActions(page);
       return;
     }
     if (page.type !== 'photo' || !page.src) return;
@@ -455,6 +455,62 @@ Page({
       current: page.src,
       urls: urls,
       fail: () => wx.showToast({ title: '照片暂时无法预览', icon: 'none' })
+    });
+  },
+
+  videoActions(page) {
+    const actions = ['播放视频', '保存到相册'];
+    wx.showActionSheet({
+      itemList: actions,
+      success: (res) => {
+        const action = actions[res.tapIndex];
+        if (action === '播放视频') this.playVideo();
+        else if (action === '保存到相册') this.saveCurrentVideo(page);
+      },
+      fail: (err) => {
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') < 0) wx.showToast({ title: '操作菜单暂时不可用', icon: 'none' });
+      }
+    });
+  },
+
+  saveCurrentVideo(page) {
+    if (!page || !page.src) return;
+    if (!wx.saveVideoToPhotosAlbum) {
+      wx.showToast({ title: '当前微信版本不支持保存视频', icon: 'none' });
+      return;
+    }
+    wx.showLoading({ title: '保存到相册', mask: true });
+    photoUtil.prepareForAlbum(page.src, 'video').then((file) => {
+      wx.saveVideoToPhotosAlbum({
+        filePath: file.path,
+        success: () => {
+          photoUtil.cleanupAlbumFile(file);
+          wx.hideLoading();
+          wx.showToast({ title: '已保存到相册', icon: 'success' });
+        },
+        fail: (err) => {
+          photoUtil.cleanupAlbumFile(file);
+          wx.hideLoading();
+          if (privacyUtil.explain(err)) return;
+          const msg = (err && err.errMsg) || '';
+          if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+            wx.showModal({
+              title: '需要相册权限',
+              content: '请在设置中允许保存视频到相册。',
+              confirmText: '去设置',
+              success: (r) => {
+                if (r.confirm) wx.openSetting();
+              }
+            });
+            return;
+          }
+          wx.showToast({ title: '保存失败，请稍后再试', icon: 'none' });
+        }
+      });
+    }).catch(() => {
+      wx.hideLoading();
+      wx.showToast({ title: '视频暂时无法保存', icon: 'none' });
     });
   },
 

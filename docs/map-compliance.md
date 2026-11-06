@@ -2,13 +2,13 @@
 
 ## 当前状态（v0.12）
 
-v0.10 在首页加入中国省级足迹地图（`miniprogram/components/china-map`），并在省份详情页加入地形浮雕（`miniprogram/components/province-map`）；v0.11 增加城市方位筛选与城市区划；v0.12 增加翻页手账。当前实现：
+v0.10 在首页加入中国省级足迹地图（`miniprogram/components/china-map`），并在省份详情页加入地形浮雕（`miniprogram/components/province-map`）；v0.11 增加城市方位筛选与城市区划；v0.12 增加翻页手账与城市边界地图（`miniprogram/components/city-map`）。当前实现：
 
-- 边界数据：DataV GeoAtlas `100000_full.json`，经 `scripts/build-china-map.mjs` 简化为 `miniprogram/data/cn-map.js`；
+- 边界数据：省级边界来自 DataV GeoAtlas `100000_full.json`，经 `scripts/build-china-map.mjs` 简化为 `miniprogram/data/cn-map.js`；城市边界来自 DataV 城市 GeoAtlas，经 `scripts/build-prefectures.mjs` 生成 `miniprogram/data/cn-prefectures.js`；
 - 地形数据：Mapzen Terrarium 高程瓦片（AWS Open Data，ETOPO1 等），经 `scripts/build-terrain.mjs` 生成 `miniprogram/images/cn-relief.jpg`；
-- 展示内容：34 个省级单位 + 南海诸岛小图；去过的省份按地理区域点亮成不同颜色；省份页按省裁切地形浮雕并叠加城市光点；
+- 展示内容：34 个省级单位 + 南海诸岛小图；去过的省份按地理区域点亮成不同颜色；省份页按省裁切地形浮雕并叠加城市光点；城市页按城市边界裁切地形并叠加区县光点；
 - 交互：点首页地图或省份卡进入省份详情页，点地级市进入城市页查看区县/相册；
-- 页面标注：地图卡片显示「省份示意图 · 非标准地图」，省份页标注「地形浮雕 · 非标准地图」（没有审图号时）。
+- 页面标注：地图卡片显示「省份示意图 · 非标准地图」，省份页标注「地形浮雕 · 非标准地图」，城市页标注「城市边界 · 非标准地图」（没有审图号时）。
 
 **这套底图与地形都不是自然资源部标准地图，也没有审图号，不能直接提交微信审核。** DataV 数据中的台湾、港澳、南海诸岛边界与标准地图口径不一定一致；Mapzen 地形是公开高程数据的开发占位。请把它们当作开发预览，而不是可发布的合规底图。
 
@@ -18,7 +18,7 @@ v0.10 在首页加入中国省级足迹地图（`miniprogram/components/china-ma
 
 1. 从自然资源部标准地图服务（https://bzdt.ch.mnr.gov.cn/）获取标准地图，或委托有资质的机构制作并送审；
 2. 用审核通过的边界数据替换 `miniprogram/data/cn-map.js`（保持 `features[].code/name/center/rings` 结构）；
-3. 用审核通过的地形数据替换 `miniprogram/images/cn-relief.jpg`，保持中国范围的等距圆柱投影和 1440×1036 尺寸；
+3. 用审核通过的地形数据替换 `miniprogram/images/cn-relief.jpg`，保持中国范围的等距圆柱投影与当前生成尺寸（`scripts/build-terrain.mjs` 的 `WIDTH=1080`，高度 777）；
 4. 核对台湾、香港、澳门、南海诸岛、藏南等要素与标准地图一致；
 5. 在小程序后台/提审材料中提交地图审核，取得审图号；
 6. 把审图号填到 `miniprogram/utils/config.js` 的 `MAP_REVIEW_NUMBER`，地图卡片会自动显示「审图号 …」；
@@ -37,13 +37,13 @@ module.exports = {
 };
 ```
 
-首页地图卡片会隐藏；省份页仍可查看城市卡片和文字地貌标签，但不再绘制地形浮雕或地图。当前构建重新回到不涉及审图号的状态。`cn-map.js` 与 `cn-relief.jpg` 可以保留在包里，也可以一并删除以减小包体。
+首页地图卡片会隐藏；省份页与城市页仍可查看城市/区县卡片和文字地貌标签，但不再绘制地形浮雕、省级边界或城市边界。当前构建重新回到不涉及审图号的状态。`cn-map.js`、`cn-prefectures.js` 中的边界与 `cn-relief.jpg` 可以保留在包里，也可以一并删除以减小包体（区县名称与统计仍需要 `cn-prefectures.js`）。
 
 ## 提审前检查
 
 - [ ] 地图与地形已关闭，或已拿到审图号并填入 `MAP_REVIEW_NUMBER`
 - [ ] 若保留地图：底图与地形已替换为标准/审核通过的数据，台湾、港澳、南海诸岛、藏南表示正确
-- [ ] 地图卡片与省份页显著展示审图号
+- [ ] 地图卡片、省份页与城市页显著展示审图号
 - [ ] 应用内隐私说明、帮助和提审说明中的地图/地形表述一致
 - [ ] 不使用“仅作足迹示意”文案替代地图审核
 

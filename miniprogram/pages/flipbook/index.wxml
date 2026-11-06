@@ -87,7 +87,7 @@
       <view class="hud-center">
         <view class="hud-count">{{index + 1}} / {{pages.length}}</view>
         <view class="hud-hint">{{index === 0 ? '轻触或右滑翻开' : (index === pages.length - 1 ? '已经读到最后一页' : '左滑翻页')}}</view>
-        <view class="hud-tip">{{pages[index].type === 'photo' ? '长按照片可保存或分享' : (pages[index].type === 'video' ? '轻触画面播放视频' : '')}}</view>
+        <view class="hud-tip">{{pages[index].type === 'photo' ? '长按照片可保存或分享' : (pages[index].type === 'video' ? '轻触播放 · 长按保存' : '')}}</view>
       </view>
       <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next" aria-role="button" aria-label="下一页">›</view>
     </view>
