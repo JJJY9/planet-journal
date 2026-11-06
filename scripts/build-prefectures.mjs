@@ -201,13 +201,13 @@ for (const province of pca) {
       for (const child of city.children || []) {
         const name = normalizePrefecture(child.name);
         if (!name) continue;
-        entries.push({ name: name, seat: findSeat(name, [], pcode), districts: [] });
+        entries.push({ name: name, seat: findSeat(name, [], pcode), districts: [], direct: true });
       }
       continue;
     }
     const name = normalizePrefecture(city.name);
     const districts = (city.children || []).map((child) => child.name).filter(Boolean);
-    entries.push({ name: name, seat: findSeat(name, districts, pcode), districts: districts });
+    entries.push({ name: name, seat: findSeat(name, districts, pcode), districts: districts, direct: false });
   }
   for (const entry of entries) {
     const datav = centers[pcode + '|' + entry.name];
@@ -229,6 +229,7 @@ for (const code of Object.keys(SPECIAL)) {
       lon: Number(seat.lon.toFixed(3)),
       lat: Number(seat.lat.toFixed(3)),
       districts: entry.districts,
+      direct: false,
       aliases: aliasesFor(entry.name, entry.seat, entry.districts)
     };
   });

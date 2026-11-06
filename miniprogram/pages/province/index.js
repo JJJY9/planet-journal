@@ -126,7 +126,7 @@ Page({
     }
     const region = chinaUtil.regionOf(province.code);
     const terrain = terrainData.terrainFor(province.code);
-    const prefectures = prefectureData[province.code] || [];
+    const prefectures = (prefectureData[province.code] || []).filter((p) => !p.direct);
     const feature = mapUtil.MAP.features.find((f) => f.code === province.code);
     const center = feature && feature.center ? feature.center : [104.35, 36.9];
     const centerLon = center[0];

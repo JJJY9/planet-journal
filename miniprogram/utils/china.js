@@ -87,7 +87,7 @@ function prefectureStats(visits) {
   const byProvince = {};
   let visitedCityCount = 0;
   for (const code of Object.keys(PREFECTURE_INDEX)) {
-    const prefs = PREFECTURE_INDEX[code].list;
+    const prefs = PREFECTURE_INDEX[code].list.filter((p) => !p.direct);
     let count = 0;
     for (let i = 0; i < prefs.length; i++) {
       if (visited[code + '|' + prefs[i].name]) count++;
