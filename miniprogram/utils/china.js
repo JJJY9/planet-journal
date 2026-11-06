@@ -182,6 +182,8 @@ function visitedPrefectures(visits) {
       lon: entry.lon,
       lat: entry.lat,
       code: pref.code,
+      countryId: pref.code === 'TW' ? '158' : '156',
+      countryZh: pref.code === 'TW' ? '中国台湾省' : '中国',
       color: regionOf(pref.code).color
     });
   }

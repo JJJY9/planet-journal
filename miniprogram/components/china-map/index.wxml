@@ -18,7 +18,7 @@
       <text class="map-dot lit"></text><text>已点亮</text>
       <text class="map-dot"></text><text>未点亮</text>
     </view>
-    <text class="map-tip">点按省份看城市</text>
+    <text class="map-tip">点省份看城市 · 点光点直达</text>
   </view>
   <view class="map-source">{{reviewNumber ? '审图号 ' + reviewNumber : '省份示意图 · 非标准地图'}}</view>
 </view>

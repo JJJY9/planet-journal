@@ -23,7 +23,7 @@
   </view>
 
   <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" cities="{{visitedCities}}" visited-count="{{visitedProvinceCount}}"
-    total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" bindselect="onMapSelect" />
+    total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" bindselect="onMapSelect" bindselectcity="onCityDotSelect" />
 
   <view class="banner" wx:if="{{!visitedProvinceCount}}">
     <view class="banner-title">从第一座城市开始</view>

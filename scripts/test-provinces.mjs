@@ -153,6 +153,7 @@ const cityDots = china.visitedPrefectures([
   { countryId: '156', place: '台北', provinceCode: 'TW' }
 ]);
 check('visited city dots dedupe and resolve prefectures', cityDots.length === 3 && cityDots.some((c) => c.name === '苏州') && cityDots.every((c) => c.color), JSON.stringify(cityDots.map((c) => c.name)));
+check('Taiwan city dot carries country', cityDots.find((c) => c.name === '台北').countryId === '158');
 const statsNew = china.buildStats([
   { countryId: '156', place: '湖州' },
   { countryId: '156', place: '台北' }
