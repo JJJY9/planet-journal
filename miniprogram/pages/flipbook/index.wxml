@@ -64,7 +64,7 @@
 
 <view class="flip-page">
   <view class="flip-stage" wx:if="{{pages.length}}">
-    <view class="book {{prevAnim ? 'prev-in' : ''}}" catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" bindtap="onTap">
+    <view class="book {{prevAnim ? 'prev-in' : ''}}" catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" bindtap="onTap" bindlongpress="onLongPress">
       <view class="book-page page-under">
         <template is="pageContent" data="{{page: dragging ? dragUnder : pages[index]}}" />
       </view>
@@ -82,6 +82,7 @@
       <view class="hud-center">
         <view class="hud-count">{{index + 1}} / {{pages.length}}</view>
         <view class="hud-hint">{{index === 0 ? '轻触或右滑翻开' : (index === pages.length - 1 ? '分享这本小书' : '左滑翻页')}}</view>
+        <view class="hud-tip" wx:if="{{pages[index].type === 'photo'}}">长按照片可保存或分享</view>
       </view>
       <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next">›</view>
     </view>

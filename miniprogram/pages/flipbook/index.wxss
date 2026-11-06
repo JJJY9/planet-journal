@@ -397,6 +397,14 @@ page {
   color: #8A96BC;
 }
 
+.hud-tip {
+  margin-top: 6rpx;
+  font-size: 15rpx;
+  letter-spacing: 1rpx;
+  color: #FFD24A;
+  opacity: 0.78;
+}
+
 .auto-row {
   display: flex;
   align-items: center;
