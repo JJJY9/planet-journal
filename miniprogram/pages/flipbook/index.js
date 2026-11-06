@@ -4,6 +4,7 @@ const favoriteUtil = require('../../utils/favorites');
 const chinaUtil = require('../../utils/china');
 const prefectureData = require('../../data/cn-prefectures');
 const flipbookUtil = require('../../utils/flipbook');
+const sound = require('../../utils/sound');
 
 function decode(value) {
   if (value == null) return '';
@@ -29,6 +30,7 @@ Page({
     dragAngle: 0,
     dragPage: null,
     dragUnder: null,
+    soundOn: false,
     autoPlay: false,
     mode: 'place',
     year: '',
@@ -55,6 +57,8 @@ Page({
     this.windowWidth = (wx.getWindowInfo ? wx.getWindowInfo().windowWidth : wx.getSystemInfoSync().windowWidth) || 375;
     this.bookWidth = (this.windowWidth * 610) / 750;
     wx.setNavigationBarTitle({ title: this.mode === 'year' ? '年度手账' : '翻页手账' });
+    this.setData({ soundOn: sound.isOn() });
+    sound.preload();
     this.load();
   },
 
@@ -141,6 +145,7 @@ Page({
       dragAngle: 0,
       dragPage: null,
       dragUnder: null,
+      soundOn: sound.isOn(),
       autoPlay: false,
       mode: this.mode,
       year: this.year,
@@ -155,6 +160,7 @@ Page({
   next() {
     const d = this.data;
     if (d.flipping || this.dragging || this.dragSettling || !d.pages.length || d.index >= d.pages.length - 1) return;
+    sound.play();
     const old = d.pages[d.index];
     this.setData({
       index: d.index + 1,
@@ -176,6 +182,7 @@ Page({
     this.stopAuto();
     const d = this.data;
     if (d.flipping || this.dragging || this.dragSettling || !d.pages.length || d.index <= 0) return;
+    sound.play();
     this.setData({ index: d.index - 1, thumbAnchor: 'thumb-' + (d.index - 1), prevAnim: true });
     if (this.prevTimer) clearTimeout(this.prevTimer);
     this.prevTimer = setTimeout(() => {
@@ -227,6 +234,7 @@ Page({
 
   finishDrag() {
     const complete = this.data.dragAngle <= -62;
+    if (complete) sound.play();
     this.dragging = false;
     this.dragSettling = true;
     this.setData({ dragRelease: true, dragAngle: complete ? -175 : 0 });
@@ -320,6 +328,12 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     if (!isFinite(index) || index < 0 || index >= this.data.pages.length || index === this.data.index) return;
     this.setData({ index: index, thumbAnchor: 'thumb-' + index, prevAnim: false });
+  },
+
+  toggleSound() {
+    const next = !this.data.soundOn;
+    sound.setOn(next);
+    this.setData({ soundOn: next });
   },
 
   toggleAuto() {
