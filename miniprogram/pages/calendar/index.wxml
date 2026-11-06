@@ -27,7 +27,10 @@
       <view class="month-block" wx:for="{{calendar.months}}" wx:for-item="month" wx:key="month">
         <view class="month-head">
           <text class="month-label">{{month.label}}</text>
-          <text class="month-active" wx:if="{{month.activeDays}}">{{month.activeDays}} 天</text>
+          <view class="month-actions">
+            <text class="month-active" wx:if="{{month.activeDays}}">{{month.activeDays}} 天</text>
+            <text class="month-poster" wx:if="{{month.activeDays}}" data-month="{{month.month}}" bindtap="openMonthPoster">月报 ›</text>
+          </view>
         </view>
         <view class="week" wx:for="{{month.weeks}}" wx:for-item="week" wx:key="key">
           <view class="day {{day.level ? 'active level-' + day.level : ''}}" wx:for="{{week.days}}" wx:for-item="day" wx:key="key"

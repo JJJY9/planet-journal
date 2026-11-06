@@ -145,6 +145,18 @@ page {
   color: #B18345;
 }
 
+.month-actions {
+  display: flex;
+  align-items: baseline;
+}
+
+.month-poster {
+  margin-left: 12rpx;
+  font-size: 17rpx;
+  letter-spacing: 1rpx;
+  color: #AD3346;
+}
+
 .week {
   display: flex;
   margin-top: 4rpx;
