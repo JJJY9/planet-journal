@@ -3,10 +3,10 @@ const photoUtil = require('../../utils/photo');
 const WORLD = require('../../data/world');
 
 const MAX_PHOTOS = 200;
-const MAX_VIDEOS = 6;
+const MAX_VIDEOS = 12;
 const MAX_VIDEO_DURATION = 30;
-const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
-const MAX_VIDEO_TOTAL = 150 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
+const MAX_VIDEO_TOTAL = 180 * 1024 * 1024;
 const VIDEO_ORIGINAL_KEY = 'pj_video_original';
 
 function today() {
@@ -174,10 +174,11 @@ Page({
       });
       return;
     }
+    const chooseCount = Math.min(remain, 9);
     const currentSize = (this.existingVideoBytes || 0) +
       this.data.videos.reduce((sum, v) => sum + (Number(v.size) || 0), 0);
     wx.chooseMedia({
-      count: remain,
+      count: chooseCount,
       mediaType: ['video'],
       sourceType: ['album', 'camera'],
       maxDuration: MAX_VIDEO_DURATION,
@@ -211,7 +212,7 @@ Page({
         if (rejected) {
           wx.showModal({
             title: '部分视频未加入',
-            content: '单个视频需不超过 30 秒、50MB，本地视频总大小不超过 150MB。',
+            content: '单个视频需不超过 30 秒、100MB，本地视频总大小不超过 180MB。',
             showCancel: false
           });
         }
