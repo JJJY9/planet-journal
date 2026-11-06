@@ -144,6 +144,13 @@ const storedPref = china.prefectureForVisit({ countryId: '156', provinceCode: '3
 check('stored prefecture disambiguates', storedPref && storedPref.name === '内江', JSON.stringify(storedPref));
 const prefStats = china.prefectureStats([{ countryId: '156', provinceCode: '32', place: '市中区', prefecture: '内江' }]);
 check('prefecture stats honor stored prefecture', !!prefStats.visited['32|内江'] && !prefStats.visited['32|乐山'], JSON.stringify(Object.keys(prefStats.visited)));
+const cityDots = china.visitedPrefectures([
+  { countryId: '156', place: '成都', provinceCode: '32' },
+  { countryId: '156', place: '昆山', provinceCode: '04' },
+  { countryId: '156', place: '成都', provinceCode: '32' },
+  { countryId: '156', place: '台北', provinceCode: 'TW' }
+]);
+check('visited city dots dedupe and resolve prefectures', cityDots.length === 3 && cityDots.some((c) => c.name === '苏州') && cityDots.every((c) => c.color), JSON.stringify(cityDots.map((c) => c.name)));
 const statsNew = china.buildStats([
   { countryId: '156', place: '湖州' },
   { countryId: '156', place: '台北' }

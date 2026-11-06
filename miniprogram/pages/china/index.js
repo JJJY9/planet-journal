@@ -5,6 +5,7 @@ const config = require('../../utils/config');
 Page({
   data: {
     provinces: [],
+    visitedCities: [],
     visitedProvinceCount: 0,
     visitedCityCount: 0,
     provincePercent: 0,
@@ -28,6 +29,7 @@ Page({
     const allVisits = store.all();
     const stats = chinaUtil.buildStats(allVisits);
     const prefStats = chinaUtil.prefectureStats(allVisits);
+    const visitedCities = chinaUtil.visitedPrefectures(allVisits);
     this.provinceData = stats.provinces;
     const provinces = stats.provinces.map((item) => {
       const region = chinaUtil.regionOf(item.code);
@@ -59,6 +61,7 @@ Page({
       visitedCityCount: prefStats.visitedCityCount,
       provincePercent: Math.round((stats.visitedProvinceCount / chinaUtil.PROVINCE_TOTAL) * 100),
       unknownCount: stats.unknownCities.length,
+      visitedCities: visitedCities,
       loaded: true
     });
   },
