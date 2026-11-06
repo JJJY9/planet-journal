@@ -38,6 +38,17 @@ function fillPoly(ctx, pts, color) {
   ctx.fill();
 }
 
+function fillEllipse(ctx, cx, cy, rx, ry, color) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, ry / rx);
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
 const LM_LIT = { front: '#3D53A8', side: '#22306A', top: '#7C9BFF', accent: '#FFD24A' };
 const LM_DIM = { front: '#1A2342', side: '#111830', top: '#2A3560', accent: '#3E4A74' };
 
@@ -960,9 +971,53 @@ Page({
         P.front = '#C9A25C'; P.side = '#8A6A34'; P.top = '#E8C888';
       } else if (type === 'obelisk' || type === 'arch') {
         P.front = '#D8D2C4'; P.side = '#8A8578'; P.top = '#F4EFE3';
+      } else if (type === 'forbidden') {
+        P.front = '#B23A2E'; P.side = '#7A241C'; P.top = '#E0A63A'; P.accent = '#FFD24A';
+      } else if (type === 'pearl') {
+        P.front = '#D65A8A'; P.side = '#8A2F52'; P.top = '#F2A6C4'; P.accent = '#FFD24A';
+      } else if (type === 'canton') {
+        P.front = '#6FD8E8'; P.side = '#2F7F9A'; P.top = '#D8FBFF'; P.accent = '#FFD24A';
+      } else if (type === 'panda') {
+        P.front = '#4FBFA8'; P.side = '#207A72'; P.top = '#F4EFE3'; P.accent = '#FFD24A';
+      } else if (type === 'hongyadong') {
+        P.front = '#B84A2C'; P.side = '#6E2A1A'; P.top = '#E0A63A'; P.accent = '#FFD24A';
+      } else if (type === 'yellowcrane') {
+        P.front = '#C8442E'; P.side = '#7A241C'; P.top = '#E8B84A'; P.accent = '#FFD24A';
+      } else if (type === 'ferris') {
+        P.front = '#6FD8E8'; P.side = '#2F7F9A'; P.top = '#D8FBFF'; P.accent = '#FFD24A';
+      } else if (type === 'gate_of_orient') {
+        P.front = '#5A78C8'; P.side = '#2F447A'; P.top = '#A8C4FF'; P.accent = '#FFD24A';
+      } else if (type === 'shell') {
+        P.front = '#D9E0F4'; P.side = '#8A96B8'; P.top = '#F7F4EA'; P.accent = '#FFD24A';
+      } else if (type === 'buddha') {
+        P.front = '#C9A25C'; P.side = '#8A6A34'; P.top = '#E8C888'; P.accent = '#FFD24A';
+      } else if (type === 'cave') {
+        P.front = '#B08A5C'; P.side = '#7A5A3A'; P.top = '#D8B98A'; P.accent = '#FFD24A';
+      } else if (type === 'mountain') {
+        P.front = '#4F8A6A'; P.side = '#2F5A46'; P.top = '#8FC4A0'; P.accent = '#E8F4E8';
+      } else if (type === 'waterfall') {
+        P.front = '#4FBFA8'; P.side = '#2F7A6A'; P.top = '#B8F4EC'; P.accent = '#FFFFFF';
+      } else if (type === 'pine') {
+        P.front = '#2F7A50'; P.side = '#1A4A30'; P.top = '#7FC49A'; P.accent = '#FFD24A';
+      } else if (type === 'tulou') {
+        P.front = '#B08A5C'; P.side = '#7A5A3A'; P.top = '#D8B98A'; P.accent = '#FFD24A';
+      } else if (type === 'waterwheel') {
+        P.front = '#A87848'; P.side = '#6E4A2A'; P.top = '#D8B98A'; P.accent = '#FFD24A';
+      } else if (type === 'elephant') {
+        P.front = '#4F8A6A'; P.side = '#2F5A46'; P.top = '#8FC4A0'; P.accent = '#D8FBFF';
+      } else if (type === 'three_pagodas') {
+        P.front = '#C9A25C'; P.side = '#8A6A34'; P.top = '#E8C888'; P.accent = '#FFD24A';
+      } else if (type === 'academy') {
+        P.front = '#B23A2E'; P.side = '#7A241C'; P.top = '#D8D2C4'; P.accent = '#FFD24A';
+      } else if (type === 'pavilion') {
+        P.front = '#B23A2E'; P.side = '#7A241C'; P.top = '#E8B84A'; P.accent = '#FFD24A';
+      } else if (type === 'potala') {
+        P.front = '#E8E2D4'; P.side = '#A8A090'; P.top = '#B23A2E'; P.accent = '#FFD24A';
       }
     }
-    const H = 34;
+    const seed = city.seed || 0;
+    const H = 30 + (seed % 8);
+    const hScale = 0.94 + ((seed >> 3) % 5) * 0.03;
     const b = sy;
     if (lit) {
       const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, 30);
@@ -976,6 +1031,10 @@ Page({
       ctx.shadowBlur = 12;
     }
 
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(hScale, 1);
+    ctx.translate(-sx, -sy);
     switch (type) {
       case 'tower': {
         const topY = b - H;
@@ -1008,32 +1067,34 @@ Page({
         break;
       }
       case 'pagoda': {
+        const tiers = 3 + (seed % 3);
         let yy = b;
-        for (let i = 0; i < 3; i++) {
-          const w = 22 - i * 5;
+        for (let i = 0; i < tiers; i++) {
+          const w = 22 - i * (8 / tiers);
           fillPoly(ctx, [[sx - w / 2, yy], [sx + w / 2, yy], [sx + w / 2 - 4, yy - 6], [sx - w / 2 + 4, yy - 6]], P.front);
           ctx.fillStyle = P.accent;
           ctx.fillRect(sx - w / 2 - 2, yy - 3, 3, 2);
           ctx.fillRect(sx + w / 2 - 1, yy - 3, 3, 2);
           ctx.fillStyle = P.side;
-          ctx.fillRect(sx - w / 5, yy - 13, w * 0.4, 7);
-          yy -= 12;
+          ctx.fillRect(sx - w / 5, yy - 12, w * 0.4, 6);
+          yy -= 10;
         }
         ctx.fillStyle = P.accent;
         ctx.fillRect(sx - 1, yy - 7, 2, 9);
         break;
       }
       case 'palace': {
+        const half = 16 + (seed % 3) * 3;
         ctx.fillStyle = P.side;
-        ctx.fillRect(sx - 17, b - 9, 34, 9);
+        ctx.fillRect(sx - half, b - 9, half * 2, 9);
         ctx.fillStyle = P.front;
-        for (let i = -13; i <= 13; i += 5) ctx.fillRect(sx + i - 1, b - 9, 2.2, 7);
-        fillPoly(ctx, [[sx - 21, b - 9], [sx + 21, b - 9], [sx + 15, b - 20], [sx - 15, b - 20]], P.front);
+        for (let i = -half + 4; i <= half - 4; i += 5) ctx.fillRect(sx + i - 1, b - 9, 2.2, 7);
+        fillPoly(ctx, [[sx - half - 4, b - 9], [sx + half + 4, b - 9], [sx + half - 2, b - 20], [sx - half + 2, b - 20]], P.front);
         ctx.fillStyle = P.accent;
-        ctx.fillRect(sx - 15, b - 21, 30, 2);
+        ctx.fillRect(sx - half + 2, b - 21, half * 2 - 4, 2);
         ctx.fillStyle = P.front;
-        ctx.fillRect(sx - 23, b - 11, 4, 2);
-        ctx.fillRect(sx + 19, b - 11, 4, 2);
+        ctx.fillRect(sx - half - 6, b - 11, 4, 2);
+        ctx.fillRect(sx + half + 2, b - 11, 4, 2);
         break;
       }
       case 'dome': {
@@ -1108,33 +1169,36 @@ Page({
         break;
       }
       case 'arch': {
+        const half = 11 + (seed % 3);
         ctx.fillStyle = P.front;
-        ctx.fillRect(sx - 12, b - 22, 5, 22);
-        ctx.fillRect(sx + 7, b - 22, 5, 22);
+        ctx.fillRect(sx - half - 2, b - 22, 5, 22);
+        ctx.fillRect(sx + half - 3, b - 22, 5, 22);
         ctx.strokeStyle = P.front;
         ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.arc(sx, b - 22, 12, Math.PI, 0);
+        ctx.arc(sx, b - 22, half, Math.PI, 0);
         ctx.stroke();
         ctx.fillStyle = P.top;
-        ctx.fillRect(sx - 14, b - 24, 28, 4);
+        ctx.fillRect(sx - half - 3, b - 24, (half + 3) * 2, 4);
         ctx.fillStyle = P.accent;
-        ctx.fillRect(sx - 14, b - 20, 28, 1.4);
+        ctx.fillRect(sx - half - 3, b - 20, (half + 3) * 2, 1.4);
         break;
       }
       case 'opera': {
-        for (let i = 0; i < 3; i++) {
-          const x = sx - 13 + i * 9;
+        const shells = 2 + (seed % 2);
+        const start = -((shells - 1) * 9) / 2;
+        for (let i = 0; i < shells; i++) {
+          const x = sx + start + i * 9;
           ctx.beginPath();
           ctx.moveTo(x, b);
           ctx.quadraticCurveTo(x + 2, b - 26 - i * 2, x + 12, b - 9);
           ctx.quadraticCurveTo(x + 7, b - 2, x, b);
           ctx.closePath();
-          ctx.fillStyle = i === 1 ? P.top : P.front;
+          ctx.fillStyle = i === Math.floor(shells / 2) ? P.top : P.front;
           ctx.fill();
         }
         ctx.fillStyle = P.accent;
-        ctx.fillRect(sx - 15, b - 3, 30, 3);
+        ctx.fillRect(sx - (shells * 9 + 6) / 2, b - 3, shells * 9 + 6, 3);
         break;
       }
       case 'statue': {
@@ -1199,13 +1263,15 @@ Page({
         break;
       }
       case 'temple': {
+        const half = 14 + (seed % 3) * 2;
+        const step = 5 + (seed % 2);
         ctx.fillStyle = P.side;
-        ctx.fillRect(sx - 17, b - 4, 34, 4);
+        ctx.fillRect(sx - half - 3, b - 4, (half + 3) * 2, 4);
         ctx.fillStyle = P.front;
-        for (let i = -12; i <= 12; i += 6) ctx.fillRect(sx + i - 1, b - 15, 2, 11);
+        for (let i = -half + 2; i <= half - 2; i += step) ctx.fillRect(sx + i - 1, b - 15, 2, 11);
         ctx.fillStyle = P.top;
-        ctx.fillRect(sx - 16, b - 18, 32, 3);
-        fillPoly(ctx, [[sx - 16, b - 18], [sx + 16, b - 18], [sx, b - 26]], P.front);
+        ctx.fillRect(sx - half, b - 18, half * 2, 3);
+        fillPoly(ctx, [[sx - half, b - 18], [sx + half, b - 18], [sx, b - 26]], P.front);
         break;
       }
       case 'modern': {
@@ -1240,9 +1306,368 @@ Page({
         for (let i = -18; i <= 18; i += 6) ctx.fillRect(sx + i, b - 15, 4, 4);
         break;
       }
-      default:
+      case 'forbidden': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 22, b - 7, 44, 7);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 19, b - 20, 38, 13);
+        for (let x = -16; x <= 16; x += 6) ctx.fillRect(sx + x - 1, b - 19, 2, 11);
+        fillPoly(ctx, [[sx - 24, b - 20], [sx + 24, b - 20], [sx + 16, b - 29], [sx - 16, b - 29]], P.top);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 16, b - 30, 32, 2);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 10, b - 35, 20, 5);
+        fillPoly(ctx, [[sx - 14, b - 35], [sx + 14, b - 35], [sx + 8, b - 42], [sx - 8, b - 42]], P.top);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 2, b - 16, 4, 7);
         break;
+      }
+      case 'pearl': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 2, b - 38, 4, 38);
+        ctx.fillStyle = P.front;
+        ctx.beginPath();
+        ctx.arc(sx, b - 9, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx, b - 23, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx, b - 34, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 0.7, b - 44, 1.4, 8);
+        break;
+      }
+      case 'canton': {
+        ctx.strokeStyle = P.front;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx - 11, b);
+        ctx.quadraticCurveTo(sx - 3, b - 18, sx - 6, b - 36);
+        ctx.moveTo(sx + 11, b);
+        ctx.quadraticCurveTo(sx + 3, b - 18, sx + 6, b - 36);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 4; i++) {
+          const y = b - 7 - i * 8;
+          const w = 10 - i * 1.2;
+          ctx.beginPath();
+          ctx.moveTo(sx - w, y);
+          ctx.lineTo(sx + w, y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 0.7, b - 43, 1.4, 7);
+        break;
+      }
+      case 'panda': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 5, b - 24, 10, 24);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 9, b - 27, 18, 4);
+        ctx.beginPath();
+        ctx.arc(sx, b - 33, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx - 4.5, b - 37, 2.3, 0, Math.PI * 2);
+        ctx.arc(sx + 4.5, b - 37, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 3, b - 33.5, 1.6, 1.6);
+        ctx.fillRect(sx + 1.4, b - 33.5, 1.6, 1.6);
+        ctx.fillStyle = P.accent;
+        for (let ry = b - 22; ry < b - 4; ry += 4) ctx.fillRect(sx - 3, ry, 6, 1);
+        break;
+      }
+      case 'hongyadong': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 20, b - 5, 40, 5);
+        for (let i = 0; i < 3; i++) {
+          const y = b - 6 - i * 8;
+          const w = 38 - i * 8;
+          ctx.fillStyle = P.front;
+          ctx.fillRect(sx - w / 2, y - 7, w, 7);
+          fillPoly(ctx, [[sx - w / 2 - 3, y - 7], [sx + w / 2 + 3, y - 7], [sx + w / 2 - 3, y - 12], [sx - w / 2 + 3, y - 12]], P.top);
+          ctx.fillStyle = P.accent;
+          for (let x = -w / 2 + 4; x < w / 2 - 2; x += 6) ctx.fillRect(sx + x, y - 5, 2, 2);
+        }
+        break;
+      }
+      case 'yellowcrane': {
+        for (let i = 0; i < 3; i++) {
+          const y = b - 8 - i * 9;
+          const w = 34 - i * 7;
+          ctx.fillStyle = P.front;
+          ctx.fillRect(sx - w / 2 + 4, y - 6, w - 8, 6);
+          fillPoly(ctx, [[sx - w / 2, y], [sx + w / 2, y], [sx + w / 2 - 6, y - 6], [sx - w / 2 + 6, y - 6]], P.top);
+          ctx.fillStyle = P.accent;
+          ctx.fillRect(sx - w / 2 - 2, y - 2, 3, 2);
+          ctx.fillRect(sx + w / 2 - 1, y - 2, 3, 2);
+        }
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 1, b - 39, 2, 8);
+        break;
+      }
+      case 'ferris': {
+        const cx = sx;
+        const cy = b - 22;
+        const r = 16;
+        ctx.strokeStyle = P.front;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          ctx.stroke();
+          ctx.fillStyle = P.accent;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = P.side;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, b);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx + 8, b);
+        ctx.stroke();
+        break;
+      }
+      case 'gate_of_orient': {
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 14, b - 33, 8, 33);
+        ctx.fillRect(sx + 6, b - 33, 8, 33);
+        fillPoly(ctx, [[sx - 14, b - 33], [sx + 14, b - 33], [sx + 10, b - 39], [sx - 10, b - 39]], P.top);
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 5, b - 22, 10, 22);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 14, b - 22, 28, 1.6);
+        break;
+      }
+      case 'shell': {
+        for (let i = 0; i < 3; i++) {
+          const x = sx - 13 + i * 9;
+          ctx.beginPath();
+          ctx.moveTo(x, b);
+          ctx.quadraticCurveTo(x + 2, b - 30 - i * 2, x + 12, b - 8);
+          ctx.quadraticCurveTo(x + 7, b - 2, x, b);
+          ctx.closePath();
+          ctx.fillStyle = i === 1 ? P.top : P.front;
+          ctx.fill();
+        }
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 15, b - 3, 30, 3);
+        break;
+      }
+      case 'buddha': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 14, b - 4, 28, 4);
+        fillPoly(ctx, [[sx - 12, b - 4], [sx + 12, b - 4], [sx + 7, b - 7], [sx - 7, b - 7]], P.front);
+        fillPoly(ctx, [[sx - 7, b - 7], [sx + 7, b - 7], [sx + 4, b - 25], [sx - 4, b - 25]], P.front);
+        ctx.beginPath();
+        ctx.arc(sx, b - 28, 4, 0, Math.PI * 2);
+        ctx.fillStyle = P.top;
+        ctx.fill();
+        ctx.strokeStyle = P.accent;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(sx, b - 28, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 1, b - 24, 2, 2);
+        break;
+      }
+      case 'cave': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 21, b - 24, 42, 24);
+        ctx.fillStyle = P.front;
+        fillPoly(ctx, [[sx - 22, b - 24], [sx + 22, b - 24], [sx + 14, b - 30], [sx - 14, b - 30]], P.top);
+        for (let i = -1; i <= 1; i++) {
+          const x = sx + i * 12;
+          ctx.fillStyle = 'rgba(12,10,8,0.55)';
+          ctx.beginPath();
+          ctx.arc(x, b - 10, 4.5, Math.PI, 0);
+          ctx.fill();
+          ctx.fillRect(x - 4.5, b - 10, 9, 10);
+        }
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 2, b - 14, 4, 4);
+        break;
+      }
+      case 'mountain': {
+        fillPoly(ctx, [[sx - 22, b], [sx - 10, b - 28], [sx + 2, b]], P.front);
+        fillPoly(ctx, [[sx - 2, b], [sx + 10, b - 38], [sx + 23, b]], P.front);
+        fillPoly(ctx, [[sx - 12, b], [sx - 2, b], [sx + 6, b - 22], [sx - 3, b - 22]], P.side);
+        fillPoly(ctx, [[sx - 10, b - 28], [sx - 4, b - 20], [sx + 2, b]], P.top);
+        ctx.fillStyle = P.accent;
+        fillPoly(ctx, [[sx + 7, b - 32], [sx + 10, b - 38], [sx + 13, b - 32]], P.accent);
+        break;
+      }
+      case 'waterfall': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 21, b - 28, 42, 22);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 21, b - 28, 14, 22);
+        ctx.fillRect(sx + 7, b - 28, 14, 22);
+        ctx.strokeStyle = P.accent;
+        ctx.lineWidth = 1.4;
+        for (let x = -7; x <= 7; x += 3.5) {
+          ctx.beginPath();
+          ctx.moveTo(sx + x, b - 27);
+          ctx.lineTo(sx + x, b - 4);
+          ctx.stroke();
+        }
+        fillEllipse(ctx, sx, b - 3, 11, 3, P.top);
+        break;
+      }
+      case 'pine': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 1.5, b - 8, 3, 8);
+        for (let i = 0; i < 3; i++) {
+          const y = b - 8 - i * 8;
+          const w = 10 - i * 2.4;
+          fillPoly(ctx, [[sx - w, y], [sx + w, y], [sx, y - 12]], P.front);
+          ctx.fillStyle = P.top;
+          fillPoly(ctx, [[sx - w * 0.55, y - 6], [sx + w * 0.55, y - 6], [sx, y - 12]], P.top);
+        }
+        break;
+      }
+      case 'tulou': {
+        fillEllipse(ctx, sx, b - 10, 20, 12, P.side);
+        fillEllipse(ctx, sx, b - 12, 18, 10, P.front);
+        fillEllipse(ctx, sx, b - 12, 11, 6, P.top);
+        fillEllipse(ctx, sx, b - 12, 5, 3, P.side);
+        ctx.fillStyle = P.accent;
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.arc(sx + i * 6, b - 10, 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'waterwheel': {
+        ctx.strokeStyle = P.front;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sx, b - 14, 10, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(sx, b - 14);
+          ctx.lineTo(sx + Math.cos(a) * 10, b - 14 + Math.sin(a) * 10);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = P.side;
+        ctx.beginPath();
+        ctx.moveTo(sx - 6, b);
+        ctx.lineTo(sx, b - 14);
+        ctx.lineTo(sx + 6, b);
+        ctx.stroke();
+        ctx.strokeStyle = P.accent;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx - 18, b - 2);
+        ctx.lineTo(sx + 18, b - 2);
+        ctx.stroke();
+        break;
+      }
+      case 'three_pagodas': {
+        const heights = [18, 26, 20];
+        const offsets = [-12, 0, 12];
+        for (let k = 0; k < 3; k++) {
+          const x = sx + offsets[k];
+          let yy = b;
+          const tiers = 2 + (k === 1 ? 1 : 0);
+          for (let i = 0; i < tiers; i++) {
+            const w = 10 - i * 2;
+            fillPoly(ctx, [[x - w, yy], [x + w, yy], [x + w - 2, yy - 4], [x - w + 2, yy - 4]], P.front);
+            yy -= heights[k] / tiers;
+          }
+          ctx.fillStyle = P.accent;
+          ctx.fillRect(x - 0.7, yy - 3, 1.4, 4);
+        }
+        break;
+      }
+      case 'elephant': {
+        fillEllipse(ctx, sx - 1, b - 17, 13, 10, P.front);
+        ctx.fillStyle = P.front;
+        ctx.beginPath();
+        ctx.arc(sx + 11, b - 22, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = P.front;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(sx + 14, b - 18);
+        ctx.quadraticCurveTo(sx + 18, b - 8, sx + 14, b - 2);
+        ctx.stroke();
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 10, b - 9, 4, 9);
+        ctx.fillRect(sx + 2, b - 9, 4, 9);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx + 13, b - 24, 1.5, 1.5);
+        break;
+      }
+      case 'academy': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 20, b - 8, 40, 8);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 16, b - 20, 32, 12);
+        for (let x = -13; x <= 13; x += 6) ctx.fillRect(sx + x - 1, b - 19, 2, 11);
+        fillPoly(ctx, [[sx - 22, b - 20], [sx + 22, b - 20], [sx + 14, b - 28], [sx - 14, b - 28]], P.top);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 8, b - 26, 16, 3);
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 3, b - 12, 6, 12);
+        break;
+      }
+      case 'pavilion': {
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx - 16, b - 4, 32, 4);
+        ctx.fillStyle = P.front;
+        for (let x = -12; x <= 12; x += 6) ctx.fillRect(sx + x - 1, b - 18, 2, 14);
+        fillPoly(ctx, [[sx - 20, b - 18], [sx + 20, b - 18], [sx + 13, b - 24], [sx - 13, b - 24]], P.top);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 20, b - 19, 4, 2);
+        ctx.fillRect(sx + 16, b - 19, 4, 2);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 9, b - 28, 18, 4);
+        fillPoly(ctx, [[sx - 12, b - 28], [sx + 12, b - 28], [sx + 6, b - 34], [sx - 6, b - 34]], P.top);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 1, b - 38, 2, 4);
+        break;
+      }
+      case 'potala': {
+        ctx.fillStyle = P.side;
+        fillPoly(ctx, [[sx - 24, b], [sx + 24, b], [sx + 16, b - 8], [sx - 16, b - 8]], P.side);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - 18, b - 22, 36, 14);
+        ctx.fillStyle = P.top;
+        ctx.fillRect(sx - 6, b - 30, 12, 22);
+        ctx.fillStyle = P.accent;
+        for (let x = -14; x <= 14; x += 5) ctx.fillRect(sx + x, b - 20, 2, 2);
+        fillPoly(ctx, [[sx - 9, b - 30], [sx + 9, b - 30], [sx + 5, b - 35], [sx - 5, b - 35]], P.accent);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 1, b - 39, 2, 5);
+        break;
+      }
+      default: {
+        const w = 8 + (seed % 3);
+        ctx.fillStyle = P.front;
+        ctx.fillRect(sx - w / 2, b - H, w, H);
+        ctx.fillStyle = P.side;
+        ctx.fillRect(sx + w / 2, b - H + 2, 3, H - 2);
+        ctx.fillStyle = P.accent;
+        ctx.fillRect(sx - 1, b - H - 5, 2, 5);
+        break;
+      }
     }
+    ctx.restore();
     ctx.shadowBlur = 0;
   },
 

@@ -43,7 +43,7 @@
         data-place="{{item.place}}" data-lon="{{item.lon}}" data-lat="{{item.lat}}" bindtap="openCity">
         <view class="row-main">
           <text class="row-title">{{item.place}}</text>
-          <text class="row-sub">{{item.countryZh}}</text>
+          <text class="row-sub">{{item.countryZh}}{{item.landmark ? ' · ' + item.landmark : ''}}</text>
         </view>
         <text class="visited" wx:if="{{item.visited}}">去过</text>
         <text class="chev">›</text>

@@ -30,6 +30,8 @@ function norm(name) {
 // [中文名, 地标名, 地标类型]
 const CURATED = {
   'CN:beijing': ['北京', '故宫', 'palace'],
+  'CN:luoyang': ['洛阳', '龙门石窟', 'cave'],
+  'CN:huangshan': ['黄山', '迎客松', 'pine'],
   'CN:shanghai': ['上海', '东方明珠', 'tower'],
   'CN:guangzhou': ['广州', '广州塔', 'tower'],
   'CN:shenzhen': ['深圳', '平安金融中心', 'skyscraper'],
