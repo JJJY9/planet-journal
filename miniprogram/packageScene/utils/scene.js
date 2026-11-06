@@ -1,6 +1,7 @@
 // 国家 3D 场景的纯计算：经纬度映射、城市聚合、投影与拾取（可在 Node 中测试）
 const DEG = Math.PI / 180;
 const CITIES = require('../data/cities');
+const landmarks = require('./landmarks');
 const FALLBACK_CITIES = {
   XNC: [[33.32, 35.34, '尼科西亚']],
   XSO: [[44.06, 9.56, '哈尔格萨']],
@@ -8,6 +9,7 @@ const FALLBACK_CITIES = {
 };
 
 const GENERIC_TYPES = ['tower', 'dome', 'skyscraper', 'pagoda', 'palace', 'castle', 'arch', 'bridge'];
+const CN_GENERIC_TYPES = ['pagoda', 'palace', 'arch', 'pavilion', 'tower', 'temple', 'academy', 'bridge'];
 
 function hashString(str) {
   let h = 2166136261;
@@ -18,26 +20,37 @@ function hashString(str) {
   return h >>> 0;
 }
 
-function genericLandmarkType(name) {
-  return GENERIC_TYPES[hashString(name) % GENERIC_TYPES.length];
+function genericLandmarkType(name, countryId) {
+  const types = String(countryId) === '156' ? CN_GENERIC_TYPES : GENERIC_TYPES;
+  return types[hashString(String(name || '')) % types.length];
 }
 
 // 城市数据是紧凑数组：[经度, 纬度, 显示名] 或 [经度, 纬度, 显示名, 地标名, 地标类型]
-function readCity(rec) {
+function readCity(rec, countryId) {
+  let city;
   if (Array.isArray(rec)) {
-    return {
+    city = {
       lon: rec[0],
       lat: rec[1],
       name: rec[2] || '',
       landmark: rec[3] ? { z: rec[3], t: rec[4] || 'generic' } : null
     };
+  } else {
+    city = {
+      lon: rec.lon,
+      lat: rec.lat,
+      name: rec.z || rec.n || '',
+      landmark: rec.lm || null
+    };
   }
-  return {
-    lon: rec.lon,
-    lat: rec.lat,
-    name: rec.z || rec.n || '',
-    landmark: rec.lm || null
-  };
+  const rawLandmark = city.landmark;
+  city.landmark = landmarks.landmarkFor(
+    countryId,
+    city.name,
+    rawLandmark && rawLandmark.z,
+    rawLandmark && rawLandmark.t
+  );
+  return city;
 }
 
 function ringBox(flat) {
@@ -136,7 +149,7 @@ function buildScene(country, visits) {
   const dataset = [];
   const rawDataset = CITIES[country.id] || FALLBACK_CITIES[country.id] || [];
   for (let ci = 0; ci < rawDataset.length; ci++) {
-    const c = readCity(rawDataset[ci]);
+    const c = readCity(rawDataset[ci], country.id);
     const p = toLocal(c.lon, c.lat);
     if (!insideFocus(p[0], p[1])) continue;
     c.x = p[0];
@@ -145,7 +158,7 @@ function buildScene(country, visits) {
   }
   // 110m 简化地图可能漏掉小岛（如瓦努阿图首都所在岛）；至少把首都贴到国土边缘，避免空场景
   if (!dataset.length && rawDataset.length) {
-    const c = readCity(rawDataset[0]);
+    const c = readCity(rawDataset[0], country.id);
     const p = toLocal(c.lon, c.lat);
     c.x = Math.min(maxX, Math.max(minX, p[0]));
     c.y = Math.min(maxY, Math.max(minY, p[1]));
@@ -219,7 +232,7 @@ function buildScene(country, visits) {
       date,
       lit: matched.length > 0,
       cap: ci === 0,
-      landmark: c.landmark || { t: genericLandmarkType(c.name) },
+      landmark: c.landmark || { t: genericLandmarkType(c.name, country.id) },
       seed: hashString(country.id + '|' + c.name),
       photo: photos[0] || (videos[0] && videos[0].thumb) || ''
     });
@@ -244,7 +257,7 @@ function buildScene(country, visits) {
       date: v.date || '',
       lit: true,
       cap: false,
-      landmark: { t: genericLandmarkType(v.place || 'visit') },
+      landmark: { t: genericLandmarkType(v.place || 'visit', country.id) },
       seed: hashString(country.id + '|' + (v.place || 'visit')),
       photo: photos[0] || (videos[0] && videos[0].thumb) || ''
     });

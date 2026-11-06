@@ -1,6 +1,7 @@
 const store = require('../../../utils/store');
 const WORLD = require('../../../data/world');
 const CITIES = require('../../data/cities');
+const landmarks = require('../../utils/landmarks');
 
 const DEG = Math.PI / 180;
 const HISTORY_KEY = 'pj_search_history';
@@ -122,7 +123,8 @@ Page({
       for (let i = 0; i < list.length && cities.length < 30; i++) {
         const rec = list[i];
         const name = rec[2] || '';
-        const landmark = rec[3] || '';
+        const landmarkInfo = landmarks.landmarkFor(countryId, name, rec[3], rec[4]);
+        const landmark = landmarkInfo ? landmarkInfo.z : '';
         if (name.toLowerCase().indexOf(q) < 0 && landmark.toLowerCase().indexOf(q) < 0) continue;
         const lon = rec[0];
         const lat = rec[1];
@@ -140,6 +142,7 @@ Page({
           place: name,
           countryId: countryId,
           countryZh: placeOf(country),
+          landmark: landmark,
           lon: lon,
           lat: lat,
           visited: visited
