@@ -30,6 +30,10 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
       const stored = String(visit.prefecture || '').trim();
       if (stored) pref = prefectureOf(provinceCode, stored);
       if (!pref) pref = prefectureOf(provinceCode, String(visit.place || '').trim());
+      if (!pref) {
+        const resolved = chinaUtil.prefectureForVisit(visit);
+        if (resolved && resolved.code === provinceCode) pref = prefectureOf(provinceCode, resolved.name);
+      }
     }
     const name = pref ? pref.name : (visit.place || '旅行');
     const key = (provinceCode || '') + '|' + name;

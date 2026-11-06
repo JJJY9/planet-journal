@@ -308,8 +308,12 @@ function provinceForVisit(visit) {
   const provinceNameCode = PROVINCE_CODE_BY_NAME[place];
   // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
   const prefNameCode = PREFECTURE_NAME_PROVINCE[place];
-  // 海南州与海南省同名：无明确省份时按省名理解，从海南州城市页添加时按已记录省份。
-  if (explicitProvince && (!prefNameCode || provinceNameCode)) return explicitProvince;
+  // 海南州与海南省同名：无明确省份时按省名理解；从海南州城市页添加时按已记录省份。
+  if (explicitProvince && prefNameCode && provinceNameCode) {
+    if (prefNameCode === explicitProvince.code) return explicitProvince;
+  } else if (explicitProvince && !prefNameCode) {
+    return explicitProvince;
+  }
   if (provinceNameCode) {
     return {
       code: provinceNameCode,
