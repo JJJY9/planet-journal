@@ -130,6 +130,10 @@ check('Huzhou resolves to Zhejiang', huzhou && huzhou.name === '浙江', JSON.st
 check('ambiguous district not guessed', china.provinceForVisit({ countryId: '156', place: '朝阳区' }) === null);
 const hainan = china.provinceForVisit({ countryId: '156', place: '海南' });
 check('province name wins over same-name prefecture', hainan && hainan.name === '海南', JSON.stringify(hainan));
+const hainanPref = china.provinceForVisit({ countryId: '156', place: '海南', provinceCode: '06' });
+check('explicit province disambiguates Hainan prefecture', hainanPref && hainanPref.name === '青海', JSON.stringify(hainanPref));
+const staleHuzhou = china.provinceForVisit({ countryId: '156', place: '湖州', provinceCode: '31' });
+check('prefecture name corrects stale province', staleHuzhou && staleHuzhou.name === '浙江', JSON.stringify(staleHuzhou));
 const tq = china.provinceForVisit({ countryId: '156', place: '台北' });
 check('156 Taipei normalizes to Taiwan', tq && tq.code === 'TW', JSON.stringify(tq));
 const tqPref = china.prefectureForVisit({ countryId: '156', place: '台北' });
@@ -138,6 +142,8 @@ const ambiguous = china.prefectureForVisit({ countryId: '156', provinceCode: '32
 check('ambiguous district falls back to first alias', ambiguous && ambiguous.name === '乐山', JSON.stringify(ambiguous));
 const storedPref = china.prefectureForVisit({ countryId: '156', provinceCode: '32', place: '市中区', prefecture: '内江' });
 check('stored prefecture disambiguates', storedPref && storedPref.name === '内江', JSON.stringify(storedPref));
+const prefStats = china.prefectureStats([{ countryId: '156', provinceCode: '32', place: '市中区', prefecture: '内江' }]);
+check('prefecture stats honor stored prefecture', !!prefStats.visited['32|内江'] && !prefStats.visited['32|乐山'], JSON.stringify(Object.keys(prefStats.visited)));
 const statsNew = china.buildStats([
   { countryId: '156', place: '湖州' },
   { countryId: '156', place: '台北' }

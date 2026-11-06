@@ -115,12 +115,8 @@ function prefectureStats(visits) {
   const visited = {};
   const list = visits || [];
   for (let i = 0; i < list.length; i++) {
-    const province = provinceForVisit(list[i]);
-    if (!province) continue;
-    const index = PREFECTURE_INDEX[province.code];
-    if (!index) continue;
-    const name = index.alias[String(list[i].place || '').trim()];
-    if (name) visited[province.code + '|' + name] = true;
+    const pref = prefectureForVisit(list[i]);
+    if (pref) visited[pref.code + '|' + pref.name] = true;
   }
   const byProvince = {};
   let visitedCityCount = 0;
@@ -204,7 +200,25 @@ function provinceForVisit(visit) {
   const countryId = String(visit.countryId || '');
   const place = String(visit.place || '').trim();
   if (countryId === '158') return SPECIAL_BY_CODE.TW;
+  const explicit = String(visit.provinceCode || '');
+  let explicitProvince = null;
+  if (explicit) {
+    if (SPECIAL_BY_CODE[explicit]) {
+      explicitProvince = SPECIAL_BY_CODE[explicit];
+    } else if (PROVINCES.names[explicit]) {
+      explicitProvince = {
+        code: explicit,
+        name: PROVINCES.names[explicit],
+        countryId: countryId || '156',
+        countryZh: '中国'
+      };
+    }
+  }
   const provinceNameCode = PROVINCE_CODE_BY_NAME[place];
+  // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
+  const prefNameCode = PREFECTURE_NAME_PROVINCE[place];
+  // 海南州与海南省同名：无明确省份时按省名理解，从海南州城市页添加时按已记录省份。
+  if (explicitProvince && (!prefNameCode || provinceNameCode)) return explicitProvince;
   if (provinceNameCode) {
     return {
       code: provinceNameCode,
@@ -213,8 +227,6 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
-  // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
-  const prefNameCode = PREFECTURE_NAME_PROVINCE[place];
   if (prefNameCode) {
     if (SPECIAL_BY_CODE[prefNameCode]) return SPECIAL_BY_CODE[prefNameCode];
     return {
@@ -224,18 +236,7 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
-  const explicit = String(visit.provinceCode || '');
-  if (explicit) {
-    if (SPECIAL_BY_CODE[explicit]) return SPECIAL_BY_CODE[explicit];
-    if (PROVINCES.names[explicit]) {
-      return {
-        code: explicit,
-        name: PROVINCES.names[explicit],
-        countryId: countryId || '156',
-        countryZh: '中国'
-      };
-    }
-  }
+  if (explicitProvince) return explicitProvince;
   if (countryId !== '156') return null;
   const code = PROVINCES.cityProvince[place];
   if (code) {
