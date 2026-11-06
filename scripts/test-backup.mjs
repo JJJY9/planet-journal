@@ -25,6 +25,7 @@ const payload = backup.buildBackup([
     lat: 35.0116,
     photos: ['local://photos/v1/a.jpg', 42, ''],
     favorites: ['local://photos/v1/a.jpg', 'local://photos/v1/gone.jpg', 7],
+    cover: 'local://photos/v1/a.jpg',
     videos: [
       { src: 'local://videos/v1/a.mp4', thumb: 'local://videos/v1/a.jpg', duration: 8 },
       { thumb: 'local://videos/v1/no-src.jpg' }
@@ -46,6 +47,9 @@ check('backup timestamp', payload.exportedAt === new Date(1760000000000).toISOSt
 check('invalid photo paths removed', payload.visits[0].photos.length === 1, JSON.stringify(payload.visits[0].photos));
 check('favorites kept only for existing photos', payload.visits[0].favorites.length === 1 &&
   payload.visits[0].favorites[0] === 'local://photos/v1/a.jpg', JSON.stringify(payload.visits[0].favorites));
+check('cover kept when photo exists', payload.visits[0].cover === 'local://photos/v1/a.jpg', payload.visits[0].cover);
+const invalidCover = backup.buildBackup([{ id: 'vc', countryId: '392', place: '京都', photos: ['a.jpg'], cover: 'gone.jpg' }], 0);
+check('missing cover dropped', invalidCover.visits[0].cover === '', invalidCover.visits[0].cover);
 check('video without src removed', payload.visits[0].videos.length === 1, JSON.stringify(payload.visits[0].videos));
 check('notes kept only for existing photos', payload.visits[0].photoNotes['local://photos/v1/a.jpg'] === '竹林' &&
   !payload.visits[0].photoNotes['local://photos/v1/gone.jpg']);
@@ -96,6 +100,7 @@ const cleaned = backup.stripMissingMedia([
     place: '京都',
     photos: ['local://photos/v3/here.jpg', 'local://photos/v3/gone.jpg'],
     favorites: ['local://photos/v3/here.jpg', 'local://photos/v3/gone.jpg'],
+    cover: 'local://photos/v3/gone.jpg',
     videos: [
       { src: 'local://videos/v3/here.mp4', thumb: '' },
       { src: 'local://videos/v3/gone.mp4', thumb: '' }
@@ -114,6 +119,7 @@ const cleaned = backup.stripMissingMedia([
 check('missing photo stripped', cleaned.visits[0].photos.length === 1 && cleaned.missingPhotos === 1, JSON.stringify(cleaned));
 check('favorites for missing photo stripped', cleaned.visits[0].favorites.length === 1 &&
   cleaned.visits[0].favorites[0] === 'local://photos/v3/here.jpg', JSON.stringify(cleaned.visits[0].favorites));
+check('cover for missing photo cleared', cleaned.visits[0].cover === '', cleaned.visits[0].cover);
 check('missing video stripped', cleaned.visits[0].videos.length === 1 && cleaned.missingVideos === 1, JSON.stringify(cleaned));
 check('notes for missing photo removed', cleaned.visits[0].photoNotes['local://photos/v3/here.jpg'] === '还在' &&
   !cleaned.visits[0].photoNotes['local://photos/v3/gone.jpg']);

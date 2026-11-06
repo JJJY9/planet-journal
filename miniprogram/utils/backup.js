@@ -11,6 +11,7 @@ function stringList(value) {
 function normalizeVisit(visit) {
   const photos = stringList(visit.photos);
   const favorites = stringList(visit.favorites).filter((path) => photos.indexOf(path) >= 0);
+  const cover = typeof visit.cover === 'string' && photos.indexOf(visit.cover) >= 0 ? visit.cover : '';
   const notes = {};
   const rawNotes = visit.photoNotes || {};
   const thumbs = {};
@@ -52,6 +53,7 @@ function normalizeVisit(visit) {
     photos: photos,
     videos: videos,
     favorites: favorites,
+    cover: cover,
     photoNotes: notes,
     photoThumbs: thumbs,
     createdAt: createdAt || 0
@@ -143,6 +145,7 @@ function stripMissingMedia(visits, exists) {
       return false;
     });
     visit.favorites = stringList(visit.favorites).filter((path) => visit.photos.indexOf(path) >= 0);
+    visit.cover = typeof visit.cover === 'string' && visit.photos.indexOf(visit.cover) >= 0 ? visit.cover : '';
     visit.videos = (visit.videos || []).filter((video) => {
       if (video && check(video.src)) return true;
       missingVideos++;

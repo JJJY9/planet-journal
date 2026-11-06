@@ -145,24 +145,24 @@ Page({
     const usage = photoUtil.storageUsage();
     const countryZh = d.countryZh || (yearRaw[0] && (yearRaw[0].countryZh || '')) || '';
     let shareImage = '';
-    for (let i = 0; i < visits.length && !shareImage; i++) {
-      for (let j = 0; j < visits[i].photos.length; j++) {
-        if (visits[i].photos[j].favorite && visits[i].photos[j].src) {
-          shareImage = visits[i].photos[j].src;
+    for (let i = 0; i < yearRaw.length && !shareImage; i++) {
+      const ordered = favoriteUtil.order(yearRaw[i]);
+      for (let j = 0; j < ordered.length; j++) {
+        if (!photoUtil.pathExists(ordered[j])) continue;
+        const src = photoUtil.resolvePhotoPath(ordered[j]);
+        if (src) {
+          shareImage = src;
           break;
         }
       }
     }
-    for (let i = 0; i < visits.length && !shareImage; i++) {
-      const firstPhoto = visits[i].photos[0];
-      if (firstPhoto && firstPhoto.src) {
-        shareImage = firstPhoto.src;
-        break;
-      }
-      const firstVideo = visits[i].videos[0];
-      if (firstVideo && firstVideo.thumb) {
-        shareImage = firstVideo.thumb;
-        break;
+    for (let i = 0; i < yearRaw.length && !shareImage; i++) {
+      const videos = yearRaw[i].videos || [];
+      for (let j = 0; j < videos.length; j++) {
+        const thumb = videos[j] && videos[j].thumb;
+        if (!thumb || !photoUtil.pathExists(thumb)) continue;
+        shareImage = photoUtil.resolvePhotoPath(thumb);
+        if (shareImage) break;
       }
     }
     this.setData({
@@ -390,6 +390,7 @@ Page({
           const notes = Object.assign({}, raw.photoNotes || {});
           const thumbs = Object.assign({}, raw.photoThumbs || {});
           const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
+          const cover = raw.cover && photos.indexOf(raw.cover) >= 0 ? raw.cover : '';
           const removedThumbs = [];
           for (let j = 0; j < paths.length; j++) {
             delete notes[paths[j]];
@@ -398,7 +399,7 @@ Page({
               delete thumbs[paths[j]];
             }
           }
-          store.update(ids[i], { photos: photos, photoNotes: notes, photoThumbs: thumbs, favorites: favorites });
+          store.update(ids[i], { photos: photos, photoNotes: notes, photoThumbs: thumbs, favorites: favorites, cover: cover });
           if (!store.lastWriteOk()) {
             persistFailed = true;
             continue;
@@ -456,16 +457,7 @@ Page({
           this.load();
           wx.showToast({ title: '顺序已调整', icon: 'success' });
         } else if (action === '设为封面') {
-          const photos = raw.photos.slice();
-          const cover = photos.splice(rawIndex, 1)[0];
-          photos.unshift(cover);
-          store.update(raw.id, { photos: photos });
-          if (!store.lastWriteOk()) {
-            this.persistError();
-            return;
-          }
-          this.load();
-          wx.showToast({ title: '已设为封面', icon: 'success' });
+          this.setPhotoCover(e);
         } else if (action === '写备注') {
           this.editPhotoNote(e);
         } else if (action === '分享照片') {
@@ -480,6 +472,28 @@ Page({
         }
       }
     });
+  },
+
+  setPhotoCover(e) {
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const index = Number(e.currentTarget.dataset.index);
+    const visit = this.data.visits[vi];
+    if (!visit) return;
+    const photo = visit.photos[index];
+    if (!photo || photo.rawIndex == null) return;
+    const raw = store.get(visit.id);
+    if (!raw || !raw.photos || !raw.photos[photo.rawIndex]) return;
+    const cover = raw.photos[photo.rawIndex];
+    const photos = raw.photos.slice();
+    photos.splice(photo.rawIndex, 1);
+    photos.unshift(cover);
+    store.update(raw.id, { photos: photos, cover: cover });
+    if (!store.lastWriteOk()) {
+      this.persistError();
+      return;
+    }
+    this.load();
+    wx.showToast({ title: '已设为封面', icon: 'success' });
   },
 
   toggleFavorite(e) {
@@ -597,10 +611,11 @@ Page({
           const notes = Object.assign({}, raw.photoNotes || {});
           const thumbs = Object.assign({}, raw.photoThumbs || {});
           const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
+          const cover = raw.cover && photos.indexOf(raw.cover) >= 0 ? raw.cover : '';
           const removedThumb = thumbs[removed];
           delete notes[removed];
           delete thumbs[removed];
-          store.update(raw.id, { photos: photos, photoNotes: notes, photoThumbs: thumbs, favorites: favorites });
+          store.update(raw.id, { photos: photos, photoNotes: notes, photoThumbs: thumbs, favorites: favorites, cover: cover });
           if (!store.lastWriteOk()) {
             this.persistError();
             return;
@@ -618,9 +633,12 @@ Page({
     const vi = Number(e.currentTarget.dataset.vindex);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    const rawVisit = store.get(visit.id);
+    const photoTotal = rawVisit ? (rawVisit.photos || []).length : visit.photoCount;
+    const videoTotal = rawVisit ? (rawVisit.videos || []).length : visit.videoCount;
     wx.showModal({
       title: '删除这段旅程？',
-      content: '会同时删除 ' + visit.photoCount + ' 张照片、' + visit.videoCount + ' 段视频，无法恢复。',
+      content: '会同时删除 ' + photoTotal + ' 张照片、' + videoTotal + ' 段视频，无法恢复。',
       confirmText: '删除',
       confirmColor: '#D92B14',
       success: (res) => {

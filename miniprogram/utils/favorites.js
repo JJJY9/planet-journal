@@ -30,20 +30,20 @@ function count(visits) {
   return total;
 }
 
-// 精选在前、其余保持原有顺序；用于旅程封面与首页缩略图
+// 手动封面优先，其次是精选，最后保持原有顺序；用于旅程封面与首页缩略图
 function order(visit) {
   const photos = (visit && visit.photos) || [];
-  const favorites = prune(visit);
-  if (!favorites.length) return photos.slice();
-  const favoriteSet = {};
-  for (let i = 0; i < favorites.length; i++) favoriteSet[favorites[i]] = true;
   const out = [];
-  for (let i = 0; i < photos.length; i++) {
-    if (favoriteSet[photos[i]]) out.push(photos[i]);
-  }
-  for (let i = 0; i < photos.length; i++) {
-    if (!favoriteSet[photos[i]]) out.push(photos[i]);
-  }
+  const seen = {};
+  const push = (path) => {
+    if (!path || seen[path] || photos.indexOf(path) < 0) return;
+    seen[path] = true;
+    out.push(path);
+  };
+  if (visit && typeof visit.cover === 'string') push(visit.cover);
+  const favorites = prune(visit);
+  for (let i = 0; i < favorites.length; i++) push(favorites[i]);
+  for (let i = 0; i < photos.length; i++) push(photos[i]);
   return out;
 }
 
