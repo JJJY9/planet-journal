@@ -1,0 +1,36 @@
+<view class="highlights-page">
+  <view class="head">
+    <view class="eyebrow">FAVORITE MOMENTS</view>
+    <view class="title">精选瞬间</view>
+    <view class="summary" wx:if="{{total}}">{{total}} 张精选 · {{cityCount}} 座城市</view>
+    <view class="summary" wx:else>把喜欢的照片留在这里</view>
+  </view>
+
+  <view class="empty" wx:if="{{loaded && !total}}">
+    <view class="empty-heart">♥</view>
+    <view class="empty-title">还没有精选照片</view>
+    <view class="empty-sub">在城市相册长按照片，点「加入精选」。</view>
+    <view class="empty-btn" bindtap="goJourneys">去我的旅程</view>
+  </view>
+
+  <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:key="year">
+    <view class="group-head">
+      <text class="year">{{group.year}}</text>
+      <text class="count">{{group.count}} 张</text>
+    </view>
+    <view class="grid">
+      <view class="cell" wx:for="{{group.items}}" wx:for-item="photo" wx:key="src"
+        data-src="{{photo.src}}" bindtap="preview">
+        <image class="photo" src="{{photo.thumb}}" mode="aspectFill" lazy-load="{{true}}" />
+        <view class="shade"></view>
+        <view class="cell-note" wx:if="{{photo.note}}">{{photo.note}}</view>
+        <view class="cell-meta">
+          <text class="cell-place">{{photo.place}}</text>
+          <text class="cell-date">{{photo.dateText}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="motto">去过的地方，都会发光。</view>
+</view>

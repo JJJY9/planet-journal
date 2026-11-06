@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const backupUtil = require('../../utils/backup');
 const profileUtil = require('../../utils/profile');
 const levelUtil = require('../../utils/level');
+const favoriteUtil = require('../../utils/favorites');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -34,7 +35,8 @@ Page({
     backupWarn: true,
     reportYear: String(new Date().getFullYear()),
     reportYears: [],
-    tripCount: 0
+    tripCount: 0,
+    highlightCount: 0
   },
 
   onShow() {
@@ -95,7 +97,8 @@ Page({
       backupWarn: hint.warn,
       reportYear: latestYear || String(new Date().getFullYear()),
       reportYears: reportYears,
-      tripCount: visits.length
+      tripCount: visits.length,
+      highlightCount: favoriteUtil.count(visits)
     });
   },
 
@@ -125,6 +128,13 @@ Page({
     wx.navigateTo({
       url: '/pages/journeys/index',
       fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+    });
+  },
+
+  openHighlights() {
+    wx.navigateTo({
+      url: '/pages/highlights/index',
+      fail: () => wx.showToast({ title: '精选瞬间暂时不可用', icon: 'none' })
     });
   },
 
