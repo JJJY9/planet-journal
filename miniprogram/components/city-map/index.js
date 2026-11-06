@@ -1,0 +1,312 @@
+const mapUtil = require('../../utils/map');
+
+const NATIONAL = mapUtil.BOUNDS;
+
+function hullOf(points) {
+  const list = points
+    .filter((point) => point && point.length >= 2)
+    .map((point) => [point[0], point[1]])
+    .sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]));
+  if (list.length <= 2) return list;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const point of list) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) lower.pop();
+    lower.push(point);
+  }
+  const upper = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const point = list[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop();
+    upper.push(point);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+function shortName(name) {
+  return String(name || '').replace(/(自治县|自治旗|市辖区|市|县|区|旗)$/, '');
+}
+
+function boundsOf(points) {
+  let minLon = 999;
+  let maxLon = -999;
+  let minLat = 999;
+  let maxLat = -999;
+  for (const point of points) {
+    if (!point || point.length < 2) continue;
+    if (point[0] < minLon) minLon = point[0];
+    if (point[0] > maxLon) maxLon = point[0];
+    if (point[1] < minLat) minLat = point[1];
+    if (point[1] > maxLat) maxLat = point[1];
+  }
+  if (minLon > maxLon) return null;
+  const pad = 0.12;
+  minLon -= pad;
+  maxLon += pad;
+  minLat -= pad;
+  maxLat += pad;
+  const minSpan = 0.5;
+  const cx = (minLon + maxLon) / 2;
+  const cy = (minLat + maxLat) / 2;
+  if (maxLon - minLon < minSpan) {
+    minLon = cx - minSpan / 2;
+    maxLon = cx + minSpan / 2;
+  }
+  if (maxLat - minLat < minSpan) {
+    minLat = cy - minSpan / 2;
+    maxLat = cy + minSpan / 2;
+  }
+  return {
+    lonMin: Math.max(NATIONAL.lonMin, minLon),
+    lonMax: Math.min(NATIONAL.lonMax, maxLon),
+    latMin: Math.max(NATIONAL.latMin, minLat),
+    latMax: Math.min(NATIONAL.latMax, maxLat)
+  };
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+Component({
+  properties: {
+    districts: { type: Array, value: [] },
+    points: { type: Array, value: [] },
+    boundary: { type: Array, value: [] },
+    color: { type: String, value: '#FF7A18' }
+  },
+
+  data: {
+    ready: false
+  },
+
+  lifetimes: {
+    ready() {
+      this.initCanvas();
+    }
+  },
+
+  observers: {
+    'districts, points, boundary, color'() {
+      this.draw();
+    }
+  },
+
+  pageLifetimes: {
+    show() {
+      if (this.ctx) this.draw();
+      else this.initCanvas();
+    }
+  },
+
+  methods: {
+    initCanvas() {
+      if (this.ctx) return;
+      this.createSelectorQuery()
+        .select('#city-canvas')
+        .fields({ node: true, size: true })
+        .exec((res) => {
+          const info = res && res[0];
+          if (!info || !info.node || !info.width || !info.height) {
+            this.retry = (this.retry || 0) + 1;
+            if (this.retry < 4) setTimeout(() => this.initCanvas(), 120);
+            return;
+          }
+          const dpr = (wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : wx.getSystemInfoSync().pixelRatio) || 2;
+          const canvas = info.node;
+          canvas.width = Math.round(info.width * dpr);
+          canvas.height = Math.round(info.height * dpr);
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          this.canvas = canvas;
+          this.ctx = ctx;
+          this.width = info.width;
+          this.height = info.height;
+          this.setData({ ready: true });
+          const img = canvas.createImage();
+          img.onload = () => {
+            this.relief = img;
+            this.draw();
+          };
+          img.onerror = () => {
+            this.relief = null;
+            this.draw();
+          };
+          img.src = '/images/cn-relief-low.jpg';
+          this.draw();
+        });
+    },
+
+    draw() {
+      const ctx = this.ctx;
+      if (!ctx || !this.width || !this.height) return;
+      const w = this.width;
+      const h = this.height;
+      const points = (this.data.points || []).filter((p) => p && p.length >= 2);
+      const boundary = this.data.boundary || [];
+      if (points.length < 2 && !boundary.length) return;
+      const boundaryPoints = [];
+      for (let i = 0; i < boundary.length; i++) {
+        const ring = boundary[i];
+        for (let j = 0; j < ring.length; j += 2) boundaryPoints.push([ring[j], ring[j + 1]]);
+      }
+      const bounds = boundsOf(boundaryPoints.length ? boundaryPoints.concat(points) : points);
+      if (!bounds) return;
+      const view = mapUtil.makeView(bounds, w, h, 14);
+      const boundaryPaths = boundary.map((ring) => {
+        const path = [];
+        for (let j = 0; j < ring.length; j += 2) path.push(mapUtil.project(ring[j], ring[j + 1], view));
+        return path;
+      });
+      const hull = hullOf(points);
+      const hullPath = hull.map((p) => mapUtil.project(p[0], p[1], view));
+      const shapePaths = boundaryPaths.length ? boundaryPaths : [hullPath];
+      const mapW = (bounds.lonMax - bounds.lonMin) * view.cosLat * view.scale;
+      const mapH = (bounds.latMax - bounds.latMin) * view.scale;
+      const rectX = view.offsetX;
+      const rectY = view.offsetY;
+
+      ctx.clearRect(0, 0, w, h);
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#0B1230');
+      bg.addColorStop(0.55, '#141D46');
+      bg.addColorStop(1, '#0C2036');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.65);
+      glow.addColorStop(0, this.hexToRgba(this.data.color, 0.18));
+      glow.addColorStop(1, this.hexToRgba(this.data.color, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.beginPath();
+      if (shapePaths.length) {
+        for (let r = 0; r < shapePaths.length; r++) {
+          const path = shapePaths[r];
+          if (path.length < 3) continue;
+          ctx.moveTo(path[0][0], path[0][1]);
+          for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
+          ctx.closePath();
+        }
+      } else {
+        roundRect(ctx, rectX, rectY, mapW, mapH, 10);
+      }
+      ctx.clip();
+      if (this.relief) {
+        const imageW = this.relief.width;
+        const imageH = this.relief.height;
+        const sx = (bounds.lonMin - NATIONAL.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
+        const sy = (NATIONAL.latMax - bounds.latMax) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
+        const sw = (bounds.lonMax - bounds.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
+        const sh = (bounds.latMax - bounds.latMin) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
+        ctx.drawImage(this.relief, sx, sy, sw, sh, rectX, rectY, mapW, mapH);
+        const shade = ctx.createLinearGradient(0, rectY, 0, rectY + mapH);
+        shade.addColorStop(0, 'rgba(7, 12, 30, 0.18)');
+        shade.addColorStop(0.55, 'rgba(7, 12, 30, 0)');
+        shade.addColorStop(1, 'rgba(7, 12, 30, 0.5)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(rectX, rectY, mapW, mapH);
+      } else {
+        const fallback = ctx.createLinearGradient(rectX, rectY, rectX + mapW, rectY + mapH);
+        fallback.addColorStop(0, this.hexToRgba(this.data.color, 0.6));
+        fallback.addColorStop(1, 'rgba(34, 48, 90, 0.95)');
+        ctx.fillStyle = fallback;
+        ctx.fillRect(rectX, rectY, mapW, mapH);
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      if (shapePaths.length) {
+        for (let r = 0; r < shapePaths.length; r++) {
+          const path = shapePaths[r];
+          if (path.length < 3) continue;
+          ctx.moveTo(path[0][0], path[0][1]);
+          for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
+          ctx.closePath();
+        }
+      } else {
+        roundRect(ctx, rectX, rectY, mapW, mapH, 10);
+      }
+      ctx.strokeStyle = this.data.color;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = this.data.color;
+      ctx.shadowBlur = 10;
+      ctx.stroke();
+      ctx.restore();
+
+      const labels = [];
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < this.data.points.length; i++) {
+        const point = this.data.points[i];
+        if (!point || point.length < 2) continue;
+        const p = mapUtil.project(point[0], point[1], view);
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], 3, 0, Math.PI * 2);
+        ctx.fillStyle = this.data.color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 253, 247, 0.9)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        labels.push({
+          name: shortName(this.data.districts[i] || ''),
+          x: p[0] + 6,
+          y: p[1] - 1
+        });
+      }
+
+      ctx.font = '700 10px sans-serif';
+      const placed = [];
+      for (let i = 0; i < labels.length; i++) {
+        const label = labels[i];
+        if (!label.name) continue;
+        const width = ctx.measureText(label.name).width;
+        let labelX = label.x;
+        if (labelX + width > w - 4) labelX = Math.max(4, labelX - width - 12);
+        let labelY = label.y;
+        if (labelY < 8) labelY = 8;
+        if (labelY > h - 8) labelY = h - 8;
+        const rect = { x: labelX - 1, y: labelY - 6, w: width + 2, h: 12 };
+        let conflict = false;
+        for (let j = 0; j < placed.length; j++) {
+          if (rect.x < placed[j].x + placed[j].w && rect.x + rect.w > placed[j].x && rect.y < placed[j].y + placed[j].h && rect.y + rect.h > placed[j].y) {
+            conflict = true;
+            break;
+          }
+        }
+        if (conflict) continue;
+        placed.push(rect);
+        ctx.save();
+        ctx.shadowColor = 'rgba(7, 12, 30, 0.8)';
+        ctx.shadowBlur = 3;
+        ctx.fillStyle = '#FFFDF8';
+        ctx.fillText(label.name, labelX, labelY);
+        ctx.restore();
+      }
+    },
+
+    hexToRgba(hex, alpha) {
+      const value = String(hex || '').replace('#', '');
+      if (value.length !== 6) return 'rgba(255, 122, 24, ' + alpha + ')';
+      const r = parseInt(value.slice(0, 2), 16);
+      const g = parseInt(value.slice(2, 4), 16);
+      const b = parseInt(value.slice(4, 6), 16);
+      return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+    }
+  }
+});

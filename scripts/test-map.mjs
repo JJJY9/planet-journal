@@ -118,6 +118,18 @@ check('Aba has counties', (prefectures['32'] || []).find((p) => p.name === '阿�
 check('Hong Kong has districts', (prefectures.HK || []).find((p) => p.name === '香港').districts.length === 17);
 check('Macau has districts', (prefectures.MO || []).find((p) => p.name === '澳门').districts.length === 8);
 check('Taipei has districts', (prefectures.TW || []).find((p) => p.name === '台北').districts.length === 12);
+check('district points align with districts', ['22', '32', '04'].every((code) => (prefectures[code] || []).every((p) => Array.isArray(p.points) && p.points.length === p.districts.length)));
+const chengduPref = (prefectures['32'] || []).find((p) => p.name === '成都');
+check('Chengdu has district centers', chengduPref && chengduPref.points.filter(Boolean).length >= 15, chengduPref && chengduPref.points.filter(Boolean).length);
+const suzhouPref = (prefectures['04'] || []).find((p) => p.name === '苏州');
+check('Suzhou county cities have centers', suzhouPref && suzhouPref.districts.indexOf('昆山市') >= 0 && suzhouPref.points.some((p) => p && p.length === 2), suzhouPref && suzhouPref.points.length);
+const chengduBoundary = (prefectures['32'] || []).find((p) => p.name === '成都').boundary || [];
+check('Chengdu has a city boundary', chengduBoundary.length > 0 && chengduBoundary.every((ring) => ring.length >= 6 && ring.length % 2 === 0), chengduBoundary.length);
+const suzhouBoundary = (prefectures['04'] || []).find((p) => p.name === '苏州').boundary || [];
+check('Suzhou has a city boundary', suzhouBoundary.length > 0);
+let pointTotal = 0;
+for (const code of Object.keys(prefectures)) for (const p of prefectures[code]) pointTotal += p.points.filter(Boolean).length;
+check('district center coverage', pointTotal >= 2700, pointTotal);
 check('prefecture district arrays are strings', allPrefs.every((p) => Array.isArray(p.districts) && p.districts.every((name) => typeof name === 'string' && name.length > 0)))
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

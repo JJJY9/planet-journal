@@ -1,0 +1,8 @@
+<view class="city-map-card">
+  <canvas type="2d" id="city-canvas" class="city-canvas"></canvas>
+  <view class="cm-head">
+    <text class="cm-title">区县位置</text>
+    <text class="cm-count">{{districts.length}} 个区县</text>
+  </view>
+  <view class="cm-hint">区县简称 · 下方看全称</view>
+</view>
