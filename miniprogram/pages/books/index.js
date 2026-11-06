@@ -2,6 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const booksUtil = require('../../utils/books');
+const bookCover = require('../../utils/bookcover');
 
 function coverOf(visit) {
   const ordered = favoriteUtil.order(visit);
@@ -33,7 +34,11 @@ Page({
 
   load() {
     const visits = store.all();
-    const books = booksUtil.buildBooks(visits, coverOf);
+    const books = booksUtil.buildBooks(visits, coverOf, (book) => {
+      const raw = bookCover.get(book.key);
+      if (!raw || book.photoPaths.indexOf(raw) < 0) return '';
+      return photoUtil.resolvePhotoPath(raw);
+    });
     let totalPhotos = 0;
     let totalVideos = 0;
     for (let i = 0; i < books.length; i++) {

@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const books = require('../miniprogram/utils/books.js');
 const districtUtil = require('../miniprogram/utils/districts.js');
+const bookCover = require('../miniprogram/utils/bookcover.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -38,6 +39,22 @@ check('district full name matches', districtUtil.matchesDistrict('锦江区', '�
 check('district short name matches', districtUtil.matchesDistrict('锦江', '锦江区'));
 check('district unrelated does not match', !districtUtil.matchesDistrict('成都', '锦江区'));
 check('prefecture lookup', books.prefectureOf('04', '昆山').name === '苏州');
+check('place cover key', bookCover.keyForPlace('32', '苏州') === '32|苏州');
+check('year cover key', bookCover.keyForYear(2025) === 'year|2025');
+const custom = books.buildBooks(visits, (visit) => 'cover-' + visit.place, (book) => {
+  return book.photoPaths.indexOf('b') >= 0 && book.name === '苏州' ? 'custom-b' : '';
+});
+check('book cover override', custom.find((b) => b.name === '苏州').cover === 'custom-b', JSON.stringify(custom.find((b) => b.name === '苏州')));
+check('photoPaths not exposed', custom.every((b) => b.photoPaths === undefined));
+check('unmatched override keeps default', custom.find((b) => b.name === '成都').cover === 'cover-成都');
+const memory = {};
+globalThis.wx = {
+  getStorageSync(key) { return memory[key]; },
+  setStorageSync(key, value) { memory[key] = value; }
+};
+check('cover set/get', bookCover.set('22|北京', 'a.jpg') && bookCover.get('22|北京') === 'a.jpg');
+check('cover clear', bookCover.set('22|北京', '') && bookCover.get('22|北京') === '');
+delete globalThis.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
