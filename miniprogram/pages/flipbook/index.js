@@ -233,6 +233,7 @@ Page({
       index: targetIndex,
       flipPage: null,
       flipping: false,
+      prevAnim: false,
       dragging: false,
       dragRelease: false,
       dragAngle: 0,
@@ -296,6 +297,13 @@ Page({
     this.touchId = touch.identifier != null ? touch.identifier : 0;
     this.touchStart = { x: touch.clientX, y: touch.clientY };
     this.touchMoved = false;
+  },
+
+  onVideoTouchStart() {
+    this.stopAuto();
+    this.touchStart = null;
+    this.touchMoved = false;
+    this.touchId = null;
   },
 
   touchFor(list) {
@@ -598,14 +606,14 @@ Page({
       wx.showToast({ title: '封面保存失败', icon: 'none' });
       return;
     }
-    this.load();
+    this.load({ keepIndex: true });
     wx.showToast({ title: '已设为本书封面', icon: 'success' });
   },
 
   restoreBookCover() {
     if (!this.bookKey) return;
     bookCover.set(this.bookKey, '');
-    this.load();
+    this.load({ keepIndex: true });
     wx.showToast({ title: '已恢复默认封面', icon: 'none' });
   },
 

@@ -38,7 +38,7 @@
         <text class="photo-place">{{page.place}}</text>
         <text class="photo-date">{{page.date}}</text>
       </view>
-      <view class="video-frame" catchtap="playVideo" bindlongpress="onLongPress" aria-role="button" aria-label="播放视频">
+      <view class="video-frame" catchtap="playVideo" catchtouchstart="onVideoTouchStart" bindlongpress="onLongPress" aria-role="button" aria-label="播放视频">
         <image class="video-thumb" wx:if="{{page.thumb}}" src="{{page.thumb}}" mode="aspectFit" />
         <view class="video-thumb video-fallback" wx:else>
           <view class="video-fallback-mark">▤</view>

@@ -24,4 +24,13 @@ function set(book) {
   }
 }
 
-module.exports = { get, set };
+function clear() {
+  try {
+    wx.removeStorageSync(KEY);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+module.exports = { get, set, clear };

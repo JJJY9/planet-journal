@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const onboarding = require('../../utils/onboarding');
+const lastBook = require('../../utils/lastbook');
 
 Page({
   data: {
@@ -72,6 +73,7 @@ Page({
           return;
         }
         photoUtil.clearAllMedia();
+        lastBook.clear();
         onboarding.markWelcomed();
         wx.switchTab({ url: '/pages/china/index' });
       }

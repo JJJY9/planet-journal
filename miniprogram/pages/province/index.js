@@ -132,26 +132,20 @@ Page({
     const centerLon = center[0];
     const centerLat = center[1];
     const allVisits = store.all();
-    const aliasToPref = {};
-    for (let i = 0; i < prefectures.length; i++) {
-      const aliases = prefectures[i].aliases || [prefectures[i].name, prefectures[i].seat].concat(prefectures[i].districts || []);
-      for (let j = 0; j < aliases.length; j++) {
-        if (aliases[j]) aliasToPref[aliases[j]] = prefectures[i].name;
-      }
-    }
     const visitsByPref = {};
+    const prefNames = {};
+    for (let i = 0; i < prefectures.length; i++) prefNames[prefectures[i].name] = true;
     let unmapped = 0;
     for (let i = 0; i < allVisits.length; i++) {
       const visit = allVisits[i];
-      const p = chinaUtil.provinceForVisit(visit);
-      if (!p || p.code !== province.code) continue;
-      const prefName = aliasToPref[String(visit.place || '').trim()];
-      if (!prefName) {
-        unmapped++;
+      const pref = chinaUtil.prefectureForVisit(visit);
+      if (!pref || pref.code !== province.code || !prefNames[pref.name]) {
+        const p = chinaUtil.provinceForVisit(visit);
+        if (p && p.code === province.code) unmapped++;
         continue;
       }
-      if (!visitsByPref[prefName]) visitsByPref[prefName] = [];
-      visitsByPref[prefName].push(visit);
+      if (!visitsByPref[pref.name]) visitsByPref[pref.name] = [];
+      visitsByPref[pref.name].push(visit);
     }
     const countryId = province.code === 'TW' ? '158' : '156';
     const countryZh = province.code === 'TW' ? '中国台湾省' : '中国';

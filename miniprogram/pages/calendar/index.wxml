@@ -29,8 +29,8 @@
           <text class="month-label">{{month.label}}</text>
           <view class="month-actions">
             <text class="month-active" wx:if="{{month.activeDays}}">{{month.activeDays}} 天</text>
-            <text class="month-book" wx:if="{{month.activeDays}}" data-month="{{month.month}}" bindtap="openMonthBook">手账 ›</text>
-            <text class="month-poster" wx:if="{{month.activeDays}}" data-month="{{month.month}}" bindtap="openMonthPoster">月报 ›</text>
+            <text class="month-book" wx:if="{{month.activeDays && (month.photos || month.videos)}}" data-month="{{month.month}}" bindtap="openMonthBook">手账 ›</text>
+            <text class="month-poster" wx:if="{{month.activeDays && (month.photos || month.videos)}}" data-month="{{month.month}}" bindtap="openMonthPoster">月报 ›</text>
           </view>
         </view>
         <view class="week" wx:for="{{month.weeks}}" wx:for-item="week" wx:key="key">

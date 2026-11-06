@@ -12,17 +12,18 @@ function uniquePlaces(visits, countryId, aliases) {
   return set;
 }
 
-function toCity(city, visitedSet, countryId, countryZh) {
+function toCity(city, visitedSet, countryId, countryZh, provinceCode, provinceByPlace) {
   let visited = false;
   const names = [city.name];
   if (city.aliases) {
     for (let i = 0; i < city.aliases.length; i++) names.push(city.aliases[i]);
   }
   for (let i = 0; i < names.length; i++) {
-    if (visitedSet[names[i]]) {
-      visited = true;
-      break;
-    }
+    if (!visitedSet[names[i]]) continue;
+    const resolved = provinceByPlace[names[i]];
+    if (resolved && provinceCode && resolved !== provinceCode) continue;
+    visited = true;
+    break;
   }
   return {
     name: city.name,
@@ -48,7 +49,7 @@ function buildStats(visits, options) {
   const touchedProvince = {};
   const cnNames = Object.keys(cnPlaces);
   for (let i = 0; i < cnNames.length; i++) {
-    const code = cityProvince[cnNames[i]] || provinceByPlace[cnNames[i]];
+    const code = provinceByPlace[cnNames[i]] || cityProvince[cnNames[i]];
     if (code) touchedProvince[code] = true;
   }
   const provinces = [];
@@ -59,7 +60,7 @@ function buildStats(visits, options) {
   for (let i = 0; i < order.length; i++) {
     const code = order[i];
     const cities = citiesByProvince[code] || [];
-    const stats = cities.map((city) => toCity(city, cnPlaces, '156', '中国'));
+    const stats = cities.map((city) => toCity(city, cnPlaces, '156', '中国', code, provinceByPlace));
     let visited = 0;
     for (let j = 0; j < stats.length; j++) if (stats[j].visited) visited++;
     // 直辖市的主城可能没有被直接访问，但访问过它的区县也应点亮
@@ -75,6 +76,7 @@ function buildStats(visits, options) {
       name: names[code] || code,
       total: stats.length,
       visited: visited,
+      touched: touched,
       progress: stats.length ? visited / stats.length : 0,
       cities: stats
     });
@@ -90,16 +92,22 @@ function buildStats(visits, options) {
       if (provinceByPlace[extraPlaces[j]] === special.code) places[extraPlaces[j]] = true;
     }
     const cities = special.cities || [];
-    const stats = cities.map((city) => toCity(city, places, countryId, special.countryZh || ''));
+    const stats = cities.map((city) => toCity(city, places, countryId, special.countryZh || '', special.code, provinceByPlace));
     let visited = 0;
     for (let j = 0; j < stats.length; j++) if (stats[j].visited) visited++;
+    const touched = visited > 0 || Object.keys(places).some((place) => provinceByPlace[place] === special.code);
+    if (!visited && touched && stats.length) {
+      stats[0].visited = true;
+      visited = 1;
+    }
     visitedCityCount += visited;
-    if (visited) visitedProvinceCount++;
+    if (touched) visitedProvinceCount++;
     provinces.push({
       code: special.code,
       name: special.name,
       total: stats.length,
       visited: visited,
+      touched: touched,
       progress: stats.length ? visited / stats.length : 0,
       cities: stats
     });

@@ -54,6 +54,8 @@ function buildYearCalendar(visits, year) {
     const total = daysInMonth(y, month);
     const offset = firstWeekday(y, month);
     const cells = [];
+    let monthPhotos = 0;
+    let monthVideos = 0;
     for (let i = 0; i < offset; i++) {
       cells.push({ key: 'blank-' + month + '-' + i, day: 0 });
     }
@@ -66,6 +68,8 @@ function buildYearCalendar(visits, year) {
         journeyCount += bucket.journeys;
         photoCount += bucket.photos;
         videoCount += bucket.videos;
+        monthPhotos += bucket.photos;
+        monthVideos += bucket.videos;
         if (count > maxCount) maxCount = count;
       }
       cells.push({
@@ -92,6 +96,8 @@ function buildYearCalendar(visits, year) {
       month: month,
       label: month + ' 月',
       weeks: weeks,
+      photos: monthPhotos,
+      videos: monthVideos,
       activeDays: cells.filter((cell) => cell.level > 0).length
     });
   }

@@ -7,6 +7,7 @@ const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const booksUtil = require('../../utils/books');
+const lastBook = require('../../utils/lastbook');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -243,6 +244,7 @@ Page({
           return;
         }
         photoUtil.clearAllMedia();
+        lastBook.clear();
         this.onShow();
         wx.showToast({ title: '已恢复示例数据', icon: 'success' });
       }
