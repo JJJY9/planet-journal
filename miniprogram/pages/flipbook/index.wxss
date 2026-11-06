@@ -398,10 +398,17 @@ page {
 }
 
 .auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
   margin-top: 14rpx;
 }
 
 .auto-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 8rpx 18rpx;
   border-radius: 999rpx;
   font-size: 18rpx;
@@ -414,6 +421,12 @@ page {
   color: #1A1208;
   background: linear-gradient(100deg, #FFD24A, #FF7A18);
   border-color: transparent;
+}
+
+.auto-pill.sound.on {
+  color: #FFD24A;
+  background: rgba(255, 210, 74, 0.1);
+  border-color: rgba(255, 210, 74, 0.36);
 }
 
 .thumb-strip {

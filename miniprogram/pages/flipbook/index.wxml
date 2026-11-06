@@ -88,6 +88,7 @@
 
     <view class="auto-row" wx:if="{{pages.length > 1}}">
       <view class="auto-pill {{autoPlay ? 'on' : ''}}" catchtap="toggleAuto">{{autoPlay ? '暂停自动翻阅' : '自动翻阅'}}</view>
+      <view class="auto-pill sound {{soundOn ? 'on' : ''}}" catchtap="toggleSound">{{soundOn ? '音效开' : '音效关'}}</view>
     </view>
 
     <scroll-view class="thumb-strip" scroll-x="{{true}}" scroll-into-view="{{thumbAnchor}}" scroll-with-animation="{{true}}" wx:if="{{thumbs.length}}">
