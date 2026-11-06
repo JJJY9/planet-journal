@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const profileUtil = require('../../utils/profile');
+const privacyUtil = require('../../utils/privacy');
 const WORLD = require('../../data/world');
 
 const BY_ID = {};
@@ -32,7 +33,8 @@ Page({
     author: '旅行者',
     posterPath: '',
     saving: false,
-    guest: false
+    guest: false,
+    privacyOpen: false
   },
 
   onLoad(options) {
@@ -69,6 +71,10 @@ Page({
   onReady() {
     if (this.data.guest) return;
     this.initCanvas();
+  },
+
+  onPrivacyChange(e) {
+    this.setData({ privacyOpen: !!(e && e.detail && e.detail.open) });
   },
 
   initCanvas() {
@@ -293,6 +299,7 @@ Page({
         filePath: path,
         success: () => wx.showToast({ title: '已保存到相册', icon: 'success' }),
         fail: (err) => {
+          if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
           if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
             wx.showModal({
@@ -304,6 +311,7 @@ Page({
               }
             });
           } else {
+            wx.showToast({ title: '保存失败，可长按预览保存', icon: 'none' });
             wx.previewImage({ urls: [path] });
           }
         }

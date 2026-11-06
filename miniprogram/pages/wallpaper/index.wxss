@@ -19,6 +19,10 @@ page {
   background: #080b1e;
 }
 
+.privacy-hidden {
+  display: none;
+}
+
 .guest-wallpaper {
   min-height: calc(100vh - 44rpx);
   padding: 60rpx 28rpx 70rpx;

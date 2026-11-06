@@ -38,3 +38,4 @@
 
   <view class="motto">去过的地方，都会发光。</view>
 </view>
+<privacy-gate id="privacy-gate" />

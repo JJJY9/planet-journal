@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
+const privacyUtil = require('../../utils/privacy');
 
 function yearOf(date) {
   return String(date || '').slice(0, 4) || '未记录年份';
@@ -135,13 +136,16 @@ Page({
 
   saveAll() {
     if (this.data.saving || !this.items || !this.items.length) return;
-    wx.showModal({
-      title: '保存全部精选',
-      content: '将保存 ' + this.items.length + ' 张照片到手机相册。',
-      confirmText: '保存',
-      success: (res) => {
-        if (res.confirm) this.exportAll();
-      }
+    privacyUtil.ensureAuthorized().then((ok) => {
+      if (!ok) return;
+      wx.showModal({
+        title: '保存全部精选',
+        content: '将保存 ' + this.items.length + ' 张照片到手机相册。',
+        confirmText: '保存',
+        success: (res) => {
+          if (res.confirm) this.exportAll();
+        }
+      });
     });
   },
 
@@ -149,13 +153,16 @@ Page({
     const items = (this.items || []).slice();
     let index = 0;
     let saved = 0;
+    let failed = 0;
     this.setData({ saving: true });
     wx.showLoading({ title: '保存到相册', mask: true });
     const finish = () => {
       wx.hideLoading();
       this.setData({ saving: false });
-      if (saved) wx.showToast({ title: '已保存 ' + saved + ' 张', icon: 'success' });
-      else wx.showToast({ title: '没有保存成功', icon: 'none' });
+      let title = '没有保存成功';
+      if (saved && failed) title = '已保存 ' + saved + ' 张，' + failed + ' 张失败';
+      else if (saved) title = '已保存 ' + saved + ' 张';
+      wx.showToast({ title: title, icon: saved ? 'success' : 'none' });
     };
     const next = () => {
       if (index >= items.length) {
@@ -167,6 +174,7 @@ Page({
         .then((file) => {
           if (!wx.saveImageToPhotosAlbum) {
             photoUtil.cleanupAlbumFile(file);
+            failed++;
             next();
             return;
           }
@@ -179,6 +187,11 @@ Page({
             },
             fail: (err) => {
               photoUtil.cleanupAlbumFile(file);
+              if (privacyUtil.explain(err)) {
+                wx.hideLoading();
+                this.setData({ saving: false });
+                return;
+              }
               const msg = (err && err.errMsg) || '';
               if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
                 wx.hideLoading();
@@ -193,11 +206,15 @@ Page({
                 });
                 return;
               }
+              failed++;
               next();
             }
           });
         })
-        .catch(() => next());
+        .catch(() => {
+          failed++;
+          next();
+        });
     };
     next();
   },

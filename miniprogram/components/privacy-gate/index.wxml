@@ -1,0 +1,14 @@
+<view class="privacy-mask" wx:if="{{visible}}" catchtouchmove="noop">
+  <view class="privacy-card">
+    <view class="privacy-kicker">PRIVACY · 隐私保护</view>
+    <view class="privacy-title">使用前，请先同意隐私保护指引</view>
+    <view class="privacy-desc">{{description}}</view>
+    <view class="privacy-link" bindtap="openContract">查看《{{contractName}}》›</view>
+    <view class="privacy-actions">
+      <button class="privacy-btn ghost" bindtap="handleReject">暂不使用</button>
+      <button id="agree-btn" class="privacy-btn primary" open-type="agreePrivacyAuthorization"
+        bindagreeprivacyauthorization="handleAgree">同意并继续</button>
+    </view>
+    <view class="privacy-foot">你可以随时在「我的 → 隐私说明」查看本小程序的数据处理方式。</view>
+  </view>
+</view>

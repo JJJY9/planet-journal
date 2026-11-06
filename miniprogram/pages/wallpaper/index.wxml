@@ -20,8 +20,8 @@
   </block>
 
   <block wx:else>
-    <canvas type="2d" id="wallpaper" class="wallpaper"></canvas>
-    <view class="action-dock">
+    <canvas type="2d" id="wallpaper" class="wallpaper {{privacyOpen ? 'privacy-hidden' : ''}}"></canvas>
+    <view class="action-dock" wx:if="{{!privacyOpen}}">
       <view class="actions">
         <view class="btn primary {{saving ? 'disabled' : ''}}" bindtap="saveToAlbum">{{saving ? '生成中…' : '保存到相册'}}</view>
         <button class="btn share" open-type="share">分享</button>
@@ -30,3 +30,4 @@
     </view>
   </block>
 </view>
+<privacy-gate id="privacy-gate" bind:change="onPrivacyChange" />

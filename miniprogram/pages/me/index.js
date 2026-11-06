@@ -4,6 +4,7 @@ const backupUtil = require('../../utils/backup');
 const profileUtil = require('../../utils/profile');
 const levelUtil = require('../../utils/level');
 const favoriteUtil = require('../../utils/favorites');
+const privacyUtil = require('../../utils/privacy');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -253,18 +254,24 @@ Page({
       wx.showToast({ title: '还没有可导出的媒体', icon: 'none' });
       return;
     }
-    wx.showModal({
-      title: '导出到手机相册',
-      content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。',
-      confirmText: '导出',
+    privacyUtil.ensureAuthorized().then((ok) => {
+      if (!ok) return;
+      wx.showModal({
+        title: '导出到手机相册',
+        content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。',
+        confirmText: '导出',
       success: (res) => {
         if (!res.confirm) return;
         let index = 0;
         let saved = 0;
+        let failed = 0;
         wx.showLoading({ title: '保存到相册', mask: true });
         const finish = () => {
           wx.hideLoading();
-          wx.showToast({ title: saved ? '已保存 ' + saved + ' 项' : '没有保存成功', icon: saved ? 'success' : 'none' });
+          let title = '没有保存成功';
+          if (saved && failed) title = '已保存 ' + saved + ' 项，' + failed + ' 项失败';
+          else if (saved) title = '已保存 ' + saved + ' 项';
+          wx.showToast({ title: title, icon: saved ? 'success' : 'none' });
         };
         const next = () => {
           if (index >= jobs.length) {
@@ -277,6 +284,7 @@ Page({
               const api = job.kind === 'video' ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum;
               if (!api) {
                 photoUtil.cleanupAlbumFile(file);
+                failed++;
                 next();
                 return;
               }
@@ -289,6 +297,10 @@ Page({
                 },
                 fail: (err) => {
                   photoUtil.cleanupAlbumFile(file);
+                  if (privacyUtil.explain(err)) {
+                    wx.hideLoading();
+                    return;
+                  }
                   const msg = (err && err.errMsg) || '';
                   if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
                     wx.hideLoading();
@@ -302,14 +314,19 @@ Page({
                     });
                     return;
                   }
+                  failed++;
                   next();
                 }
               });
             })
-            .catch(() => next());
+            .catch(() => {
+              failed++;
+              next();
+            });
         };
         next();
       }
+      });
     });
   },
 

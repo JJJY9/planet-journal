@@ -2,5 +2,8 @@
   "navigationBarBackgroundColor": "#05060d",
   "navigationBarTextStyle": "white",
   "navigationBarTitleText": "足迹壁纸",
-  "backgroundColor": "#05060d"
+  "backgroundColor": "#05060d",
+  "usingComponents": {
+    "privacy-gate": "/components/privacy-gate/index"
+  }
 }

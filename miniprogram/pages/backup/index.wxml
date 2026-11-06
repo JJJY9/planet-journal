@@ -30,3 +30,4 @@
 
   <view class="motto">记录可以备份，路上的光要自己留着。</view>
 </view>
+<privacy-gate id="privacy-gate" />
