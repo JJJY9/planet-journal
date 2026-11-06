@@ -30,6 +30,13 @@ check('book cover', book.pages[0].type === 'cover' && book.pages[0].cover === 'l
 check('book photo pages', book.pages[1].type === 'photo' && book.pages[1].index === 1 && book.pages[1].total === 2 && book.pages[1].note === '火锅');
 check('book end page', book.pages[3].type === 'end' && book.pages[3].count === 2);
 check('book range', book.dateRange === '2024.02.11 — 2024.02.12', book.dateRange);
+const withVideo = flipbook.buildPages([
+  { type: 'photo', src: 'p.jpg', place: '成都', date: '2024-02-11' },
+  { type: 'video', src: 'v.mp4', thumb: 'v.jpg', durationText: '0:36', place: '成都', date: '2024-02-11' }
+], '成都', '2024.02.11');
+check('video page built', withVideo.pages.length === 4 && withVideo.pages[2].type === 'video' && withVideo.pages[2].src === 'v.mp4' && withVideo.pages[2].durationText === '0:36', JSON.stringify(withVideo.pages.map((p) => p.type)));
+check('video counts', withVideo.photoCount === 1 && withVideo.videoCount === 1, withVideo.photoCount + '/' + withVideo.videoCount);
+check('duration format', flipbook.formatDuration(66) === '1:06');
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

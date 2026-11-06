@@ -2,7 +2,7 @@
   <view class="books-head">
     <view class="eyebrow">MY FLIPBOOKS</view>
     <view class="title">我的小书</view>
-    <view class="summary" wx:if="{{books.length}}">{{books.length}} 本翻页手账 · {{totalPhotos}} 张照片</view>
+    <view class="summary" wx:if="{{books.length}}">{{books.length}} 本翻页手账 · {{totalPhotos}} 张照片<text wx:if="{{totalVideos}}"> · {{totalVideos}} 段视频</text></view>
     <view class="summary" wx:else>把走过的城市，翻成一本本小书。</view>
   </view>
 
@@ -13,7 +13,7 @@
         <view class="book-placeholder" wx:else>✦</view>
         <view class="book-spine"></view>
         <view class="book-pages"></view>
-        <view class="book-badge">{{item.photoCount}} 张</view>
+        <view class="book-badge">{{item.mediaCount}} 媒体</view>
       </view>
       <view class="book-name">{{item.name}}</view>
       <view class="book-meta">{{item.provinceName}}<text wx:if="{{item.dateRange}}"> · {{item.dateRange}}</text></view>

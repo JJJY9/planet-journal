@@ -25,6 +25,7 @@ Page({
     place: '',
     countryZh: '',
     totalPhotos: 0,
+    totalVideos: 0,
     fromShare: false
   },
 
@@ -69,15 +70,34 @@ Page({
     }
     visits = store.byDateDesc(visits).reverse();
 
-    const photos = [];
+    const media = [];
     for (let i = 0; i < visits.length; i++) {
       const visit = visits[i];
       const ordered = favoriteUtil.order(visit);
       for (let j = 0; j < ordered.length; j++) {
         const src = photoUtil.resolvePhotoPath(ordered[j]);
         if (!src) continue;
-        photos.push({
+        media.push({
+          type: 'photo',
           src: src,
+          date: visit.date || '',
+          place: visit.place || q.place,
+          note: visit.note || '',
+          visitId: visit.id || ''
+        });
+      }
+      const videos = visit.videos || [];
+      for (let j = 0; j < videos.length; j++) {
+        const video = videos[j];
+        if (!video || !video.src || !video.thumb) continue;
+        const src = photoUtil.resolvePhotoPath(video.src);
+        const thumb = photoUtil.resolvePhotoPath(video.thumb);
+        if (!src || !thumb) continue;
+        media.push({
+          type: 'video',
+          src: src,
+          thumb: thumb,
+          durationText: flipbookUtil.formatDuration(video.duration),
           date: visit.date || '',
           place: visit.place || q.place,
           note: visit.note || '',
@@ -90,7 +110,7 @@ Page({
     const dates = [];
     for (let i = 0; i < visits.length; i++) if (visits[i].date) dates.push(visits[i].date);
     const range = flipbookUtil.dateRange(dates);
-    const built = flipbookUtil.buildPages(photos, place, range);
+    const built = flipbookUtil.buildPages(media, place, range);
     this.loadedOnce = true;
     this.setData({
       ready: true,
@@ -101,6 +121,7 @@ Page({
       place: place,
       countryZh: q.countryZh || '中国',
       totalPhotos: built.photoCount,
+      totalVideos: built.videoCount,
       fromShare: this.fromShare
     });
   },
@@ -179,6 +200,20 @@ Page({
     const x = e && e.detail && e.detail.x != null ? e.detail.x : this.windowWidth / 2;
     if (x < this.windowWidth * 0.26) this.prev();
     else this.next();
+  },
+
+  playVideo() {
+    const page = this.data.pages[this.data.index];
+    if (!page || page.type !== 'video' || !page.src) return;
+    if (typeof wx.previewMedia !== 'function') {
+      wx.showToast({ title: '当前微信版本不支持视频预览', icon: 'none' });
+      return;
+    }
+    wx.previewMedia({
+      sources: [{ url: page.src, type: 'video', thumb: page.thumb }],
+      current: 0,
+      fail: () => wx.showToast({ title: '视频暂时无法预览', icon: 'none' })
+    });
   },
 
   goAdd() {
