@@ -54,9 +54,10 @@ Page({
     const reportYears = Object.keys(yearSet).sort().reverse();
     const base = store.stats(visits);
     const china = chinaUtil.buildStats(visits);
+    const prefStats = chinaUtil.prefectureStats(visits);
     const stats = {
       countries: china.visitedProvinceCount,
-      cities: china.visitedCityCount,
+      cities: prefStats.visitedCityCount,
       photos: base.photos,
       videos: base.videos
     };

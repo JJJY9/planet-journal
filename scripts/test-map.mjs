@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const map = require('../miniprogram/utils/map.js');
 const provinces = require('../miniprogram/data/cn-provinces.js');
 const terrain = require('../miniprogram/data/terrain.js');
-const districts = require('../miniprogram/data/cn-districts.js');
+const prefectures = require('../miniprogram/data/cn-prefectures.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -102,16 +102,21 @@ check('direction center', map.directionOf(104, 30, 104, 30).id === 'center');
 check('direction northeast', map.directionOf(106, 32, 104, 30).id === 'northeast');
 check('direction northwest', map.directionOf(102, 32, 104, 30).id === 'northwest');
 
-check('district data covers 34 province keys', Object.keys(districts).length === 34, Object.keys(districts).length);
-check('Beijing districts', (districts['22'] || {}).北京 && districts['22'].北京.length >= 10, districts['22'] && districts['22'].北京 && districts['22'].北京.length);
-check('Shanghai districts', (districts['23'] || {}).上海 && districts['23'].上海.length >= 10);
-check('Chongqing districts', (districts['33'] || {}).重庆 && districts['33'].重庆.length >= 20);
-check('Hangzhou districts', (districts['02'] || {}).杭州 && districts['02'].杭州.length >= 10);
-check('Chengdu districts', (districts['32'] || {}).成都 && districts['32'].成都.length >= 10);
-check('Hong Kong districts', (districts.HK || {}).香港 && districts.HK.香港.length === 17);
-check('Macau districts', (districts.MO || {}).澳门 && districts.MO.澳门.length === 8);
-check('Taipei districts', (districts.TW || {}).台北 && districts.TW.台北.length === 12);
-check('district arrays are non-empty strings', Object.keys(districts).every((code) => Object.keys(districts[code]).every((city) => Array.isArray(districts[code][city]) && districts[code][city].length > 0 && districts[code][city].every((name) => typeof name === 'string' && name.length > 0))));
+const prefCodes = Object.keys(prefectures);
+const allPrefs = prefCodes.reduce((list, code) => list.concat(prefectures[code] || []), []);
+check('prefecture data covers 34 province keys', prefCodes.length === 34, prefCodes.length);
+check('prefecture data has 380 cities', allPrefs.length === 380, allPrefs.length);
+check('every prefecture has name and coordinates', allPrefs.every((p) => p.name && typeof p.lon === 'number' && typeof p.lat === 'number'));
+check('Beijing prefecture has districts', (prefectures['22'] || []).find((p) => p.name === '北京').districts.length >= 10);
+check('Shanghai prefecture has districts', (prefectures['23'] || []).find((p) => p.name === '上海').districts.length >= 10);
+check('Chongqing prefecture has districts', (prefectures['33'] || []).find((p) => p.name === '重庆').districts.length >= 20);
+check('Suzhou has county-level cities', (prefectures['04'] || []).find((p) => p.name === '苏州').districts.some((d) => d.indexOf('昆山') === 0));
+check('Chengdu has districts', (prefectures['32'] || []).find((p) => p.name === '成都').districts.length >= 10);
+check('Aba has counties', (prefectures['32'] || []).find((p) => p.name === '阿坝').districts.length >= 10);
+check('Hong Kong has districts', (prefectures.HK || []).find((p) => p.name === '香港').districts.length === 17);
+check('Macau has districts', (prefectures.MO || []).find((p) => p.name === '澳门').districts.length === 8);
+check('Taipei has districts', (prefectures.TW || []).find((p) => p.name === '台北').districts.length === 12);
+check('prefecture district arrays are strings', allPrefs.every((p) => Array.isArray(p.districts) && p.districts.every((name) => typeof name === 'string' && name.length > 0)))
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

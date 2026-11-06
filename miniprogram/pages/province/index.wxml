@@ -54,10 +54,12 @@
         <view class="city-meta">
           <view class="city-name">{{item.name}}</view>
           <view class="city-sub" wx:if="{{item.visited}}">{{item.tripCount}} 段旅程 · {{item.photoCount}} 张照片</view>
-          <view class="city-sub" wx:else>等你点亮</view>
+          <view class="city-sub" wx:else>{{item.districtCount ? item.districtCount + ' 个区县 · 等你点亮' : '等你点亮'}}</view>
         </view>
       </view>
     </view>
+
+    <view class="unknown" wx:if="{{unknownCount}}">另有 {{unknownCount}} 段旅程未归入地级市</view>
 
     <view class="more" wx:if="{{remaining || showAll}}" bindtap="toggleAll">{{showAll ? '收起城市' : '查看全部 ' + cityTotal + ' 座城市'}}</view>
 

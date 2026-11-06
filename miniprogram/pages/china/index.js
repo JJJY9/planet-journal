@@ -25,17 +25,22 @@ Page({
   },
 
   load() {
-    const stats = chinaUtil.buildStats(store.all());
+    const allVisits = store.all();
+    const stats = chinaUtil.buildStats(allVisits);
+    const prefStats = chinaUtil.prefectureStats(allVisits);
     this.provinceData = stats.provinces;
     const provinces = stats.provinces.map((item) => {
       const region = chinaUtil.regionOf(item.code);
-      const isVisited = item.visited > 0;
+      const pref = prefStats.byProvince[item.code] || { total: item.total, visited: item.visited };
+      const visited = pref.visited;
+      const total = pref.total;
+      const isVisited = visited > 0;
       return {
         code: item.code,
         name: item.name,
-        total: item.total,
-        visited: item.visited,
-        percent: Math.round(item.progress * 100),
+        total: total,
+        visited: visited,
+        percent: total ? Math.round((visited / total) * 100) : 0,
         color: region.color,
         soft: region.soft,
         glow: region.glow,
@@ -51,7 +56,7 @@ Page({
     this.setData({
       provinces: provinces,
       visitedProvinceCount: stats.visitedProvinceCount,
-      visitedCityCount: stats.visitedCityCount,
+      visitedCityCount: prefStats.visitedCityCount,
       provincePercent: Math.round((stats.visitedProvinceCount / chinaUtil.PROVINCE_TOTAL) * 100),
       unknownCount: stats.unknownCities.length,
       loaded: true
