@@ -890,12 +890,19 @@ Page({
     });
   },
 
-  selectDistrict(e) {
-    const name = String((e.currentTarget.dataset && e.currentTarget.dataset.name) || '');
+  setDistrict(name) {
     if (this.data.selectMode) return;
     const next = this.data.activeDistrict === name ? '' : name;
     this.setData({ activeDistrict: next, activeYear: 'all', activeFilter: 'all' });
     this.load(true);
+  },
+
+  selectDistrict(e) {
+    this.setDistrict(String((e.currentTarget.dataset && e.currentTarget.dataset.name) || ''));
+  },
+
+  onMapDistrict(e) {
+    this.setDistrict(String((e.detail && e.detail.name) || ''));
   },
 
   goAdd() {
