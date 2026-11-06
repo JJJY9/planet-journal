@@ -5,7 +5,7 @@
         <view class="hero-eyebrow" style="color: {{region.color}}">{{region.name}} · PROVINCE</view>
         <view class="hero-title">{{province.name}}</view>
       </view>
-      <view class="hero-badge" style="background: {{region.color}}">{{visitedCityCount}} / {{cityTotal}}</view>
+      <view class="hero-badge" style="background: {{region.color}}; color: {{region.textColor}}">{{visitedCityCount}} / {{cityTotal}}</view>
     </view>
 
     <province-map wx:if="{{mapEnabled}}" code="{{code}}" cities="{{mapCities}}" color="{{region.color}}" bindselect="onCitySelect" />
@@ -40,7 +40,7 @@
               <view class="sky-bar" wx:for="{{item.bars}}" wx:for-item="bar" wx:key="id" style="height: {{bar.h}}rpx; width: {{bar.w}}rpx; background: {{bar.color}}"></view>
             </view>
           </block>
-          <view class="city-state {{item.visited ? 'lit' : ''}}" style="{{item.visited ? 'background: ' + region.color + '; color: #FFFDF8' : ''}}">{{item.visited ? '已点亮' : '未点亮'}}</view>
+          <view class="city-state {{item.visited ? 'lit' : ''}}" style="{{item.visited ? 'background: ' + region.color + '; color: ' + region.textColor : ''}}">{{item.visited ? '已点亮' : '未点亮'}}</view>
         </view>
         <view class="city-meta">
           <view class="city-name">{{item.name}}</view>
