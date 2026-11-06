@@ -85,6 +85,7 @@ Component({
     districts: { type: Array, value: [] },
     points: { type: Array, value: [] },
     boundary: { type: Array, value: [] },
+    activeDistrict: { type: String, value: '' },
     color: { type: String, value: '#FF7A18' }
   },
 
@@ -99,7 +100,7 @@ Component({
   },
 
   observers: {
-    'districts, points, boundary, color'() {
+    'districts, points, boundary, activeDistrict, color'() {
       this.draw();
     }
   },
@@ -256,17 +257,21 @@ Component({
         const point = this.data.points[i];
         if (!point || point.length < 2) continue;
         const p = mapUtil.project(point[0], point[1], view);
+        const fullName = this.data.districts[i] || '';
+        const active = this.data.activeDistrict;
+        const selected = !!active && (fullName === active || shortName(fullName) === active);
         ctx.beginPath();
-        ctx.arc(p[0], p[1], 3, 0, Math.PI * 2);
+        ctx.arc(p[0], p[1], selected ? 5 : 3, 0, Math.PI * 2);
         ctx.fillStyle = this.data.color;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 253, 247, 0.9)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = selected ? '#FFFDF8' : 'rgba(255, 253, 247, 0.9)';
+        ctx.lineWidth = selected ? 2 : 1.2;
         ctx.stroke();
         labels.push({
-          name: shortName(this.data.districts[i] || ''),
+          name: shortName(fullName),
           x: p[0] + 6,
-          y: p[1] - 1
+          y: p[1] - 1,
+          selected: selected
         });
       }
 
