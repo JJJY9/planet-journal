@@ -21,3 +21,57 @@
   color: rgba(255, 248, 232, 0.58);
   pointer-events: none;
 }
+
+.pm-compass {
+  position: absolute;
+  top: 14rpx;
+  right: 16rpx;
+  width: 64rpx;
+  height: 64rpx;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.pm-compass text {
+  position: absolute;
+  font-size: 14rpx;
+  font-weight: 700;
+  color: rgba(255, 248, 232, 0.72);
+}
+
+.pm-n { top: -4rpx; left: 50%; transform: translateX(-50%); color: #FFD24A !important; }
+.pm-e { right: -2rpx; top: 50%; transform: translateY(-50%); }
+.pm-s { bottom: -4rpx; left: 50%; transform: translateX(-50%); }
+.pm-w { left: -2rpx; top: 50%; transform: translateY(-50%); }
+
+.pm-cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30rpx;
+  height: 30rpx;
+  margin: -15rpx 0 0 -15rpx;
+  border: 1rpx solid rgba(255, 248, 232, 0.28);
+  border-radius: 50%;
+}
+
+.pm-cross::before,
+.pm-cross::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 248, 232, 0.35);
+}
+
+.pm-cross::before {
+  left: 50%;
+  top: -5rpx;
+  bottom: -5rpx;
+  width: 1rpx;
+}
+
+.pm-cross::after {
+  top: 50%;
+  left: -5rpx;
+  right: -5rpx;
+  height: 1rpx;
+}

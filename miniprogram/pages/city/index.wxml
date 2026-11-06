@@ -6,14 +6,27 @@
     <view class="summary" wx:else>{{visits.length}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
     <view class="storage" wx:if="{{selectMode}}">点照片勾选 · 可全选后一次删除</view>
     <view class="storage" wx:elif="{{guest}}">照片只保存在每位旅行者自己的手机里</view>
-    <view class="storage" wx:else>本机媒体共 {{storageText}} · 长按照片可设精选、排序或写备注</view>
+    <view class="storage" wx:elif="{{visits.length}}">本机媒体共 {{storageText}} · 长按照片可设精选、排序或写备注</view>
     <view class="select-entry" wx:if="{{!selectMode && totalPhotos}}" bindtap="enterSelectMode">批量选择照片</view>
   </view>
 
   <view class="head-buttons" wx:if="{{!selectMode && !guest}}">
     <view class="add-trip" bindtap="goAdd">＋ 添加旅程</view>
-    <view class="poster-btn" bindtap="goPoster">海报</view>
+    <view class="poster-btn" wx:if="{{visits.length}}" bindtap="goPoster">海报</view>
     <button class="share-btn" open-type="share">分享</button>
+  </view>
+
+  <view class="district-block" wx:if="{{districts.length && !selectMode}}">
+    <view class="district-head">
+      <view class="district-title">城市区划</view>
+      <view class="district-sub">{{districts.length}} 个区县</view>
+    </view>
+    <view class="district-grid">
+      <view class="district-chip" wx:for="{{districts}}" wx:key="*this">
+        <text class="district-dot" style="background: {{districtColor}}"></text>
+        <text>{{item}}</text>
+      </view>
+    </view>
   </view>
 
   <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{!selectMode && years.length > 1}}">

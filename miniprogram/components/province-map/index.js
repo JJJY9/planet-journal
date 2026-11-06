@@ -69,7 +69,8 @@ Component({
   properties: {
     code: { type: String, value: '' },
     cities: { type: Array, value: [] },
-    color: { type: String, value: '#FF7A18' }
+    color: { type: String, value: '#FF7A18' },
+    focusDirection: { type: String, value: 'all' }
   },
 
   data: {
@@ -83,7 +84,7 @@ Component({
   },
 
   observers: {
-    'code, cities'() {
+    'code, cities, focusDirection'() {
       this.draw();
     }
   },
@@ -211,6 +212,7 @@ Component({
       ctx.restore();
 
       const cities = this.data.cities || [];
+      const focus = this.data.focusDirection || 'all';
       const hitAreas = [];
       const labels = [];
       ctx.textAlign = 'left';
@@ -220,9 +222,11 @@ Component({
         if (city.lon == null || city.lat == null) continue;
         const p = mapUtil.project(city.lon, city.lat, view);
         if (p[0] < rectX - 6 || p[0] > rectX + rectW + 6 || p[1] < rectY - 6 || p[1] > rectY + rectH + 6) continue;
-        if (city.visited) {
+        const inFocus = focus === 'all' || city.direction === focus;
+        const dim = focus !== 'all' && !inFocus;
+        if (!dim && (city.visited || (focus !== 'all' && inFocus))) {
           ctx.beginPath();
-          ctx.arc(p[0], p[1], 4, 0, Math.PI * 2);
+          ctx.arc(p[0], p[1], city.visited ? 4 : 3.4, 0, Math.PI * 2);
           ctx.fillStyle = this.data.color;
           ctx.fill();
           ctx.strokeStyle = 'rgba(255, 253, 247, 0.95)';
@@ -230,15 +234,15 @@ Component({
           ctx.stroke();
         } else {
           ctx.beginPath();
-          ctx.arc(p[0], p[1], 2.2, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255, 253, 247, 0.5)';
+          ctx.arc(p[0], p[1], dim ? 1.6 : 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = dim ? 'rgba(255, 253, 247, 0.25)' : 'rgba(255, 253, 247, 0.5)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(7, 12, 30, 0.55)';
           ctx.lineWidth = 0.8;
           ctx.stroke();
         }
         hitAreas.push({ city: city, x: p[0], y: p[1], radius: 14 });
-        if (city.visited) {
+        if ((focus === 'all' && city.visited) || (focus !== 'all' && inFocus)) {
           labels.push({ name: city.name, x: p[0] + 7, y: p[1] - 1 });
         }
       }

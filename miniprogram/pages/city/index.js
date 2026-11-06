@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
+const districtData = require('../../data/cn-districts');
 
 const DEG = Math.PI / 180;
 
@@ -24,6 +25,8 @@ Page({
     countryId: '',
     countryZh: '',
     region: '',
+    districts: [],
+    districtColor: '#FF6B1A',
     place: '',
     lon: null,
     lat: null,
@@ -49,10 +52,17 @@ Page({
     const countryZh = decode(options.countryZh);
     const place = decode(options.place);
     const province = chinaUtil.provinceForVisit({ countryId: options.countryId || '', place: place });
+    const provinceCode = decode(options.provinceCode) || (province ? province.code : '');
+    const region = province ? chinaUtil.regionOf(province.code) : null;
+    const cityDistricts = provinceCode && districtData[provinceCode] && districtData[provinceCode][place]
+      ? districtData[provinceCode][place]
+      : [];
     this.setData({
       countryId: options.countryId || '',
       countryZh: countryZh,
       region: chinaUtil.regionLabel(province, place, countryZh),
+      districts: cityDistricts,
+      districtColor: region ? region.color : '#FF6B1A',
       place: place,
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null

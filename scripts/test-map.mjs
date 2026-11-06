@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const map = require('../miniprogram/utils/map.js');
 const provinces = require('../miniprogram/data/cn-provinces.js');
 const terrain = require('../miniprogram/data/terrain.js');
+const districts = require('../miniprogram/data/cn-districts.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -92,6 +93,25 @@ check('every province has terrain tags and copy', terrainCodes.every((code) => {
   return t && Array.isArray(t.tags) && t.tags.length >= 2 && typeof t.desc === 'string' && t.desc.length > 8;
 }), terrainCodes.filter((code) => !terrain.terrainFor(code).desc).join(','));
 check('terrain fallback safe', terrain.terrainFor('unknown').tags.length >= 2);
+
+check('direction north', map.directionOf(104, 32, 104, 30).id === 'north');
+check('direction east', map.directionOf(106, 30, 104, 30).id === 'east');
+check('direction south', map.directionOf(104, 28, 104, 30).id === 'south');
+check('direction west', map.directionOf(102, 30, 104, 30).id === 'west');
+check('direction center', map.directionOf(104, 30, 104, 30).id === 'center');
+check('direction northeast', map.directionOf(106, 32, 104, 30).id === 'northeast');
+check('direction northwest', map.directionOf(102, 32, 104, 30).id === 'northwest');
+
+check('district data covers 34 province keys', Object.keys(districts).length === 34, Object.keys(districts).length);
+check('Beijing districts', (districts['22'] || {}).北京 && districts['22'].北京.length >= 10, districts['22'] && districts['22'].北京 && districts['22'].北京.length);
+check('Shanghai districts', (districts['23'] || {}).上海 && districts['23'].上海.length >= 10);
+check('Chongqing districts', (districts['33'] || {}).重庆 && districts['33'].重庆.length >= 20);
+check('Hangzhou districts', (districts['02'] || {}).杭州 && districts['02'].杭州.length >= 10);
+check('Chengdu districts', (districts['32'] || {}).成都 && districts['32'].成都.length >= 10);
+check('Hong Kong districts', (districts.HK || {}).香港 && districts.HK.香港.length === 17);
+check('Macau districts', (districts.MO || {}).澳门 && districts.MO.澳门.length === 8);
+check('Taipei districts', (districts.TW || {}).台北 && districts.TW.台北.length === 12);
+check('district arrays are non-empty strings', Object.keys(districts).every((code) => Object.keys(districts[code]).every((city) => Array.isArray(districts[code][city]) && districts[code][city].length > 0 && districts[code][city].every((name) => typeof name === 'string' && name.length > 0))));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

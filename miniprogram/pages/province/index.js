@@ -4,6 +4,7 @@ const favoriteUtil = require('../../utils/favorites');
 const chinaUtil = require('../../utils/china');
 const terrainData = require('../../data/terrain');
 const config = require('../../utils/config');
+const mapUtil = require('../../utils/map');
 
 const PREVIEW_COUNT = 12;
 
@@ -94,6 +95,10 @@ Page({
     cityTotal: 0,
     visitedCityCount: 0,
     progress: 0,
+    directionOptions: [],
+    activeDirection: 'all',
+    activeDirectionName: '全部',
+    filteredCount: 0,
     mapCities: [],
     visibleCities: [],
     remaining: 0,
@@ -119,6 +124,19 @@ Page({
     }
     const region = chinaUtil.regionOf(province.code);
     const terrain = terrainData.terrainFor(province.code);
+    const feature = mapUtil.MAP.features.find((f) => f.code === province.code);
+    let center = feature && feature.center ? feature.center : null;
+    if (!center && province.cities.length) {
+      let lon = 0;
+      let lat = 0;
+      for (let i = 0; i < province.cities.length; i++) {
+        lon += province.cities[i].lon || 0;
+        lat += province.cities[i].lat || 0;
+      }
+      center = [lon / province.cities.length, lat / province.cities.length];
+    }
+    const centerLon = center ? center[0] : 104.35;
+    const centerLat = center ? center[1] : 36.9;
     const allVisits = store.all();
     const cities = province.cities.map((city) => {
       const visits = store.byDateDesc(store.byPlace(allVisits, city.countryId, city.name, city.lon, city.lat));
@@ -128,6 +146,7 @@ Page({
         photoCount += (visits[i].photos || []).length;
         videoCount += (visits[i].videos || []).length;
       }
+      const direction = mapUtil.directionOf(city.lon, city.lat, centerLon, centerLat);
       return {
         name: city.name,
         lon: city.lon,
@@ -139,11 +158,37 @@ Page({
         photoCount: photoCount,
         videoCount: videoCount,
         cover: coverOf(visits),
-        bars: skylineBars(city.name, region.color)
+        bars: skylineBars(city.name, region.color),
+        direction: direction.id,
+        directionName: direction.name,
+        directionShort: direction.short
       };
     });
+    cities.sort((a, b) => {
+      if (a.visited !== b.visited) return a.visited ? -1 : 1;
+      return a.name.localeCompare(b.name, 'zh');
+    });
+    const counts = {};
+    for (let i = 0; i < cities.length; i++) {
+      counts[cities[i].direction] = (counts[cities[i].direction] || 0) + 1;
+    }
+    const directionOptions = [{ id: 'all', name: '全部', short: '全', count: cities.length }];
+    const allDirections = mapUtil.DIRECTIONS.concat([mapUtil.DIRECTION_CENTER]);
+    for (let i = 0; i < allDirections.length; i++) {
+      const dir = allDirections[i];
+      if (counts[dir.id]) {
+        directionOptions.push({ id: dir.id, name: dir.name, short: dir.short, count: counts[dir.id] });
+      }
+    }
+    const savedDirection = this.data.activeDirection;
+    const activeDirection = directionOptions.some((d) => d.id === savedDirection) ? savedDirection : 'all';
+    const activeOption = directionOptions.find((d) => d.id === activeDirection) || directionOptions[0];
+    const filtered = activeDirection === 'all' ? cities : cities.filter((c) => c.direction === activeDirection);
     const showAll = typeof showAllOverride === 'boolean' ? showAllOverride : this.data.showAll;
-    const visibleCities = showAll ? cities : cities.slice(0, PREVIEW_COUNT);
+    const visibleCities = activeDirection === 'all'
+      ? (showAll ? filtered : filtered.slice(0, PREVIEW_COUNT))
+      : filtered;
+    this.allCities = cities;
     this.setData({
       ready: true,
       code: province.code,
@@ -159,17 +204,22 @@ Page({
       cityTotal: province.cities.length,
       visitedCityCount: province.visited,
       progress: Math.round((province.progress || 0) * 100),
-      mapCities: province.cities.map((city) => ({
+      directionOptions: directionOptions,
+      activeDirection: activeDirection,
+      activeDirectionName: activeOption.name,
+      filteredCount: filtered.length,
+      mapCities: cities.map((city) => ({
         name: city.name,
         lon: city.lon,
         lat: city.lat,
         countryId: city.countryId,
         countryZh: city.countryZh,
-        visited: !!city.visited
+        visited: city.visited,
+        direction: city.direction
       })),
       visibleCities: visibleCities,
-      remaining: cities.length - visibleCities.length,
-      showAll: showAll
+      remaining: activeDirection === 'all' ? filtered.length - visibleCities.length : 0,
+      showAll: activeDirection === 'all' ? showAll : false
     });
     wx.setNavigationBarTitle({ title: province.name + ' · 足迹' });
   },
@@ -188,28 +238,49 @@ Page({
   },
 
   openCityFor(city) {
-    let url;
-    if (city.visited) {
-      url = '/pages/city/index?countryId=' + encodeURIComponent(city.countryId) +
-        '&place=' + encodeURIComponent(city.name) +
-        '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
-        '&lon=' + city.lon + '&lat=' + city.lat;
-    } else {
-      url = '/pages/add/index?countryId=' + encodeURIComponent(city.countryId || '156') +
-        '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
-        '&place=' + encodeURIComponent(city.name) +
-        '&lon=' + city.lon + '&lat=' + city.lat;
-    }
+    const url = '/pages/city/index?countryId=' + encodeURIComponent(city.countryId || '156') +
+      '&place=' + encodeURIComponent(city.name) +
+      '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
+      '&provinceCode=' + encodeURIComponent(this.code) +
+      '&lon=' + city.lon + '&lat=' + city.lat;
     wx.navigateTo({
       url: url,
-      fail: () => wx.showToast({ title: '页面暂时不可用', icon: 'none' })
+      fail: () => wx.showToast({ title: '城市页暂时不可用', icon: 'none' })
+    });
+  },
+
+  selectDirection(e) {
+    const id = String((e.currentTarget.dataset && e.currentTarget.dataset.id) || '');
+    if (!id || id === this.data.activeDirection) return;
+    this.setData({ activeDirection: id, showAll: false });
+    this.applyCityFilter(id, false);
+  },
+
+  applyCityFilter(activeOverride, showAllOverride) {
+    const cities = this.allCities || [];
+    const active = activeOverride || this.data.activeDirection || 'all';
+    const option = (this.data.directionOptions || []).find((d) => d.id === active) || { name: '全部' };
+    const filtered = active === 'all' ? cities : cities.filter((c) => c.direction === active);
+    const showAll = active === 'all'
+      ? (typeof showAllOverride === 'boolean' ? showAllOverride : this.data.showAll)
+      : false;
+    const visibleCities = active === 'all'
+      ? (showAll ? filtered : filtered.slice(0, PREVIEW_COUNT))
+      : filtered;
+    this.setData({
+      activeDirection: active,
+      activeDirectionName: option.name,
+      filteredCount: filtered.length,
+      visibleCities: visibleCities,
+      remaining: active === 'all' ? filtered.length - visibleCities.length : 0,
+      showAll: showAll
     });
   },
 
   toggleAll() {
     const showAll = !this.data.showAll;
     this.setData({ showAll: showAll });
-    this.load(showAll);
+    this.applyCityFilter(this.data.activeDirection, showAll);
   },
 
   goAdd() {
