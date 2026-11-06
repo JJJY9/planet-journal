@@ -8,6 +8,7 @@
     "pages/add/index",
     "pages/city/index",
     "pages/flipbook/index",
+    "pages/books/index",
     "pages/edit/index",
     "pages/poster/index",
     "pages/journeys/index",

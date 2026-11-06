@@ -2,8 +2,8 @@ const mapUtil = require('../../utils/map');
 
 const MAP = mapUtil.MAP;
 const SEA_CODE = 'JD';
-const IMG_W = 1440;
-const IMG_H = 1036;
+const IMG_W = 1080;
+const IMG_H = 777;
 const NATIONAL = mapUtil.BOUNDS;
 
 function tracePaths(ctx, paths) {

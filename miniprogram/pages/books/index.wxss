@@ -1,0 +1,183 @@
+page {
+  background: #070810;
+  color: #FFF8E8;
+}
+
+.books-page {
+  min-height: 100vh;
+  padding: 38rpx 30rpx 70rpx;
+  background:
+    radial-gradient(60% 42% at 82% 0%, rgba(255, 107, 26, 0.18), transparent 70%),
+    radial-gradient(48% 36% at 8% 18%, rgba(124, 92, 252, 0.16), transparent 70%),
+    linear-gradient(180deg, #0B1029, #070810 68%);
+  box-sizing: border-box;
+}
+
+.eyebrow {
+  font-size: 17rpx;
+  letter-spacing: 5rpx;
+  color: #FFD24A;
+}
+
+.title {
+  margin-top: 10rpx;
+  font-size: 54rpx;
+  font-weight: 900;
+  letter-spacing: 2rpx;
+  color: #FFF8E8;
+}
+
+.summary {
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: #9AA6C8;
+}
+
+.book-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 34rpx;
+}
+
+.book-card {
+  width: calc((100% - 24rpx) / 2);
+  margin: 0 24rpx 34rpx 0;
+  box-sizing: border-box;
+}
+
+.book-card:nth-child(2n) {
+  margin-right: 0;
+}
+
+.book-card:nth-child(3n + 1) .book-cover {
+  transform: rotate(-0.7deg);
+}
+
+.book-card:nth-child(3n + 2) .book-cover {
+  transform: rotate(0.5deg);
+}
+
+.book-cover {
+  position: relative;
+  width: 100%;
+  height: 390rpx;
+  border-radius: 6rpx 16rpx 16rpx 6rpx;
+  overflow: hidden;
+  background: #1D2648;
+  box-shadow: 0 20rpx 40rpx rgba(0, 0, 0, 0.46), 0 0 0 1rpx rgba(255, 255, 255, 0.08);
+}
+
+.book-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.book-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 54rpx;
+  color: #FFD24A;
+  background: linear-gradient(145deg, #202A55, #121832);
+}
+
+.book-spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 22rpx;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.12) 55%, rgba(255, 255, 255, 0.08));
+}
+
+.book-pages {
+  position: absolute;
+  right: 0;
+  top: 8rpx;
+  bottom: 8rpx;
+  width: 8rpx;
+  background: repeating-linear-gradient(180deg, #F5EAD5 0, #F5EAD5 2rpx, #D8C7A8 2rpx, #D8C7A8 3rpx);
+  opacity: 0.9;
+  border-radius: 0 4rpx 4rpx 0;
+}
+
+.book-badge {
+  position: absolute;
+  right: 12rpx;
+  bottom: 12rpx;
+  padding: 5rpx 12rpx;
+  border-radius: 999rpx;
+  font-size: 16rpx;
+  font-weight: 700;
+  color: #1A1208;
+  background: linear-gradient(100deg, #FFD24A, #FF7A18);
+}
+
+.book-name {
+  margin-top: 16rpx;
+  font-size: 27rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  color: #FFF8E8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-meta {
+  margin-top: 5rpx;
+  font-size: 17rpx;
+  color: #8A96BC;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.books-empty {
+  min-height: 64vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 50rpx;
+}
+
+.empty-mark {
+  font-size: 64rpx;
+  color: #FFD24A;
+}
+
+.empty-title {
+  margin-top: 18rpx;
+  font-size: 36rpx;
+  font-weight: 900;
+}
+
+.empty-sub {
+  margin-top: 12rpx;
+  font-size: 21rpx;
+  line-height: 1.8;
+  color: #9AA6C8;
+}
+
+.empty-btn {
+  margin-top: 30rpx;
+  padding: 18rpx 32rpx;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  font-weight: 800;
+  color: #1A1208;
+  background: linear-gradient(100deg, #FFD24A, #FF7A18);
+}
+
+.books-motto {
+  margin-top: 10rpx;
+  text-align: center;
+  font-size: 18rpx;
+  letter-spacing: 3rpx;
+  color: #6F7A9E;
+}

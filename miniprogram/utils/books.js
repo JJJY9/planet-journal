@@ -1,0 +1,72 @@
+// 把旅程按地级市聚合成“小书”，供我的小书书架使用。
+const chinaUtil = require('./china');
+const prefectures = require('../data/cn-prefectures');
+const flipbookUtil = require('./flipbook');
+
+function prefectureOf(provinceCode, place) {
+  const list = prefectures[provinceCode] || [];
+  for (let i = 0; i < list.length; i++) {
+    const pref = list[i];
+    if (pref.name === place) return pref;
+    const aliases = pref.aliases || [];
+    if (aliases.indexOf(place) >= 0) return pref;
+  }
+  return null;
+}
+
+function buildBooks(visits, resolveCover) {
+  const map = {};
+  const list = visits || [];
+  for (let i = 0; i < list.length; i++) {
+    const visit = list[i];
+    const photos = visit.photos || [];
+    if (!photos.length) continue;
+    const province = chinaUtil.provinceForVisit(visit);
+    const provinceCode = province ? province.code : '';
+    const pref = provinceCode ? prefectureOf(provinceCode, String(visit.place || '').trim()) : null;
+    const name = pref ? pref.name : (visit.place || '旅行');
+    const key = (provinceCode || '') + '|' + name;
+    if (!map[key]) {
+      map[key] = {
+        key: key,
+        name: name,
+        provinceCode: provinceCode,
+        provinceName: province ? province.name : (visit.countryZh || ''),
+        countryId: visit.countryId || '156',
+        countryZh: visit.countryZh || '中国',
+        lon: pref ? pref.lon : visit.lon,
+        lat: pref ? pref.lat : visit.lat,
+        photoCount: 0,
+        cover: '',
+        dates: [],
+        latest: ''
+      };
+    }
+    const book = map[key];
+    book.photoCount += photos.length;
+    if (!book.cover && resolveCover) book.cover = resolveCover(visit) || '';
+    const date = String(visit.date || '');
+    if (date) {
+      book.dates.push(date);
+      if (date > book.latest) book.latest = date;
+    }
+  }
+  const books = [];
+  for (const key of Object.keys(map)) {
+    const book = map[key];
+    if (!book.photoCount) continue;
+    book.dateRange = flipbookUtil.dateRange(book.dates);
+    delete book.dates;
+    books.push(book);
+  }
+  books.sort((a, b) => {
+    if (a.latest !== b.latest) return String(b.latest).localeCompare(String(a.latest));
+    return b.photoCount - a.photoCount;
+  });
+  return books;
+}
+
+module.exports = {
+  prefectureOf,
+  buildBooks
+};
