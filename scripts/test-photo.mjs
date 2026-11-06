@@ -135,6 +135,10 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
     photoUtil.estimatePhotoBytes('http://tmp/photo.jpg')
   );
   check(
+    'original photo estimate stays exact',
+    photoUtil.estimatePhotoBytes('http://tmp/photo.jpg', false) === 3 * 1024 * 1024
+  );
+  check(
     'small photo estimate stays exact',
     photoUtil.estimatePhotoBytes('http://tmp/small.jpg') === 200 * 1024
   );
@@ -187,6 +191,20 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   );
   photoUtil.removePhoto(photoSet.src);
   photoUtil.removePhoto(photoSet.thumb);
+
+  fakeSizes['http://tmp/original-photo.jpg'] = 3 * 1024 * 1024;
+  const callsBeforeOriginal = compressCalls;
+  const originalSet = await photoUtil.savePhotoSet('http://tmp/original-photo.jpg', '392-123', 1, false);
+  check('original photo skips full compression', compressCalls === callsBeforeOriginal + 1, compressCalls - callsBeforeOriginal);
+  check(
+    'original photo is what gets saved',
+    Object.keys(fakeFiles).some(
+      (p) => p.indexOf('wxfile://usr/photos/392-123/') === 0 && fakeFiles[p] === 'http://tmp/original-photo.jpg'
+    )
+  );
+  check('original photo still gets thumbnail', /^local:\/\/photos\/thumbs\/392-123\/1_thumb_[a-z0-9]+\.jpg$/.test(originalSet.thumb), originalSet.thumb);
+  photoUtil.removePhoto(originalSet.src);
+  photoUtil.removePhoto(originalSet.thumb);
 
   const avatar = await photoUtil.saveAvatar('http://tmp/avatar.png');
   check('avatar saved under local avatar dir', /^local:\/\/avatar\/profile\/0_[a-z0-9]+\.png$/.test(avatar), avatar);

@@ -9,6 +9,7 @@ const MAX_VIDEO_DURATION = 60;
 const MAX_VIDEO_SIZE = 180 * 1024 * 1024;
 const MAX_VIDEO_TOTAL = 180 * 1024 * 1024;
 const VIDEO_ORIGINAL_KEY = 'pj_video_original';
+const PHOTO_ORIGINAL_KEY = 'pj_photo_original';
 
 function today() {
   const d = new Date();
@@ -27,6 +28,7 @@ Page({
     note: '',
     photos: [],
     videos: [],
+    originalPhoto: false,
     originalVideo: true,
     photoLimit: MAX_PHOTOS,
     videoLimit: MAX_VIDEOS,
@@ -87,6 +89,11 @@ Page({
       const savedOriginal = wx.getStorageSync(VIDEO_ORIGINAL_KEY);
       if (typeof savedOriginal === 'boolean') originalVideo = savedOriginal;
     } catch (e) {}
+    let originalPhoto = false;
+    try {
+      const savedPhotoOriginal = wx.getStorageSync(PHOTO_ORIGINAL_KEY);
+      if (typeof savedPhotoOriginal === 'boolean') originalPhoto = savedPhotoOriginal;
+    } catch (e) {}
     const existingPhotoCount = appendVisit ? (appendVisit.photos || []).length : 0;
     const existingVideoCount = appendVisit ? (appendVisit.videos || []).length : 0;
     let existingVideoBytes = 0;
@@ -104,6 +111,7 @@ Page({
       place: place || this.data.place,
       date: date,
       note: note,
+      originalPhoto: originalPhoto,
       originalVideo: originalVideo,
       batchLimit: photoUtil.chooseBatchLimit(),
       appendMode: !!appendVisit,
@@ -133,6 +141,14 @@ Page({
     this.setData({ originalVideo: value });
     try {
       wx.setStorageSync(VIDEO_ORIGINAL_KEY, value);
+    } catch (e) {}
+  },
+
+  onOriginalPhotoChange(e) {
+    const value = !!(e.detail && e.detail.value);
+    this.setData({ originalPhoto: value });
+    try {
+      wx.setStorageSync(PHOTO_ORIGINAL_KEY, value);
     } catch (e) {}
   },
 
@@ -286,7 +302,7 @@ Page({
   estimateSelectedBytes() {
     let bytes = 0;
     for (let i = 0; i < this.data.photos.length; i++) {
-      bytes += photoUtil.estimatePhotoBytes(this.data.photos[i]);
+      bytes += photoUtil.estimatePhotoBytes(this.data.photos[i], !this.data.originalPhoto);
     }
     for (let i = 0; i < this.data.videos.length; i++) {
       const size = Number(this.data.videos[i].size) || 0;
@@ -311,16 +327,21 @@ Page({
     const selectedBytes = this.estimateSelectedBytes();
     const safeLimit = 190 * 1024 * 1024;
     if (usage.bytes + selectedBytes > safeLimit) {
-      const canCompress = d.originalVideo && d.videos.length > 0;
+      const canCompress = (d.originalPhoto && d.photos.length > 0) ||
+        (d.originalVideo && d.videos.length > 0);
       wx.showModal({
         title: '本地空间不足',
         content: '当前已用 ' + photoUtil.formatBytes(usage.bytes) + '，本次约 ' +
           photoUtil.formatBytes(selectedBytes) + '，接近微信 200MB 本地上限。' +
-          (canCompress ? '可以关闭「视频原画质」压缩后保存，或先清理其他旅程。' : '请减少照片或视频，或先清理其他旅程。'),
-        confirmText: canCompress ? '关闭原画质' : '知道了',
+          (canCompress ? '可以关闭照片原图 / 视频原画质压缩后保存，或先清理其他旅程。' : '请减少照片或视频，或先清理其他旅程。'),
+        confirmText: canCompress ? '关闭原图' : '知道了',
         showCancel: canCompress,
         success: (res) => {
-          if (res.confirm && canCompress) this.setData({ originalVideo: false });
+          if (!res.confirm || !canCompress) return;
+          const patch = {};
+          if (d.originalPhoto) patch.originalPhoto = false;
+          if (d.originalVideo) patch.originalVideo = false;
+          this.setData(patch);
         }
       });
       return;
@@ -438,7 +459,7 @@ Page({
         return;
       }
       this.setData({ savingText: '保存照片 ' + (i + 1) + ' / ' + photoTotal });
-      photoUtil.savePhotoSet(d.photos[i], visitId, i)
+      photoUtil.savePhotoSet(d.photos[i], visitId, i, !d.originalPhoto)
         .then((photo) => {
           saved.push(photo.src);
           if (photo.thumb) savedThumbs[photo.src] = photo.thumb;
