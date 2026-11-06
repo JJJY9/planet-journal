@@ -229,12 +229,26 @@ for (const code of Object.keys(prefectures)) {
     const visit = { countryId: '156', place: pref.name, provinceCode: code, prefecture: pref.name, date: '2025-01-01' };
     const stat = china.buildStats([visit]);
     const resolved = china.prefectureForVisit(visit);
-    if (stat.visitedProvinceCount !== 1 || stat.unknownCities.length || !resolved || resolved.name !== pref.name) {
-      unresolvedPrefs.push([code, pref.name, stat.visitedProvinceCount, stat.unknownCities, resolved && resolved.name]);
+    const provinceStat = stat.provinces.find((p) => p.code === code);
+    if (stat.visitedProvinceCount !== 1 || stat.unknownCities.length || !resolved || resolved.name !== pref.name ||
+      !provinceStat || !provinceStat.touched) {
+      unresolvedPrefs.push([code, pref.name, stat.visitedProvinceCount, stat.unknownCities, resolved && resolved.name, provinceStat && provinceStat.touched]);
     }
   }
 }
 check('all prefecture units resolve and count', unresolvedPrefs.length === 0, JSON.stringify(unresolvedPrefs.slice(0, 5)));
+let unresolvedDistricts = [];
+for (const code of Object.keys(prefectures)) {
+  for (const pref of prefectures[code]) {
+    const districts = pref.districts || [];
+    for (let i = 0; i < districts.length; i++) {
+      const visit = { countryId: '156', place: districts[i], provinceCode: code, prefecture: pref.name };
+      const resolved = china.prefectureForVisit(visit);
+      if (!resolved || resolved.name !== pref.name) unresolvedDistricts.push([code, pref.name, districts[i], resolved && resolved.name]);
+    }
+  }
+}
+check('all districts resolve with stored prefecture', unresolvedDistricts.length === 0, JSON.stringify(unresolvedDistricts.slice(0, 5)));
 const badProvinceNames = [];
 for (const code of data.order) {
   const name = data.names[code];
