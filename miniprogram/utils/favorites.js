@@ -30,6 +30,23 @@ function count(visits) {
   return total;
 }
 
+// 精选在前、其余保持原有顺序；用于旅程封面与首页缩略图
+function order(visit) {
+  const photos = (visit && visit.photos) || [];
+  const favorites = prune(visit);
+  if (!favorites.length) return photos.slice();
+  const favoriteSet = {};
+  for (let i = 0; i < favorites.length; i++) favoriteSet[favorites[i]] = true;
+  const out = [];
+  for (let i = 0; i < photos.length; i++) {
+    if (favoriteSet[photos[i]]) out.push(photos[i]);
+  }
+  for (let i = 0; i < photos.length; i++) {
+    if (!favoriteSet[photos[i]]) out.push(photos[i]);
+  }
+  return out;
+}
+
 // 按旅程顺序收集精选照片路径，去重，最多 limit 张
 function pick(visits, limit) {
   const items = visits || [];
@@ -54,5 +71,6 @@ module.exports = {
   toggle,
   prune,
   count,
-  pick
+  pick,
+  order
 };

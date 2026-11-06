@@ -40,5 +40,16 @@ check('pick respects visit order and limit', favorites.pick([visit, { photos: ['
 check('pick dedupes repeated favorites', favorites.pick([visit, visit], 3).length === 1);
 check('pick with zero limit is empty', favorites.pick([visit], 0).length === 0);
 
+const ordered = favorites.order(visit);
+check(
+  'order moves favorites first but keeps relative order',
+  ordered.join(',') === 'local://photos/b.jpg,local://photos/a.jpg,local://photos/c.jpg',
+  ordered.join(',')
+);
+const untouched = { photos: ['x', 'y'] };
+check('order without favorites keeps photo order', favorites.order(untouched).join(',') === 'x,y');
+check('order returns a copy', favorites.order(untouched) !== untouched.photos);
+check('order ignores missing favorites', favorites.order({ photos: ['x'], favorites: ['gone', 'x'] }).join(',') === 'x');
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
