@@ -625,6 +625,18 @@ page {
   border: 1rpx solid rgba(255, 255, 255, 0.14);
 }
 
+.flip-poster {
+  height: 72rpx;
+  line-height: 72rpx;
+  padding: 0 26rpx;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #FFD24A;
+  border: 1rpx solid rgba(255, 210, 74, 0.34);
+  background: rgba(255, 210, 74, 0.08);
+}
+
 .flip-empty {
   min-height: 80vh;
   display: flex;

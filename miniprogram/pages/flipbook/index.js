@@ -586,6 +586,24 @@ Page({
     });
   },
 
+  openPoster() {
+    if (this.mode === 'year') {
+      if (!this.year) return;
+      wx.navigateTo({ url: '/pages/poster/index?year=' + this.year });
+      return;
+    }
+    const q = this.query;
+    let url = '/pages/poster/index?countryId=' + encodeURIComponent(q.countryId || '156') +
+      '&place=' + encodeURIComponent(q.place) +
+      '&countryZh=' + encodeURIComponent(q.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+    if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '海报暂时不可用', icon: 'none' })
+    });
+  },
+
   backToCity() {
     if (this.mode === 'year') {
       wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/insights/index' }) });
