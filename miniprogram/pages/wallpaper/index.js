@@ -31,12 +31,19 @@ Page({
     countryNames: [],
     author: '旅行者',
     posterPath: '',
-    saving: false
+    saving: false,
+    guest: false
   },
 
-  onLoad() {
+  onLoad(options) {
+    options = options || {};
+    this.fromShare = options.from === 'share';
     const visits = store.all();
     const stats = store.stats(visits);
+    if (this.fromShare && stats.countries === 0) {
+      this.setData({ guest: true, ready: true });
+      return;
+    }
     const ids = {};
     for (let i = 0; i < visits.length; i++) ids[visits[i].countryId] = true;
     const names = [];
@@ -60,6 +67,7 @@ Page({
   },
 
   onReady() {
+    if (this.data.guest) return;
     this.initCanvas();
   },
 
@@ -303,10 +311,21 @@ Page({
     });
   },
 
+  goPlanet() {
+    wx.switchTab({ url: '/pages/planet/index' });
+  },
+
+  openHelp() {
+    wx.navigateTo({
+      url: '/pages/help/index',
+      fail: () => wx.showToast({ title: '使用说明暂时不可用', icon: 'none' })
+    });
+  },
+
   onShareAppMessage() {
     return {
       title: (this.data.year || '我的') + ' · 星球手账足迹壁纸',
-      path: '/pages/wallpaper/index',
+      path: '/pages/wallpaper/index?from=share',
       imageUrl: this.data.posterPath || undefined
     };
   }
