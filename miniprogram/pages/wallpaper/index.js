@@ -28,13 +28,14 @@ function globePoint(lon, lat, rotation, cx, cy, radius) {
 Page({
   data: {
     year: String(new Date().getFullYear()),
-    countryTotal: WORLD.length,
+    countryTotal: WORLD.filter((c) => c.id !== '158').length,
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     countryNames: [],
     author: '旅行者',
     posterPath: '',
     saving: false,
     guest: false,
+    guestFromShare: false,
     privacyOpen: false
   },
 
@@ -44,8 +45,8 @@ Page({
     const allVisits = store.all();
     const visits = this.fromShare ? store.realVisits(allVisits) : allVisits;
     const stats = store.stats(visits);
-    if (this.fromShare && visits.length === 0) {
-      this.setData({ guest: true, ready: true });
+    if (!visits.length) {
+      this.setData({ guest: true, guestFromShare: this.fromShare, ready: true });
       return;
     }
     const ids = {};

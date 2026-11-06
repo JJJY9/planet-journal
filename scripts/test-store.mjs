@@ -32,6 +32,12 @@ check('real visits starts empty', store.realVisits(list).length === 0);
 
 let stats = store.stats(list);
 check('seed stats', stats.countries === 10 && stats.cities === 10 && stats.photos === 5, JSON.stringify(stats));
+const merged = store.stats([
+  { countryId: '156', place: '北京' },
+  { countryId: '158', place: '台北' }
+]);
+check('Taiwan merges into China country count', merged.countries === 1 && merged.cities === 2, JSON.stringify(merged));
+check('countryKey maps Taiwan to China', store.countryKey('158') === '156' && store.countryKey('156') === '156');
 
 const latest = store.recent(list);
 check('recent is kyoto', latest && latest.id === 'seed-jp-kyoto', latest && latest.id);

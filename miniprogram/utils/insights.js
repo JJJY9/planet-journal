@@ -51,6 +51,8 @@ function topEntries(map, max, keyName) {
   }));
 }
 
+const store = require('./store');
+
 function buildInsights(visits) {
   const list = Array.isArray(visits) ? visits : [];
   const countries = {};
@@ -69,7 +71,7 @@ function buildInsights(visits) {
     const month = monthOf(date);
     const photoCount = (visit.photos || []).length;
     const videoCount = (visit.videos || []).length;
-    const countryKey = String(visit.countryId || '');
+    const countryKey = store.countryKey(visit.countryId);
     const cityKey = countryKey + '|' + (visit.place || '');
     const countryName = visit.countryZh || visit.countryEn || '未知国家';
     const cityName = visit.place || '未知城市';

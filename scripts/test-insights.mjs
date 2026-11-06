@@ -23,6 +23,11 @@ const visits = [
 
 const stats = insights.buildInsights(visits);
 check('journey and place counts', stats.journeys === 5 && stats.countries === 3 && stats.cities === 4, JSON.stringify(stats));
+const mergedCountries = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '北京', date: '2025-01-01' },
+  { countryId: '158', countryZh: '中国台湾省', place: '台北', date: '2025-02-01' }
+]);
+check('Taiwan merges into China in insights', mergedCountries.countries === 1 && mergedCountries.cities === 2, JSON.stringify(mergedCountries));
 check('media counts', stats.photos === 10 && stats.videos === 1, stats.photos + '/' + stats.videos);
 check('average photos', stats.averagePhotos === 2, stats.averagePhotos);
 check('date range', stats.firstDate === '2022.09.20' && stats.lastDate === '2025.08.15', stats.firstDate + '—' + stats.lastDate);
