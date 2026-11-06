@@ -37,6 +37,8 @@ const withVideo = flipbook.buildPages([
 check('video page built', withVideo.pages.length === 4 && withVideo.pages[2].type === 'video' && withVideo.pages[2].src === 'v.mp4' && withVideo.pages[2].durationText === '0:36', JSON.stringify(withVideo.pages.map((p) => p.type)));
 check('video counts', withVideo.photoCount === 1 && withVideo.videoCount === 1, withVideo.photoCount + '/' + withVideo.videoCount);
 check('duration format', flipbook.formatDuration(66) === '1:06');
+const thumbs = flipbook.thumbnailList(book.pages);
+check('thumbnail strip excludes end page', thumbs.length === 3 && thumbs[0].type === 'cover' && thumbs[2].thumb === 'local://b.jpg', JSON.stringify(thumbs));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
