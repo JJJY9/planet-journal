@@ -1,5 +1,6 @@
 const profileUtil = require('../../utils/profile');
 const photoUtil = require('../../utils/photo');
+const privacyUtil = require('../../utils/privacy');
 
 Page({
   data: {
@@ -26,6 +27,12 @@ Page({
     const url = e.detail && e.detail.avatarUrl;
     if (!url) return;
     this.setData({ avatar: url, avatarTemp: url });
+  },
+
+  onChooseAvatarError(e) {
+    const err = (e && e.detail) || {};
+    if (privacyUtil.explain(err)) return;
+    wx.showToast({ title: '头像选择失败，请重试', icon: 'none' });
   },
 
   removeAvatar() {

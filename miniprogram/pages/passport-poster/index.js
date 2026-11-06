@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const profileUtil = require('../../utils/profile');
 const levelUtil = require('../../utils/level');
 const achievementsUtil = require('../../utils/achievements');
+const privacyUtil = require('../../utils/privacy');
 
 const COLORS = ['#FF6B1A', '#8FF7FF', '#FFD98A', '#FF3D5E', '#7C9CFF', '#3DD68C'];
 
@@ -30,11 +31,16 @@ Page({
     saving: false,
     posterPath: '',
     profileName: '旅行者',
-    hint: '海报只使用本机数据生成，不会上传云端'
+    hint: '海报只使用本机数据生成，不会上传云端',
+    privacyOpen: false
   },
 
   onLoad() {
     this.loadData();
+  },
+
+  onPrivacyChange(e) {
+    this.setData({ privacyOpen: !!(e && e.detail && e.detail.open) });
   },
 
   loadData() {
@@ -385,6 +391,7 @@ Page({
         filePath: path,
         success: () => wx.showToast({ title: '已保存到相册', icon: 'success' }),
         fail: (err) => {
+          if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
           if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
             wx.showModal({
@@ -396,6 +403,7 @@ Page({
               }
             });
           } else {
+            wx.showToast({ title: '保存失败，可长按预览保存', icon: 'none' });
             wx.previewImage({ urls: [path] });
           }
         }

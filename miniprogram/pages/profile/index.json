@@ -2,5 +2,8 @@
   "navigationBarBackgroundColor": "#F6EDDC",
   "navigationBarTextStyle": "black",
   "navigationBarTitleText": "个人资料",
-  "backgroundColor": "#F6EDDC"
+  "backgroundColor": "#F6EDDC",
+  "usingComponents": {
+    "privacy-gate": "/components/privacy-gate/index"
+  }
 }

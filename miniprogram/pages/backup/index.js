@@ -2,6 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const backupUtil = require('../../utils/backup');
 const profileUtil = require('../../utils/profile');
+const privacyUtil = require('../../utils/privacy');
 
 const LAST_BACKUP_KEY = backupUtil.LAST_BACKUP_KEY;
 const BACKUP_DIR = 'backup';
@@ -88,18 +89,30 @@ Page({
     };
 
     const fallback = () => {
-      wx.setClipboardData({
-        data: json,
-        success: () => wx.showModal({
-          title: '分享不可用',
-          content: '备份内容已复制到剪贴板，可以粘贴保存到备忘录或电脑。',
-          showCancel: false
-        }),
-        fail: () => wx.showModal({
-          title: '备份已生成',
-          content: '当前环境无法发送文件，可以稍后在真机上再试。',
-          showCancel: false
-        })
+      wx.showModal({
+        title: '分享不可用',
+        content: '可以复制备份内容，粘贴保存到备忘录或电脑。',
+        confirmText: '复制',
+        cancelText: '取消',
+        success: (res) => {
+          if (!res.confirm) return;
+          wx.setClipboardData({
+            data: json,
+            success: () => wx.showModal({
+              title: '已复制备份',
+              content: '备份内容已复制到剪贴板，可以粘贴保存到备忘录或电脑。',
+              showCancel: false
+            }),
+            fail: (err) => {
+              if (privacyUtil.explain(err)) return;
+              wx.showModal({
+                title: '备份已生成',
+                content: '当前环境无法发送文件，可以稍后在真机上再试。',
+                showCancel: false
+              });
+            }
+          });
+        }
       });
     };
 
@@ -149,6 +162,7 @@ Page({
       },
       fail: (err) => {
         this.setData({ importing: false });
+        if (privacyUtil.explain(err)) return;
         const msg = (err && err.errMsg) || '';
         if (msg.indexOf('cancel') < 0) {
           wx.showToast({ title: '没有选中备份文件', icon: 'none' });

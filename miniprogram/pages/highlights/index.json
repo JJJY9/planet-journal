@@ -2,5 +2,8 @@
   "navigationBarTitleText": "精选瞬间",
   "navigationBarBackgroundColor": "#F8F2E7",
   "navigationBarTextStyle": "black",
-  "backgroundColor": "#F6EDDC"
+  "backgroundColor": "#F6EDDC",
+  "usingComponents": {
+    "privacy-gate": "/components/privacy-gate/index"
+  }
 }

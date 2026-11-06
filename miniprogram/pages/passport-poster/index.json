@@ -2,5 +2,8 @@
   "navigationBarBackgroundColor": "#070810",
   "navigationBarTextStyle": "white",
   "navigationBarTitleText": "旅行护照海报",
-  "backgroundColor": "#070810"
+  "backgroundColor": "#070810",
+  "usingComponents": {
+    "privacy-gate": "/components/privacy-gate/index"
+  }
 }

@@ -2,6 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const profileUtil = require('../../utils/profile');
 const favoriteUtil = require('../../utils/favorites');
+const privacyUtil = require('../../utils/privacy');
 
 const THEME_KEY = 'pj_poster_theme';
 const THEMES = {
@@ -155,7 +156,8 @@ Page({
     ready: false,
     posterPath: '',
     saving: false,
-    guest: false
+    guest: false,
+    privacyOpen: false
   },
 
   onLoad(options) {
@@ -310,6 +312,10 @@ Page({
   onReady() {
     if (this.data.guest) return;
     this.initCanvas();
+  },
+
+  onPrivacyChange(e) {
+    this.setData({ privacyOpen: !!(e && e.detail && e.detail.open) });
   },
 
   initCanvas() {
@@ -586,6 +592,7 @@ Page({
         filePath: path,
         success: () => wx.showToast({ title: '已保存到相册', icon: 'success' }),
         fail: (err) => {
+          if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
           if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
             wx.showModal({

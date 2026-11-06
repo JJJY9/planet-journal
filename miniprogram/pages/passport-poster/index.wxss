@@ -17,6 +17,10 @@ page {
   box-shadow: 0 22rpx 60rpx rgba(0, 0, 0, 0.45);
 }
 
+.privacy-hidden {
+  display: none;
+}
+
 .actions {
   display: flex;
   align-items: center;

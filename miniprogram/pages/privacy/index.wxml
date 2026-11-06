@@ -2,7 +2,7 @@
   <view class="head">
     <view class="eyebrow">PRIVACY</view>
     <view class="title">隐私说明</view>
-    <view class="updated">更新于 2026-11-05</view>
+    <view class="updated">更新于 2026-11-06</view>
   </view>
 
   <view class="card">
@@ -13,6 +13,10 @@
     <view class="section">
       <view class="section-title">权限用途</view>
       <view class="paragraph">相机 / 相册权限只在你主动添加照片或视频时使用；保存到相册权限只在你点击“保存到相册”时使用。</view>
+    </view>
+    <view class="section">
+      <view class="section-title">授权方式</view>
+      <view class="paragraph">首次选择照片、保存图片到相册、选择头像或导入备份时，微信会展示隐私授权弹窗；同意后才能继续。你可以选择暂不使用，之后再次操作时会重新询问。你也可以随时在本页或微信的隐私保护指引中了解数据处理方式。</view>
     </view>
     <view class="section">
       <view class="section-title">个人资料</view>

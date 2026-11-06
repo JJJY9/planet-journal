@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const onboarding = require('../../utils/onboarding');
+const privacyUtil = require('../../utils/privacy');
 const WORLD = require('../../data/world');
 
 const MAX_PHOTOS = 200;
@@ -192,6 +193,12 @@ Page({
         const added = (res.tempFiles || []).map((f) => f.tempFilePath);
         const photos = this.data.photos.concat(added).slice(0, this.data.photoLimit);
         this.setData({ photos });
+      },
+      fail: (err) => {
+        if (privacyUtil.explain(err)) return;
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') >= 0) return;
+        wx.showToast({ title: '无法打开相册，请重试', icon: 'none' });
       }
     });
   },
@@ -258,6 +265,12 @@ Page({
             showCancel: false
           });
         }
+      },
+      fail: (err) => {
+        if (privacyUtil.explain(err)) return;
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') >= 0) return;
+        wx.showToast({ title: '无法打开相册，请重试', icon: 'none' });
       }
     });
   },

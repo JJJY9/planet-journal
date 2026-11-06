@@ -87,3 +87,4 @@
     <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">{{saving ? savingText : (appendMode ? '保存补充' : '盖章 · 点亮')}}</view>
   </view>
 </view>
+<privacy-gate id="privacy-gate" />

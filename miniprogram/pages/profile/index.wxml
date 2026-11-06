@@ -5,7 +5,7 @@
   </view>
 
   <view class="card">
-    <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+    <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" binderror="onChooseAvatarError">
       <image class="avatar" wx:if="{{avatar}}" src="{{avatar}}" mode="aspectFill" />
       <view class="avatar avatar-empty" wx:else>{{initial}}</view>
       <view class="avatar-tip">点击更换头像</view>
@@ -22,3 +22,4 @@
 
   <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">{{saving ? '保存中…' : '保存资料'}}</view>
 </view>
+<privacy-gate id="privacy-gate" />
