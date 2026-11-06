@@ -195,7 +195,7 @@ Page({
     for (let i = 0; i < cities.length; i++) {
       counts[cities[i].direction] = (counts[cities[i].direction] || 0) + 1;
     }
-    const directionOptions = [{ id: 'all', name: '全部', short: '全', count: cities.length }];
+    const directionOptions = [{ id: 'all', name: '全部', short: '全', count: prefectures.length + directPrefs.length }];
     const allDirections = mapUtil.DIRECTIONS.concat([mapUtil.DIRECTION_CENTER]);
     for (let i = 0; i < allDirections.length; i++) {
       const dir = allDirections[i];
