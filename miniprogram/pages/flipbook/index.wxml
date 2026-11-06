@@ -87,6 +87,10 @@
       <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next">›</view>
     </view>
 
+    <view class="progress-track" wx:if="{{pages.length > 1}}">
+      <view class="progress-fill" style="width: {{pages.length > 1 ? (index * 100 / (pages.length - 1)) : 100}}%"></view>
+    </view>
+
     <view class="auto-row" wx:if="{{pages.length > 1}}">
       <view class="auto-pill {{autoPlay ? 'on' : ''}}" catchtap="toggleAuto">{{autoPlay ? '暂停自动翻阅' : '自动翻阅'}}</view>
       <view class="auto-pill sound {{soundOn ? 'on' : ''}}" catchtap="toggleSound">{{soundOn ? '音效开' : '音效关'}}</view>
