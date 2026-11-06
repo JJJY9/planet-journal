@@ -45,6 +45,8 @@ const duplicateVisit = { countryId: '156', place: '市中区', provinceCode: '32
 const duplicateBook = books.buildBooks([duplicateVisit], () => 'cover')[0];
 const duplicatePref = chinaUtil.prefectureForVisit(duplicateVisit);
 check('duplicate district agrees with china resolver', duplicateBook.name === duplicatePref.name, duplicateBook.name + '/' + (duplicatePref && duplicatePref.name));
+const shortBook = books.buildBooks([{ countryId: '156', place: '白沙', provinceCode: '31', date: '2025-01-01', photos: ['s'], videos: [] }], () => 'cover');
+check('short autonomous county groups into full prefecture', shortBook[0].name === '白沙黎族自治县', shortBook[0].name);
 check('stored prefecture groups district visit', (() => {
   const list = books.buildBooks([
     { countryId: '156', place: '市中区', provinceCode: '32', prefecture: '内江', date: '2025-01-01', photos: ['x'], videos: [] }

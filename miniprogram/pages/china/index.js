@@ -36,7 +36,7 @@ Page({
       const pref = prefStats.byProvince[item.code] || { total: item.total, visited: item.visited };
       const visited = pref.visited;
       const total = pref.total;
-      const isVisited = visited > 0;
+      const isVisited = visited > 0 || item.touched;
       return {
         code: item.code,
         name: item.name,

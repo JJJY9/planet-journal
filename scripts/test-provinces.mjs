@@ -132,6 +132,8 @@ const hainan = china.provinceForVisit({ countryId: '156', place: '海南' });
 check('province name wins over same-name prefecture', hainan && hainan.name === '海南', JSON.stringify(hainan));
 const hainanPref = china.provinceForVisit({ countryId: '156', place: '海南', provinceCode: '06' });
 check('explicit province disambiguates Hainan prefecture', hainanPref && hainanPref.name === '青海', JSON.stringify(hainanPref));
+check('province name corrects stale code', china.provinceForVisit({ countryId: '156', place: '上海', provinceCode: '22' }).name === '上海');
+check('province name ignores wrong stale code', china.provinceForVisit({ countryId: '156', place: '海南', provinceCode: '22' }).name === '海南');
 const staleHuzhou = china.provinceForVisit({ countryId: '156', place: '湖州', provinceCode: '31' });
 check('prefecture name corrects stale province', staleHuzhou && staleHuzhou.name === '浙江', JSON.stringify(staleHuzhou));
 const tq = china.provinceForVisit({ countryId: '156', place: '台北' });
