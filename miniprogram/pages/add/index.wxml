@@ -66,8 +66,8 @@
         </view>
         <switch class="quality-switch" checked="{{originalVideo}}" color="#FF6B1A" bindchange="onOriginalVideoChange" />
       </view>
-      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingVideoCount}} 段视频 · 本次最多再添加 {{videoLimit}} 段，单段 ≤30 秒 / 50MB，合计 ≤150MB</view>
-      <view class="photo-tip" wx:else>视频保存在小程序本地 · 每段 ≤30 秒 / 50MB，最多 {{videoLimit}} 段，合计 ≤150MB · 默认保留原画质</view>
+      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingVideoCount}} 段视频 · 本次最多再添加 {{videoLimit}} 段，单段 ≤30 秒 / 100MB，合计 ≤180MB</view>
+      <view class="photo-tip" wx:else>视频保存在小程序本地 · 每段 ≤30 秒 / 100MB，最多 {{videoLimit}} 段，合计 ≤180MB · 默认保留原画质</view>
     </view>
 
     <view class="field last">
