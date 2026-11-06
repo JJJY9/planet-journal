@@ -6,7 +6,7 @@
       <view class="cover-shade"></view>
       <view class="cover-copy">
         <view class="cover-eyebrow">PHOTO FLIPBOOK</view>
-        <view class="cover-title">{{page.place}}</view>
+        <view class="cover-title {{page.place.length > 7 ? 'long' : ''}}">{{page.place}}</view>
         <view class="cover-rule"></view>
         <view class="cover-meta" wx:if="{{page.dateRange}}">{{page.dateRange}}</view>
         <view class="cover-meta">{{page.photoCount}} 张照片<text wx:if="{{page.videoCount}}"> · {{page.videoCount}} 段视频</text></view>

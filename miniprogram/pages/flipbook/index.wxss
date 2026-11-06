@@ -187,6 +187,11 @@ page {
   text-shadow: 0 6rpx 24rpx rgba(0, 0, 0, 0.45);
 }
 
+.cover-title.long {
+  font-size: 44rpx;
+  line-height: 1.18;
+}
+
 .cover-rule {
   width: 52rpx;
   height: 5rpx;
