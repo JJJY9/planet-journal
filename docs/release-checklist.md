@@ -7,7 +7,7 @@
 ## 1. 代码与包体
 
 - [x] `npm run check` 通过（17 个测试文件、包体守卫、19 个页面与 11 个组件结构）
-- [x] 主包约 1.50MB，无分包，低于 2MB
+- [x] 主包约 1.53MB，无分包，低于 2MB
 - [x] 中国城市、省级映射、地图边界与地形浮雕已放入主包
 - [ ] **地图/地形合规（阻断发布）**：当前 `data/cn-map.js` 来自 DataV GeoAtlas、`images/cn-relief.jpg` 来自 Mapzen Terrarium，都不是标准地图，没有审图号；必须完成审图并填写 `MAP_REVIEW_NUMBER`，或在 `utils/config.js` 把 `MAP_ENABLED` 改为 `false` 关闭地图与地形页
 - [x] 示例数据有明确标注和「清除示例」入口，不会和真实旅程混在一起

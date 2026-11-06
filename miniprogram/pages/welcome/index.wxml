@@ -5,7 +5,7 @@
   <view class="skip" bindtap="skip">跳过</view>
 
   <view class="title">把去过的地方，<text class="title-line">收进一本会发光的手账。</text></view>
-  <view class="sub">中国省份 · 城市手账 · 照片归类</view>
+  <view class="sub">中国省份 · 3D 翻页手账 · 照片归类</view>
 
   <view class="steps">
     <view class="step">
@@ -25,8 +25,8 @@
     <view class="step">
       <view class="step-icon">✺</view>
       <view class="step-main">
-        <view class="step-title">收好照片与视频</view>
-        <view class="step-text">每段旅程最多 200 张照片、12 段视频，可生成海报与旅行护照。</view>
+        <view class="step-title">收好照片，翻成手账</view>
+        <view class="step-text">每段旅程最多 200 张照片、12 段视频，可翻成 3D 手账，也能生成海报与旅行护照。</view>
       </view>
     </view>
   </view>
