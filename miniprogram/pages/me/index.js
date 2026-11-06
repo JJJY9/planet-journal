@@ -104,6 +104,10 @@ Page({
   },
 
   openYearReport() {
+    if (!this.data.tripCount) {
+      this.promptAddTrip();
+      return;
+    }
     const years = this.data.reportYears.slice(0, 6);
     const open = (year) => {
       wx.navigateTo({
@@ -182,9 +186,24 @@ Page({
   },
 
   openWallpaper() {
+    if (!this.data.tripCount) {
+      this.promptAddTrip();
+      return;
+    }
     wx.navigateTo({
       url: '/pages/wallpaper/index',
       fail: () => wx.showToast({ title: '壁纸暂时不可用', icon: 'none' })
+    });
+  },
+
+  promptAddTrip() {
+    wx.showModal({
+      title: '还没有旅程',
+      content: '先点亮一段旅程，再来生成旅行回忆。',
+      confirmText: '去星球',
+      success: (res) => {
+        if (res.confirm) wx.switchTab({ url: '/pages/planet/index' });
+      }
     });
   },
 
@@ -196,10 +215,20 @@ Page({
   },
 
   resetDemo() {
+    const real = store.realVisits(store.all());
+    let photos = 0;
+    let videos = 0;
+    for (let i = 0; i < real.length; i++) {
+      photos += (real[i].photos || []).length;
+      videos += (real[i].videos || []).length;
+    }
+    const hasReal = real.length > 0;
     wx.showModal({
-      title: '重置演示数据',
-      content: '会恢复 10 段示例旅程，并删除你保存在本机的照片和视频。',
-      confirmText: '重置',
+      title: hasReal ? '重置会删除你的旅程' : '重置演示数据',
+      content: hasReal
+        ? '将删除你添加的 ' + real.length + ' 段旅程（含备注）、' + photos + ' 张照片、' + videos + ' 段视频，并恢复示例数据，无法恢复。建议先到「备份与恢复」导出备份。'
+        : '会恢复 10 段示例旅程，并清理本地媒体。',
+      confirmText: hasReal ? '仍要重置' : '重置',
       confirmColor: '#D92B14',
       success: (res) => {
         if (!res.confirm) return;

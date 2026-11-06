@@ -63,19 +63,22 @@ Page({
       try {
         fs.mkdirSync(dir, true);
       } catch (e) {}
-      // 只保留最近一份，避免备份目录越攒越大
+      // 先写入新备份并校验，成功后再清理旧文件，避免写失败时连旧备份也丢失
+      filePath = dir + '/' + name;
+      fs.writeFileSync(filePath, json, 'utf8');
+      const written = fs.statSync(filePath);
+      if (!written || !written.size) throw new Error('empty backup');
       try {
         const old = fs.readdirSync(dir) || [];
         for (let i = 0; i < old.length; i++) {
-          if (String(old[i]).indexOf('.json') >= 0) {
+          const oldPath = dir + '/' + old[i];
+          if (oldPath !== filePath && String(old[i]).indexOf('.json') >= 0) {
             try {
-              fs.unlinkSync(dir + '/' + old[i]);
+              fs.unlinkSync(oldPath);
             } catch (e) {}
           }
         }
       } catch (e) {}
-      filePath = dir + '/' + name;
-      fs.writeFileSync(filePath, json, 'utf8');
     } catch (e) {
       wx.showToast({ title: '备份文件写入失败', icon: 'none' });
       return;
@@ -223,12 +226,16 @@ Page({
             ? '昵称已恢复；备份头像不在本机，已保留当前头像'
             : '昵称已恢复；备份头像不在本机，需要重新选择';
         } else {
-          profileNotice = '个人资料已恢复';
-        }
-        if (oldProfile.avatar && oldProfile.avatar !== nextAvatar) {
-          photoUtil.removePhoto(oldProfile.avatar);
+          // 旧备份可能没有头像字段；保留当前头像，避免误删
+          nextAvatar = oldProfile.avatar || '';
+          profileNotice = nextAvatar ? '昵称已恢复；备份没有头像，已保留当前头像' : '个人资料已恢复';
         }
         profileUtil.saveProfile({ name: parsed.profile.name, avatar: nextAvatar });
+        const afterProfile = profileUtil.getProfile();
+        // 只有新资料确实写入成功，才删除旧头像文件
+        if (oldProfile.avatar && oldProfile.avatar !== nextAvatar && afterProfile.avatar !== oldProfile.avatar) {
+          photoUtil.removePhoto(oldProfile.avatar);
+        }
       }
     }
     this.setData({ importing: false });

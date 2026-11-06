@@ -28,6 +28,7 @@ function check(name, cond, extra) {
 store.ensureSeed();
 let list = store.all();
 check('seed size', list.length === 10, list.length);
+check('real visits starts empty', store.realVisits(list).length === 0);
 
 let stats = store.stats(list);
 check('seed stats', stats.countries === 10 && stats.cities === 10 && stats.photos === 5, JSON.stringify(stats));
@@ -55,6 +56,7 @@ list = store.all();
 stats = store.stats(list);
 check('add visit', list.length === 11 && stats.countries === 11 && stats.photos === 6, JSON.stringify(stats));
 check('recent updated', store.recent(list).id === 'test-nz', store.recent(list).id);
+check('real visits excludes seeds', store.realVisits(list).length === 1 && store.realVisits(list)[0].id === 'test-nz');
 
 const updated = store.update('test-nz', { note: '改过的备注', videos: [{ src: 'local://videos/x.mp4', thumb: 'local://videos/x.jpg', duration: 8 }] });
 check('update visit', updated && updated.note === '改过的备注' && updated.videos.length === 1);
@@ -62,6 +64,17 @@ let afterUpdate = store.stats(store.all());
 check('stats count videos', afterUpdate.videos === 1, JSON.stringify(afterUpdate));
 const nearby = store.byPlace(store.all(), '554', '皇后镇附近', 168.71, -45.01);
 check('byPlace proximity', nearby.length === 1 && nearby[0].id === 'test-nz', nearby.length);
+
+const metro = [
+  { id: 'gz', countryId: '156', place: '广州', lon: 113.264, lat: 23.129 },
+  { id: 'fs', countryId: '156', place: '佛山', lon: 113.122, lat: 23.028 },
+  { id: 'hk', countryId: '156', place: '香港', lon: 114.17, lat: 22.32 },
+  { id: 'sz', countryId: '156', place: '深圳', lon: 114.06, lat: 22.54 }
+];
+const gz = store.byPlace(metro, '156', '广州', 113.264, 23.129);
+check('adjacent Guangzhou/Foshan do not merge', gz.length === 1 && gz[0].id === 'gz', gz.length);
+const hk = store.byPlace(metro, '156', '香港', 114.17, 22.32);
+check('adjacent Hong Kong/Shenzhen do not merge', hk.length === 1 && hk[0].id === 'hk', hk.length);
 
 const removed = store.remove('test-nz');
 check('remove visit', removed && removed.id === 'test-nz' && store.get('test-nz') === null);
@@ -109,6 +122,10 @@ check(
 failWrites = true;
 store.add({ id: 'write-fail', countryId: '250', place: '失败城', date: '2025-01-01', photos: [], videos: [], createdAt: 1 });
 check('write failure reported', store.lastWriteOk() === false);
+delete storage[store.KEY];
+const seedOnly = store.all();
+store.add({ id: 'ghost', countryId: '250', place: '幽灵城', date: '2025-01-01', photos: [], videos: [], createdAt: 1 });
+check('failed add does not mutate seed', store.all().length === seedOnly.length && !store.all().some((v) => v.id === 'ghost'));
 failWrites = false;
 store.reset();
 check('reset after failure recovers', store.lastWriteOk() === true && store.all().length === 10);

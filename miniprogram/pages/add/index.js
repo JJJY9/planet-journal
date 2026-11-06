@@ -195,10 +195,7 @@ Page({
         this.setData({ photos });
       },
       fail: (err) => {
-        if (privacyUtil.explain(err)) return;
-        const msg = (err && err.errMsg) || '';
-        if (msg.indexOf('cancel') >= 0) return;
-        wx.showToast({ title: '无法打开相册，请重试', icon: 'none' });
+        this.handleMediaFail(err);
       }
     });
   },
@@ -267,12 +264,27 @@ Page({
         }
       },
       fail: (err) => {
-        if (privacyUtil.explain(err)) return;
-        const msg = (err && err.errMsg) || '';
-        if (msg.indexOf('cancel') >= 0) return;
-        wx.showToast({ title: '无法打开相册，请重试', icon: 'none' });
+        this.handleMediaFail(err);
       }
     });
+  },
+
+  handleMediaFail(err) {
+    if (privacyUtil.explain(err)) return;
+    const msg = (err && err.errMsg) || '';
+    if (msg.indexOf('cancel') >= 0) return;
+    if (/auth|deny|permission|authorize/i.test(msg)) {
+      wx.showModal({
+        title: '需要相册或相机权限',
+        content: '请在设置中允许访问相册或相机，然后再试。',
+        confirmText: '去设置',
+        success: (res) => {
+          if (res.confirm) wx.openSetting();
+        }
+      });
+      return;
+    }
+    wx.showToast({ title: '无法打开相册，请重试', icon: 'none' });
   },
 
   removeVideo(e) {

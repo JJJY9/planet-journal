@@ -59,7 +59,7 @@ Page({
 
   load() {
     const d = this.data;
-    const allRaw = store.byDateDesc(store.byPlace(store.all(), d.countryId, d.place, d.lon, d.lat));
+    const allRaw = store.byDateDesc(store.byPlace(this.fromShare ? store.realVisits(store.all()) : store.all(), d.countryId, d.place, d.lon, d.lat));
     if (this.fromShare && !allRaw.length) {
       this.setData({
         visits: [],
@@ -443,12 +443,8 @@ Page({
     const raw = store.get(visit.id);
     if (!raw || !raw.photos || !raw.photos[rawIndex]) return;
     const isFavorite = favoriteUtil.has(raw, raw.photos[rawIndex]);
-    const actions = [];
-    actions.push(isFavorite ? '取消精选' : '加入精选');
-    if (rawIndex > 0) actions.push('前移一张');
-    if (rawIndex < raw.photos.length - 1) actions.push('后移一张');
-    if (rawIndex > 0) actions.push('设为封面');
-    actions.push('写备注');
+    // wx.showActionSheet 最多 6 项：排序/封面收进二级菜单
+    const actions = [isFavorite ? '取消精选' : '加入精选', '排序与封面', '写备注'];
     if (wx.showShareImageMenu) actions.push('分享照片');
     actions.push('删除照片');
     wx.showActionSheet({
@@ -457,21 +453,8 @@ Page({
         const action = actions[res.tapIndex];
         if (action === '加入精选' || action === '取消精选') {
           this.toggleFavorite(e);
-        } else if (action === '前移一张' || action === '后移一张') {
-          const photos = raw.photos.slice();
-          const target = action === '前移一张' ? rawIndex - 1 : rawIndex + 1;
-          const tmp = photos[target];
-          photos[target] = photos[rawIndex];
-          photos[rawIndex] = tmp;
-          store.update(raw.id, { photos: photos });
-          if (!store.lastWriteOk()) {
-            this.persistError();
-            return;
-          }
-          this.load();
-          wx.showToast({ title: '顺序已调整', icon: 'success' });
-        } else if (action === '设为封面') {
-          this.setPhotoCover(e);
+        } else if (action === '排序与封面') {
+          this.photoOrderActions(e);
         } else if (action === '写备注') {
           this.editPhotoNote(e);
         } else if (action === '分享照片') {
@@ -484,8 +467,69 @@ Page({
         } else if (action === '删除照片') {
           this.removeMedia(e);
         }
+      },
+      fail: (err) => {
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') < 0) wx.showToast({ title: '操作菜单暂时不可用', icon: 'none' });
       }
     });
+  },
+
+  photoOrderActions(e) {
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const index = Number(e.currentTarget.dataset.index);
+    const visit = this.data.visits[vi];
+    if (!visit) return;
+    const photo = visit.photos[index];
+    if (!photo || photo.rawIndex == null) return;
+    const rawIndex = photo.rawIndex;
+    const raw = store.get(visit.id);
+    if (!raw || !raw.photos || !raw.photos[rawIndex]) return;
+    const actions = [];
+    if (rawIndex > 0) actions.push('前移一张');
+    if (rawIndex < raw.photos.length - 1) actions.push('后移一张');
+    if (rawIndex > 0) actions.push('设为封面');
+    if (!actions.length) {
+      wx.showToast({ title: '这张已经是第一张', icon: 'none' });
+      return;
+    }
+    wx.showActionSheet({
+      itemList: actions,
+      success: (res) => {
+        const action = actions[res.tapIndex];
+        if (action === '设为封面') this.setPhotoCover(e);
+        else this.movePhoto(e, action);
+      },
+      fail: (err) => {
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') < 0) wx.showToast({ title: '操作菜单暂时不可用', icon: 'none' });
+      }
+    });
+  },
+
+  movePhoto(e, action) {
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const index = Number(e.currentTarget.dataset.index);
+    const visit = this.data.visits[vi];
+    if (!visit) return;
+    const photo = visit.photos[index];
+    if (!photo || photo.rawIndex == null) return;
+    const rawIndex = photo.rawIndex;
+    const raw = store.get(visit.id);
+    if (!raw || !raw.photos || !raw.photos[rawIndex]) return;
+    const photos = raw.photos.slice();
+    const target = action === '前移一张' ? rawIndex - 1 : rawIndex + 1;
+    if (target < 0 || target >= photos.length) return;
+    const tmp = photos[target];
+    photos[target] = photos[rawIndex];
+    photos[rawIndex] = tmp;
+    store.update(raw.id, { photos: photos });
+    if (!store.lastWriteOk()) {
+      this.persistError();
+      return;
+    }
+    this.load();
+    wx.showToast({ title: '顺序已调整', icon: 'success' });
   },
 
   setPhotoCover(e) {

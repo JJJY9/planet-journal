@@ -38,6 +38,20 @@ check('beijing merged', beijing && beijing.visits === 2, beijing && beijing.visi
 check('beijing lit', beijing && beijing.lit === true);
 check('beijing video merged', beijing && beijing.videos.length === 1, beijing && beijing.videos && beijing.videos.length);
 check('photo captured', beijing && beijing.photo === '/a.jpg', beijing && beijing.photo);
+const thumbScene = sceneUtil.buildScene(china, [{
+  place: '北京',
+  lon: 116.4,
+  lat: 39.9,
+  date: '2024-01-01',
+  photos: ['/orig.jpg'],
+  photoThumbs: { '/orig.jpg': 'local://photos/thumbs/orig.jpg' }
+}]);
+const thumbCity = thumbScene.cities.find((c) => c.place === '北京');
+check(
+  '3D city uses thumbnail preview',
+  thumbCity && thumbCity.photo === 'local://photos/thumbs/orig.jpg' && thumbCity.previews[0] === 'local://photos/thumbs/orig.jpg',
+  thumbCity && thumbCity.photo
+);
 const shanghai = s.cities.find((c) => c.place === '上海');
 check('shanghai lit', shanghai && shanghai.lit === true);
 check('unlit city exists', s.cities.some((c) => !c.lit));

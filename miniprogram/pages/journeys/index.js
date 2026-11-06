@@ -29,9 +29,19 @@ Page({
     const yearSet = {};
     for (let i = 0; i < list.length; i++) {
       const v = list[i];
-      const photos = favoriteUtil.order(v).map(photoUtil.resolvePhotoPath).filter(Boolean);
+      const ordered = favoriteUtil.order(v);
+      const photoThumbs = v.photoThumbs || {};
+      const photos = ordered.map(photoUtil.resolvePhotoPath).filter(Boolean);
       const videos = v.videos || [];
-      const cover = photos[0] || (videos[0] && videos[0].thumb ? photoUtil.resolvePhotoPath(videos[0].thumb) : '');
+      let cover = '';
+      for (let j = 0; j < ordered.length; j++) {
+        const src = photoUtil.resolvePhotoPath(photoThumbs[ordered[j]] || ordered[j]);
+        if (src) {
+          cover = src;
+          break;
+        }
+      }
+      if (!cover && videos[0] && videos[0].thumb) cover = photoUtil.resolvePhotoPath(videos[0].thumb);
       const year = String(v.date || '').slice(0, 4) || '未标日期';
       const place = v.place || '旅行足迹';
       const countryZh = v.countryZh || '';
@@ -140,14 +150,14 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: '我的全部旅程 · ' + this.data.total + ' 段 · ' + this.data.totalPhotos + ' 张照片',
+      title: '旅行手账 · 一路收集的旅程',
       path: '/pages/journeys/index'
     };
   },
 
   onShareTimeline() {
     return {
-      title: '我的全部旅程 · ' + this.data.total + ' 段 · ' + this.data.totalPhotos + ' 张照片'
+      title: '旅行手账 · 一路收集的旅程'
     };
   }
 });

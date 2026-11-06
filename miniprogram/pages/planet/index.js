@@ -133,8 +133,9 @@ Page({
     if (recentRaw) {
       const photos = recentRaw.photos || [];
       const videos = recentRaw.videos || [];
+      const photoThumbs = recentRaw.photoThumbs || {};
       const thumbs = favoriteUtil.order(recentRaw)
-        .map((p) => ({ src: photoUtil.resolvePhotoPath(p), video: false }))
+        .map((p) => ({ src: photoUtil.resolvePhotoPath(photoThumbs[p] || p), video: false }))
         .concat(videos.map((v) => ({ src: v.thumb ? photoUtil.resolvePhotoPath(v.thumb) : '', video: true })))
         .filter((t) => t.src)
         .slice(0, 3)
@@ -177,10 +178,19 @@ Page({
     const match = memoryUtil.findOnThisDay(visits, new Date());
     if (!match) return null;
     const v = match.visit;
-    const photos = favoriteUtil.order(v).map(photoUtil.resolvePhotoPath).filter(Boolean);
+    const ordered = favoriteUtil.order(v);
+    const thumbs = v.photoThumbs || {};
+    const photos = ordered.map(photoUtil.resolvePhotoPath).filter(Boolean);
     const videos = v.videos || [];
-    const cover = photos[0] ||
-      (videos[0] && videos[0].thumb ? photoUtil.resolvePhotoPath(videos[0].thumb) : '');
+    let cover = '';
+    for (let i = 0; i < ordered.length; i++) {
+      const src = photoUtil.resolvePhotoPath(thumbs[ordered[i]] || ordered[i]);
+      if (src) {
+        cover = src;
+        break;
+      }
+    }
+    if (!cover && videos[0] && videos[0].thumb) cover = photoUtil.resolvePhotoPath(videos[0].thumb);
     return {
       id: v.id,
       countryId: v.countryId,
@@ -784,14 +794,14 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: '我的星球已点亮 ' + this.data.stats.countries + ' 个国家',
+      title: '星球手账 · 把去过的世界点亮',
       path: '/pages/planet/index'
     };
   },
 
   onShareTimeline() {
     return {
-      title: '我的星球已点亮 ' + this.data.stats.countries + ' 个国家'
+      title: '星球手账 · 把去过的世界点亮'
     };
   }
 });

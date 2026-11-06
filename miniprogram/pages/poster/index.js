@@ -183,7 +183,7 @@ Page({
     const countryZh = decode(options.countryZh);
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
-    const raw = store.byDateDesc(store.byPlace(store.all(), countryId, place, lon, lat));
+    const raw = store.byDateDesc(store.byPlace(this.fromShare ? store.realVisits(store.all()) : store.all(), countryId, place, lon, lat));
     if (this.fromShare && !raw.length) {
       this.query = {
         countryId: countryId,
@@ -242,7 +242,7 @@ Page({
   },
 
   loadYear(year) {
-    const raw = store.byDateDesc(store.all().filter((v) => v && String(v.date || '').slice(0, 4) === year));
+    const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => v && String(v.date || '').slice(0, 4) === year));
     if (this.fromShare && !raw.length) {
       this.query = { year: year };
       this.photoUrls = [];
@@ -305,7 +305,7 @@ Page({
       wx.showToast({ title: '月份格式不正确', icon: 'none' });
       return;
     }
-    const raw = store.byDateDesc(store.all().filter((v) => v && String(v.date || '').slice(0, 7) === prefix));
+    const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => v && String(v.date || '').slice(0, 7) === prefix));
     const label = prefix.replace('-', '.');
     if (this.fromShare && !raw.length) {
       this.query = { month: prefix };

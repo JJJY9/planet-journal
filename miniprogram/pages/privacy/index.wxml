@@ -35,6 +35,10 @@
       <view class="paragraph">只有你主动点击“导出并发送备份”时，才会生成包含旅程记录、备注和媒体路径的 JSON 文件，并通过微信的文件分享发送到你选择的聊天。备份不会上传到其他服务器；照片和视频本体不包含在备份文件里。</view>
     </view>
     <view class="section">
+      <view class="section-title">备份与剪贴板</view>
+      <view class="paragraph">导出备份时，如果文件分享不可用，本小程序会在你确认后把备份 JSON 复制到剪贴板，方便粘贴保存；剪贴板内容只在本机生成，不会上传云端。备份只包含旅程记录、备注、媒体路径和个人资料，不包含照片/视频本体。</view>
+    </view>
+    <view class="section">
       <view class="section-title">地图与城市数据</view>
       <view class="paragraph">世界地图与国家边界来自 Natural Earth 公开数据，城市与地标信息来自 GeoNames 公开数据，仅用于旅行足迹示意，不作为导航、测绘或行政区划依据。</view>
     </view>
@@ -44,7 +48,7 @@
     </view>
     <view class="section last">
       <view class="section-title">联系我们</view>
-      <view class="paragraph">这是本地优先的演示版本，没有账号体系和云端同步。后续如接入云同步，会在上线前更新本说明。</view>
+      <view class="paragraph">这是本地优先的旅行手账，没有账号体系和云端同步。后续如接入云同步，会在上线前更新本说明。如有隐私问题，可通过小程序详情页的开发者联系方式联系我们。</view>
     </view>
   </view>
 

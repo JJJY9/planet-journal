@@ -9,16 +9,54 @@ Page({
 
   seeDemo() {
     onboarding.markWelcomed();
-    wx.navigateBack({
-      fail: () => wx.switchTab({ url: '/pages/planet/index' })
+    wx.switchTab({
+      url: '/pages/planet/index',
+      fail: () => wx.navigateBack()
     });
+  },
+
+  skip() {
+    onboarding.markWelcomed();
+    wx.switchTab({
+      url: '/pages/planet/index',
+      fail: () => wx.navigateBack()
+    });
+  },
+
+  onUnload() {
+    onboarding.markWelcomed();
   },
 
   startFresh() {
     if (this.data.starting) return;
+    const real = store.realVisits(store.all());
+    if (real.length) {
+      wx.showModal({
+        title: '已有自己的旅程',
+        content: '你已有 ' + real.length + ' 段自己添加的旅程。为保护数据，这里只会清除示例旅程，保留你的全部旅程、备注和媒体。',
+        confirmText: '清除示例',
+        cancelText: '取消',
+        success: (res) => {
+          if (!res.confirm) return;
+          store.removeSeeds();
+          if (!store.lastWriteOk()) {
+            wx.showModal({
+              title: '操作未保存',
+              content: '本地存储写入失败，示例数据未清除。请清理微信存储空间后重试。',
+              showCancel: false
+            });
+            return;
+          }
+          onboarding.markWelcomed();
+          wx.switchTab({ url: '/pages/planet/index' });
+          wx.showToast({ title: '已只保留你的旅程', icon: 'success' });
+        }
+      });
+      return;
+    }
     wx.showModal({
       title: '从空白开始',
-      content: '会清空 10 段示例旅程和本地示例媒体，之后可以在「我的 → 重置演示数据」恢复。',
+      content: '会清空 10 段示例旅程，之后可以在「我的 → 重置演示数据」恢复。',
       confirmText: '开始',
       confirmColor: '#D9482E',
       success: (res) => {

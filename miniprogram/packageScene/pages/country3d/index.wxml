@@ -39,8 +39,8 @@
       </view>
       <view class="city-sub">{{selectedCity.sub}}</view>
       <block wx:if="{{selectedCity.lit}}">
-        <scroll-view class="photos" scroll-x="{{true}}" wx:if="{{selectedCity.photos.length}}">
-          <image class="photo" wx:for="{{selectedCity.photos}}" wx:key="*this" src="{{item}}"
+        <scroll-view class="photos" scroll-x="{{true}}" wx:if="{{selectedCity.previews.length}}">
+          <image class="photo" wx:for="{{selectedCity.previews}}" wx:key="*this" src="{{item}}"
             mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
         </scroll-view>
         <scroll-view class="videos" scroll-x="{{true}}" wx:if="{{selectedCity.videos.length}}">

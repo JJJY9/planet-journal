@@ -3,6 +3,9 @@ const photoUtil = require('../../utils/photo');
 const profileUtil = require('../../utils/profile');
 const levelUtil = require('../../utils/level');
 const achievementsUtil = require('../../utils/achievements');
+const WORLD = require('../../data/world');
+
+const COUNTRY_TOTAL = WORLD.length;
 
 const COLORS = ['#D92B14', '#1D4ED8', '#0B9E63', '#E8890C', '#C21E6B', '#7C3AED'];
 const GHOSTS = [
@@ -30,7 +33,8 @@ Page({
     stamps: [],
     ghosts: [],
     percent: '0.0',
-    remain: 195,
+    remain: COUNTRY_TOTAL,
+    countryTotal: COUNTRY_TOTAL,
     guest: false
   },
 
@@ -40,7 +44,8 @@ Page({
   },
 
   onShow() {
-    const visits = store.all();
+    const allVisits = store.all();
+    const visits = this.fromShare ? store.realVisits(allVisits) : allVisits;
     const stats = store.stats(visits);
     const by = {};
     for (let i = 0; i < visits.length; i++) {
@@ -67,7 +72,7 @@ Page({
         zh: g.zh,
         rot: ((i * 53) % 17) - 8
       }));
-    const percent = ((stats.countries / 195) * 100).toFixed(1);
+    const percent = ((stats.countries / COUNTRY_TOTAL) * 100).toFixed(1);
     let sinceYear = '';
     for (let i = 0; i < visits.length; i++) {
       const y = String(visits[i].date || '').slice(0, 4);
@@ -97,8 +102,8 @@ Page({
       stamps,
       ghosts,
       percent,
-      remain: Math.max(0, 195 - stats.countries),
-      guest: !!this.fromShare && stats.countries === 0
+      remain: Math.max(0, COUNTRY_TOTAL - stats.countries),
+      guest: !!this.fromShare && visits.length === 0
     });
   },
 
@@ -137,14 +142,14 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: '我的旅行护照 · 已点亮 ' + this.data.stats.countries + ' 个国家',
+      title: '旅行护照 · 收集你的世界印章',
       path: '/pages/passport/index?from=share'
     };
   },
 
   onShareTimeline() {
     return {
-      title: '我的旅行护照 · 已点亮 ' + this.data.stats.countries + ' 个国家',
+      title: '旅行护照 · 收集你的世界印章',
       query: 'from=share'
     };
   }

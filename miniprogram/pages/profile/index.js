@@ -44,7 +44,22 @@ Page({
     this.setData({ name: name, initial: profileUtil.initialOf(name) });
   },
 
+  onNameFocus() {
+    if (this.nameAuthorized) return;
+    privacyUtil.ensureAuthorized().then((ok) => {
+      this.nameAuthorized = ok;
+    });
+  },
+
   save() {
+    if (this.data.saving) return;
+    privacyUtil.ensureAuthorized().then((ok) => {
+      if (!ok) return;
+      this.doSave();
+    });
+  },
+
+  doSave() {
     if (this.data.saving) return;
     const name = String(this.data.name || '').trim() || profileUtil.DEFAULT_NAME;
     this.setData({ saving: true });

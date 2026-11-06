@@ -22,7 +22,7 @@ function isNear(visit, lon, lat) {
   if (visit.lon == null || visit.lat == null || lon == null || lat == null) return false;
   const dLat = Math.abs(visit.lat - lat);
   const dLon = Math.abs(visit.lon - lon) * Math.cos(lat * DEG);
-  return Math.max(dLat, dLon) < 0.25;
+  return Math.max(dLat, dLon) < 0.02;
 }
 
 Page({

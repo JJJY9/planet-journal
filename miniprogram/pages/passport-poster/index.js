@@ -4,6 +4,9 @@ const profileUtil = require('../../utils/profile');
 const levelUtil = require('../../utils/level');
 const achievementsUtil = require('../../utils/achievements');
 const privacyUtil = require('../../utils/privacy');
+const WORLD = require('../../data/world');
+
+const COUNTRY_TOTAL = WORLD.length;
 
 const COLORS = ['#FF6B1A', '#8FF7FF', '#FFD98A', '#FF3D5E', '#7C9CFF', '#3DD68C'];
 
@@ -72,7 +75,7 @@ Page({
       stats: stats,
       stamps: stamps,
       badges: achievementsUtil.buildBadges(stats, visits),
-      percent: Math.min(100, (stats.countries / 195) * 100),
+      percent: Math.min(100, (stats.countries / COUNTRY_TOTAL) * 100),
       sinceYear: sinceYear || String(new Date().getFullYear()),
       level: levelUtil.travelerLevel(stats.countries),
       name: profile.name,
@@ -420,15 +423,8 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: this.data.profileName + ' 的旅行护照',
+      title: '旅行护照 · 收集你的世界印章',
       path: '/pages/passport/index?from=share',
-      imageUrl: this.data.posterPath || undefined
-    };
-  },
-
-  onShareTimeline() {
-    return {
-      title: this.data.profileName + ' 的旅行护照',
       imageUrl: this.data.posterPath || undefined
     };
   }
