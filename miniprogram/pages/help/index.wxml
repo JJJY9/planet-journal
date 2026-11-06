@@ -10,14 +10,14 @@
       <view class="num">01</view>
       <view class="body">
         <view class="item-title">中国足迹</view>
-        <view class="text">首页用中国地图和省份卡片展示足迹与点亮进度；点地图上的省份或下方卡片，会展开城市列表，去过的城市可以直接进入相册，没去过的城市可以去添加旅程。</view>
+        <view class="text">首页用中国地图和省份卡片展示足迹与点亮进度；点地图上的省份或下方卡片进入省份页，可以看到该省的地形浮雕、地貌标签和城市光点。点城市会打开相册或添加旅程。</view>
       </view>
     </view>
     <view class="item">
       <view class="num">02</view>
       <view class="body">
         <view class="item-title">省份与城市</view>
-        <view class="text">省份页按 31 个省级行政区 + 港澳台汇总；点省份查看城市，已点亮的城市直达相册，没去过的城市可以直接添加。北京、天津、上海、重庆按主城统计。</view>
+        <view class="text">省份页按 31 个省级行政区 + 港澳台汇总；城市卡片会优先显示去过的城市照片，没去过的城市显示天际线插画。点城市卡片即可进入相册或添加旅程，城市多的时候可以展开全部。北京、天津、上海、重庆按主城统计。</view>
       </view>
     </view>
     <view class="item">

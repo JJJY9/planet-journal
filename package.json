@@ -1,6 +1,6 @@
 {
   "name": "planet-journal",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "星球手账 — 中国省级足迹、旅行照片与手账微信小程序",
   "scripts": {

@@ -4,6 +4,7 @@ const require = createRequire(import.meta.url);
 
 const map = require('../miniprogram/utils/map.js');
 const provinces = require('../miniprogram/data/cn-provinces.js');
+const terrain = require('../miniprogram/data/terrain.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -75,6 +76,22 @@ check('tiny area hit by center', map.hitArea(areas, 52, 52) === 'HK');
 check('province hit by polygon', map.hitArea(areas, 5, 5) === '22');
 check('tap outside returns null', map.hitArea(areas, 30, 30) === null);
 check('empty areas safe', map.hitArea([], 1, 1) === null);
+
+const cityAreas = [
+  { city: { name: '成都' }, x: 10, y: 10, radius: 14 },
+  { city: { name: '北京' }, x: 50, y: 50, radius: 14 }
+];
+check('city hit by radius', map.hitCity(cityAreas, 12, 12).name === '成都', JSON.stringify(map.hitCity(cityAreas, 12, 12)));
+check('city miss outside radius', map.hitCity(cityAreas, 30, 30) === null);
+check('city empty safe', map.hitCity([], 1, 1) === null);
+
+const terrainCodes = provinces.order.concat(['HK', 'MO', 'TW']);
+check('terrain covers 34 units', Object.keys(terrain.TERRAIN).length === 34, Object.keys(terrain.TERRAIN).length);
+check('every province has terrain tags and copy', terrainCodes.every((code) => {
+  const t = terrain.terrainFor(code);
+  return t && Array.isArray(t.tags) && t.tags.length >= 2 && typeof t.desc === 'string' && t.desc.length > 8;
+}), terrainCodes.filter((code) => !terrain.terrainFor(code).desc).join(','));
+check('terrain fallback safe', terrain.terrainFor('unknown').tags.length >= 2);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
