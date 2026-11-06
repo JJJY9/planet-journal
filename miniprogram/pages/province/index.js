@@ -95,6 +95,8 @@ Page({
     terrain: { tags: [], desc: '' },
     cityTotal: 0,
     visitedCityCount: 0,
+    directCities: [],
+    directVisited: 0,
     unknownCount: 0,
     progress: 0,
     directionOptions: [],
@@ -126,7 +128,9 @@ Page({
     }
     const region = chinaUtil.regionOf(province.code);
     const terrain = terrainData.terrainFor(province.code);
-    const prefectures = (prefectureData[province.code] || []).filter((p) => !p.direct);
+    const allPrefectures = prefectureData[province.code] || [];
+    const prefectures = allPrefectures.filter((p) => !p.direct);
+    const directPrefs = allPrefectures.filter((p) => p.direct);
     const feature = mapUtil.MAP.features.find((f) => f.code === province.code);
     const center = feature && feature.center ? feature.center : [104.35, 36.9];
     const centerLon = center[0];
@@ -134,7 +138,7 @@ Page({
     const allVisits = store.all();
     const visitsByPref = {};
     const prefNames = {};
-    for (let i = 0; i < prefectures.length; i++) prefNames[prefectures[i].name] = true;
+    for (let i = 0; i < allPrefectures.length; i++) prefNames[allPrefectures[i].name] = true;
     let unmapped = 0;
     for (let i = 0; i < allVisits.length; i++) {
       const visit = allVisits[i];
@@ -149,7 +153,7 @@ Page({
     }
     const countryId = province.code === 'TW' ? '158' : '156';
     const countryZh = province.code === 'TW' ? '中国台湾省' : '中国';
-    const cities = prefectures.map((pref) => {
+    const makeCity = (pref) => {
       const visits = store.byDateDesc(visitsByPref[pref.name] || []);
       let photoCount = 0;
       let videoCount = 0;
@@ -176,6 +180,12 @@ Page({
         directionName: direction.name,
         directionShort: direction.short
       };
+    };
+    const cities = prefectures.map(makeCity);
+    const directCities = directPrefs.map(makeCity);
+    directCities.sort((a, b) => {
+      if (a.visited !== b.visited) return a.visited ? -1 : 1;
+      return a.name.localeCompare(b.name, 'zh');
     });
     cities.sort((a, b) => {
       if (a.visited !== b.visited) return a.visited ? -1 : 1;
@@ -201,8 +211,10 @@ Page({
     const visibleCities = activeDirection === 'all'
       ? (showAll ? filtered : filtered.slice(0, PREVIEW_COUNT))
       : filtered;
-    const visitedCityCount = cities.filter((c) => c.visited).length;
+    const visitedCityCount = cities.filter((c) => c.visited).length + directCities.filter((c) => c.visited).length;
+    const totalCityCount = prefectures.length + directPrefs.length;
     this.allCities = cities;
+    this.directCities = directCities;
     this.setData({
       ready: true,
       code: province.code,
@@ -215,15 +227,17 @@ Page({
         textColor: textOn(region.color)
       },
       terrain: terrain,
-      cityTotal: prefectures.length,
+      cityTotal: totalCityCount,
       visitedCityCount: visitedCityCount,
-      progress: prefectures.length ? Math.round((visitedCityCount / prefectures.length) * 100) : 0,
+      progress: totalCityCount ? Math.round((visitedCityCount / totalCityCount) * 100) : 0,
+      directCities: directCities,
+      directVisited: directCities.filter((c) => c.visited).length,
       unknownCount: unmapped,
       directionOptions: directionOptions,
       activeDirection: activeDirection,
       activeDirectionName: activeOption.name,
       filteredCount: filtered.length,
-      mapCities: cities.map((city) => ({
+      mapCities: cities.concat(directCities).map((city) => ({
         name: city.name,
         lon: city.lon,
         lat: city.lat,
@@ -248,6 +262,13 @@ Page({
   openCity(e) {
     const index = Number(e.currentTarget.dataset.index);
     const city = this.data.visibleCities[index];
+    if (!city) return;
+    this.openCityFor(city);
+  },
+
+  openDirectCity(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const city = this.data.directCities[index];
     if (!city) return;
     this.openCityFor(city);
   },

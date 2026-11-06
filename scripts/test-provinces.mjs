@@ -183,6 +183,33 @@ for (const [place, code, pref, expected] of explicitAliases) {
 }
 check('stored prefecture disambiguates short aliases', aliasBad.length === 0, JSON.stringify(aliasBad));
 check('foreign country with Chinese place is ignored', china.provinceForVisit({ countryId: '392', place: '海南' }) === null);
+for (const name of ['彰化', '板桥', '台湾']) {
+  const tw = china.provinceForVisit({ countryId: '156', place: name });
+  check('legacy Taiwan alias ' + name, tw && tw.code === 'TW', JSON.stringify(tw));
+}
+check('mainland prefecture wins over Taiwan alias', china.provinceForVisit({ countryId: '156', place: '晋城' }).name === '山西');
+const twContext = china.provinceForVisit({ countryId: '156', place: '中山', provinceCode: 'TW', prefecture: '台北' });
+check('explicit Taiwan context wins for duplicate name', twContext && twContext.code === 'TW', JSON.stringify(twContext));
+const shortDistricts = [
+  ['大通', '06', '西宁', '青海', '西宁'],
+  ['连山', '30', '清远', '广东', '清远'],
+  ['神农架', '12', '神农架林区', '湖北', '神农架林区'],
+  ['白沙', '31', '白沙黎族自治县', '海南', '白沙黎族自治县']
+];
+const shortBad = [];
+for (const [place, code, pref, provinceName, prefName] of shortDistricts) {
+  const visit = { countryId: '156', place, provinceCode: code, prefecture: pref, date: '2025-01-01' };
+  const province = china.provinceForVisit(visit);
+  const prefecture = china.prefectureForVisit(visit);
+  if (!province || province.name !== provinceName || !prefecture || prefecture.name !== prefName) {
+    shortBad.push([place, province && province.name, prefecture && prefecture.name]);
+  }
+}
+check('autonomous county short names with context', shortBad.length === 0, JSON.stringify(shortBad));
+const directPref = china.prefectureStats([{ countryId: '156', place: '仙桃', provinceCode: '12' }]);
+check('direct-admin county counted in province totals', directPref.visitedCityCount === 1 && directPref.byProvince['12'].visited === 1 && directPref.byProvince['12'].total > 13, JSON.stringify(directPref.byProvince['12']));
+const directStats = china.buildStats([{ countryId: '156', place: '仙桃', provinceCode: '12' }]);
+check('direct-admin county lights province', directStats.visitedProvinceCount === 1 && directStats.provinces.find((p) => p.code === '12').touched);
 const specialDistrict = china.buildStats([{ countryId: '158', place: '中正区', provinceCode: 'TW', prefecture: '台北' }]);
 const specialTw = specialDistrict.provinces.find((p) => p.code === 'TW');
 check('special district lights province', specialDistrict.visitedProvinceCount === 1 && specialTw.visited === 1 && specialTw.touched, JSON.stringify(specialTw));
