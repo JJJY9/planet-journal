@@ -1,0 +1,124 @@
+// 中国省级足迹统计：纯函数，供省级页面和测试复用
+function uniquePlaces(visits, countryId, aliases) {
+  const set = {};
+  for (let i = 0; i < visits.length; i++) {
+    const v = visits[i];
+    if (!v || String(v.countryId || '') !== countryId) continue;
+    const place = String(v.place || '').trim();
+    if (!place) continue;
+    if (aliases && aliases.indexOf(place) < 0) continue;
+    set[place] = true;
+  }
+  return set;
+}
+
+function toCity(city, visitedSet, countryId, countryZh) {
+  let visited = false;
+  const names = [city.name];
+  if (city.aliases) {
+    for (let i = 0; i < city.aliases.length; i++) names.push(city.aliases[i]);
+  }
+  for (let i = 0; i < names.length; i++) {
+    if (visitedSet[names[i]]) {
+      visited = true;
+      break;
+    }
+  }
+  return {
+    name: city.name,
+    lon: city.lon,
+    lat: city.lat,
+    visited: visited,
+    countryId: countryId,
+    countryZh: countryZh
+  };
+}
+
+function buildStats(visits, options) {
+  const list = visits || [];
+  const opts = options || {};
+  const order = opts.order || [];
+  const names = opts.names || {};
+  const cityProvince = opts.cityProvince || {};
+  const citiesByProvince = opts.citiesByProvince || {};
+  const municipalities = opts.municipalities || {};
+  const specials = opts.specials || [];
+  const cnPlaces = uniquePlaces(list, '156');
+  const touchedProvince = {};
+  const cnNames = Object.keys(cnPlaces);
+  for (let i = 0; i < cnNames.length; i++) {
+    const code = cityProvince[cnNames[i]];
+    if (code) touchedProvince[code] = true;
+  }
+  const provinces = [];
+  const unknown = {};
+  let visitedProvinceCount = 0;
+  let visitedCityCount = 0;
+
+  for (let i = 0; i < order.length; i++) {
+    const code = order[i];
+    const cities = citiesByProvince[code] || [];
+    const stats = cities.map((city) => toCity(city, cnPlaces, '156', '中国'));
+    let visited = 0;
+    for (let j = 0; j < stats.length; j++) if (stats[j].visited) visited++;
+    // 直辖市的主城可能没有被直接访问，但访问过它的区县也应点亮
+    if (municipalities[code] && touchedProvince[code] && visited === 0 && stats.length) {
+      stats[0].visited = true;
+      visited = 1;
+    }
+    const touched = touchedProvince[code] || visited > 0;
+    visitedCityCount += visited;
+    if (touched) visitedProvinceCount++;
+    provinces.push({
+      code: code,
+      name: names[code] || code,
+      total: stats.length,
+      visited: visited,
+      progress: stats.length ? visited / stats.length : 0,
+      cities: stats
+    });
+  }
+
+  for (let i = 0; i < specials.length; i++) {
+    const special = specials[i];
+    const countryId = String(special.countryId || '');
+    const places = uniquePlaces(list, countryId, special.aliases);
+    const cities = special.cities || [];
+    const stats = cities.map((city) => toCity(city, places, countryId, special.countryZh || ''));
+    let visited = 0;
+    for (let j = 0; j < stats.length; j++) if (stats[j].visited) visited++;
+    visitedCityCount += visited;
+    if (visited) visitedProvinceCount++;
+    provinces.push({
+      code: special.code,
+      name: special.name,
+      total: stats.length,
+      visited: visited,
+      progress: stats.length ? visited / stats.length : 0,
+      cities: stats
+    });
+  }
+
+  // 只把中国大陆里无法归到省份的城市列为未归类，港澳别名不算未归类
+  const specialAliases = {};
+  for (let i = 0; i < specials.length; i++) {
+    if (String(specials[i].countryId) !== '156') continue;
+    const aliases = specials[i].aliases || [];
+    for (let j = 0; j < aliases.length; j++) specialAliases[aliases[j]] = true;
+  }
+  const keys = Object.keys(cnPlaces);
+  for (let i = 0; i < keys.length; i++) {
+    if (!cityProvince[keys[i]] && !specialAliases[keys[i]]) unknown[keys[i]] = true;
+  }
+
+  return {
+    provinces: provinces,
+    visitedProvinceCount: visitedProvinceCount,
+    visitedCityCount: visitedCityCount,
+    unknownCities: Object.keys(unknown)
+  };
+}
+
+module.exports = {
+  buildStats
+};

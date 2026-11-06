@@ -139,6 +139,13 @@ Page({
     });
   },
 
+  openChinaProvinces() {
+    wx.navigateTo({
+      url: '/packageScene/pages/provinces/index',
+      fail: () => wx.showToast({ title: '中国足迹暂时不可用', icon: 'none' })
+    });
+  },
+
   openProfile() {
     wx.navigateTo({
       url: '/pages/profile/index',
