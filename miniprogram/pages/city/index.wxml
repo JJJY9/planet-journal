@@ -16,6 +16,8 @@
     <button class="share-btn" open-type="share">分享</button>
   </view>
 
+  <city-map wx:if="{{(mapPoints.length > 2 || mapBoundary.length) && !selectMode}}" districts="{{districts}}" points="{{mapPoints}}" boundary="{{mapBoundary}}" color="{{districtColor}}" />
+
   <view class="district-block" wx:if="{{districts.length && !selectMode}}">
     <view class="district-head">
       <view class="district-title">城市区划</view>

@@ -132,8 +132,91 @@ async function load() {
   return res.json();
 }
 
+async function fetchJson(url) {
+  let data = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      data = await res.json();
+      break;
+    } catch (e) {
+      data = null;
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+    }
+  }
+  return data;
+}
+
+async function cityDistrictCenters(adcode) {
+  const data = await fetchJson('https://geo.datav.aliyun.com/areas_v3/bound/' + adcode + '_full.json');
+  const map = {};
+  for (const feature of (data && data.features) || []) {
+    const props = feature.properties || {};
+    if (props.name && props.center) map[props.name] = props.center;
+  }
+  return map;
+}
+
+function distanceToSegment(point, a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  if (dx === 0 && dy === 0) return Math.hypot(point[0] - a[0], point[1] - a[1]);
+  let t = ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / (dx * dx + dy * dy);
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(point[0] - (a[0] + t * dx), point[1] - (a[1] + t * dy));
+}
+
+function simplifyRing(points, tolerance) {
+  if (points.length <= 2) return points;
+  let maxDistance = 0;
+  let index = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const d = distanceToSegment(points[i], points[0], points[points.length - 1]);
+    if (d > maxDistance) {
+      maxDistance = d;
+      index = i;
+    }
+  }
+  if (maxDistance <= tolerance) return [points[0], points[points.length - 1]];
+  const left = simplifyRing(points.slice(0, index + 1), tolerance);
+  const right = simplifyRing(points.slice(index), tolerance);
+  return left.slice(0, -1).concat(right);
+}
+
+function compactBoundary(geometry) {
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+  const rings = [];
+  for (const polygon of polygons) {
+    const simplified = simplifyRing(polygon[0], 0.06);
+    if (simplified.length < 3) continue;
+    const flat = [];
+    for (const point of simplified) flat.push(Number(point[0].toFixed(2)), Number(point[1].toFixed(2)));
+    if (flat.length >= 6) rings.push(flat);
+  }
+  return rings;
+}
+
+async function cityBoundary(adcode) {
+  const data = await fetchJson('https://geo.datav.aliyun.com/areas_v3/bound/' + adcode + '.json');
+  const feature = data && data.features && data.features[0];
+  return feature && feature.geometry ? compactBoundary(feature.geometry) : [];
+}
+
+async function runLimited(tasks, limit) {
+  let index = 0;
+  async function worker() {
+    while (index < tasks.length) {
+      const task = tasks[index++];
+      await task();
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+}
+
 const pca = await load();
 const centers = {};
+const provinceDistrictCenters = {};
 for (const province of pca) {
   let ourCode = null;
   for (const code of provinces.order) {
@@ -162,11 +245,14 @@ for (const province of pca) {
     console.log('center fetch failed', province.name, adcode);
     continue;
   }
+  const districtMap = {};
   for (const feature of data.features || []) {
     const props = feature.properties || {};
     if (!props.name || !props.center) continue;
+    districtMap[props.name] = props.center;
     centers[ourCode + '|' + normalizePrefecture(props.name)] = props.center;
   }
+  provinceDistrictCenters[ourCode] = districtMap;
 }
 console.log('dataV center provinces', Object.keys(centers).length);
 const out = {};
@@ -188,7 +274,8 @@ for (const province of pca) {
         municipality = {
           name: provinces.names[pcode],
           seat: provinces.names[pcode],
-          districts: []
+          districts: [],
+          municipality: true
         };
         entries.push(municipality);
       }
@@ -207,7 +294,7 @@ for (const province of pca) {
     }
     const name = normalizePrefecture(city.name);
     const districts = (city.children || []).map((child) => child.name).filter(Boolean);
-    entries.push({ name: name, seat: findSeat(name, districts, pcode), districts: districts, direct: false });
+    entries.push({ name: name, seat: findSeat(name, districts, pcode), districts: districts, direct: false, adcode: String(city.code || '') + '00' });
   }
   for (const entry of entries) {
     const datav = centers[pcode + '|' + entry.name];
@@ -220,6 +307,37 @@ for (const province of pca) {
   out[pcode] = entries;
 }
 
+const pointTasks = [];
+for (const code of Object.keys(out)) {
+  for (const entry of out[code]) {
+    if (entry.direct) {
+      entry.points = [];
+      entry.boundary = [];
+      continue;
+    }
+    if (entry.municipality) {
+      const map = provinceDistrictCenters[code] || {};
+      entry.points = entry.districts.map((name) => (map[name] ? [Number(map[name][0].toFixed(2)), Number(map[name][1].toFixed(2))] : null));
+      const feature = mapData.features.find((f) => f.code === code);
+      entry.boundary = feature ? feature.rings : [];
+      continue;
+    }
+    if (!entry.adcode) {
+      entry.points = [];
+      entry.boundary = [];
+      continue;
+    }
+    const adcode = entry.adcode;
+    pointTasks.push(async () => {
+      const [map, boundary] = await Promise.all([cityDistrictCenters(adcode), cityBoundary(adcode)]);
+      entry.points = entry.districts.map((name) => (map[name] ? [Number(map[name][0].toFixed(2)), Number(map[name][1].toFixed(2))] : null));
+      entry.boundary = boundary;
+    });
+  }
+}
+console.log('fetching city district centers…', pointTasks.length);
+await runLimited(pointTasks, 8);
+
 for (const code of Object.keys(SPECIAL)) {
   out[code] = SPECIAL[code].map((entry) => {
     const seat = cityByCode[entry.seat] || { lon: provinceCenter[code][0], lat: provinceCenter[code][1] };
@@ -230,6 +348,8 @@ for (const code of Object.keys(SPECIAL)) {
       lat: Number(seat.lat.toFixed(3)),
       districts: entry.districts,
       direct: false,
+      points: [],
+      boundary: [],
       aliases: aliasesFor(entry.name, entry.seat, entry.districts)
     };
   });

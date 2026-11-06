@@ -27,6 +27,8 @@ Page({
     region: '',
     districts: [],
     districtColor: '#FF6B1A',
+    mapPoints: [],
+    mapBoundary: [],
     place: '',
     lon: null,
     lat: null,
@@ -64,6 +66,8 @@ Page({
       region: chinaUtil.regionLabel(province, place, countryZh),
       districts: cityDistricts,
       districtColor: region ? region.color : '#FF6B1A',
+      mapPoints: prefecture ? prefecture.points || [] : [],
+      mapBoundary: prefecture ? prefecture.boundary || [] : [],
       place: place,
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null

@@ -242,28 +242,45 @@ Component({
           ctx.stroke();
         }
         hitAreas.push({ city: city, x: p[0], y: p[1], radius: 14 });
-        if ((focus === 'all' && city.visited) || (focus !== 'all' && inFocus)) {
-          labels.push({ name: city.name, x: p[0] + 7, y: p[1] - 1 });
+        if (focus === 'all' || inFocus) {
+          labels.push({ name: city.name, x: p[0] + 7, y: p[1] - 1, visited: city.visited });
         }
       }
 
-      ctx.font = '700 10px sans-serif';
+      labels.sort((a, b) => (b.visited ? 1 : 0) - (a.visited ? 1 : 0));
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const placed = [];
       for (let i = 0; i < labels.length; i++) {
         const label = labels[i];
+        ctx.font = label.visited ? '700 10px sans-serif' : '600 9px sans-serif';
         const width = ctx.measureText(label.name).width;
+        let labelX = label.x;
+        if (labelX + width > w - 4) labelX = Math.max(4, labelX - width - 12);
+        let labelY = label.y;
+        if (labelY < 8) labelY = 8;
+        if (labelY > h - 8) labelY = h - 8;
+        const rect = {
+          x: labelX - 1,
+          y: labelY - (label.visited ? 6 : 5),
+          w: width + 2,
+          h: label.visited ? 12 : 11
+        };
         let conflict = false;
-        for (let j = 0; j < i; j++) {
-          if (Math.abs(label.x - labels[j].x) < 24 && Math.abs(label.y - labels[j].y) < 12) {
+        for (let j = 0; j < placed.length; j++) {
+          if (rect.x < placed[j].x + placed[j].w && rect.x + rect.w > placed[j].x &&
+              rect.y < placed[j].y + placed[j].h && rect.y + rect.h > placed[j].y) {
             conflict = true;
             break;
           }
         }
         if (conflict) continue;
+        placed.push(rect);
         ctx.save();
-        ctx.shadowColor = 'rgba(7, 12, 30, 0.75)';
+        ctx.shadowColor = 'rgba(7, 12, 30, 0.8)';
         ctx.shadowBlur = 3;
-        ctx.fillStyle = '#FFFDF8';
-        ctx.fillText(label.name, label.x, label.y);
+        ctx.fillStyle = label.visited ? '#FFFDF8' : 'rgba(230, 236, 255, 0.86)';
+        ctx.fillText(label.name, labelX, labelY);
         ctx.restore();
       }
 
