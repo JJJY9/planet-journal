@@ -8,7 +8,7 @@
       <view class="hero-badge" style="background: {{region.color}}; color: {{region.textColor}}">{{visitedCityCount}} / {{cityTotal}}</view>
     </view>
 
-    <province-map wx:if="{{mapEnabled}}" code="{{code}}" cities="{{mapCities}}" color="{{region.color}}" bindselect="onCitySelect" />
+    <province-map wx:if="{{mapEnabled}}" code="{{code}}" cities="{{mapCities}}" color="{{region.color}}" focus-direction="{{activeDirection}}" bindselect="onCitySelect" />
     <view class="map-off" wx:else>地图已关闭 · 下方查看城市与地貌信息</view>
 
     <view class="terrain-info">
@@ -24,10 +24,18 @@
     <view class="section-head">
       <view>
         <view class="section-title">城市</view>
-        <view class="section-sub">{{visitedCityCount}} / {{cityTotal}} 座已点亮</view>
+        <view class="section-sub">{{activeDirection === 'all' ? visitedCityCount + ' / ' + cityTotal + ' 座已点亮' : activeDirectionName + ' · ' + filteredCount + ' 座城市'}}</view>
       </view>
       <view class="section-progress"><view class="section-progress-fill" style="width: {{progress}}%; background: {{region.color}}"></view></view>
     </view>
+
+    <scroll-view class="direction-bar" scroll-x="{{true}}" show-scrollbar="{{false}}">
+      <view class="direction-chip {{activeDirection === item.id ? 'active' : ''}}" wx:for="{{directionOptions}}" wx:key="id"
+        data-id="{{item.id}}" bindtap="selectDirection"
+        style="{{activeDirection === item.id ? 'background: ' + region.color + '; color: ' + region.textColor : ''}}">
+        <text>{{item.name}}</text><text class="direction-count">{{item.count}}</text>
+      </view>
+    </scroll-view>
 
     <view class="city-grid">
       <view class="city-card" wx:for="{{visibleCities}}" wx:key="name" data-index="{{index}}" bindtap="openCity">
@@ -41,6 +49,7 @@
             </view>
           </block>
           <view class="city-state {{item.visited ? 'lit' : ''}}" style="{{item.visited ? 'background: ' + region.color + '; color: ' + region.textColor : ''}}">{{item.visited ? '已点亮' : '未点亮'}}</view>
+          <view class="city-direction">{{item.directionShort}}</view>
         </view>
         <view class="city-meta">
           <view class="city-name">{{item.name}}</view>

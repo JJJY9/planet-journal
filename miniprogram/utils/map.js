@@ -76,6 +76,43 @@ function hitArea(areas, x, y) {
   return null;
 }
 
+const DIRECTIONS = [
+  { id: 'north', name: '北部', short: '北', angle: 90 },
+  { id: 'northeast', name: '东北部', short: '东北', angle: 45 },
+  { id: 'east', name: '东部', short: '东', angle: 0 },
+  { id: 'southeast', name: '东南部', short: '东南', angle: -45 },
+  { id: 'south', name: '南部', short: '南', angle: -90 },
+  { id: 'southwest', name: '西南部', short: '西南', angle: -135 },
+  { id: 'west', name: '西部', short: '西', angle: 180 },
+  { id: 'northwest', name: '西北部', short: '西北', angle: 135 }
+];
+const DIRECTION_CENTER = { id: 'center', name: '中部', short: '中', angle: 0 };
+
+function normalizeAngle(angle) {
+  let value = angle;
+  while (value > 180) value -= 360;
+  while (value <= -180) value += 360;
+  return value;
+}
+
+function directionOf(lon, lat, centerLon, centerLat) {
+  if (lon == null || lat == null || centerLon == null || centerLat == null) return DIRECTION_CENTER;
+  const dLon = (lon - centerLon) * Math.cos(centerLat * Math.PI / 180);
+  const dLat = lat - centerLat;
+  if (Math.sqrt(dLon * dLon + dLat * dLat) < 0.25) return DIRECTION_CENTER;
+  const angle = Math.atan2(dLat, dLon) * 180 / Math.PI;
+  let best = DIRECTIONS[0];
+  let bestDiff = 999;
+  for (let i = 0; i < DIRECTIONS.length; i++) {
+    const diff = Math.abs(normalizeAngle(angle - DIRECTIONS[i].angle));
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = DIRECTIONS[i];
+    }
+  }
+  return best;
+}
+
 function hitCity(areas, x, y) {
   const list = areas || [];
   let best = null;
@@ -103,5 +140,8 @@ module.exports = {
   pointInRing,
   pointInPaths,
   hitArea,
-  hitCity
+  hitCity,
+  DIRECTIONS,
+  DIRECTION_CENTER,
+  directionOf
 };

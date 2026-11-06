@@ -138,6 +138,30 @@ page {
   border-radius: 999rpx;
 }
 
+.direction-bar {
+  margin-top: 14rpx;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.direction-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 8rpx;
+  padding: 8rpx 15rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: #6F6A60;
+  background: rgba(255, 253, 248, 0.8);
+  border: 1rpx solid rgba(120, 105, 80, 0.12);
+}
+
+.direction-count {
+  margin-left: 6rpx;
+  font-size: 16rpx;
+  opacity: 0.7;
+}
+
 .city-grid {
   display: flex;
   flex-wrap: wrap;
@@ -211,6 +235,19 @@ page {
 .sky-bar {
   border-radius: 4rpx 4rpx 0 0;
   opacity: 0.92;
+}
+
+.city-direction {
+  position: absolute;
+  top: 10rpx;
+  right: 10rpx;
+  padding: 3rpx 9rpx;
+  border-radius: 999rpx;
+  font-size: 15rpx;
+  font-weight: 700;
+  letter-spacing: 0.5rpx;
+  color: #4A4A42;
+  background: rgba(255, 255, 255, 0.8);
 }
 
 .city-state {
