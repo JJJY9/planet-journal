@@ -7,6 +7,7 @@ const COMPRESS_MAX_WIDTH = 1600;
 const COMPRESS_ESTIMATE = 600 * 1024;
 const COMPRESS_SAVED_KEY = 'pj_compress_saved';
 const VIDEO_COMPRESS_THRESHOLD = 8 * 1024 * 1024;
+const VIDEO_COMPRESS_ESTIMATE = 100 * 1024 * 1024;
 
 function resolvePhotoPath(path) {
   if (!path || typeof path !== 'string') return '';
@@ -212,6 +213,13 @@ function estimatePhotoBytes(path) {
   if (!size) return 0;
   if (!shouldCompress(path, size)) return size;
   return Math.min(size, COMPRESS_ESTIMATE);
+}
+
+function estimateVideoBytes(size) {
+  const n = Number(size) || 0;
+  if (!n) return 0;
+  if (n <= VIDEO_COMPRESS_THRESHOLD) return n;
+  return Math.min(n, VIDEO_COMPRESS_ESTIMATE);
 }
 
 function recordCompressionSaving(bytes) {
@@ -508,6 +516,7 @@ module.exports = {
   COMPRESS_ESTIMATE,
   COMPRESS_SAVED_KEY,
   VIDEO_COMPRESS_THRESHOLD,
+  VIDEO_COMPRESS_ESTIMATE,
   resolvePhotoPath,
   chooseBatchLimit,
   formatDuration,
@@ -519,6 +528,7 @@ module.exports = {
   compressPhoto,
   compressVideo,
   estimatePhotoBytes,
+  estimateVideoBytes,
   compressionSavedBytes,
   pathExists,
   mediaBytes,
