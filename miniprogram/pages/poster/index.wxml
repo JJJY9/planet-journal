@@ -1,16 +1,35 @@
 <view class="poster-page">
-  <canvas type="2d" id="poster" class="poster"></canvas>
+  <block wx:if="{{guest}}">
+    <view class="guest">
+      <view class="guest-brand">PLANET JOURNAL · 星球手账</view>
+      <view class="guest-title">{{mode === 'year' ? year : place}}</view>
+      <view class="guest-kicker">{{mode === 'year' ? '年度旅行报告' : (countryZh || '旅行海报')}} · 来自朋友的分享</view>
+      <view class="guest-card">
+        <view class="guest-mark">✦</view>
+        <view class="guest-card-title">去过的地方，都会发光。</view>
+        <view class="guest-card-sub">这张海报由朋友的本地照片生成，照片不会上传云端。你也可以把走过的城市收进自己的星球。</view>
+      </view>
+      <view class="guest-actions">
+        <view class="guest-btn" bindtap="startJourney">开始记录我的旅行</view>
+        <view class="guest-link" bindtap="openHelp">使用说明 ›</view>
+      </view>
+    </view>
+  </block>
 
-  <view class="themes">
-    <view class="theme {{theme === item.id ? 'active' : ''}}" wx:for="{{themes}}" wx:key="id"
-      data-theme="{{item.id}}" bindtap="setTheme">{{item.label}}</view>
-  </view>
+  <block wx:else>
+    <canvas type="2d" id="poster" class="poster"></canvas>
 
-  <view class="actions">
-    <view class="btn ghost" bindtap="previewPoster">预览</view>
-    <view class="btn primary {{saving ? 'disabled' : ''}}" bindtap="saveToAlbum">{{saving ? '生成中…' : '保存到相册'}}</view>
-    <button class="btn share" open-type="share">分享</button>
-  </view>
+    <view class="themes">
+      <view class="theme {{theme === item.id ? 'active' : ''}}" wx:for="{{themes}}" wx:key="id"
+        data-theme="{{item.id}}" bindtap="setTheme">{{item.label}}</view>
+    </view>
 
-  <view class="hint">{{hint}}</view>
+    <view class="actions">
+      <view class="btn ghost" bindtap="previewPoster">预览</view>
+      <view class="btn primary {{saving ? 'disabled' : ''}}" bindtap="saveToAlbum">{{saving ? '生成中…' : '保存到相册'}}</view>
+      <button class="btn share" open-type="share">分享</button>
+    </view>
+
+    <view class="hint">{{hint}}</view>
+  </block>
 </view>

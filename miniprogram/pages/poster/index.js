@@ -151,11 +151,13 @@ Page({
     author: '旅行者',
     ready: false,
     posterPath: '',
-    saving: false
+    saving: false,
+    guest: false
   },
 
   onLoad(options) {
     options = options || {};
+    this.fromShare = options.from === 'share';
     let theme = 'night';
     try {
       const savedTheme = wx.getStorageSync(THEME_KEY);
@@ -172,6 +174,26 @@ Page({
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
     const raw = store.byDateDesc(store.byPlace(store.all(), countryId, place, lon, lat));
+    if (this.fromShare && !raw.length) {
+      this.query = {
+        countryId: countryId,
+        place: place,
+        countryZh: countryZh,
+        lon: lon,
+        lat: lat
+      };
+      this.photoUrls = [];
+      this.setData({
+        mode: 'city',
+        guest: true,
+        place: place,
+        countryZh: countryZh,
+        hint: '',
+        author: '',
+        ready: true
+      });
+      return;
+    }
     let videoCount = 0;
     let note = '';
     const dates = [];
@@ -211,6 +233,20 @@ Page({
 
   loadYear(year) {
     const raw = store.byDateDesc(store.all().filter((v) => v && String(v.date || '').slice(0, 4) === year));
+    if (this.fromShare && !raw.length) {
+      this.query = { year: year };
+      this.photoUrls = [];
+      this.setData({
+        mode: 'year',
+        guest: true,
+        year: year,
+        place: year,
+        countryZh: '年度旅行报告',
+        hint: '',
+        ready: true
+      });
+      return;
+    }
     const countries = {};
     const cities = {};
     const cityPhotos = {};
@@ -254,6 +290,7 @@ Page({
   },
 
   setTheme(e) {
+    if (this.data.guest) return;
     const theme = e.currentTarget.dataset.theme;
     if (!THEMES[theme] || theme === this.data.theme) return;
     this.setData({ theme: theme });
@@ -268,6 +305,7 @@ Page({
   },
 
   onReady() {
+    if (this.data.guest) return;
     this.initCanvas();
   },
 
@@ -570,12 +608,20 @@ Page({
     });
   },
 
+  startJourney() {
+    wx.reLaunch({ url: '/pages/planet/index' });
+  },
+
+  openHelp() {
+    wx.navigateTo({ url: '/pages/help/index' });
+  },
+
   onShareAppMessage() {
     const q = this.query || {};
     if (this.data.mode === 'year') {
       return {
         title: (this.data.year || '') + ' · 年度旅行报告',
-        path: '/pages/poster/index?year=' + encodeURIComponent(this.data.year || ''),
+        path: '/pages/poster/index?year=' + encodeURIComponent(this.data.year || '') + '&from=share',
         imageUrl: this.data.posterPath || undefined
       };
     }
@@ -583,6 +629,7 @@ Page({
       '&place=' + encodeURIComponent(q.place || '') +
       '&countryZh=' + encodeURIComponent(q.countryZh || '');
     if (q.lon != null && q.lat != null) path += '&lon=' + q.lon + '&lat=' + q.lat;
+    path += '&from=share';
     return {
       title: (this.data.place || '我的') + ' · 星球手账',
       path: path,
