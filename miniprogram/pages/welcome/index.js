@@ -10,7 +10,7 @@ Page({
   seeDemo() {
     onboarding.markWelcomed();
     wx.switchTab({
-      url: '/pages/planet/index',
+      url: '/pages/china/index',
       fail: () => wx.navigateBack()
     });
   },
@@ -18,7 +18,7 @@ Page({
   skip() {
     onboarding.markWelcomed();
     wx.switchTab({
-      url: '/pages/planet/index',
+      url: '/pages/china/index',
       fail: () => wx.navigateBack()
     });
   },
@@ -48,7 +48,7 @@ Page({
             return;
           }
           onboarding.markWelcomed();
-          wx.switchTab({ url: '/pages/planet/index' });
+          wx.switchTab({ url: '/pages/china/index' });
           wx.showToast({ title: '已只保留你的旅程', icon: 'success' });
         }
       });
@@ -73,7 +73,7 @@ Page({
         }
         photoUtil.clearAllMedia();
         onboarding.markWelcomed();
-        wx.switchTab({ url: '/pages/planet/index' });
+        wx.switchTab({ url: '/pages/china/index' });
       }
     });
   },

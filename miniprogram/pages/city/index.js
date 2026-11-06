@@ -2,6 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
+const chinaUtil = require('../../utils/china');
 
 const DEG = Math.PI / 180;
 
@@ -22,6 +23,7 @@ Page({
   data: {
     countryId: '',
     countryZh: '',
+    region: '',
     place: '',
     lon: null,
     lat: null,
@@ -44,10 +46,14 @@ Page({
   onLoad(options) {
     options = options || {};
     this.fromShare = options.from === 'share';
+    const countryZh = decode(options.countryZh);
+    const place = decode(options.place);
+    const province = chinaUtil.provinceForVisit({ countryId: options.countryId || '', place: place });
     this.setData({
       countryId: options.countryId || '',
-      countryZh: decode(options.countryZh),
-      place: decode(options.place),
+      countryZh: countryZh,
+      region: province ? province.name : countryZh,
+      place: place,
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
     });
@@ -85,7 +91,7 @@ Page({
         loaded: true,
         guest: true
       });
-      if (d.countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + d.countryZh });
+      if (d.region || d.countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + (d.region || d.countryZh) });
       else wx.setNavigationBarTitle({ title: d.place || '旅程' });
       return;
     }
@@ -192,7 +198,7 @@ Page({
       loaded: true,
       guest: false
     });
-    if (countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + countryZh });
+    if (d.region || d.countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + (d.region || d.countryZh) });
     else wx.setNavigationBarTitle({ title: d.place || '旅程' });
   },
 
@@ -856,7 +862,7 @@ Page({
 
   goBack() {
     wx.navigateBack({
-      fail: () => wx.switchTab({ url: '/pages/planet/index' })
+      fail: () => wx.switchTab({ url: '/pages/china/index' })
     });
   },
 
@@ -868,7 +874,7 @@ Page({
     if (d.lon != null && d.lat != null) path += '&lon=' + d.lon + '&lat=' + d.lat;
     path += '&from=share';
     return {
-      title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
+      title: (d.place || '我的') + ' · ' + (d.region || d.countryZh || '') + ' 的旅程手账',
       path: path,
       imageUrl: d.shareImage || undefined
     };
@@ -882,7 +888,7 @@ Page({
     if (d.lon != null && d.lat != null) query += '&lon=' + d.lon + '&lat=' + d.lat;
     query += '&from=share';
     return {
-      title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
+      title: (d.place || '我的') + ' · ' + (d.region || d.countryZh || '') + ' 的旅程手账',
       query: query,
       imageUrl: d.shareImage || undefined
     };

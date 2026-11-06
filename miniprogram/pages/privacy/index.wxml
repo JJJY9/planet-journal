@@ -28,7 +28,7 @@
     </view>
     <view class="section">
       <view class="section-title">生成图片</view>
-      <view class="paragraph">城市海报、年度报告、足迹壁纸和旅行护照海报都在本机 Canvas 生成；只有你主动保存到相册或分享时，图片才会离开小程序。</view>
+      <view class="paragraph">城市海报、年度报告和月度回顾都在本机 Canvas 生成；只有你主动保存到相册或分享时，图片才会离开小程序。</view>
     </view>
     <view class="section">
       <view class="section-title">备份文件</view>
@@ -40,7 +40,7 @@
     </view>
     <view class="section">
       <view class="section-title">地图与城市数据</view>
-      <view class="paragraph">世界地图与国家边界来自 Natural Earth 公开数据，城市与地标信息来自 GeoNames 公开数据，仅用于旅行足迹示意，不作为导航、测绘或行政区划依据。</view>
+      <view class="paragraph">本小程序不展示地图边界。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示，不作为导航、测绘或行政区划依据。</view>
     </view>
     <view class="section">
       <view class="section-title">位置信息</view>

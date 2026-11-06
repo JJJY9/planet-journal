@@ -52,6 +52,7 @@ function topEntries(map, max, keyName) {
 }
 
 const store = require('./store');
+const chinaUtil = require('./china');
 
 function buildInsights(visits) {
   const list = Array.isArray(visits) ? visits : [];
@@ -71,9 +72,10 @@ function buildInsights(visits) {
     const month = monthOf(date);
     const photoCount = (visit.photos || []).length;
     const videoCount = (visit.videos || []).length;
-    const countryKey = store.countryKey(visit.countryId);
+    const province = chinaUtil.provinceForVisit(visit);
+    const countryKey = province ? province.code : store.countryKey(visit.countryId);
     const cityKey = countryKey + '|' + (visit.place || '');
-    const countryName = visit.countryZh || visit.countryEn || '未知国家';
+    const countryName = province ? province.name : (visit.countryZh || visit.countryEn || '未知省份');
     const cityName = visit.place || '未知城市';
 
     photos += photoCount;

@@ -7,7 +7,7 @@
 
   <block wx:if="{{hasData}}">
     <view class="summary">
-      <view class="summary-item"><text class="summary-num">{{stats.countries}}</text><text class="summary-lbl">国家</text></view>
+      <view class="summary-item"><text class="summary-num">{{stats.countries}}</text><text class="summary-lbl">省份</text></view>
       <view class="summary-item"><text class="summary-num">{{stats.cities}}</text><text class="summary-lbl">城市</text></view>
       <view class="summary-item"><text class="summary-num">{{stats.journeys}}</text><text class="summary-lbl">旅程</text></view>
       <view class="summary-item"><text class="summary-num">{{stats.photos}}</text><text class="summary-lbl">照片</text></view>
@@ -25,7 +25,7 @@
       <view class="year-row" wx:for="{{stats.years}}" wx:for-item="year" wx:key="year">
         <view class="year-head">
           <text class="year-num">{{year.year}}</text>
-          <text class="year-meta">{{year.journeys}} 段 · {{year.countryCount}} 国 · {{year.photos}} 张照片</text>
+          <text class="year-meta">{{year.journeys}} 段 · {{year.countryCount}} 省 · {{year.photos}} 张照片</text>
         </view>
         <view class="year-bar"><view class="year-fill" style="width: {{year.barPercent}}%"></view></view>
         <view class="month-strip">
@@ -49,7 +49,7 @@
     </view>
 
     <view class="section" wx:if="{{stats.topCountries.length}}">
-      <view class="section-title">去得最多的国家</view>
+      <view class="section-title">去得最多的省份</view>
       <view class="rank-row" wx:for="{{stats.topCountries}}" wx:for-item="item" wx:key="rank">
         <text class="rank-num">{{item.rank}}</text>
         <view class="rank-body">
@@ -79,7 +79,7 @@
   <view class="empty" wx:else>
     <view class="empty-mark">✺</view>
     <view class="empty-title">还没有可以统计的旅程</view>
-    <view class="empty-sub">去星球上点亮一个地方，这里就会长出你的旅行节奏。</view>
+    <view class="empty-sub">去中国足迹点亮一个地方，这里就会长出你的旅行节奏。</view>
   </view>
 
   <view class="motto">数字会记住那些出发的日子。</view>

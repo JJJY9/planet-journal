@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const calendarUtil = require('../../utils/calendar');
+const chinaUtil = require('../../utils/china');
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -85,7 +86,10 @@ Page({
       return;
     }
     const shown = visits.length > 6 ? visits.slice(0, 5) : visits;
-    const items = shown.map((v) => (v.place || '旅程') + ' · ' + (v.countryZh || ''));
+    const items = shown.map((v) => {
+      const province = chinaUtil.provinceForVisit(v);
+      return (v.place || '旅程') + ' · ' + (province ? province.name : (v.countryZh || ''));
+    });
     if (visits.length > 6) items.push('查看全部旅程');
     wx.showActionSheet({
       itemList: items,

@@ -31,7 +31,7 @@ check('seed size', list.length === 10, list.length);
 check('real visits starts empty', store.realVisits(list).length === 0);
 
 let stats = store.stats(list);
-check('seed stats', stats.countries === 10 && stats.cities === 10 && stats.photos === 5, JSON.stringify(stats));
+check('seed stats', stats.countries === 1 && stats.cities === 10 && stats.photos === 13, JSON.stringify(stats));
 const merged = store.stats([
   { countryId: '156', place: '北京' },
   { countryId: '158', place: '台北' }
@@ -40,10 +40,10 @@ check('Taiwan merges into China country count', merged.countries === 1 && merged
 check('countryKey maps Taiwan to China', store.countryKey('158') === '156' && store.countryKey('156') === '156');
 
 const latest = store.recent(list);
-check('recent is kyoto', latest && latest.id === 'seed-jp-kyoto', latest && latest.id);
+check('recent is beijing', latest && latest.id === 'seed-cn-beijing', latest && latest.id);
 
-const jp = store.byCountry(list, '392');
-check('byCountry japan', jp.length === 1, jp.length);
+const jp = store.byCountry(list, '156');
+check('byCountry china', jp.length === 10, jp.length);
 
 store.add({
   id: 'test-nz',
@@ -60,7 +60,7 @@ store.add({
 });
 list = store.all();
 stats = store.stats(list);
-check('add visit', list.length === 11 && stats.countries === 11 && stats.photos === 6, JSON.stringify(stats));
+check('add visit', list.length === 11 && stats.countries === 2 && stats.photos === 14, JSON.stringify(stats));
 check('recent updated', store.recent(list).id === 'test-nz', store.recent(list).id);
 check('real visits excludes seeds', store.realVisits(list).length === 1 && store.realVisits(list)[0].id === 'test-nz');
 
@@ -88,7 +88,7 @@ list = store.all();
 check('remove updates list', list.length === 10, list.length);
 
 const mergeResult = store.merge([
-  { id: 'seed-jp-kyoto', countryId: '392', place: '京都', date: '2025-08-12', createdAt: 1 },
+  { id: 'seed-cn-beijing', countryId: '156', place: '北京', date: '2025-08-12', createdAt: 1 },
   {
     id: 'test-merge',
     countryId: '250',
@@ -108,7 +108,7 @@ check(
 check('merge keeps newest first', store.all()[0].id === 'test-merge', store.all()[0].id);
 check(
   'recent follows travel date, not createdAt',
-  store.recent(store.all()).id === 'seed-jp-kyoto',
+  store.recent(store.all()).id === 'seed-cn-beijing',
   store.recent(store.all()).id
 );
 const ordered = store.byDateDesc([
@@ -141,6 +141,35 @@ check('clear empties list', store.all().length === 0, store.all().length);
 
 store.reset();
 check('reset', store.all().length === 10);
+
+// 世界版老示例升级：旧示例移除，真实旅程保留，中国示例补齐
+storage[store.KEY] = [
+  { id: 'seed-kyoto', countryId: '392', place: '京都', date: '2024-04-01', photos: [], createdAt: 2 },
+  { id: 'seed-paris', countryId: '250', place: '巴黎', date: '2024-03-01', photos: [], createdAt: 1 },
+  { id: 'seed-cn-beijing', countryId: '156', place: '北京', date: '2024-02-01', photos: [], createdAt: 1 },
+  { id: 'mine', countryId: '156', place: '杭州', date: '2025-01-01', photos: [], createdAt: 1790000000000 }
+];
+const migrated = store.all();
+check(
+  'world demo migrates to china demo',
+  migrated.length === 11 &&
+    !migrated.some((v) => v.id === 'seed-kyoto' || v.id === 'seed-paris') &&
+    migrated.filter((v) => v.id === 'seed-cn-beijing').length === 1 &&
+    migrated.some((v) => v.id === 'mine') &&
+    migrated.some((v) => v.id === 'seed-cn-lhasa'),
+  JSON.stringify(migrated.map((v) => v.id))
+);
+check('migration keeps real visit on top', migrated[0].id === 'mine', migrated[0].id);
+
+storage[store.KEY] = [];
+check('empty data is not reseeded', store.all().length === 0);
+
+storage[store.KEY] = [
+  { id: 'seed-cn-beijing', countryId: '156', place: '北京', date: '2025-08-12', photos: [], createdAt: 1 }
+];
+check('china demo is left alone', store.all().length === 1 && store.all()[0].id === 'seed-cn-beijing');
+
+store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

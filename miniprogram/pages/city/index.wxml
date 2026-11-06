@@ -1,6 +1,6 @@
 <view class="city-page {{selectMode ? 'selecting' : ''}}">
   <view class="city-head">
-    <view class="eyebrow">{{countryZh}}</view>
+    <view class="eyebrow">{{region || countryZh}}</view>
     <view class="title">{{place}}</view>
     <view class="summary" wx:if="{{guest}}">朋友分享的城市手账</view>
     <view class="summary" wx:else>{{visits.length}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>

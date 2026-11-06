@@ -10,17 +10,13 @@
 
   <view class="card">
     <view class="field">
-      <view class="label">国家 / 地区</view>
-      <picker mode="selector" range="{{countries}}" range-key="zh" value="{{countryIndex < 0 ? 0 : countryIndex}}" disabled="{{appendMode}}" bindchange="onCountryChange">
-        <view class="field-value {{countryIndex < 0 ? 'placeholder' : ''}} {{appendMode ? 'locked' : ''}}">
-          <text>{{countryLabel}}</text><text class="chev">›</text>
-        </view>
-      </picker>
+      <view class="label">国家</view>
+      <view class="field-value">中国</view>
     </view>
 
     <view class="field">
       <view class="label">城市 / 地点</view>
-      <input class="field-value input {{appendMode ? 'locked' : ''}}" value="{{place}}" maxlength="20" placeholder="比如 京都" placeholder-class="placeholder" disabled="{{appendMode}}" bindinput="onPlace" />
+      <input class="field-value input {{appendMode ? 'locked' : ''}}" value="{{place}}" maxlength="20" placeholder="比如 杭州" placeholder-class="placeholder" disabled="{{appendMode}}" bindinput="onPlace" />
     </view>
 
     <view class="field">

@@ -27,13 +27,13 @@ const badges = achievements.buildBadges(
   visits
 );
 check('nine badges', badges.length === 9, badges.length);
-check('badge names', badges.map((b) => b.name).join(',') === '初次出发,十国旅人,城市漫游,百城旅人,百张照片,影音手账,十段旅程,手账作者,环球探索');
+check('badge names', badges.map((b) => b.name).join(',') === '初次出发,五省旅人,城市漫游,百城旅人,百张照片,影音手账,十段旅程,手账作者,走遍中国');
 check(
   'unlocked by stats',
   badges.filter((b) => b.unlocked).map((b) => b.name).join(',') === '初次出发,城市漫游,百张照片,影音手账,十段旅程,手账作者',
   JSON.stringify(badges.map((b) => b.name + (b.unlocked ? '✓' : '')))
 );
-check('locked hint', badges.find((b) => b.name === '十国旅人').hint === '1 / 10 国');
+check('locked hint', badges.find((b) => b.name === '五省旅人').hint === '1 / 5 省');
 
 const empty = achievements.buildBadges({}, []);
 check('empty stats no unlocks', empty.every((b) => !b.unlocked));

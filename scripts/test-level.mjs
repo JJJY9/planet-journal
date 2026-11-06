@@ -12,16 +12,17 @@ function check(name, cond, extra) {
   }
 }
 
-check('0 countries is level I', travelerLevel(0) === '环球探索者 I');
-check('4 countries stays level I', travelerLevel(4) === '环球探索者 I');
-check('5 countries is level II', travelerLevel(5) === '环球探索者 II');
-check('9 countries stays level II', travelerLevel(9) === '环球探索者 II');
-check('10 countries is level III', travelerLevel(10) === '环球探索者 III');
-check('19 countries stays level III', travelerLevel(19) === '环球探索者 III');
-check('20 countries is level IV', travelerLevel(20) === '环球探索者 IV');
-check('49 countries stays level IV', travelerLevel(49) === '环球探索者 IV');
-check('50 countries is level V', travelerLevel(50) === '环球探索者 V');
-check('invalid value falls back', travelerLevel('x') === '环球探索者 I');
+check('0 provinces is level I', travelerLevel(0) === '中国探索者 I');
+check('2 provinces stays level I', travelerLevel(2) === '中国探索者 I');
+check('3 provinces is level II', travelerLevel(3) === '中国探索者 II');
+check('7 provinces stays level II', travelerLevel(7) === '中国探索者 II');
+check('8 provinces is level III', travelerLevel(8) === '中国探索者 III');
+check('15 provinces stays level III', travelerLevel(15) === '中国探索者 III');
+check('16 provinces is level IV', travelerLevel(16) === '中国探索者 IV');
+check('25 provinces stays level IV', travelerLevel(25) === '中国探索者 IV');
+check('26 provinces is level V', travelerLevel(26) === '中国探索者 V');
+check('34 provinces is level V', travelerLevel(34) === '中国探索者 V');
+check('invalid value falls back', travelerLevel('x') === '中国探索者 I');
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

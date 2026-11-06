@@ -2,36 +2,36 @@
   <view class="head">
     <view class="eyebrow">GUIDE</view>
     <view class="title">使用说明</view>
-    <view class="sub">从点亮第一片大陆，到把整本手账带走。</view>
+    <view class="sub">从点亮第一个省份，到把整本手账带走。</view>
   </view>
 
   <view class="card">
     <view class="item">
       <view class="num">01</view>
       <view class="body">
-        <view class="item-title">转动星球</view>
-        <view class="text">左右拖动旋转星球，上下拖动看南北半球。去过的国家会发光，点国家进入 3D 城市场景；右上角可以搜索国家、城市和旅程备注。</view>
+        <view class="item-title">中国足迹</view>
+        <view class="text">首页按省份展示足迹和点亮进度；点省份展开城市列表，去过的城市会高亮，可以直接进入相册或去添加旅程。</view>
       </view>
     </view>
     <view class="item">
       <view class="num">02</view>
       <view class="body">
-        <view class="item-title">国家 3D 场景</view>
-        <view class="text">单指拖动旋转，双指缩放。每座城市有一座地标，去过的城市会点亮；顶部「城市」按钮可以列出当前显示的城市并按名称筛选。点城市查看相册，或直接去点亮。</view>
+        <view class="item-title">省份与城市</view>
+        <view class="text">省份页按 31 个省级行政区 + 港澳台汇总；点省份查看城市，已点亮的城市直达相册，没去过的城市可以直接添加。北京、天津、上海、重庆按主城统计。</view>
       </view>
     </view>
     <view class="item">
       <view class="num">03</view>
       <view class="body">
         <view class="item-title">添加一段旅程</view>
-        <view class="text">选择国家、城市和日期，最多 200 张照片、12 段短视频（单段 ≤60 秒 / 180MB，本地视频合计 ≤180MB）。照片默认压缩到长边 1600px，可打开「照片原图」保留原图；视频默认保留原画质，也可以关闭「视频原画质」，让超过 8MB 的视频压缩到中等质量，节省本地空间。</view>
+        <view class="text">填写城市和日期，最多 200 张照片、12 段短视频（单段 ≤60 秒 / 180MB，本地视频合计 ≤180MB）。照片默认压缩到长边 1600px，可打开「照片原图」保留原图；视频默认保留原画质，也可以关闭「视频原画质」，让超过 8MB 的视频压缩到中等质量，节省本地空间。</view>
       </view>
     </view>
     <view class="item">
       <view class="num">04</view>
       <view class="body">
         <view class="item-title">整理照片</view>
-        <view class="text">长按照片可以前移、后移、设为封面、写单张备注、分享或删除；点「批量选择照片」可以一次勾选多张删除。每段旅程都可以编辑城市、日期和备注；旅行护照页还可以把成就和印章生成海报。</view>
+        <view class="text">长按照片可以加入精选、排序、设为封面、写单张备注、分享或删除；点「批量选择照片」可以一次勾选多张删除。每段旅程都可以编辑城市、日期和备注。</view>
       </view>
     </view>
     <view class="item last">
@@ -59,7 +59,7 @@
     </view>
     <view class="qa">
       <view class="q">城市列表里没有我要去的地方？</view>
-      <view class="a">添加旅程时可以直接输入城市或地点名称，地标会使用通用形态；城市库来自 GeoNames，覆盖约 3.3 万座城市，但不是所有建制市。</view>
+      <view class="a">添加旅程时可以直接输入城市或地点名称，地标会使用通用形态；省级页收录约 2000 座中国城市，也可以直接输入城市或地点名称。</view>
     </view>
   </view>
 

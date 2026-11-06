@@ -137,8 +137,8 @@ App({
 
   onPageNotFound() {
     wx.switchTab({
-      url: '/pages/planet/index',
-      fail: () => wx.reLaunch({ url: '/pages/planet/index' })
+      url: '/pages/china/index',
+      fail: () => wx.reLaunch({ url: '/pages/china/index' })
     });
   }
 });

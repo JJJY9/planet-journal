@@ -7,15 +7,15 @@
       <view class="guest-stamp c">♥</view>
     </view>
     <view class="guest-title">朋友分享了旅行护照</view>
-    <view class="guest-sub">护照、照片和印章只保存在分享者自己的手机里。点亮第一个国家，就能开始收集你的印章。</view>
+    <view class="guest-sub">护照、照片和印章只保存在分享者自己的手机里。点亮第一个省份，就能开始收集你的印章。</view>
     <view class="guest-card">
       <view class="guest-card-row">
-        <text class="guest-card-label">WORLD STAMPS</text>
+        <text class="guest-card-label">CHINA STAMPS</text>
         <text class="guest-card-num">{{countryTotal}}</text>
       </view>
       <view class="guest-card-text">每一枚印章，都是一次出发。</view>
     </view>
-    <view class="guest-btn" bindtap="goPlanet">开始记录我的旅行</view>
+    <view class="guest-btn" bindtap="goChina">开始记录我的旅行</view>
     <view class="guest-link" bindtap="openHelp">使用说明 ›</view>
   </view>
 </block>
@@ -40,18 +40,16 @@
     <view class="ring" style="background: conic-gradient(#FF6B1A 0 {{percent}}%, rgba(32,32,30,0.12) {{percent}}% 100%);">
       <view class="ring-hole">
         <text class="ring-num">{{percent}}%</text>
-        <text class="ring-label">世界点亮</text>
+        <text class="ring-label">中国点亮</text>
       </view>
     </view>
   </view>
 
   <view class="stats">
-    <view class="stat"><text class="num">{{stats.countries}}</text><text class="lbl">国家</text></view>
+    <view class="stat"><text class="num">{{stats.countries}}</text><text class="lbl">省份</text></view>
     <view class="stat"><text class="num">{{stats.cities}}</text><text class="lbl">城市</text></view>
     <view class="stat"><text class="num">{{stats.photos}}</text><text class="lbl">照片</text></view>
   </view>
-
-  <view class="poster-entry" bindtap="openPoster">生成旅行护照海报 ›</view>
 
   <view class="section">
     <view class="sec-head">
@@ -70,17 +68,17 @@
   <view class="section">
     <view class="sec-head">
       <text class="sec-title">印章收藏</text>
-      <text class="sec-sub">{{stats.countries}} / {{countryTotal}} 枚 · 未点亮的国家以幽灵章等待</text>
+      <text class="sec-sub">{{stats.countries}} / {{countryTotal}} 枚 · 未点亮的省份以幽灵章等待</text>
     </view>
     <view class="grid">
-      <view class="cell" wx:for="{{stamps}}" wx:key="zh" data-id="{{item.id}}" bindtap="openCountry">
+      <view class="cell" wx:for="{{stamps}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina">
         <view class="stamp" style="border-color: {{item.color}}; color: {{item.color}}; transform: rotate({{item.rot}}deg);">
           <view class="stamp-ring"></view>
           <text class="stamp-zh">{{item.zh}}</text>
           <text class="stamp-year">{{item.year}}</text>
         </view>
       </view>
-      <view class="cell" wx:for="{{ghosts}}" wx:key="zh" data-id="{{item.id}}" bindtap="openCountry">
+      <view class="cell" wx:for="{{ghosts}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina">
         <view class="stamp ghost" style="transform: rotate({{item.rot}}deg);">
           <view class="stamp-ring"></view>
           <text class="stamp-zh">{{item.zh}}</text>
@@ -90,10 +88,10 @@
     </view>
   </view>
 
-  <view class="next" bindtap="goPlanet">
+  <view class="next" bindtap="goChina">
     <view class="next-plus">＋</view>
     <view class="next-text">
-      <view class="next-title">点亮下一个国家</view>
+      <view class="next-title">点亮下一个省份</view>
       <view class="next-sub">还有 {{remain}} 枚印章，等你盖满这本护照</view>
     </view>
   </view>

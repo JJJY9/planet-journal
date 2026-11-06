@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const profileUtil = require('../../utils/profile');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
+const chinaUtil = require('../../utils/china');
 
 const THEME_KEY = 'pj_poster_theme';
 const THEMES = {
@@ -181,7 +182,8 @@ Page({
     }
     const countryId = options.countryId || '';
     const place = decode(options.place);
-    const countryZh = decode(options.countryZh);
+    const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place });
+    const countryZh = province ? province.name : decode(options.countryZh);
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
     const raw = store.byDateDesc(store.byPlace(this.fromShare ? store.realVisits(store.all()) : store.all(), countryId, place, lon, lat));
@@ -267,7 +269,8 @@ Page({
     let videoCount = 0;
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
-      countries[v.countryId] = true;
+      const province = chinaUtil.provinceForVisit(v);
+      countries[province ? province.code : store.countryKey(v.countryId)] = true;
       cities[v.countryId + '|' + v.place] = true;
       const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
       photoCount += list.length;
@@ -294,7 +297,7 @@ Page({
       tripCount: raw.length,
       photoCount: photoCount,
       videoCount: videoCount,
-      dateText: Object.keys(countries).length + ' 个国家 · ' + Object.keys(cities).length + ' 座城市',
+      dateText: Object.keys(countries).length + ' 个省份 · ' + Object.keys(cities).length + ' 座城市',
       note: topCity ? '最常出现：' + topCity : '这一年，去过的地方都会发光。',
       hint: '海报使用 ' + year + ' 年的本地照片生成，不会上传云端',
       author: profileUtil.getProfile().name,
@@ -334,7 +337,8 @@ Page({
     let videoCount = 0;
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
-      countries[v.countryId] = true;
+      const province = chinaUtil.provinceForVisit(v);
+      countries[province ? province.code : store.countryKey(v.countryId)] = true;
       cities[v.countryId + '|' + v.place] = true;
       const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
       photoCount += list.length;
@@ -362,7 +366,7 @@ Page({
       tripCount: raw.length,
       photoCount: photoCount,
       videoCount: videoCount,
-      dateText: Object.keys(countries).length + ' 个国家 · ' + Object.keys(cities).length + ' 座城市',
+      dateText: Object.keys(countries).length + ' 个省份 · ' + Object.keys(cities).length + ' 座城市',
       note: topCity ? '最常出现：' + topCity : '这个月，去过的地方都会发光。',
       hint: '海报使用 ' + label + ' 的本地照片生成，不会上传云端',
       author: profileUtil.getProfile().name,
@@ -700,7 +704,7 @@ Page({
   },
 
   startJourney() {
-    wx.reLaunch({ url: '/pages/planet/index' });
+    wx.reLaunch({ url: '/pages/china/index' });
   },
 
   openHelp() {

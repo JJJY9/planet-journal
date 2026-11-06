@@ -1,6 +1,6 @@
 {
   "pages": [
-    "pages/planet/index",
+    "pages/china/index",
     "pages/welcome/index",
     "pages/passport/index",
     "pages/me/index",
@@ -8,33 +8,15 @@
     "pages/city/index",
     "pages/edit/index",
     "pages/poster/index",
-    "pages/passport-poster/index",
     "pages/journeys/index",
     "pages/highlights/index",
     "pages/insights/index",
     "pages/calendar/index",
     "pages/backup/index",
-    "pages/wallpaper/index",
     "pages/profile/index",
     "pages/help/index",
     "pages/privacy/index"
   ],
-  "subpackages": [
-    {
-      "root": "packageScene",
-      "pages": [
-        "pages/country3d/index",
-        "pages/search/index",
-        "pages/provinces/index"
-      ]
-    }
-  ],
-  "preloadRule": {
-    "pages/planet/index": {
-      "network": "all",
-      "packages": ["packageScene"]
-    }
-  },
   "window": {
     "navigationBarBackgroundColor": "#0A0D24",
     "navigationBarTextStyle": "white",
@@ -48,9 +30,18 @@
     "backgroundColor": "#0B0F20",
     "borderStyle": "black",
     "list": [
-      { "pagePath": "pages/planet/index", "text": "星球" },
-      { "pagePath": "pages/passport/index", "text": "护照" },
-      { "pagePath": "pages/me/index", "text": "我的" }
+      {
+        "pagePath": "pages/china/index",
+        "text": "中国"
+      },
+      {
+        "pagePath": "pages/passport/index",
+        "text": "护照"
+      },
+      {
+        "pagePath": "pages/me/index",
+        "text": "我的"
+      }
     ]
   },
   "style": "v2",
