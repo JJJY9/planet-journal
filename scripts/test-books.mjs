@@ -39,6 +39,12 @@ check('district full name matches', districtUtil.matchesDistrict('锦江区', '�
 check('district short name matches', districtUtil.matchesDistrict('锦江', '锦江区'));
 check('district unrelated does not match', !districtUtil.matchesDistrict('成都', '锦江区'));
 check('prefecture lookup', books.prefectureOf('04', '昆山').name === '苏州');
+check('stored prefecture groups district visit', (() => {
+  const list = books.buildBooks([
+    { countryId: '156', place: '市中区', provinceCode: '32', prefecture: '内江', date: '2025-01-01', photos: ['x'], videos: [] }
+  ], () => 'cover');
+  return list.length === 1 && list[0].name === '内江';
+})(), 'expected 内江');
 check('place cover key', bookCover.keyForPlace('32', '苏州') === '32|苏州');
 check('year cover key', bookCover.keyForYear(2025) === 'year|2025');
 const custom = books.buildBooks(visits, (visit) => 'cover-' + visit.place, (book) => {

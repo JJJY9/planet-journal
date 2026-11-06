@@ -24,7 +24,7 @@ function visitsInYear(visits, year) {
   return (visits || []).filter((visit) => String((visit && visit.date) || '').slice(0, 4) === target);
 }
 
-function buildPages(media, place, range) {
+function buildPages(media, place, range, cover) {
   const list = media || [];
   const pages = [];
   if (!list.length) return { pages: pages, photoCount: 0, videoCount: 0, dateRange: range || '' };
@@ -34,12 +34,12 @@ function buildPages(media, place, range) {
     if (list[i].type === 'video') videoCount++;
     else photoCount++;
   }
-  let cover = '';
-  for (let i = 0; i < list.length && !cover; i++) {
-    if (list[i].type !== 'video' && list[i].src) cover = list[i].src;
+  let coverSrc = cover || '';
+  for (let i = 0; i < list.length && !coverSrc; i++) {
+    if (list[i].type !== 'video' && list[i].src) coverSrc = list[i].src;
   }
-  for (let i = 0; i < list.length && !cover; i++) {
-    if (list[i].type === 'video' && list[i].thumb) cover = list[i].thumb;
+  for (let i = 0; i < list.length && !coverSrc; i++) {
+    if (list[i].type === 'video' && list[i].thumb) coverSrc = list[i].thumb;
   }
   pages.push({
     type: 'cover',
@@ -48,7 +48,7 @@ function buildPages(media, place, range) {
     photoCount: photoCount,
     videoCount: videoCount,
     dateRange: range || '',
-    cover: cover
+    cover: coverSrc
   });
   for (let i = 0; i < list.length; i++) {
     const item = Object.assign({}, list[i]);

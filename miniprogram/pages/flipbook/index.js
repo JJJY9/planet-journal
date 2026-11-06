@@ -120,6 +120,7 @@ Page({
       for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
       visits = source.filter((visit) => {
         if (store.countryKey(visit.countryId) !== store.countryKey(q.countryId)) return false;
+        if (String(visit.prefecture || '').trim() === prefecture.name) return true;
         return !!aliasSet[String(visit.place || '').trim()];
       });
     } else {
@@ -135,13 +136,16 @@ Page({
 
     const media = [];
     const dates = [];
+    let latestCover = '';
     for (let i = 0; i < visits.length; i++) {
       const visit = visits[i];
       const before = media.length;
+      let visitCover = '';
       const ordered = favoriteUtil.order(visit);
       for (let j = 0; j < ordered.length; j++) {
         const src = photoUtil.resolvePhotoPath(ordered[j]);
         if (!src) continue;
+        if (!visitCover) visitCover = src;
         const rawThumb = (visit.photoThumbs && visit.photoThumbs[ordered[j]]) || ordered[j];
         media.push({
           type: 'photo',
@@ -161,6 +165,7 @@ Page({
         const src = photoUtil.resolvePhotoPath(video.src);
         if (!src) continue;
         const thumb = video.thumb ? photoUtil.resolvePhotoPath(video.thumb) : '';
+        if (!visitCover && thumb) visitCover = thumb;
         media.push({
           type: 'video',
           src: src,
@@ -173,20 +178,22 @@ Page({
         });
       }
       if (media.length > before && visit.date) dates.push(visit.date);
+      if (media.length > before && visitCover) latestCover = visitCover;
     }
 
     const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (q.place || '旅行手账');
     const override = this.bookKey ? bookCover.get(this.bookKey) : '';
+    let cover = latestCover;
     if (override) {
       for (let i = 0; i < media.length; i++) {
         if (media[i].type === 'photo' && media[i].raw === override) {
-          media.unshift(media.splice(i, 1)[0]);
+          cover = media[i].src;
           break;
         }
       }
     }
     const range = flipbookUtil.dateRange(dates);
-    const built = flipbookUtil.buildPages(media, place, range);
+    const built = flipbookUtil.buildPages(media, place, range, cover);
     const targetIndex = keepIndex && built.pages.length
       ? Math.min(previousIndex, built.pages.length - 1)
       : 0;

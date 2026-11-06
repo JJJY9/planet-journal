@@ -134,6 +134,10 @@ const tq = china.provinceForVisit({ countryId: '156', place: '台北' });
 check('156 Taipei normalizes to Taiwan', tq && tq.code === 'TW', JSON.stringify(tq));
 const tqPref = china.prefectureForVisit({ countryId: '156', place: '台北' });
 check('156 Taipei prefecture', tqPref && tqPref.name === '台北', JSON.stringify(tqPref));
+const ambiguous = china.prefectureForVisit({ countryId: '156', provinceCode: '32', place: '市中区' });
+check('ambiguous district falls back to first alias', ambiguous && ambiguous.name === '乐山', JSON.stringify(ambiguous));
+const storedPref = china.prefectureForVisit({ countryId: '156', provinceCode: '32', place: '市中区', prefecture: '内江' });
+check('stored prefecture disambiguates', storedPref && storedPref.name === '内江', JSON.stringify(storedPref));
 const statsNew = china.buildStats([
   { countryId: '156', place: '湖州' },
   { countryId: '156', place: '台北' }

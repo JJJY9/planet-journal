@@ -74,6 +74,7 @@ Page({
     if (place !== String(current.place || '').trim()) {
       const province = chinaUtil.provinceForVisit({ countryId: current.countryId, place: place });
       patch.provinceCode = province ? province.code : '';
+      patch.prefecture = '';
     }
     store.update(this.visitId, patch);
     if (!store.lastWriteOk()) {
