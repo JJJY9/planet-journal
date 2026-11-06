@@ -157,7 +157,7 @@ Component({
       const visited = {};
       const provinces = this.data.provinces || [];
       for (let i = 0; i < provinces.length; i++) {
-        if (provinces[i] && provinces[i].visited) visited[provinces[i].code] = provinces[i];
+        if (provinces[i] && (provinces[i].visited || provinces[i].lit)) visited[provinces[i].code] = provinces[i];
       }
 
       const items = [];

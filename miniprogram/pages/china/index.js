@@ -42,6 +42,7 @@ Page({
         name: item.name,
         total: total,
         visited: visited,
+        lit: isVisited,
         percent: total ? Math.round((visited / total) * 100) : 0,
         color: region.color,
         soft: region.soft,
