@@ -5,7 +5,7 @@
 v0.9 在首页加入中国省级足迹地图（`miniprogram/components/china-map`）。当前实现：
 
 - 数据来源：DataV GeoAtlas `100000_full.json`，经 `scripts/build-china-map.mjs` 简化为 `miniprogram/data/cn-map.js`；
-- 展示内容：34 个省级单位 + 南海诸岛小图；去过的省份暖橙发光；
+- 展示内容：34 个省级单位 + 南海诸岛小图；去过的省份按地理区域点亮成不同颜色；
 - 交互：点省份打开城市列表；
 - 页面标注：地图卡片底部显示「省份示意图 · 非标准地图」（没有审图号时）。
 

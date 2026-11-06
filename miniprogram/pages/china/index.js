@@ -13,9 +13,10 @@ Page({
     visitedCityCount: 0,
     provincePercent: 0,
     totalProvinces: chinaUtil.PROVINCE_TOTAL,
+    regions: chinaUtil.REGIONS,
     unknownCount: 0,
     sheetOpen: false,
-    activeProvince: { code: '', name: '', visited: 0, total: 0 },
+    activeProvince: { code: '', name: '', visited: 0, total: 0, color: '#F0523D', soft: '#FFE5DF', regionName: '' },
     activeCities: [],
     mapEnabled: MAP_ENABLED,
     mapReviewNumber: MAP_REVIEW_NUMBER,
@@ -33,13 +34,27 @@ Page({
   load() {
     const stats = chinaUtil.buildStats(store.all());
     this.provinceData = stats.provinces;
-    const provinces = stats.provinces.map((item) => ({
-      code: item.code,
-      name: item.name,
-      total: item.total,
-      visited: item.visited,
-      percent: Math.round(item.progress * 100)
-    }));
+    const provinces = stats.provinces.map((item) => {
+      const region = chinaUtil.regionOf(item.code);
+      const isVisited = item.visited > 0;
+      return {
+        code: item.code,
+        name: item.name,
+        total: item.total,
+        visited: item.visited,
+        percent: Math.round(item.progress * 100),
+        color: region.color,
+        soft: region.soft,
+        glow: region.glow,
+        regionName: region.name,
+        cardStyle: isVisited
+          ? 'border-top: 6rpx solid ' + region.color + '; border-color: ' + region.color +
+            '; background: linear-gradient(160deg, #FFFDF8 35%, ' + region.soft + '); box-shadow: 0 12rpx 30rpx ' + region.glow + ';'
+          : '',
+        stateStyle: isVisited ? 'color: ' + region.color + '; background: ' + region.soft + ';' : '',
+        barFill: 'linear-gradient(90deg, ' + region.soft + ', ' + region.color + ')'
+      };
+    });
     this.setData({
       provinces: provinces,
       visitedProvinceCount: stats.visitedProvinceCount,
@@ -55,6 +70,7 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const province = this.provinceData && this.provinceData[index];
     if (!province) return;
+    const region = chinaUtil.regionOf(province.code);
     const visited = [];
     const rest = [];
     for (let i = 0; i < province.cities.length; i++) {
@@ -67,7 +83,10 @@ Page({
         code: province.code,
         name: province.name,
         visited: province.visited,
-        total: province.total
+        total: province.total,
+        color: region.color,
+        soft: region.soft,
+        regionName: region.name
       },
       activeCities: visited.concat(rest)
     });

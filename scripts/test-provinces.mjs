@@ -98,6 +98,17 @@ check('municipality district counts one province', district.visitedProvinceCount
 
 const china = require('../miniprogram/utils/china.js');
 check('province total is 34', china.PROVINCE_TOTAL === 34, china.PROVINCE_TOTAL);
+check('eight region palettes', china.REGIONS.length === 8, china.REGIONS.length);
+const regionCodes = china.REGIONS.reduce((sum, region) => sum.concat(region.codes), []);
+check('region codes cover all 34 units', new Set(regionCodes).size === 34, new Set(regionCodes).size);
+check('no region code duplication', regionCodes.length === 34, regionCodes.length);
+check('every region has a hex color', china.REGIONS.every((r) => /^#[0-9A-F]{6}$/i.test(r.color) && /^#[0-9A-F]{6}$/i.test(r.soft)), china.REGIONS.map((r) => r.color).join(','));
+check('Beijing is north', china.regionOf('22').name === '华北', china.regionOf('22').name);
+check('Shanghai is east', china.regionOf('23').name === '华东', china.regionOf('23').name);
+check('Guangdong is south', china.regionOf('30').name === '华南', china.regionOf('30').name);
+check('Sichuan is southwest', china.regionOf('32').name === '西南', china.regionOf('32').name);
+check('Xinjiang is northwest', china.regionOf('13').name === '西北', china.regionOf('13').name);
+check('Taiwan is special', china.regionOf('TW').name === '港澳台', china.regionOf('TW').name);
 const beijing = china.provinceForVisit({ countryId: '156', place: '北京' });
 check('municipality maps to province', beijing && beijing.name === '北京', JSON.stringify(beijing));
 check('municipality label avoids duplicate', china.regionLabel(beijing, '北京', '中国') === '中国 · 直辖市', china.regionLabel(beijing, '北京', '中国'));
