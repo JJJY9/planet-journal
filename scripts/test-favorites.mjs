@@ -50,6 +50,18 @@ const untouched = { photos: ['x', 'y'] };
 check('order without favorites keeps photo order', favorites.order(untouched).join(',') === 'x,y');
 check('order returns a copy', favorites.order(untouched) !== untouched.photos);
 check('order ignores missing favorites', favorites.order({ photos: ['x'], favorites: ['gone', 'x'] }).join(',') === 'x');
+check(
+  'explicit cover beats favorites',
+  favorites.order({ photos: ['a', 'b', 'c'], favorites: ['b'], cover: 'c' }).join(',') === 'c,b,a'
+);
+check(
+  'invalid explicit cover is ignored',
+  favorites.order({ photos: ['a', 'b', 'c'], favorites: ['b'], cover: 'gone' }).join(',') === 'b,a,c'
+);
+check(
+  'cover only keeps remaining order',
+  favorites.order({ photos: ['a', 'b', 'c'], cover: 'c' }).join(',') === 'c,a,b'
+);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

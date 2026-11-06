@@ -100,6 +100,9 @@ function pickPhotos(visits, limit) {
     out.push(src);
   };
   const favorites = favoriteUtil.pick(visits, limit);
+  for (let i = 0; i < visits.length && out.length < limit; i++) {
+    if (visits[i] && visits[i].cover) push(visits[i].cover);
+  }
   for (let i = 0; i < favorites.length; i++) push(favorites[i]);
   for (let i = 0; i < visits.length && out.length < limit; i++) {
     const photos = visits[i].photos || [];
