@@ -39,10 +39,11 @@ Page({
     const allVisits = store.all();
     const visits = this.fromShare ? store.realVisits(allVisits) : allVisits;
     const china = chinaUtil.buildStats(visits);
+    const prefStats = chinaUtil.prefectureStats(visits);
     const base = store.stats(visits);
     const stats = {
       countries: china.visitedProvinceCount,
-      cities: china.visitedCityCount,
+      cities: prefStats.visitedCityCount,
       photos: base.photos,
       videos: base.videos
     };

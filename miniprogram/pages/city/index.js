@@ -3,7 +3,7 @@ const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
-const districtData = require('../../data/cn-districts');
+const prefectureData = require('../../data/cn-prefectures');
 
 const DEG = Math.PI / 180;
 
@@ -54,9 +54,10 @@ Page({
     const province = chinaUtil.provinceForVisit({ countryId: options.countryId || '', place: place });
     const provinceCode = decode(options.provinceCode) || (province ? province.code : '');
     const region = province ? chinaUtil.regionOf(province.code) : null;
-    const cityDistricts = provinceCode && districtData[provinceCode] && districtData[provinceCode][place]
-      ? districtData[provinceCode][place]
-      : [];
+    const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
+    const prefecture = prefectures.find((p) => p.name === place) || null;
+    this.prefecture = prefecture;
+    const cityDistricts = prefecture ? prefecture.districts : [];
     this.setData({
       countryId: options.countryId || '',
       countryZh: countryZh,
@@ -80,7 +81,19 @@ Page({
       if (d.selectMode) this.setData({ selectMode: false, selectionCount: 0, allSelected: false });
       return;
     }
-    const allRaw = store.byDateDesc(store.byPlace(this.fromShare ? store.realVisits(store.all()) : store.all(), d.countryId, d.place, d.lon, d.lat));
+    const source = this.fromShare ? store.realVisits(store.all()) : store.all();
+    let allRaw;
+    if (this.prefecture) {
+      const aliases = this.prefecture.aliases || [];
+      const aliasSet = {};
+      for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
+      allRaw = store.byDateDesc(source.filter((visit) => {
+        if (visit.countryId !== d.countryId) return false;
+        return !!aliasSet[String(visit.place || '').trim()];
+      }));
+    } else {
+      allRaw = store.byDateDesc(store.byPlace(source, d.countryId, d.place, d.lon, d.lat));
+    }
     if (this.fromShare && !allRaw.length) {
       this.loadedOnce = true;
       this.lastLoadKey = loadKey;

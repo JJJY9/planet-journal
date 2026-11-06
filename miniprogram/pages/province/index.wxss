@@ -286,6 +286,13 @@ page {
   text-overflow: ellipsis;
 }
 
+.unknown {
+  margin-top: 14rpx;
+  text-align: center;
+  font-size: 18rpx;
+  color: #A39B8A;
+}
+
 .more {
   margin: 10rpx auto 0;
   padding: 14rpx 0;

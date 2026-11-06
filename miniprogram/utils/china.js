@@ -2,6 +2,7 @@
 const CITIES = require('../data/cn-cities');
 const PROVINCES = require('../data/cn-provinces');
 const provinceUtil = require('./provinces');
+const PREFECTURES = require('../data/cn-prefectures');
 
 const CHINA = { id: '156', zh: '中国', en: 'China', lon: 104.35, lat: 36.9 };
 
@@ -46,6 +47,56 @@ const SPECIALS = [
 ];
 
 const PROVINCE_TOTAL = PROVINCES.order.length + SPECIALS.length;
+
+// 地级市/自治州层级索引：用于省份页、首页城市卡和护照城市数。
+const PREFECTURE_INDEX = {};
+for (const code of Object.keys(PREFECTURES)) {
+  const list = PREFECTURES[code] || [];
+  const alias = {};
+  for (let i = 0; i < list.length; i++) {
+    const aliases = list[i].aliases || [list[i].name, list[i].seat].concat(list[i].districts || []);
+    for (let j = 0; j < aliases.length; j++) {
+      if (aliases[j]) alias[aliases[j]] = list[i].name;
+    }
+  }
+  PREFECTURE_INDEX[code] = { list: list, alias: alias };
+}
+
+const PREFECTURE_ALIAS_PROVINCE = {};
+for (const code of Object.keys(PREFECTURE_INDEX)) {
+  const index = PREFECTURE_INDEX[code];
+  for (let i = 0; i < index.list.length; i++) {
+    const aliases = index.list[i].aliases || [];
+    for (let j = 0; j < aliases.length; j++) {
+      if (aliases[j]) PREFECTURE_ALIAS_PROVINCE[aliases[j]] = code;
+    }
+  }
+}
+
+function prefectureStats(visits) {
+  const visited = {};
+  const list = visits || [];
+  for (let i = 0; i < list.length; i++) {
+    const province = provinceForVisit(list[i]);
+    if (!province) continue;
+    const index = PREFECTURE_INDEX[province.code];
+    if (!index) continue;
+    const name = index.alias[String(list[i].place || '').trim()];
+    if (name) visited[province.code + '|' + name] = true;
+  }
+  const byProvince = {};
+  let visitedCityCount = 0;
+  for (const code of Object.keys(PREFECTURE_INDEX)) {
+    const prefs = PREFECTURE_INDEX[code].list;
+    let count = 0;
+    for (let i = 0; i < prefs.length; i++) {
+      if (visited[code + '|' + prefs[i].name]) count++;
+    }
+    byProvince[code] = { total: prefs.length, visited: count };
+    visitedCityCount += count;
+  }
+  return { byProvince: byProvince, visitedCityCount: visitedCityCount, visited: visited };
+}
 
 // 地理区域配色：地图、省份卡、图例和城市弹层共用一套颜色
 const REGIONS = [
@@ -116,6 +167,16 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
+  const prefCode = PREFECTURE_ALIAS_PROVINCE[place];
+  if (prefCode) {
+    if (SPECIAL_BY_CODE[prefCode]) return SPECIAL_BY_CODE[prefCode];
+    return {
+      code: prefCode,
+      name: PROVINCES.names[prefCode] || place,
+      countryId: '156',
+      countryZh: '中国'
+    };
+  }
   return SPECIAL_BY_ALIAS[place] || null;
 }
 
@@ -169,6 +230,7 @@ module.exports = {
   PROVINCE_TOTAL,
   REGIONS,
   regionOf,
+  prefectureStats,
   SPECIALS,
   buildStats,
   provinceForVisit,

@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const chinaUtil = require('../../utils/china');
 const terrainData = require('../../data/terrain');
+const prefectureData = require('../../data/cn-prefectures');
 const config = require('../../utils/config');
 const mapUtil = require('../../utils/map');
 
@@ -94,6 +95,7 @@ Page({
     terrain: { tags: [], desc: '' },
     cityTotal: 0,
     visitedCityCount: 0,
+    unknownCount: 0,
     progress: 0,
     directionOptions: [],
     activeDirection: 'all',
@@ -124,41 +126,58 @@ Page({
     }
     const region = chinaUtil.regionOf(province.code);
     const terrain = terrainData.terrainFor(province.code);
+    const prefectures = prefectureData[province.code] || [];
     const feature = mapUtil.MAP.features.find((f) => f.code === province.code);
-    let center = feature && feature.center ? feature.center : null;
-    if (!center && province.cities.length) {
-      let lon = 0;
-      let lat = 0;
-      for (let i = 0; i < province.cities.length; i++) {
-        lon += province.cities[i].lon || 0;
-        lat += province.cities[i].lat || 0;
-      }
-      center = [lon / province.cities.length, lat / province.cities.length];
-    }
-    const centerLon = center ? center[0] : 104.35;
-    const centerLat = center ? center[1] : 36.9;
+    const center = feature && feature.center ? feature.center : [104.35, 36.9];
+    const centerLon = center[0];
+    const centerLat = center[1];
     const allVisits = store.all();
-    const cities = province.cities.map((city) => {
-      const visits = store.byDateDesc(store.byPlace(allVisits, city.countryId, city.name, city.lon, city.lat));
+    const aliasToPref = {};
+    for (let i = 0; i < prefectures.length; i++) {
+      const aliases = prefectures[i].aliases || [prefectures[i].name, prefectures[i].seat].concat(prefectures[i].districts || []);
+      for (let j = 0; j < aliases.length; j++) {
+        if (aliases[j]) aliasToPref[aliases[j]] = prefectures[i].name;
+      }
+    }
+    const visitsByPref = {};
+    let unmapped = 0;
+    for (let i = 0; i < allVisits.length; i++) {
+      const visit = allVisits[i];
+      const p = chinaUtil.provinceForVisit(visit);
+      if (!p || p.code !== province.code) continue;
+      const prefName = aliasToPref[String(visit.place || '').trim()];
+      if (!prefName) {
+        unmapped++;
+        continue;
+      }
+      if (!visitsByPref[prefName]) visitsByPref[prefName] = [];
+      visitsByPref[prefName].push(visit);
+    }
+    const countryId = province.code === 'TW' ? '158' : '156';
+    const countryZh = province.code === 'TW' ? '中国台湾省' : '中国';
+    const cities = prefectures.map((pref) => {
+      const visits = store.byDateDesc(visitsByPref[pref.name] || []);
       let photoCount = 0;
       let videoCount = 0;
       for (let i = 0; i < visits.length; i++) {
         photoCount += (visits[i].photos || []).length;
         videoCount += (visits[i].videos || []).length;
       }
-      const direction = mapUtil.directionOf(city.lon, city.lat, centerLon, centerLat);
+      const direction = mapUtil.directionOf(pref.lon, pref.lat, centerLon, centerLat);
       return {
-        name: city.name,
-        lon: city.lon,
-        lat: city.lat,
-        countryId: city.countryId,
-        countryZh: city.countryZh,
-        visited: !!city.visited,
+        name: pref.name,
+        seat: pref.seat || '',
+        lon: pref.lon,
+        lat: pref.lat,
+        countryId: countryId,
+        countryZh: countryZh,
+        districtCount: (pref.districts || []).length,
+        visited: visits.length > 0,
         tripCount: visits.length,
         photoCount: photoCount,
         videoCount: videoCount,
         cover: coverOf(visits),
-        bars: skylineBars(city.name, region.color),
+        bars: skylineBars(pref.name, region.color),
         direction: direction.id,
         directionName: direction.name,
         directionShort: direction.short
@@ -188,6 +207,7 @@ Page({
     const visibleCities = activeDirection === 'all'
       ? (showAll ? filtered : filtered.slice(0, PREVIEW_COUNT))
       : filtered;
+    const visitedCityCount = cities.filter((c) => c.visited).length;
     this.allCities = cities;
     this.setData({
       ready: true,
@@ -201,9 +221,10 @@ Page({
         textColor: textOn(region.color)
       },
       terrain: terrain,
-      cityTotal: province.cities.length,
-      visitedCityCount: province.visited,
-      progress: Math.round((province.progress || 0) * 100),
+      cityTotal: prefectures.length,
+      visitedCityCount: visitedCityCount,
+      progress: prefectures.length ? Math.round((visitedCityCount / prefectures.length) * 100) : 0,
+      unknownCount: unmapped,
       directionOptions: directionOptions,
       activeDirection: activeDirection,
       activeDirectionName: activeOption.name,
