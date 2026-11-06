@@ -29,7 +29,7 @@
   - 文件：用于选择备份文件（`chooseMessageFile`）
   - 剪切板：用于分享失败时复制备份内容（`setClipboardData`）
   - 头像 / 昵称：仅本地展示（`chooseAvatar` / `input type="nickname"`）
-- [ ] 确认隐私弹窗策略：代码已实现自定义隐私授权弹窗（`app.js` 的 `onNeedPrivacyAuthorization` + 7 个隐私页面的 `privacy-gate`），仍需在后台配置并审核通过《用户隐私保护指引》；基础库低于 2.33.0 时使用微信官方隐私弹窗
+- [ ] 确认隐私弹窗策略：代码已实现自定义隐私授权弹窗（`app.js` 的 `onNeedPrivacyAuthorization` + 8 个隐私页面的 `privacy-gate`），仍需在后台配置并审核通过《用户隐私保护指引》；基础库低于 2.33.0 时使用微信官方隐私弹窗
 - [ ] 确认地图/地形合规：当前地图要么已取得审图号并替换为标准底图与地形数据，要么已关闭 `MAP_ENABLED`。详见 [map-compliance.md](map-compliance.md)
 - [ ] 配置体验成员和开发成员
 
