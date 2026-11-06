@@ -2,11 +2,12 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const WORLD = require('../../data/world');
 
-const MAX_PHOTOS = 60;
-const MAX_VIDEOS = 3;
+const MAX_PHOTOS = 200;
+const MAX_VIDEOS = 6;
 const MAX_VIDEO_DURATION = 30;
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
 const MAX_VIDEO_TOTAL = 150 * 1024 * 1024;
+const VIDEO_ORIGINAL_KEY = 'pj_video_original';
 
 function today() {
   const d = new Date();
@@ -25,6 +26,7 @@ Page({
     note: '',
     photos: [],
     videos: [],
+    originalVideo: true,
     photoLimit: MAX_PHOTOS,
     videoLimit: MAX_VIDEOS,
     existingPhotoCount: 0,
@@ -79,6 +81,11 @@ Page({
     }
     this.appendVisit = appendVisit;
     this.coords = coords;
+    let originalVideo = true;
+    try {
+      const savedOriginal = wx.getStorageSync(VIDEO_ORIGINAL_KEY);
+      if (typeof savedOriginal === 'boolean') originalVideo = savedOriginal;
+    } catch (e) {}
     const existingPhotoCount = appendVisit ? (appendVisit.photos || []).length : 0;
     const existingVideoCount = appendVisit ? (appendVisit.videos || []).length : 0;
     let existingVideoBytes = 0;
@@ -96,6 +103,7 @@ Page({
       place: place || this.data.place,
       date: date,
       note: note,
+      originalVideo: originalVideo,
       batchLimit: photoUtil.chooseBatchLimit(),
       appendMode: !!appendVisit,
       pageTitle: appendVisit ? '补充这段旅程' : '点亮新旅程',
@@ -118,6 +126,14 @@ Page({
   onPlace(e) { this.setData({ place: e.detail.value }); },
   onDate(e) { this.setData({ date: e.detail.value }); },
   onNote(e) { this.setData({ note: e.detail.value }); },
+
+  onOriginalVideoChange(e) {
+    const value = !!(e.detail && e.detail.value);
+    this.setData({ originalVideo: value });
+    try {
+      wx.setStorageSync(VIDEO_ORIGINAL_KEY, value);
+    } catch (e) {}
+  },
 
   choosePhotos() {
     const remain = this.data.photoLimit - this.data.photos.length;
@@ -361,7 +377,7 @@ Page({
       }
       this.setData({ savingText: '保存视频 ' + (vi + 1) + ' / ' + videoTotal });
       const video = d.videos[vi];
-      photoUtil.saveVideo(video.tempFilePath, video.thumbTempFilePath, visitId, vi)
+      photoUtil.saveVideo(video.tempFilePath, video.thumbTempFilePath, visitId, vi, !d.originalVideo)
         .then((savedVideo) => {
           savedVideos.push({
             src: savedVideo.src,

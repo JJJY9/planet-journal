@@ -336,13 +336,16 @@ function saveAvatar(tempFilePath) {
   return saveToDir(tempFilePath, 'profile', 0, 'avatar', photoExt, '');
 }
 
-function saveVideo(tempFilePath, thumbFilePath, visitId, index) {
-  return compressVideo(tempFilePath).then((prepared) =>
-    saveToDir(prepared.path, visitId, index, 'videos', videoExt, '')
+function saveVideo(tempFilePath, thumbFilePath, visitId, index, compress) {
+  const prepared = compress === false
+    ? Promise.resolve({ path: tempFilePath, temp: false, compressed: false, before: 0, after: 0 })
+    : compressVideo(tempFilePath);
+  return prepared.then((preparedVideo) =>
+    saveToDir(preparedVideo.path, visitId, index, 'videos', videoExt, '')
       .then((src) => {
-        if (prepared.temp) cleanupTemp(prepared.path);
-        if (prepared.compressed && prepared.after > 0 && prepared.after < prepared.before) {
-          recordCompressionSaving(prepared.before - prepared.after);
+        if (preparedVideo.temp) cleanupTemp(preparedVideo.path);
+        if (preparedVideo.compressed && preparedVideo.after > 0 && preparedVideo.after < preparedVideo.before) {
+          recordCompressionSaving(preparedVideo.before - preparedVideo.after);
         }
         if (!thumbFilePath) return { src: src, thumb: '' };
         return saveToDir(thumbFilePath, visitId, index, 'videos', photoExt, '_thumb')
@@ -350,7 +353,7 @@ function saveVideo(tempFilePath, thumbFilePath, visitId, index) {
           .catch(() => ({ src: src, thumb: '' }));
       })
       .catch((err) => {
-        if (prepared.temp) cleanupTemp(prepared.path);
+        if (preparedVideo.temp) cleanupTemp(preparedVideo.path);
         throw err;
       })
   );
