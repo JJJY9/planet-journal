@@ -11,7 +11,7 @@
   <view class="card">
     <view class="field">
       <view class="label">国家</view>
-      <view class="field-value">中国</view>
+      <view class="field-value">{{countryLabel}}</view>
     </view>
 
     <view class="field">

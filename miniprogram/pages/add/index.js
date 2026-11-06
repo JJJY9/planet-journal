@@ -34,11 +34,11 @@ Page({
     existingVideoCount: 0,
     appendMode: false,
     pageTitle: '点亮新旅程',
+    countryLabel: '中国',
     batchLimit: 9,
     saving: false,
     savingText: ''
   },
-
   onLoad(options) {
     options = options || {};
     const rawProvince = String(options.provinceCode || '');
@@ -83,6 +83,11 @@ Page({
     }
     this.appendVisit = appendVisit;
     this.coords = coords;
+    const requestedCountry = String((appendVisit && appendVisit.countryId) || options.countryId || '');
+    const taiwan = requestedCountry === '158' || this.provinceCode === 'TW' || (appendVisit && appendVisit.provinceCode === 'TW');
+    this.country = taiwan
+      ? { id: '158', zh: '中国台湾省', en: 'Taiwan' }
+      : CHINA;
     let originalVideo = true;
     try {
       const savedOriginal = wx.getStorageSync(VIDEO_ORIGINAL_KEY);
@@ -107,6 +112,7 @@ Page({
       place: place || this.data.place,
       date: date,
       note: note,
+      countryLabel: this.country.zh,
       originalPhoto: originalPhoto,
       originalVideo: originalVideo,
       batchLimit: photoUtil.chooseBatchLimit(),
@@ -354,7 +360,7 @@ Page({
       return;
     }
 
-    const country = CHINA;
+    const country = this.country || CHINA;
     const appendVisit = this.appendVisit;
     const visitId = appendVisit ? appendVisit.id : country.id + '-' + Date.now();
     const photoTotal = d.photos.length;

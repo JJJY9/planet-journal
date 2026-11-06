@@ -61,6 +61,21 @@
 
     <view class="unknown" wx:if="{{unknownCount}}">另有 {{unknownCount}} 段旅程未归入地级市</view>
 
+    <view class="direct-block" wx:if="{{directCities.length}}">
+      <view class="direct-head">
+        <view class="direct-title">省直辖县级单位</view>
+        <view class="direct-sub">{{directVisited}} / {{directCities.length}} 已点亮</view>
+      </view>
+      <view class="direct-grid">
+        <view class="direct-chip {{item.visited ? 'lit' : ''}}" wx:for="{{directCities}}" wx:key="name"
+          data-index="{{index}}" bindtap="openDirectCity"
+          style="{{item.visited ? 'border-color: ' + region.color + '; box-shadow: 0 6rpx 16rpx ' + region.glow + ';' : ''}}">
+          <text class="direct-name">{{item.name}}</text>
+          <text class="direct-meta">{{item.visited ? item.photoCount + ' 张照片' : '未点亮'}}</text>
+        </view>
+      </view>
+    </view>
+
     <view class="more" wx:if="{{remaining || showAll}}" bindtap="toggleAll">{{showAll ? '收起城市' : '查看全部 ' + cityTotal + ' 座城市'}}</view>
 
     <view class="add-cta" bindtap="goAdd" style="background: linear-gradient(110deg, {{region.color}}, #6C4BF4)">＋ 记录一段旅程</view>

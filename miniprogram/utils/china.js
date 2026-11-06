@@ -42,11 +42,55 @@ const SPECIALS = [
     name: '台湾',
     countryId: '158',
     countryZh: '中国台湾省',
+    aliases: TAIWAN_CITIES.map((city) => city.name).concat(['台湾', '台湾省', '中国台湾省']),
     cities: TAIWAN_CITIES
   }
 ];
 
 const PROVINCE_TOTAL = PROVINCES.order.length + SPECIALS.length;
+
+const ETHNIC_SUFFIXES = [
+  '蒙古族', '蒙古', '回族', '藏族', '维吾尔族', '维吾尔', '苗族', '彝族', '壮族', '布依族',
+  '侗族', '白族', '傣族', '景颇族', '傈僳族', '羌族', '土家族', '哈尼族', '朝鲜族',
+  '柯尔克孜', '哈萨克族', '哈萨克', '黎族', '土族', '撒拉族', '东乡族', '裕固族', '纳西族',
+  '拉祜族', '佤族', '水族', '仡佬族', '锡伯族', '达斡尔族', '鄂温克族', '鄂伦春族',
+  '赫哲族', '门巴族', '珞巴族', '基诺族', '布朗族', '阿昌族', '普米族', '怒族', '德昂族',
+  '独龙族', '保安族', '俄罗斯族', '塔吉克族', '塔塔尔族', '乌孜别克族', '瑶族', '畲族',
+  '高山族', '仫佬族', '毛南族', '京族', '满族'
+];
+
+function shortDistrict(name) {
+  let value = String(name || '').replace(/(自治县|自治旗|林区|县|区|市|旗)$/, '');
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 0; i < ETHNIC_SUFFIXES.length; i++) {
+      const suffix = ETHNIC_SUFFIXES[i];
+      if (value.endsWith(suffix) && value.length > suffix.length) {
+        value = value.slice(0, -suffix.length);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return value.length >= 2 ? value : '';
+}
+
+function prefectureAliases(pref) {
+  const out = [];
+  const seen = {};
+  const add = (value) => {
+    if (!value || seen[value]) return;
+    seen[value] = true;
+    out.push(value);
+  };
+  const base = pref.aliases || [pref.name, pref.seat].concat(pref.districts || []);
+  for (let i = 0; i < base.length; i++) add(base[i]);
+  add(shortDistrict(pref.name));
+  const districts = pref.districts || [];
+  for (let i = 0; i < districts.length; i++) add(shortDistrict(districts[i]));
+  return out;
+}
 
 // 地级市/自治州层级索引：用于省份页、首页城市卡和护照城市数。
 const PREFECTURE_INDEX = {};
@@ -54,7 +98,7 @@ for (const code of Object.keys(PREFECTURES)) {
   const list = PREFECTURES[code] || [];
   const alias = {};
   for (let i = 0; i < list.length; i++) {
-    const aliases = list[i].aliases || [list[i].name, list[i].seat].concat(list[i].districts || []);
+    const aliases = prefectureAliases(list[i]);
     for (let j = 0; j < aliases.length; j++) {
       if (aliases[j]) alias[aliases[j]] = list[i].name;
     }
@@ -71,7 +115,7 @@ for (const code of Object.keys(PREFECTURE_INDEX)) {
     const pref = index.list[i];
     // 地级市/州/盟全名优先于任何简称与区县别名，避免被同名区县覆盖。
     if (pref.name) PREFECTURE_NAME_PROVINCE[pref.name] = code;
-    const aliases = pref.aliases || [];
+    const aliases = prefectureAliases(pref);
     for (let j = 0; j < aliases.length; j++) {
       const alias = aliases[j];
       if (!alias) continue;
@@ -154,7 +198,7 @@ function prefectureStats(visits) {
   const byProvince = {};
   let visitedCityCount = 0;
   for (const code of Object.keys(PREFECTURE_INDEX)) {
-    const prefs = PREFECTURE_INDEX[code].list.filter((p) => !p.direct);
+    const prefs = PREFECTURE_INDEX[code].list;
     let count = 0;
     for (let i = 0; i < prefs.length; i++) {
       if (visited[code + '|' + prefs[i].name]) count++;
@@ -251,7 +295,15 @@ function provinceForVisit(visit) {
   const storedPref = String(visit.prefecture || '').trim();
   if (explicitProvince && storedPref) {
     const explicitIndex = PREFECTURE_INDEX[explicitProvince.code];
-    if (explicitIndex && explicitIndex.alias[place] === storedPref) return explicitProvince;
+    if (explicitIndex) {
+      for (let i = 0; i < explicitIndex.list.length; i++) {
+        const item = explicitIndex.list[i];
+        if (item.name !== storedPref) continue;
+        const aliases = prefectureAliases(item);
+        if (aliases.indexOf(place) >= 0) return explicitProvince;
+        break;
+      }
+    }
   }
   const provinceNameCode = PROVINCE_CODE_BY_NAME[place];
   // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
@@ -275,23 +327,25 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
+  const specialByAlias = SPECIAL_BY_ALIAS[place];
+  if (specialByAlias) return specialByAlias;
   if (explicitProvince) return explicitProvince;
   if (countryId !== '156') return null;
-  const code = PROVINCES.cityProvince[place];
-  if (code) {
-    return {
-      code: code,
-      name: PROVINCES.names[code] || place,
-      countryId: '156',
-      countryZh: '中国'
-    };
-  }
   const prefCode = PREFECTURE_ALIAS_PROVINCE[place];
   if (prefCode) {
     if (SPECIAL_BY_CODE[prefCode]) return SPECIAL_BY_CODE[prefCode];
     return {
       code: prefCode,
       name: PROVINCES.names[prefCode] || place,
+      countryId: '156',
+      countryZh: '中国'
+    };
+  }
+  const code = PROVINCES.cityProvince[place];
+  if (code) {
+    return {
+      code: code,
+      name: PROVINCES.names[code] || place,
       countryId: '156',
       countryZh: '中国'
     };
