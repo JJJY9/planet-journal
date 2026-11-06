@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
+const favoriteUtil = require('../../utils/favorites');
 
 function monthText(date) {
   return date ? date.replace(/-/g, '.') : '';
@@ -28,7 +29,7 @@ Page({
     const yearSet = {};
     for (let i = 0; i < list.length; i++) {
       const v = list[i];
-      const photos = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+      const photos = favoriteUtil.order(v).map(photoUtil.resolvePhotoPath).filter(Boolean);
       const videos = v.videos || [];
       const cover = photos[0] || (videos[0] && videos[0].thumb ? photoUtil.resolvePhotoPath(videos[0].thumb) : '');
       const year = String(v.date || '').slice(0, 4) || '未标日期';
