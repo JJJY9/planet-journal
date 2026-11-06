@@ -13,6 +13,9 @@
     <view class="banner-btn" bindtap="goAdd">＋ 记录第一段旅程</view>
   </view>
 
+  <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" visited-count="{{visitedProvinceCount}}"
+    total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" bindselect="onMapSelect" />
+
   <view class="grid">
     <view class="province {{item.visited ? 'lit' : ''}}" wx:for="{{provinces}}" wx:key="code"
       data-index="{{index}}" bindtap="openProvince">

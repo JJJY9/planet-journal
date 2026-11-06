@@ -1,0 +1,80 @@
+// 中国省级地图数据与投影/命中测试
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+const map = require('../miniprogram/utils/map.js');
+const provinces = require('../miniprogram/data/cn-provinces.js');
+
+let failed = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('ok   ' + name);
+  else {
+    console.log('FAIL ' + name + (extra ? ' — ' + extra : ''));
+    failed++;
+  }
+}
+
+const features = map.MAP.features;
+const byCode = {};
+for (const feature of features) {
+  if (byCode[feature.code]) byCode[feature.code].push(feature);
+  else byCode[feature.code] = [feature];
+}
+const expected = provinces.order.concat(['HK', 'MO', 'TW', 'JD']);
+check('35 map features', features.length === 35, features.length);
+check('no duplicate feature codes', Object.keys(byCode).every((code) => byCode[code].length === 1), Object.keys(byCode).filter((code) => byCode[code].length > 1).join(','));
+check('all 34 provinces plus sea feature', expected.every((code) => !!byCode[code]));
+check('sea feature present', !!byCode.JD);
+check('Hong Kong present', !!byCode.HK && byCode.HK[0].name === '香港');
+check('Macau present', !!byCode.MO && byCode.MO[0].name === '澳门');
+check('Taiwan present', !!byCode.TW && byCode.TW[0].name === '台湾');
+
+let badRing = null;
+let outOfBounds = null;
+let points = 0;
+for (const feature of features) {
+  for (const ring of feature.rings) {
+    points += ring.length / 2;
+    if (!badRing && (ring.length < 6 || ring.length % 2 !== 0)) badRing = feature.code;
+    for (let i = 0; i < ring.length; i += 2) {
+      const lon = ring[i];
+      const lat = ring[i + 1];
+      if (!outOfBounds && (lon < 70 || lon > 140 || lat < 0 || lat > 56)) {
+        outOfBounds = feature.code + ' ' + lon + ',' + lat;
+      }
+    }
+  }
+}
+check('rings are valid flat pairs', !badRing, badRing);
+check('coordinates stay in China bounds', !outOfBounds, outOfBounds);
+check('map data stays compact', points > 3000 && points < 7000, points);
+
+const view = map.makeView(map.BOUNDS, 319, 250, 8);
+check('projection view has positive scale', view.scale > 0 && view.offsetX >= 0 && view.offsetY >= 0, JSON.stringify(view));
+
+const beijing = byCode['22'][0];
+const paths = map.pathsFor(beijing, view);
+const center = map.project(beijing.center[0], beijing.center[1], view);
+check('Beijing center hits its province', map.pointInPaths(center[0], center[1], paths), center.join(','));
+check('outside point does not hit Beijing', !map.pointInPaths(5, 5, paths));
+
+const square = [[[0, 0], [10, 0], [10, 10], [0, 10]]];
+check('point in square', map.pointInRing(5, 5, square[0]));
+check('point outside square', !map.pointInRing(15, 5, square[0]));
+check('paths wrapper hit', map.pointInPaths(5, 5, square) && !map.pointInPaths(15, 5, square));
+
+const insetView = map.makeView(map.INSET_BOUNDS, 64, 74, 4);
+const seaPaths = map.pathsFor(byCode.JD[0], insetView);
+check('South China Sea inset has paths', seaPaths.length === 10, seaPaths.length);
+
+const areas = [
+  { code: 'HK', tiny: 8, center: [50, 50], paths: [] },
+  { code: '22', tiny: 0, center: [5, 5], paths: [[[0, 0], [10, 0], [10, 10], [0, 10]]] }
+];
+check('tiny area hit by center', map.hitArea(areas, 52, 52) === 'HK');
+check('province hit by polygon', map.hitArea(areas, 5, 5) === '22');
+check('tap outside returns null', map.hitArea(areas, 30, 30) === null);
+check('empty areas safe', map.hitArea([], 1, 1) === null);
+
+console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+process.exit(failed ? 1 : 0);
