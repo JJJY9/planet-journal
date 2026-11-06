@@ -111,6 +111,38 @@ function prefectureForVisit(visit) {
   return { code: province.code, name: name, province: province };
 }
 
+// 首页地图城市光点：去过的地级市/州/盟中心点，按区域配色。
+function visitedPrefectures(visits) {
+  const seen = {};
+  const out = [];
+  const list = visits || [];
+  for (let i = 0; i < list.length; i++) {
+    const pref = prefectureForVisit(list[i]);
+    if (!pref) continue;
+    const key = pref.code + '|' + pref.name;
+    if (seen[key]) continue;
+    const index = PREFECTURE_INDEX[pref.code];
+    if (!index) continue;
+    let entry = null;
+    for (let j = 0; j < index.list.length; j++) {
+      if (index.list[j].name === pref.name) {
+        entry = index.list[j];
+        break;
+      }
+    }
+    if (!entry || entry.lon == null || entry.lat == null) continue;
+    seen[key] = true;
+    out.push({
+      name: entry.name,
+      lon: entry.lon,
+      lat: entry.lat,
+      code: pref.code,
+      color: regionOf(pref.code).color
+    });
+  }
+  return out;
+}
+
 function prefectureStats(visits) {
   const visited = {};
   const list = visits || [];
@@ -312,6 +344,7 @@ module.exports = {
   regionOf,
   prefectureStats,
   prefectureForVisit,
+  visitedPrefectures,
   SPECIALS,
   buildStats,
   provinceForVisit,

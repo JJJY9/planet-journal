@@ -19,10 +19,10 @@
         <text class="legend-name">{{item.name}}</text>
       </view>
     </view>
-    <view class="sub">颜色按地理区域 · 点地图或卡片看城市</view>
+    <view class="sub">颜色按地理区域 · 光点是去过的城市 · 点地图看城市</view>
   </view>
 
-  <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" visited-count="{{visitedProvinceCount}}"
+  <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" cities="{{visitedCities}}" visited-count="{{visitedProvinceCount}}"
     total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" bindselect="onMapSelect" />
 
   <view class="banner" wx:if="{{!visitedProvinceCount}}">

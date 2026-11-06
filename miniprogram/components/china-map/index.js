@@ -58,6 +58,7 @@ function textOn(hex) {
 Component({
   properties: {
     provinces: { type: Array, value: [] },
+    cities: { type: Array, value: [] },
     visitedCount: { type: Number, value: 0 },
     total: { type: Number, value: 34 },
     reviewNumber: { type: String, value: '' }
@@ -75,6 +76,9 @@ Component({
 
   observers: {
     provinces() {
+      this.draw();
+    },
+    cities() {
       this.draw();
     }
   },
@@ -201,6 +205,7 @@ Component({
         ctx.stroke();
       }
 
+      this.drawCities(ctx, view);
       this.drawLabels(ctx, items, view);
       this.drawInset(ctx, w, h);
 
@@ -216,6 +221,48 @@ Component({
         });
       }
       this.hitAreas = areas;
+    },
+
+    drawCities(ctx, view) {
+      const cities = this.data.cities || [];
+      if (!cities.length) return;
+      const points = [];
+      for (let i = 0; i < cities.length; i++) {
+        const city = cities[i];
+        if (!city || city.lon == null || city.lat == null) continue;
+        const point = mapUtil.project(city.lon, city.lat, view);
+        if (!point) continue;
+        if (point[0] < 4 || point[1] < 4 || point[0] > this.width - 4 || point[1] > this.height - 4) continue;
+        points.push({ x: point[0], y: point[1], color: city.color || '#FFD24A' });
+      }
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        ctx.save();
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        ctx.save();
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = '#FFFDF8';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     },
 
     drawLabels(ctx, items, view) {
