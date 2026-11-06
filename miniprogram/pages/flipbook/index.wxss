@@ -28,6 +28,32 @@ page {
   height: 820rpx;
 }
 
+.book::before {
+  content: '';
+  position: absolute;
+  left: 9rpx;
+  top: 9rpx;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  border-radius: 8rpx 22rpx 22rpx 8rpx;
+  background: repeating-linear-gradient(180deg, #E9DCC4 0 2rpx, #CBB994 2rpx 5rpx);
+  box-shadow: 0 26rpx 60rpx rgba(0, 0, 0, 0.46);
+}
+
+.book::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18rpx;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  border-radius: 8rpx 0 0 8rpx;
+  background: linear-gradient(90deg, rgba(20, 10, 4, 0.3), rgba(20, 10, 4, 0));
+}
+
 .book-page {
   position: absolute;
   left: 0;
@@ -411,6 +437,22 @@ page {
   justify-content: center;
   gap: 14rpx;
   margin-top: 14rpx;
+}
+
+.progress-track {
+  width: 610rpx;
+  height: 6rpx;
+  margin-top: 18rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #FFD24A, #FF7A18 62%, #E83E8C);
+  transition: width 0.32s ease;
 }
 
 .auto-pill {
