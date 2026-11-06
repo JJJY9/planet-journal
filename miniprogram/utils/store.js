@@ -29,6 +29,7 @@ const SEED = [
     lon: 135.7681,
     lat: 35.0116,
     photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg', '/images/seed/fields.jpg'],
+    favorites: ['/images/seed/bamboo.jpg'],
     createdAt: 1754966400000
   },
   {
@@ -55,6 +56,7 @@ const SEED = [
     lon: -21.9426,
     lat: 64.1466,
     photos: ['/images/seed/coast.jpg'],
+    favorites: ['/images/seed/coast.jpg'],
     createdAt: 1726790400000
   },
   {
@@ -120,6 +122,7 @@ const SEED = [
     lon: -74.006,
     lat: 40.7128,
     photos: ['/images/seed/nyc.jpg'],
+    favorites: ['/images/seed/nyc.jpg'],
     createdAt: 1569888000000
   },
   {

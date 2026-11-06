@@ -1,0 +1,44 @@
+// 精选照片纯逻辑测试
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+const favorites = require('../miniprogram/utils/favorites.js');
+
+let failed = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('ok   ' + name);
+  else {
+    console.log('FAIL ' + name + (extra ? ' — ' + extra : ''));
+    failed++;
+  }
+}
+
+const visit = {
+  id: 'v1',
+  photos: ['local://photos/a.jpg', 'local://photos/b.jpg', 'local://photos/c.jpg'],
+  favorites: ['local://photos/b.jpg', 'local://photos/gone.jpg', 42, '']
+};
+
+check('lists only valid favorite paths', favorites.list(visit).length === 2, JSON.stringify(favorites.list(visit)));
+check('detects favorite', favorites.has(visit, 'local://photos/b.jpg'));
+check('ignores missing favorite', !favorites.has(visit, 'local://photos/a.jpg'));
+check('empty visit is safe', favorites.list(null).length === 0 && favorites.count(null) === 0);
+
+const added = favorites.toggle(visit, 'local://photos/c.jpg');
+check('toggle adds favorite', added.length === 3 && added.indexOf('local://photos/c.jpg') >= 0, JSON.stringify(added));
+check('toggle does not mutate source', visit.favorites.length === 4 && visit.favorites.indexOf('local://photos/c.jpg') < 0);
+
+const removed = favorites.toggle(visit, 'local://photos/b.jpg');
+check('toggle removes existing favorite', removed.indexOf('local://photos/b.jpg') < 0, JSON.stringify(removed));
+check('toggle with empty path is a no-op', favorites.toggle(visit, '').length === favorites.list(visit).length);
+
+const pruned = favorites.prune(visit);
+check('prune drops missing photo', pruned.length === 1 && pruned[0] === 'local://photos/b.jpg', JSON.stringify(pruned));
+
+check('count sums existing favorites', favorites.count([visit, { photos: ['x'], favorites: ['x'] }]) === 2);
+check('pick respects visit order and limit', favorites.pick([visit, { photos: ['x'], favorites: ['x'] }], 2).join(',') === 'local://photos/b.jpg,x');
+check('pick dedupes repeated favorites', favorites.pick([visit, visit], 3).length === 1);
+check('pick with zero limit is empty', favorites.pick([visit], 0).length === 0);
+
+console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+process.exit(failed ? 1 : 0);
