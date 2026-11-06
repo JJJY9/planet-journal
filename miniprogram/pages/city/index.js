@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
+const favoriteUtil = require('../../utils/favorites');
 
 const DEG = Math.PI / 180;
 
@@ -26,6 +27,8 @@ Page({
     visits: [],
     years: [],
     activeYear: 'all',
+    activeFilter: 'all',
+    favoriteCount: 0,
     totalPhotos: 0,
     totalVideos: 0,
     storageText: '',
@@ -61,16 +64,29 @@ Page({
     }
     const years = Object.keys(yearSet).sort().reverse();
     const activeYear = d.activeYear === 'all' || yearSet[d.activeYear] ? d.activeYear : 'all';
-    const raw = activeYear === 'all'
+    const yearRaw = activeYear === 'all'
       ? allRaw
       : allRaw.filter((v) => String(v.date || '').slice(0, 4) === activeYear);
-    const visits = [];
+    let favoriteCount = 0;
     let totalPhotos = 0;
     let totalVideos = 0;
+    for (let i = 0; i < yearRaw.length; i++) {
+      favoriteCount += favoriteUtil.prune(yearRaw[i]).length;
+      totalPhotos += (yearRaw[i].photos || []).filter((path) => photoUtil.resolvePhotoPath(path)).length;
+      totalVideos += (yearRaw[i].videos || []).length;
+    }
+    const activeFilter = d.activeFilter === 'favorites' && favoriteCount ? 'favorites' : 'all';
+    const raw = activeFilter === 'favorites'
+      ? yearRaw.filter((v) => favoriteUtil.prune(v).length > 0)
+      : yearRaw;
+    const visits = [];
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
       const notes = v.photoNotes || {};
       const photoThumbs = v.photoThumbs || {};
+      const favoriteSet = {};
+      const favoritePaths = favoriteUtil.prune(v);
+      for (let j = 0; j < favoritePaths.length; j++) favoriteSet[favoritePaths[j]] = true;
       const photos = (v.photos || [])
         .map((path, rawIndex) => {
           const src = photoUtil.resolvePhotoPath(path);
@@ -81,17 +97,17 @@ Page({
             path: path,
             rawIndex: rawIndex,
             note: notes[path] || '',
+            favorite: !!favoriteSet[path],
             selected: false
           };
         })
-        .filter(Boolean);
-      const videos = (v.videos || []).map((item) => ({
+        .filter(Boolean)
+        .filter((photo) => activeFilter !== 'favorites' || photo.favorite);
+      const videos = activeFilter === 'favorites' ? [] : (v.videos || []).map((item) => ({
         src: item.src,
         thumb: item.thumb ? photoUtil.resolvePhotoPath(item.thumb) : '',
         durationText: photoUtil.formatDuration(item.duration)
       }));
-      totalPhotos += photos.length;
-      totalVideos += videos.length;
       visits.push({
         id: v.id,
         date: dateText(v.date),
@@ -103,9 +119,17 @@ Page({
       });
     }
     const usage = photoUtil.storageUsage();
-    const countryZh = d.countryZh || (raw[0] && (raw[0].countryZh || '')) || '';
+    const countryZh = d.countryZh || (yearRaw[0] && (yearRaw[0].countryZh || '')) || '';
     let shareImage = '';
-    for (let i = 0; i < visits.length; i++) {
+    for (let i = 0; i < visits.length && !shareImage; i++) {
+      for (let j = 0; j < visits[i].photos.length; j++) {
+        if (visits[i].photos[j].favorite && visits[i].photos[j].src) {
+          shareImage = visits[i].photos[j].src;
+          break;
+        }
+      }
+    }
+    for (let i = 0; i < visits.length && !shareImage; i++) {
       const firstPhoto = visits[i].photos[0];
       if (firstPhoto && firstPhoto.src) {
         shareImage = firstPhoto.src;
@@ -121,6 +145,8 @@ Page({
       visits: visits,
       years: years,
       activeYear: activeYear,
+      activeFilter: activeFilter,
+      favoriteCount: favoriteCount,
       totalPhotos: totalPhotos,
       totalVideos: totalVideos,
       countryZh: countryZh,
@@ -164,6 +190,13 @@ Page({
     const year = e.currentTarget.dataset.year || 'all';
     if (year === this.data.activeYear) return;
     this.setData({ activeYear: year });
+    this.load();
+  },
+
+  selectFilter(e) {
+    const filter = e.currentTarget.dataset.filter === 'favorites' ? 'favorites' : 'all';
+    if (filter === this.data.activeFilter) return;
+    this.setData({ activeFilter: filter });
     this.load();
   },
 
@@ -331,6 +364,7 @@ Page({
           const photos = (raw.photos || []).filter((path) => !remove[path]);
           const notes = Object.assign({}, raw.photoNotes || {});
           const thumbs = Object.assign({}, raw.photoThumbs || {});
+          const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
           const removedThumbs = [];
           for (let j = 0; j < paths.length; j++) {
             delete notes[paths[j]];
@@ -339,7 +373,7 @@ Page({
               delete thumbs[paths[j]];
             }
           }
-          store.update(ids[i], { photos: photos, photoNotes: notes, photoThumbs: thumbs });
+          store.update(ids[i], { photos: photos, photoNotes: notes, photoThumbs: thumbs, favorites: favorites });
           if (!store.lastWriteOk()) {
             persistFailed = true;
             continue;
@@ -368,7 +402,9 @@ Page({
     const rawIndex = photo.rawIndex;
     const raw = store.get(visit.id);
     if (!raw || !raw.photos || !raw.photos[rawIndex]) return;
+    const isFavorite = favoriteUtil.has(raw, raw.photos[rawIndex]);
     const actions = [];
+    actions.push(isFavorite ? '取消精选' : '加入精选');
     if (rawIndex > 0) actions.push('前移一张');
     if (rawIndex < raw.photos.length - 1) actions.push('后移一张');
     if (rawIndex > 0) actions.push('设为封面');
@@ -379,7 +415,9 @@ Page({
       itemList: actions,
       success: (res) => {
         const action = actions[res.tapIndex];
-        if (action === '前移一张' || action === '后移一张') {
+        if (action === '加入精选' || action === '取消精选') {
+          this.toggleFavorite(e);
+        } else if (action === '前移一张' || action === '后移一张') {
           const photos = raw.photos.slice();
           const target = action === '前移一张' ? rawIndex - 1 : rawIndex + 1;
           const tmp = photos[target];
@@ -417,6 +455,27 @@ Page({
         }
       }
     });
+  },
+
+  toggleFavorite(e) {
+    const vi = Number(e.currentTarget.dataset.vindex);
+    const index = Number(e.currentTarget.dataset.index);
+    const visit = this.data.visits[vi];
+    if (!visit) return;
+    const photo = visit.photos[index];
+    if (!photo || photo.rawIndex == null) return;
+    const raw = store.get(visit.id);
+    if (!raw || !raw.photos || !raw.photos[photo.rawIndex]) return;
+    const path = raw.photos[photo.rawIndex];
+    const added = !favoriteUtil.has(raw, path);
+    const favorites = favoriteUtil.toggle(raw, path);
+    store.update(raw.id, { favorites: favorites });
+    if (!store.lastWriteOk()) {
+      this.persistError();
+      return;
+    }
+    this.load();
+    wx.showToast({ title: added ? '已加入精选' : '已取消精选', icon: 'success' });
   },
 
   editPhotoNote(e) {
@@ -512,10 +571,11 @@ Page({
           const removed = photos.splice(rawIndex, 1)[0];
           const notes = Object.assign({}, raw.photoNotes || {});
           const thumbs = Object.assign({}, raw.photoThumbs || {});
+          const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
           const removedThumb = thumbs[removed];
           delete notes[removed];
           delete thumbs[removed];
-          store.update(raw.id, { photos: photos, photoNotes: notes, photoThumbs: thumbs });
+          store.update(raw.id, { photos: photos, photoNotes: notes, photoThumbs: thumbs, favorites: favorites });
           if (!store.lastWriteOk()) {
             this.persistError();
             return;

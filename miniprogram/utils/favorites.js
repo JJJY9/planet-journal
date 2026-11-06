@@ -1,0 +1,58 @@
+// 精选照片：按照片路径记录在旅程上，排序、设封面和补充照片都不会打乱
+function list(visit) {
+  if (!visit || !Array.isArray(visit.favorites)) return [];
+  return visit.favorites.filter((path) => typeof path === 'string' && path);
+}
+
+function has(visit, path) {
+  return !!path && list(visit).indexOf(path) >= 0;
+}
+
+function toggle(visit, path) {
+  const next = list(visit).slice();
+  if (!path) return next;
+  const index = next.indexOf(path);
+  if (index >= 0) next.splice(index, 1);
+  else next.push(path);
+  return next;
+}
+
+// 只保留仍然存在的照片，删除照片或恢复备份后调用
+function prune(visit) {
+  const photos = (visit && visit.photos) || [];
+  return list(visit).filter((path) => photos.indexOf(path) >= 0);
+}
+
+function count(visits) {
+  const items = visits || [];
+  let total = 0;
+  for (let i = 0; i < items.length; i++) total += prune(items[i]).length;
+  return total;
+}
+
+// 按旅程顺序收集精选照片路径，去重，最多 limit 张
+function pick(visits, limit) {
+  const items = visits || [];
+  const max = Number(limit) || 0;
+  const out = [];
+  const seen = {};
+  for (let i = 0; i < items.length && out.length < max; i++) {
+    const favorites = prune(items[i]);
+    for (let j = 0; j < favorites.length && out.length < max; j++) {
+      const path = favorites[j];
+      if (seen[path]) continue;
+      seen[path] = true;
+      out.push(path);
+    }
+  }
+  return out;
+}
+
+module.exports = {
+  list,
+  has,
+  toggle,
+  prune,
+  count,
+  pick
+};

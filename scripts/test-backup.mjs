@@ -24,6 +24,7 @@ const payload = backup.buildBackup([
     lon: 135.7681,
     lat: 35.0116,
     photos: ['local://photos/v1/a.jpg', 42, ''],
+    favorites: ['local://photos/v1/a.jpg', 'local://photos/v1/gone.jpg', 7],
     videos: [
       { src: 'local://videos/v1/a.mp4', thumb: 'local://videos/v1/a.jpg', duration: 8 },
       { thumb: 'local://videos/v1/no-src.jpg' }
@@ -43,6 +44,8 @@ const payload = backup.buildBackup([
 check('backup identity', payload.app === 'planet-journal' && payload.version === backup.BACKUP_VERSION);
 check('backup timestamp', payload.exportedAt === new Date(1760000000000).toISOString(), payload.exportedAt);
 check('invalid photo paths removed', payload.visits[0].photos.length === 1, JSON.stringify(payload.visits[0].photos));
+check('favorites kept only for existing photos', payload.visits[0].favorites.length === 1 &&
+  payload.visits[0].favorites[0] === 'local://photos/v1/a.jpg', JSON.stringify(payload.visits[0].favorites));
 check('video without src removed', payload.visits[0].videos.length === 1, JSON.stringify(payload.visits[0].videos));
 check('notes kept only for existing photos', payload.visits[0].photoNotes['local://photos/v1/a.jpg'] === '竹林' &&
   !payload.visits[0].photoNotes['local://photos/v1/gone.jpg']);
@@ -92,6 +95,7 @@ const cleaned = backup.stripMissingMedia([
     countryId: '392',
     place: '京都',
     photos: ['local://photos/v3/here.jpg', 'local://photos/v3/gone.jpg'],
+    favorites: ['local://photos/v3/here.jpg', 'local://photos/v3/gone.jpg'],
     videos: [
       { src: 'local://videos/v3/here.mp4', thumb: '' },
       { src: 'local://videos/v3/gone.mp4', thumb: '' }
@@ -108,6 +112,8 @@ const cleaned = backup.stripMissingMedia([
 ], (path) => path.indexOf('here') >= 0);
 
 check('missing photo stripped', cleaned.visits[0].photos.length === 1 && cleaned.missingPhotos === 1, JSON.stringify(cleaned));
+check('favorites for missing photo stripped', cleaned.visits[0].favorites.length === 1 &&
+  cleaned.visits[0].favorites[0] === 'local://photos/v3/here.jpg', JSON.stringify(cleaned.visits[0].favorites));
 check('missing video stripped', cleaned.visits[0].videos.length === 1 && cleaned.missingVideos === 1, JSON.stringify(cleaned));
 check('notes for missing photo removed', cleaned.visits[0].photoNotes['local://photos/v3/here.jpg'] === '还在' &&
   !cleaned.visits[0].photoNotes['local://photos/v3/gone.jpg']);

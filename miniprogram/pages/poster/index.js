@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const profileUtil = require('../../utils/profile');
+const favoriteUtil = require('../../utils/favorites');
 
 const THEME_KEY = 'pj_poster_theme';
 const THEMES = {
@@ -87,6 +88,33 @@ function yearMonth(date) {
   return date ? date.replace(/-/g, '.').slice(0, 7) : '';
 }
 
+// 海报优先用精选照片，不够再按旅程时间补足，最后才用视频封面
+function pickPhotos(visits, limit) {
+  const out = [];
+  const seen = {};
+  const push = (path) => {
+    if (out.length >= limit) return;
+    const src = photoUtil.resolvePhotoPath(path);
+    if (!src || seen[src]) return;
+    seen[src] = true;
+    out.push(src);
+  };
+  const favorites = favoriteUtil.pick(visits, limit);
+  for (let i = 0; i < favorites.length; i++) push(favorites[i]);
+  for (let i = 0; i < visits.length && out.length < limit; i++) {
+    const photos = visits[i].photos || [];
+    for (let j = 0; j < photos.length && out.length < limit; j++) push(photos[j]);
+  }
+  for (let i = 0; i < visits.length && out.length < limit; i++) {
+    const videos = visits[i].videos || [];
+    for (let j = 0; j < videos.length && out.length < limit; j++) {
+      const thumb = videos[j] && videos[j].thumb;
+      if (thumb) push(thumb);
+    }
+  }
+  return out;
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   const min = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -144,7 +172,6 @@ Page({
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
     const raw = store.byDateDesc(store.byPlace(store.all(), countryId, place, lon, lat));
-    const photos = [];
     let videoCount = 0;
     let note = '';
     const dates = [];
@@ -153,15 +180,8 @@ Page({
       if (!note && v.note) note = v.note;
       videoCount += (v.videos || []).length;
       if (v.date) dates.push(v.date);
-      const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
-      for (let j = 0; j < list.length && photos.length < 3; j++) photos.push(list[j]);
-      if (photos.length < 3) {
-        for (let j = 0; j < (v.videos || []).length && photos.length < 3; j++) {
-          const thumb = v.videos[j].thumb ? photoUtil.resolvePhotoPath(v.videos[j].thumb) : '';
-          if (thumb) photos.push(thumb);
-        }
-      }
     }
+    const photos = pickPhotos(raw, 3);
     dates.sort();
     const dateText = dates.length
       ? (dates[0] === dates[dates.length - 1] ? yearMonth(dates[0]) : yearMonth(dates[0]) + ' — ' + yearMonth(dates[dates.length - 1]))
@@ -191,7 +211,6 @@ Page({
 
   loadYear(year) {
     const raw = store.byDateDesc(store.all().filter((v) => v && String(v.date || '').slice(0, 4) === year));
-    const photos = [];
     const countries = {};
     const cities = {};
     const cityPhotos = {};
@@ -206,14 +225,8 @@ Page({
       videoCount += (v.videos || []).length;
       const key = v.place || '';
       cityPhotos[key] = (cityPhotos[key] || 0) + list.length + (v.videos || []).length;
-      for (let j = 0; j < list.length && photos.length < 3; j++) photos.push(list[j]);
-      if (photos.length < 3) {
-        for (let j = 0; j < (v.videos || []).length && photos.length < 3; j++) {
-          const thumb = v.videos[j].thumb ? photoUtil.resolvePhotoPath(v.videos[j].thumb) : '';
-          if (thumb) photos.push(thumb);
-        }
-      }
     }
+    const photos = pickPhotos(raw, 3);
     let topCity = '';
     let topCount = 0;
     Object.keys(cityPhotos).forEach((name) => {
