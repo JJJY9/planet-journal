@@ -20,7 +20,8 @@ function buildBooks(visits, resolveCover) {
   for (let i = 0; i < list.length; i++) {
     const visit = list[i];
     const photos = visit.photos || [];
-    if (!photos.length) continue;
+    const videos = visit.videos || [];
+    if (!photos.length && !videos.length) continue;
     const province = chinaUtil.provinceForVisit(visit);
     const provinceCode = province ? province.code : '';
     const pref = provinceCode ? prefectureOf(provinceCode, String(visit.place || '').trim()) : null;
@@ -37,6 +38,8 @@ function buildBooks(visits, resolveCover) {
         lon: pref ? pref.lon : visit.lon,
         lat: pref ? pref.lat : visit.lat,
         photoCount: 0,
+        videoCount: 0,
+        mediaCount: 0,
         cover: '',
         dates: [],
         latest: ''
@@ -44,6 +47,8 @@ function buildBooks(visits, resolveCover) {
     }
     const book = map[key];
     book.photoCount += photos.length;
+    book.videoCount += videos.length;
+    book.mediaCount += photos.length + videos.length;
     if (!book.cover && resolveCover) book.cover = resolveCover(visit) || '';
     const date = String(visit.date || '');
     if (date) {
@@ -54,14 +59,14 @@ function buildBooks(visits, resolveCover) {
   const books = [];
   for (const key of Object.keys(map)) {
     const book = map[key];
-    if (!book.photoCount) continue;
+    if (!book.mediaCount) continue;
     book.dateRange = flipbookUtil.dateRange(book.dates);
     delete book.dates;
     books.push(book);
   }
   books.sort((a, b) => {
     if (a.latest !== b.latest) return String(b.latest).localeCompare(String(a.latest));
-    return b.photoCount - a.photoCount;
+    return b.mediaCount - a.mediaCount;
   });
   return books;
 }

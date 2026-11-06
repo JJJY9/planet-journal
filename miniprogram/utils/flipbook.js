@@ -11,39 +11,56 @@ function dateRange(dates) {
     : dateLabel(list[0]) + ' — ' + dateLabel(list[list.length - 1]);
 }
 
-function buildPages(photos, place, range) {
-  const list = photos || [];
+function formatDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+function buildPages(media, place, range) {
+  const list = media || [];
   const pages = [];
-  if (!list.length) return { pages: pages, photoCount: 0, dateRange: range || '' };
+  if (!list.length) return { pages: pages, photoCount: 0, videoCount: 0, dateRange: range || '' };
+  let photoCount = 0;
+  let videoCount = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].type === 'video') videoCount++;
+    else photoCount++;
+  }
+  const first = list[0];
+  const cover = first.type === 'video' ? (first.thumb || first.src) : first.src;
   pages.push({
     type: 'cover',
     place: place || '旅行手账',
     count: list.length,
+    photoCount: photoCount,
+    videoCount: videoCount,
     dateRange: range || '',
-    cover: list[0].src
+    cover: cover
   });
   for (let i = 0; i < list.length; i++) {
-    pages.push({
-      type: 'photo',
-      src: list[i].src,
-      place: list[i].place || place || '旅行手账',
-      date: list[i].date || '',
-      note: list[i].note || '',
-      index: i + 1,
-      total: list.length
-    });
+    const item = Object.assign({}, list[i]);
+    item.type = item.type === 'video' ? 'video' : 'photo';
+    item.index = i + 1;
+    item.total = list.length;
+    item.place = item.place || place || '旅行手账';
+    pages.push(item);
   }
   pages.push({
     type: 'end',
     place: place || '旅行手账',
     count: list.length,
+    photoCount: photoCount,
+    videoCount: videoCount,
     dateRange: range || ''
   });
-  return { pages: pages, photoCount: list.length, dateRange: range || '' };
+  return { pages: pages, photoCount: photoCount, videoCount: videoCount, dateRange: range || '' };
 }
 
 module.exports = {
   dateLabel,
   dateRange,
+  formatDuration,
   buildPages
 };

@@ -8,7 +8,7 @@
         <view class="cover-title">{{page.place}}</view>
         <view class="cover-rule"></view>
         <view class="cover-meta" wx:if="{{page.dateRange}}">{{page.dateRange}}</view>
-        <view class="cover-meta">{{page.count}} 张照片</view>
+        <view class="cover-meta">{{page.photoCount}} 张照片<text wx:if="{{page.videoCount}}"> · {{page.videoCount}} 段视频</text></view>
         <view class="cover-hint">轻触翻开</view>
       </view>
     </view>
@@ -31,12 +31,31 @@
     </view>
   </block>
 
+  <block wx:elif="{{page.type === 'video'}}">
+    <view class="video-page">
+      <view class="photo-head">
+        <text class="photo-place">{{page.place}}</text>
+        <text class="photo-date">{{page.date}}</text>
+      </view>
+      <view class="video-frame">
+        <image class="video-thumb" src="{{page.thumb}}" mode="aspectFit" />
+        <view class="video-play">▶</view>
+        <view class="video-duration" wx:if="{{page.durationText}}">{{page.durationText}}</view>
+      </view>
+      <view class="photo-foot">
+        <view class="photo-note" wx:if="{{page.note}}">{{page.note}}</view>
+        <view class="photo-index">{{page.index}} / {{page.total}}</view>
+      </view>
+      <view class="page-corner">✦</view>
+    </view>
+  </block>
+
   <block wx:else>
     <view class="end-page">
       <view class="end-mark">✦</view>
       <view class="end-title">翻完了</view>
       <view class="end-sub">{{page.place}}</view>
-      <view class="end-meta">{{page.dateRange}} · {{page.count}} 张照片</view>
+      <view class="end-meta">{{page.dateRange}} · {{page.photoCount}} 张照片<text wx:if="{{page.videoCount}}"> · {{page.videoCount}} 段视频</text></view>
       <view class="end-rule"></view>
       <view class="end-hint">照片和故事都留在本机</view>
     </view>
@@ -62,6 +81,8 @@
       </view>
       <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next">›</view>
     </view>
+
+    <view class="video-action" wx:if="{{pages.length && pages[index].type === 'video'}}" catchtap="playVideo">▶ 播放这段视频</view>
 
     <view class="flip-actions" wx:if="{{index === pages.length - 1}}">
       <button class="flip-share" open-type="share">分享这本小书</button>

@@ -10,6 +10,12 @@ function coverOf(visit) {
     const src = photoUtil.resolvePhotoPath(thumbs[ordered[i]] || ordered[i]);
     if (src) return src;
   }
+  const videos = visit.videos || [];
+  for (let i = 0; i < videos.length; i++) {
+    if (!videos[i] || !videos[i].thumb) continue;
+    const src = photoUtil.resolvePhotoPath(videos[i].thumb);
+    if (src) return src;
+  }
   return '';
 }
 
@@ -17,6 +23,7 @@ Page({
   data: {
     books: [],
     totalPhotos: 0,
+    totalVideos: 0,
     loaded: false
   },
 
@@ -28,8 +35,12 @@ Page({
     const visits = store.all();
     const books = booksUtil.buildBooks(visits, coverOf);
     let totalPhotos = 0;
-    for (let i = 0; i < books.length; i++) totalPhotos += books[i].photoCount;
-    this.setData({ books: books, totalPhotos: totalPhotos, loaded: true });
+    let totalVideos = 0;
+    for (let i = 0; i < books.length; i++) {
+      totalPhotos += books[i].photoCount;
+      totalVideos += books[i].videoCount;
+    }
+    this.setData({ books: books, totalPhotos: totalPhotos, totalVideos: totalVideos, loaded: true });
   },
 
   openBook(e) {
