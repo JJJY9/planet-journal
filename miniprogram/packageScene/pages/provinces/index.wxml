@@ -1,0 +1,54 @@
+<view class="china-page">
+  <view class="head">
+    <view class="eyebrow">CHINA · PROVINCES</view>
+    <view class="title">中国足迹</view>
+    <view class="summary">已点亮 {{visitedProvinceCount}} / {{totalProvinces}} 个省级行政区 · {{visitedCityCount}} 座城市</view>
+    <view class="sub">按 GeoNames 城市数据统计 · 港澳台单独成章</view>
+  </view>
+
+  <view class="banner" wx:if="{{!visitedProvinceCount}}">
+    <view class="banner-title">从第一座城市开始</view>
+    <view class="banner-sub">点亮省份后，这里会出现你的中国足迹。</view>
+    <view class="banner-btn" bindtap="goChina3d">打开中国 3D</view>
+  </view>
+
+  <view class="grid">
+    <view class="province {{item.visited ? 'lit' : ''}}" wx:for="{{provinces}}" wx:key="code"
+      data-index="{{index}}" bindtap="openProvince">
+      <view class="province-top">
+        <text class="province-name">{{item.name}}</text>
+        <text class="province-state">{{item.visited ? '已点亮' : '未点亮'}}</text>
+      </view>
+      <view class="province-count">{{item.visited}} / {{item.total}} 座城市</view>
+      <view class="bar"><view class="bar-fill" style="width: {{item.percent}}%"></view></view>
+      <view class="province-mark" wx:if="{{item.visited}}">♥</view>
+    </view>
+  </view>
+
+  <view class="unknown" wx:if="{{unknownCount}}">另有 {{unknownCount}} 座手动添加的城市未归类</view>
+
+  <view class="open-3d" bindtap="goChina3d">打开中国 3D · 看城市地标 ›</view>
+  <view class="motto">去过的地方，都会发光。</view>
+
+  <view class="sheet-mask" wx:if="{{sheetOpen}}" catchtouchmove="noop" bindtap="closeSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-head">
+        <view>
+          <view class="sheet-title">{{activeProvince.name}}</view>
+          <view class="sheet-sub">{{activeProvince.visited}} / {{activeProvince.total}} 座城市已点亮</view>
+        </view>
+        <view class="sheet-close" bindtap="closeSheet">×</view>
+      </view>
+      <scroll-view class="city-list" scroll-y="{{true}}">
+        <view class="city-row {{item.visited ? 'visited' : ''}}" wx:for="{{activeCities}}" wx:key="name"
+          data-index="{{index}}" bindtap="openCity">
+          <view class="city-main">
+            <text class="city-name">{{item.name}}</text>
+            <text class="city-tag" wx:if="{{item.visited}}">已点亮</text>
+          </view>
+          <text class="city-chev">{{item.visited ? '查看 ›' : '去点亮 ›'}}</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

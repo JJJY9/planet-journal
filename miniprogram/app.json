@@ -24,7 +24,8 @@
       "root": "packageScene",
       "pages": [
         "pages/country3d/index",
-        "pages/search/index"
+        "pages/search/index",
+        "pages/provinces/index"
       ]
     }
   ],
