@@ -73,6 +73,16 @@ for (const code of Object.keys(PREFECTURE_INDEX)) {
   }
 }
 
+function prefectureForVisit(visit) {
+  const province = provinceForVisit(visit);
+  if (!province) return null;
+  const index = PREFECTURE_INDEX[province.code];
+  if (!index) return null;
+  const name = index.alias[String((visit && visit.place) || '').trim()];
+  if (!name) return null;
+  return { code: province.code, name: name, province: province };
+}
+
 function prefectureStats(visits) {
   const visited = {};
   const list = visits || [];
@@ -231,6 +241,7 @@ module.exports = {
   REGIONS,
   regionOf,
   prefectureStats,
+  prefectureForVisit,
   SPECIALS,
   buildStats,
   provinceForVisit,

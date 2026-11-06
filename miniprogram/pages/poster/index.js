@@ -270,12 +270,13 @@ Page({
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
       const province = chinaUtil.provinceForVisit(v);
+      const prefecture = chinaUtil.prefectureForVisit(v);
       countries[province ? province.code : store.countryKey(v.countryId)] = true;
-      cities[v.countryId + '|' + v.place] = true;
+      cities[(prefecture ? prefecture.code : store.countryKey(v.countryId)) + '|' + (prefecture ? prefecture.name : v.place)] = true;
       const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
       photoCount += list.length;
       videoCount += (v.videos || []).length;
-      const key = v.place || '';
+      const key = (prefecture ? prefecture.name : v.place) || '';
       cityPhotos[key] = (cityPhotos[key] || 0) + list.length + (v.videos || []).length;
     }
     const photos = pickPhotos(raw, 3);
@@ -338,12 +339,13 @@ Page({
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
       const province = chinaUtil.provinceForVisit(v);
+      const prefecture = chinaUtil.prefectureForVisit(v);
       countries[province ? province.code : store.countryKey(v.countryId)] = true;
-      cities[v.countryId + '|' + v.place] = true;
+      cities[(prefecture ? prefecture.code : store.countryKey(v.countryId)) + '|' + (prefecture ? prefecture.name : v.place)] = true;
       const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
       photoCount += list.length;
       videoCount += (v.videos || []).length;
-      const key = v.place || '';
+      const key = (prefecture ? prefecture.name : v.place) || '';
       cityPhotos[key] = (cityPhotos[key] || 0) + list.length + (v.videos || []).length;
     }
     const photos = pickPhotos(raw, 3);

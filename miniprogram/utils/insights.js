@@ -73,10 +73,11 @@ function buildInsights(visits) {
     const photoCount = (visit.photos || []).length;
     const videoCount = (visit.videos || []).length;
     const province = chinaUtil.provinceForVisit(visit);
+    const prefecture = chinaUtil.prefectureForVisit(visit);
     const countryKey = province ? province.code : store.countryKey(visit.countryId);
-    const cityKey = countryKey + '|' + (visit.place || '');
+    const cityKey = countryKey + '|' + (prefecture ? prefecture.name : (visit.place || ''));
     const countryName = province ? province.name : (visit.countryZh || visit.countryEn || '未知省份');
-    const cityName = visit.place || '未知城市';
+    const cityName = prefecture ? prefecture.name : (visit.place || '未知城市');
 
     photos += photoCount;
     videos += videoCount;
