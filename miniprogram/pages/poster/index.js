@@ -142,6 +142,7 @@ Page({
   data: {
     mode: 'city',
     year: '',
+    month: '',
     place: '',
     countryZh: '',
     theme: 'night',
@@ -169,6 +170,10 @@ Page({
       if (THEMES[savedTheme]) theme = savedTheme;
     } catch (e) {}
     this.setData({ theme: theme });
+    if (options.month) {
+      this.loadMonth(String(options.month));
+      return;
+    }
     if (options.year) {
       this.loadYear(String(options.year));
       return;
@@ -294,6 +299,73 @@ Page({
     });
   },
 
+  loadMonth(month) {
+    const prefix = month;
+    if (!/^\d{4}-\d{2}$/.test(prefix)) {
+      wx.showToast({ title: '月份格式不正确', icon: 'none' });
+      return;
+    }
+    const raw = store.byDateDesc(store.all().filter((v) => v && String(v.date || '').slice(0, 7) === prefix));
+    const label = prefix.replace('-', '.');
+    if (this.fromShare && !raw.length) {
+      this.query = { month: prefix };
+      this.photoUrls = [];
+      this.setData({
+        mode: 'month',
+        guest: true,
+        month: prefix,
+        year: prefix.slice(0, 4),
+        place: label,
+        countryZh: '月度旅行报告',
+        hint: '',
+        author: '',
+        ready: true
+      });
+      return;
+    }
+    const countries = {};
+    const cities = {};
+    const cityPhotos = {};
+    let photoCount = 0;
+    let videoCount = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const v = raw[i];
+      countries[v.countryId] = true;
+      cities[v.countryId + '|' + v.place] = true;
+      const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+      photoCount += list.length;
+      videoCount += (v.videos || []).length;
+      const key = v.place || '';
+      cityPhotos[key] = (cityPhotos[key] || 0) + list.length + (v.videos || []).length;
+    }
+    const photos = pickPhotos(raw, 3);
+    let topCity = '';
+    let topCount = 0;
+    Object.keys(cityPhotos).forEach((name) => {
+      if (cityPhotos[name] > topCount) {
+        topCount = cityPhotos[name];
+        topCity = name;
+      }
+    });
+    this.query = { month: prefix };
+    this.photoUrls = photos;
+    this.setData({
+      mode: 'month',
+      month: prefix,
+      year: prefix.slice(0, 4),
+      place: label,
+      countryZh: '月度旅行报告',
+      tripCount: raw.length,
+      photoCount: photoCount,
+      videoCount: videoCount,
+      dateText: Object.keys(countries).length + ' 个国家 · ' + Object.keys(cities).length + ' 座城市',
+      note: topCity ? '最常出现：' + topCity : '这个月，去过的地方都会发光。',
+      hint: '海报使用 ' + label + ' 的本地照片生成，不会上传云端',
+      author: profileUtil.getProfile().name,
+      ready: true
+    });
+  },
+
   setTheme(e) {
     if (this.data.guest) return;
     const theme = e.currentTarget.dataset.theme;
@@ -413,7 +485,12 @@ Page({
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = theme.brand;
     ctx.font = '600 10px sans-serif';
-    ctx.fillText(this.data.mode === 'year' ? 'PLANET JOURNAL · 年度报告' : 'PLANET JOURNAL · 星球手账', pad, 42);
+    const brand = this.data.mode === 'year'
+      ? '年度报告'
+      : this.data.mode === 'month'
+        ? '月度回忆'
+        : '星球手账';
+    ctx.fillText('PLANET JOURNAL · ' + brand, pad, 42);
 
     ctx.fillStyle = theme.text;
     ctx.font = '800 34px sans-serif';
@@ -628,6 +705,13 @@ Page({
 
   onShareAppMessage() {
     const q = this.query || {};
+    if (this.data.mode === 'month') {
+      return {
+        title: (this.data.place || '') + ' · 月度旅行报告',
+        path: '/pages/poster/index?month=' + encodeURIComponent(this.data.month || '') + '&from=share',
+        imageUrl: this.data.posterPath || undefined
+      };
+    }
     if (this.data.mode === 'year') {
       return {
         title: (this.data.year || '') + ' · 年度旅行报告',
