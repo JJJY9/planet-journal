@@ -96,7 +96,17 @@ function prefectureForVisit(visit) {
   if (!province) return null;
   const index = PREFECTURE_INDEX[province.code];
   if (!index) return null;
-  const name = index.alias[String((visit && visit.place) || '').trim()];
+  let name = '';
+  const stored = String((visit && visit.prefecture) || '').trim();
+  if (stored) {
+    for (let i = 0; i < index.list.length; i++) {
+      if (index.list[i].name === stored) {
+        name = stored;
+        break;
+      }
+    }
+  }
+  if (!name) name = index.alias[String((visit && visit.place) || '').trim()];
   if (!name) return null;
   return { code: province.code, name: name, province: province };
 }

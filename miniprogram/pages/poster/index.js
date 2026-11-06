@@ -199,6 +199,7 @@ Page({
       for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
       raw = source.filter((visit) => {
         if (store.countryKey(visit.countryId) !== store.countryKey(countryId)) return false;
+        if (String(visit.prefecture || '').trim() === prefecture.name) return true;
         return !!aliasSet[String(visit.place || '').trim()];
       });
     } else {

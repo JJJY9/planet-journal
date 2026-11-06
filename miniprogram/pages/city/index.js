@@ -107,6 +107,7 @@ Page({
       for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
       allRaw = store.byDateDesc(source.filter((visit) => {
         if (store.countryKey(visit.countryId) !== store.countryKey(d.countryId)) return false;
+        if (String(visit.prefecture || '').trim() === this.prefecture.name) return true;
         return !!aliasSet[String(visit.place || '').trim()];
       }));
     } else {
@@ -932,7 +933,8 @@ Page({
     const place = d.activeDistrict || d.place;
     let url = '/pages/add/index?countryId=' + encodeURIComponent(d.countryId) +
       '&place=' + encodeURIComponent(place) +
-      '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
+      '&provinceCode=' + encodeURIComponent(d.provinceCode || '') +
+      '&prefecture=' + encodeURIComponent(this.prefecture ? this.prefecture.name : d.place);
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
     wx.navigateTo({ url: url });
   },

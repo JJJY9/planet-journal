@@ -24,7 +24,12 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     if (!photos.length && !videos.length) continue;
     const province = chinaUtil.provinceForVisit(visit);
     const provinceCode = province ? province.code : '';
-    const pref = provinceCode ? prefectureOf(provinceCode, String(visit.place || '').trim()) : null;
+    let pref = null;
+    if (provinceCode) {
+      const stored = String(visit.prefecture || '').trim();
+      if (stored) pref = prefectureOf(provinceCode, stored);
+      if (!pref) pref = prefectureOf(provinceCode, String(visit.place || '').trim());
+    }
     const name = pref ? pref.name : (visit.place || '旅行');
     const key = (provinceCode || '') + '|' + name;
     if (!map[key]) {
@@ -43,7 +48,8 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
         cover: '',
         photoPaths: [],
         dates: [],
-        latest: ''
+        latest: '',
+        coverDate: ''
       };
     }
     const book = map[key];
@@ -51,8 +57,12 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     book.videoCount += videos.length;
     book.mediaCount += photos.length + videos.length;
     for (let j = 0; j < photos.length; j++) book.photoPaths.push(photos[j]);
-    if (!book.cover && resolveCover) book.cover = resolveCover(visit) || '';
     const date = String(visit.date || '');
+    const cover = resolveCover ? (resolveCover(visit) || '') : '';
+    if (cover && (!book.cover || date >= (book.coverDate || ''))) {
+      book.cover = cover;
+      book.coverDate = date;
+    }
     if (date) {
       book.dates.push(date);
       if (date > book.latest) book.latest = date;
@@ -69,6 +79,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     }
     delete book.photoPaths;
     delete book.dates;
+    delete book.coverDate;
     books.push(book);
   }
   books.sort((a, b) => {

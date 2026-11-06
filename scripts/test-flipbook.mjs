@@ -30,6 +30,8 @@ check('book cover', book.pages[0].type === 'cover' && book.pages[0].cover === 'l
 check('book photo pages', book.pages[1].type === 'photo' && book.pages[1].index === 1 && book.pages[1].total === 2 && book.pages[1].note === '火锅');
 check('book end page', book.pages[3].type === 'end' && book.pages[3].count === 2);
 check('book range', book.dateRange === '2024.02.11 — 2024.02.12', book.dateRange);
+const customCover = flipbook.buildPages(photos, '成都', '', 'custom.jpg');
+check('explicit cover wins', customCover.pages[0].cover === 'custom.jpg', customCover.pages[0].cover);
 const withVideo = flipbook.buildPages([
   { type: 'photo', src: 'p.jpg', place: '成都', date: '2024-02-11' },
   { type: 'video', src: 'v.mp4', thumb: 'v.jpg', durationText: '0:36', place: '成都', date: '2024-02-11' }
