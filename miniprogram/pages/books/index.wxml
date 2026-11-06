@@ -2,8 +2,22 @@
   <view class="books-head">
     <view class="eyebrow">MY FLIPBOOKS</view>
     <view class="title">我的小书</view>
-    <view class="summary" wx:if="{{books.length}}">{{books.length}} 本翻页手账 · {{totalPhotos}} 张照片<text wx:if="{{totalVideos}}"> · {{totalVideos}} 段视频</text></view>
+    <view class="summary" wx:if="{{books.length}}">{{filterProvince === 'all' ? books.length : books.length + ' / ' + allCount}} 本翻页手账 · {{totalPhotos}} 张照片<text wx:if="{{totalVideos}}"> · {{totalVideos}} 段视频</text></view>
+    <view class="summary" wx:elif="{{filteredEmpty}}">这个省份还没有小书</view>
     <view class="summary" wx:else>把走过的城市，翻成一本本小书。</view>
+  </view>
+
+  <scroll-view class="province-filter" scroll-x="{{true}}" wx:if="{{provinces.length > 1}}">
+    <view class="province-chip {{filterProvince === 'all' ? 'active' : ''}}" data-code="all" bindtap="selectProvince">全部 {{allCount}}</view>
+    <view class="province-chip {{filterProvince === item.code ? 'active' : ''}}" wx:for="{{provinces}}" wx:key="code"
+      data-code="{{item.code}}" bindtap="selectProvince">{{item.name}} {{item.count}}</view>
+  </scroll-view>
+
+  <view class="sort-row" wx:if="{{allCount}}">
+    <text class="sort-label">排序</text>
+    <view class="sort-pill {{sortMode === 'recent' ? 'active' : ''}}" data-mode="recent" bindtap="selectSort">最近</view>
+    <view class="sort-pill {{sortMode === 'media' ? 'active' : ''}}" data-mode="media" bindtap="selectSort">照片多</view>
+    <view class="sort-pill {{sortMode === 'province' ? 'active' : ''}}" data-mode="province" bindtap="selectSort">按省份</view>
   </view>
 
   <view class="book-grid" wx:if="{{books.length}}">
@@ -20,11 +34,18 @@
     </view>
   </view>
 
-  <view class="books-empty" wx:if="{{loaded && !books.length}}">
+  <view class="books-empty" wx:if="{{loaded && !books.length && !filteredEmpty}}">
     <view class="empty-mark">▤</view>
     <view class="empty-title">书架还是空的</view>
     <view class="empty-sub">先记录一段带照片的旅程，城市页就会出现「翻页手账」。</view>
     <view class="empty-btn" bindtap="goChina">去点亮一座城市</view>
+  </view>
+
+  <view class="books-empty" wx:elif="{{loaded && filteredEmpty}}">
+    <view class="empty-mark">▤</view>
+    <view class="empty-title">这个省份还没有小书</view>
+    <view class="empty-sub">换一个省份，或查看全部手账。</view>
+    <view class="empty-btn" bindtap="clearFilter">查看全部小书</view>
   </view>
 
   <view class="books-motto" wx:if="{{books.length}}">每一座城市，都有一本小书。</view>

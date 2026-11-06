@@ -89,7 +89,27 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
   return books;
 }
 
+function filterBooks(books, provinceCode) {
+  const list = books || [];
+  if (!provinceCode || provinceCode === 'all') return list.slice();
+  return list.filter((book) => book.provinceCode === provinceCode);
+}
+
+function sortBooks(books, mode) {
+  const list = (books || []).slice();
+  if (mode === 'media') {
+    list.sort((a, b) => b.mediaCount - a.mediaCount || String(b.latest).localeCompare(String(a.latest)));
+  } else if (mode === 'province') {
+    list.sort((a, b) => String(a.provinceName).localeCompare(String(b.provinceName), 'zh') || String(a.name).localeCompare(String(b.name), 'zh'));
+  } else {
+    list.sort((a, b) => String(b.latest).localeCompare(String(a.latest)) || b.mediaCount - a.mediaCount);
+  }
+  return list;
+}
+
 module.exports = {
   prefectureOf,
-  buildBooks
+  buildBooks,
+  filterBooks,
+  sortBooks
 };
