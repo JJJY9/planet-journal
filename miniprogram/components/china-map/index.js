@@ -222,6 +222,7 @@ Component({
 
     drawCities(ctx, view) {
       const cities = this.data.cities || [];
+      this.cityPoints = [];
       if (!cities.length) return;
       const points = [];
       for (let i = 0; i < cities.length; i++) {
@@ -230,8 +231,19 @@ Component({
         const point = mapUtil.project(city.lon, city.lat, view);
         if (!point) continue;
         if (point[0] < 4 || point[1] < 4 || point[0] > this.width - 4 || point[1] > this.height - 4) continue;
-        points.push({ x: point[0], y: point[1], color: city.color || '#FFD24A' });
+        points.push({
+          x: point[0],
+          y: point[1],
+          color: city.color || '#FFD24A',
+          name: city.name,
+          lon: city.lon,
+          lat: city.lat,
+          code: city.code,
+          countryId: city.countryId || '156',
+          countryZh: city.countryZh || '中国'
+        });
       }
+      this.cityPoints = points;
       for (let i = 0; i < points.length; i++) {
         const p = points[i];
         ctx.save();
@@ -381,6 +393,25 @@ Component({
         }
       }
       if (x == null || y == null) return;
+      const points = this.cityPoints || [];
+      let nearest = null;
+      let best = 18 * 18;
+      for (let i = 0; i < points.length; i++) {
+        const dx = points[i].x - x;
+        const dy = points[i].y - y;
+        const dist = dx * dx + dy * dy;
+        if (dist < best) {
+          best = dist;
+          nearest = points[i];
+        }
+      }
+      if (nearest) {
+        try {
+          wx.vibrateShort({ type: 'light', fail() {} });
+        } catch (e) {}
+        this.triggerEvent('selectcity', nearest);
+        return;
+      }
       const code = mapUtil.hitArea(this.hitAreas || [], x, y);
       if (code) this.pick(code);
     },

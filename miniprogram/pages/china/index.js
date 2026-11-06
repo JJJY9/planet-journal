@@ -88,6 +88,20 @@ Page({
     }
   },
 
+  onCityDotSelect(e) {
+    const city = e && e.detail;
+    if (!city || !city.name) return;
+    let url = '/pages/city/index?countryId=' + encodeURIComponent(city.countryId || '156') +
+      '&place=' + encodeURIComponent(city.name) +
+      '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
+      '&provinceCode=' + encodeURIComponent(city.code || '');
+    if (city.lon != null && city.lat != null) url += '&lon=' + city.lon + '&lat=' + city.lat;
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '城市页暂时不可用', icon: 'none' })
+    });
+  },
+
   goAdd() {
     wx.navigateTo({
       url: '/pages/add/index?countryId=156&countryZh=' + encodeURIComponent('中国'),
