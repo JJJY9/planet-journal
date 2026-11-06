@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
+const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const prefectureData = require('../../data/cn-prefectures');
 const flipbookUtil = require('../../utils/flipbook');
@@ -320,6 +321,99 @@ Page({
       current: 0,
       fail: () => wx.showToast({ title: '视频暂时无法预览', icon: 'none' })
     });
+  },
+
+  onLongPress() {
+    if (this.data.flipping || this.dragging || this.dragSettling) return;
+    const page = this.data.pages[this.data.index];
+    if (!page) return;
+    this.touchStart = null;
+    this.lastTouchAt = Date.now();
+    this.stopAuto();
+    if (page.type === 'video') {
+      this.playVideo();
+      return;
+    }
+    if (page.type !== 'photo' || !page.src) return;
+    const actions = ['查看大图', '保存到相册'];
+    if (wx.showShareImageMenu) actions.push('分享给朋友');
+    wx.showActionSheet({
+      itemList: actions,
+      success: (res) => {
+        const action = actions[res.tapIndex];
+        if (action === '查看大图') this.previewPhotos(page);
+        else if (action === '保存到相册') this.saveCurrentPhoto(page);
+        else if (action === '分享给朋友') this.shareCurrentPhoto(page);
+      },
+      fail: (err) => {
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') < 0) wx.showToast({ title: '操作菜单暂时不可用', icon: 'none' });
+      }
+    });
+  },
+
+  previewPhotos(page) {
+    const urls = [];
+    const pages = this.data.pages || [];
+    for (let i = 0; i < pages.length; i++) {
+      if (pages[i].type === 'photo' && pages[i].src) urls.push(pages[i].src);
+    }
+    if (!urls.length) return;
+    wx.previewImage({
+      current: page.src,
+      urls: urls,
+      fail: () => wx.showToast({ title: '照片暂时无法预览', icon: 'none' })
+    });
+  },
+
+  saveCurrentPhoto(page) {
+    wx.showLoading({ title: '保存到相册', mask: true });
+    photoUtil.prepareForAlbum(page.src, 'image').then((file) => {
+      if (!wx.saveImageToPhotosAlbum) {
+        photoUtil.cleanupAlbumFile(file);
+        wx.hideLoading();
+        wx.showToast({ title: '当前微信版本不支持保存', icon: 'none' });
+        return;
+      }
+      wx.saveImageToPhotosAlbum({
+        filePath: file.path,
+        success: () => {
+          photoUtil.cleanupAlbumFile(file);
+          wx.hideLoading();
+          wx.showToast({ title: '已保存到相册', icon: 'success' });
+        },
+        fail: (err) => {
+          photoUtil.cleanupAlbumFile(file);
+          wx.hideLoading();
+          if (privacyUtil.explain(err)) return;
+          const msg = (err && err.errMsg) || '';
+          if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+            wx.showModal({
+              title: '需要相册权限',
+              content: '请在设置中允许保存图片到相册。',
+              confirmText: '去设置',
+              success: (r) => {
+                if (r.confirm) wx.openSetting();
+              }
+            });
+            return;
+          }
+          wx.showToast({ title: '保存失败，请稍后再试', icon: 'none' });
+        }
+      });
+    }).catch(() => {
+      wx.hideLoading();
+      wx.showToast({ title: '照片暂时无法保存', icon: 'none' });
+    });
+  },
+
+  shareCurrentPhoto(page) {
+    photoUtil.prepareForAlbum(page.src, 'image').then((file) => {
+      wx.showShareImageMenu({
+        path: file.path,
+        complete: () => photoUtil.cleanupAlbumFile(file)
+      });
+    }).catch(() => wx.showToast({ title: '照片暂时无法分享', icon: 'none' }));
   },
 
   jumpTo(e) {
