@@ -47,6 +47,29 @@ const SPECIALS = [
 
 const PROVINCE_TOTAL = PROVINCES.order.length + SPECIALS.length;
 
+// 地理区域配色：地图、省份卡、图例和城市弹层共用一套颜色
+const REGIONS = [
+  { id: 'north', name: '华北', color: '#F0523D', soft: '#FFE5DF', glow: 'rgba(240, 82, 61, 0.28)', codes: ['22', '28', '10', '24', '20'] },
+  { id: 'northeast', name: '东北', color: '#3D6BFF', soft: '#E6ECFF', glow: 'rgba(61, 107, 255, 0.25)', codes: ['19', '05', '08'] },
+  { id: 'east', name: '华东', color: '#0FAE9B', soft: '#DFF8F3', glow: 'rgba(15, 174, 155, 0.25)', codes: ['23', '04', '02', '01', '07', '03', '25'] },
+  { id: 'central', name: '华中', color: '#E89B00', soft: '#FFF1D2', glow: 'rgba(232, 155, 0, 0.26)', codes: ['09', '12', '11'] },
+  { id: 'south', name: '华南', color: '#E83E8C', soft: '#FFE3F0', glow: 'rgba(232, 62, 140, 0.25)', codes: ['30', '16', '31'] },
+  { id: 'southwest', name: '西南', color: '#7C5CFC', soft: '#EDE7FF', glow: 'rgba(124, 92, 252, 0.25)', codes: ['33', '32', '18', '29', '14'] },
+  { id: 'northwest', name: '西北', color: '#B07A1A', soft: '#F6EBD6', glow: 'rgba(176, 122, 26, 0.25)', codes: ['26', '15', '06', '21', '13'] },
+  { id: 'special', name: '港澳台', color: '#F2749A', soft: '#FFE8EF', glow: 'rgba(242, 116, 154, 0.25)', codes: ['HK', 'MO', 'TW'] }
+];
+
+const REGION_BY_CODE = {};
+for (let i = 0; i < REGIONS.length; i++) {
+  for (let j = 0; j < REGIONS[i].codes.length; j++) {
+    REGION_BY_CODE[REGIONS[i].codes[j]] = REGIONS[i];
+  }
+}
+
+function regionOf(code) {
+  return REGION_BY_CODE[code] || REGIONS[0];
+}
+
 const cityByProvince = {};
 const cn = CITIES['156'] || [];
 for (let i = 0; i < cn.length; i++) {
@@ -144,6 +167,8 @@ function unvisitedProvinces(stats) {
 module.exports = {
   CHINA,
   PROVINCE_TOTAL,
+  REGIONS,
+  regionOf,
   SPECIALS,
   buildStats,
   provinceForVisit,

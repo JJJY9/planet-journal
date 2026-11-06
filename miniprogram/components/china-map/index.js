@@ -33,6 +33,28 @@ function overlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
+function seeded(seed) {
+  let state = seed;
+  return function () {
+    state = (state * 9301 + 49297) % 233280;
+    return state / 233280;
+  };
+}
+
+function luminance(hex) {
+  const value = String(hex || '').replace('#', '');
+  if (value.length !== 6) return 0;
+  const channel = (start) => {
+    const c = parseInt(value.slice(start, start + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
+
+function textOn(hex) {
+  return luminance(hex) > 0.3 ? '#171A2E' : '#FFFDF8';
+}
+
 Component({
   properties: {
     provinces: { type: Array, value: [] },
@@ -98,17 +120,43 @@ Component({
       const h = this.height;
       ctx.clearRect(0, 0, w, h);
 
-      const glow = ctx.createRadialGradient(w * 0.28, 0, 0, w * 0.28, 0, w * 0.8);
-      glow.addColorStop(0, 'rgba(255, 210, 74, 0.12)');
-      glow.addColorStop(1, 'rgba(255, 253, 247, 0)');
+      const base = ctx.createLinearGradient(0, 0, w * 0.7, h);
+      base.addColorStop(0, '#0B1230');
+      base.addColorStop(0.55, '#141D46');
+      base.addColorStop(1, '#0C2036');
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, w, h);
+
+      const glow = ctx.createRadialGradient(w * 0.18, 0, 0, w * 0.18, 0, w * 0.8);
+      glow.addColorStop(0, 'rgba(255, 210, 74, 0.16)');
+      glow.addColorStop(1, 'rgba(255, 210, 74, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
+
+      const cool = ctx.createRadialGradient(w * 0.92, h * 0.86, 0, w * 0.92, h * 0.86, w * 0.7);
+      cool.addColorStop(0, 'rgba(61, 107, 255, 0.18)');
+      cool.addColorStop(1, 'rgba(61, 107, 255, 0)');
+      ctx.fillStyle = cool;
+      ctx.fillRect(0, 0, w, h);
+
+      const rand = seeded(20261106);
+      for (let i = 0; i < 46; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const radius = 0.4 + rand() * 1.1;
+        ctx.globalAlpha = 0.18 + rand() * 0.5;
+        ctx.fillStyle = i % 6 === 0 ? '#FFD24A' : '#DCE4FF';
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
 
       const view = mapUtil.makeView(mapUtil.BOUNDS, w, h, 8);
       const visited = {};
       const provinces = this.data.provinces || [];
       for (let i = 0; i < provinces.length; i++) {
-        if (provinces[i] && provinces[i].visited) visited[provinces[i].code] = true;
+        if (provinces[i] && provinces[i].visited) visited[provinces[i].code] = provinces[i];
       }
 
       const items = [];
@@ -120,7 +168,8 @@ Component({
         items.push({
           feature: feature,
           paths: paths,
-          visited: !!visited[feature.code]
+          visited: !!visited[feature.code],
+          color: visited[feature.code] ? visited[feature.code].color : ''
         });
       }
 
@@ -130,13 +179,13 @@ Component({
         tracePaths(ctx, item.paths);
         if (item.visited) {
           ctx.save();
-          ctx.shadowColor = 'rgba(255, 107, 26, 0.5)';
-          ctx.shadowBlur = 9;
-          ctx.fillStyle = '#FF7A1A';
+          ctx.shadowColor = 'rgba(255, 107, 26, 0.45)';
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = item.color || '#FF7A18';
           ctx.fill();
           ctx.restore();
         } else {
-          ctx.fillStyle = '#EFE3D0';
+          ctx.fillStyle = '#22305A';
           ctx.fill();
         }
       }
@@ -147,8 +196,8 @@ Component({
         const item = items[i];
         ctx.beginPath();
         tracePaths(ctx, item.paths);
-        ctx.strokeStyle = item.visited ? '#E85A12' : '#D9C8AC';
-        ctx.lineWidth = item.visited ? 1.1 : 0.9;
+        ctx.strokeStyle = item.visited ? 'rgba(255, 253, 247, 0.52)' : '#3A4B7C';
+        ctx.lineWidth = item.visited ? 1.15 : 0.9;
         ctx.stroke();
       }
 
@@ -179,7 +228,8 @@ Component({
           name: item.feature.name,
           x: point[0],
           y: point[1],
-          visited: item.visited
+          visited: item.visited,
+          color: item.color
         });
       }
       candidates.sort((a, b) => (b.visited ? 1 : 0) - (a.visited ? 1 : 0));
@@ -208,11 +258,12 @@ Component({
         placed.push(rect);
         ctx.save();
         if (c.visited) {
-          ctx.shadowColor = 'rgba(90, 30, 0, 0.35)';
+          const ink = textOn(c.color);
+          ctx.shadowColor = ink === '#171A2E' ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.45)';
           ctx.shadowBlur = 2;
-          ctx.fillStyle = '#FFFDF7';
+          ctx.fillStyle = ink;
         } else {
-          ctx.fillStyle = '#9A8F7C';
+          ctx.fillStyle = '#7E8AB3';
         }
         ctx.fillText(c.name, c.x, c.y);
         ctx.restore();
@@ -228,9 +279,9 @@ Component({
       const boxY = h - boxH - 8;
       ctx.save();
       roundRect(ctx, boxX, boxY, boxW, boxH, 7);
-      ctx.fillStyle = '#F0F6F3';
+      ctx.fillStyle = '#0A1A2B';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(90, 120, 130, 0.2)';
+      ctx.strokeStyle = 'rgba(100, 190, 190, 0.28)';
       ctx.lineWidth = 0.8;
       ctx.stroke();
       ctx.clip();
@@ -240,9 +291,9 @@ Component({
       const paths = mapUtil.pathsFor(inset, insetView);
       ctx.beginPath();
       tracePaths(ctx, paths);
-      ctx.fillStyle = '#C9B7A0';
+      ctx.fillStyle = '#C9A36A';
       ctx.fill();
-      ctx.strokeStyle = '#B39C80';
+      ctx.strokeStyle = '#9C7A4A';
       ctx.lineWidth = 0.5;
       ctx.stroke();
       for (let i = 0; i < paths.length; i++) {
@@ -257,7 +308,7 @@ Component({
         cy /= ring.length;
         ctx.beginPath();
         ctx.arc(cx, cy, 1.1, 0, Math.PI * 2);
-        ctx.fillStyle = '#A87C4F';
+        ctx.fillStyle = '#E7C58C';
         ctx.fill();
       }
       ctx.restore();
@@ -265,7 +316,7 @@ Component({
 
       ctx.save();
       ctx.font = '400 6.5px sans-serif';
-      ctx.fillStyle = '#7E8A86';
+      ctx.fillStyle = '#7F9CA6';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText('南海诸岛', boxX + boxW / 2, boxY + boxH - 4);

@@ -1,7 +1,8 @@
 <view class="map-card">
+  <view class="map-spectrum"></view>
   <view class="map-head">
     <view>
-      <view class="map-eyebrow">CHINA · FOOTPRINT</view>
+      <view class="map-eyebrow">CHINA · ATLAS</view>
       <view class="map-title">中国足迹地图</view>
     </view>
     <view class="map-badge">{{visitedCount}} / {{total}}</view>

@@ -1,8 +1,8 @@
 {
   "navigationBarTitleText": "中国足迹",
-  "navigationBarBackgroundColor": "#F8F2E7",
+  "navigationBarBackgroundColor": "#FFF8ED",
   "navigationBarTextStyle": "black",
-  "backgroundColor": "#F6EDDC",
+  "backgroundColor": "#FFF8ED",
   "usingComponents": {
     "china-map": "../../components/china-map/index"
   }

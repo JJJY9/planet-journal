@@ -1,11 +1,20 @@
 .map-card {
   margin-top: 26rpx;
-  padding: 24rpx 24rpx 16rpx;
-  border-radius: 28rpx;
-  background: rgba(255, 253, 247, 0.94);
-  border: 1rpx solid rgba(120, 105, 80, 0.16);
-  box-shadow: 0 14rpx 34rpx rgba(80, 60, 30, 0.08);
+  padding: 20rpx 22rpx 14rpx;
+  border-radius: 30rpx;
+  background: linear-gradient(155deg, #0B1230 0%, #141D46 55%, #0C2036 100%);
+  border: 1rpx solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22rpx 50rpx rgba(17, 22, 58, 0.32), inset 0 1rpx 0 rgba(255, 255, 255, 0.08);
   box-sizing: border-box;
+  overflow: hidden;
+}
+
+.map-spectrum {
+  height: 8rpx;
+  margin: -2rpx 0 18rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #F0523D, #E89B00, #0FAE9B, #3D6BFF, #7C5CFC, #E83E8C, #F2749A);
+  box-shadow: 0 0 18rpx rgba(255, 107, 26, 0.28);
 }
 
 .map-head {
@@ -16,9 +25,9 @@
 }
 
 .map-eyebrow {
-  font-size: 17rpx;
+  font-size: 16rpx;
   letter-spacing: 4rpx;
-  color: #A39B8A;
+  color: #FFD24A;
 }
 
 .map-title {
@@ -26,15 +35,17 @@
   font-size: 30rpx;
   font-weight: 800;
   letter-spacing: 1rpx;
+  color: #FFF8E8;
 }
 
 .map-badge {
   padding: 8rpx 18rpx;
   border-radius: 999rpx;
   font-size: 20rpx;
-  font-weight: 700;
-  color: #AD3346;
-  background: rgba(255, 107, 26, 0.12);
+  font-weight: 900;
+  color: #1A1208;
+  background: linear-gradient(100deg, #FFD24A, #FF7A18);
+  box-shadow: 0 0 18rpx rgba(255, 122, 24, 0.35);
 }
 
 .map-body {
@@ -55,7 +66,7 @@
   bottom: 16rpx;
   text-align: center;
   font-size: 20rpx;
-  color: #A39B8A;
+  color: #8A96BC;
 }
 
 .map-foot {
@@ -69,7 +80,7 @@
   display: flex;
   align-items: center;
   font-size: 18rpx;
-  color: #8C887E;
+  color: #9AA6C8;
 }
 
 .map-dot {
@@ -77,15 +88,15 @@
   height: 12rpx;
   margin: 0 8rpx 0 0;
   border-radius: 4rpx;
-  background: #EFE3D0;
-  border: 1rpx solid #D9C8AC;
+  background: #22305A;
+  border: 1rpx solid #4A5A8A;
   box-sizing: border-box;
 }
 
 .map-dot.lit {
-  background: linear-gradient(135deg, #FFD24A, #FF6B1A);
-  border-color: #E85A12;
-  box-shadow: 0 0 8rpx rgba(255, 107, 26, 0.4);
+  background: linear-gradient(135deg, #FFD24A, #FF5A3D 55%, #E83E8C);
+  border-color: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 0 10rpx rgba(255, 107, 26, 0.5);
 }
 
 .map-legend text + .map-dot {
@@ -94,13 +105,13 @@
 
 .map-tip {
   font-size: 18rpx;
-  color: #A39B8A;
+  color: #7783A8;
 }
 
 .map-source {
   margin-top: 8rpx;
   font-size: 16rpx;
   letter-spacing: 1rpx;
-  color: #B7AD9A;
+  color: #8E9ABE;
   text-align: right;
 }

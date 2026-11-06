@@ -1,11 +1,29 @@
 <view class="china-page">
   <view class="head">
-    <view class="eyebrow">CHINA · PROVINCES</view>
-    <view class="title">中国足迹</view>
-    <view class="summary">已点亮 {{visitedProvinceCount}} / {{totalProvinces}} 个省级行政区 · {{visitedCityCount}} 座城市</view>
+    <view class="head-row">
+      <view>
+        <view class="eyebrow">行旅色谱 · CHINA</view>
+        <view class="title">中国<text class="title-highlight">足迹</text></view>
+      </view>
+      <view class="percent-badge">{{provincePercent}}<text class="percent-unit">%</text></view>
+    </view>
+    <view class="summary">
+      <text class="summary-num">{{visitedProvinceCount}}</text> / {{totalProvinces}} 个省级行政区
+      <text class="summary-sep">·</text>
+      <text class="summary-num alt">{{visitedCityCount}}</text> 座城市
+    </view>
     <view class="province-progress"><view class="province-progress-fill" style="width: {{provincePercent}}%"></view></view>
-    <view class="sub">按 GeoNames 城市数据统计 · 港澳台单独成章</view>
+    <view class="region-legend">
+      <view class="legend-item" wx:for="{{regions}}" wx:key="id">
+        <text class="legend-dot" style="background: {{item.color}}"></text>
+        <text class="legend-name">{{item.name}}</text>
+      </view>
+    </view>
+    <view class="sub">颜色按地理区域 · 点地图或卡片看城市</view>
   </view>
+
+  <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" visited-count="{{visitedProvinceCount}}"
+    total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" bindselect="onMapSelect" />
 
   <view class="banner" wx:if="{{!visitedProvinceCount}}">
     <view class="banner-title">从第一座城市开始</view>
@@ -13,33 +31,40 @@
     <view class="banner-btn" bindtap="goAdd">＋ 记录第一段旅程</view>
   </view>
 
-  <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" visited-count="{{visitedProvinceCount}}"
-    total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" bindselect="onMapSelect" />
-
   <view class="grid">
     <view class="province {{item.visited ? 'lit' : ''}}" wx:for="{{provinces}}" wx:key="code"
-      data-index="{{index}}" bindtap="openProvince">
+      data-index="{{index}}" bindtap="openProvince" style="{{item.cardStyle}}">
       <view class="province-top">
-        <text class="province-name">{{item.name}}</text>
-        <text class="province-state">{{item.visited ? '已点亮' : '未点亮'}}</text>
+        <view class="province-name-wrap">
+          <text class="province-dot" style="background: {{item.color}}"></text>
+          <text class="province-name">{{item.name}}</text>
+        </view>
+        <text class="province-state" style="{{item.stateStyle}}">{{item.visited ? '已点亮' : '未点亮'}}</text>
       </view>
-      <view class="province-count">{{item.visited}} / {{item.total}} 座城市</view>
-      <view class="bar"><view class="bar-fill" style="width: {{item.percent}}%"></view></view>
-      <view class="province-mark" wx:if="{{item.visited}}">♥</view>
+      <view class="province-count"><text class="province-count-num" style="color: {{item.visited ? item.color : '#8C887E'}}">{{item.visited}}</text> / {{item.total}} 座城市</view>
+      <view class="bar"><view class="bar-fill" style="width: {{item.percent}}%; background: {{item.barFill}}"></view></view>
+      <view class="province-foot">
+        <text class="province-region">{{item.regionName}}</text>
+        <text class="province-mark" wx:if="{{item.visited}}" style="color: {{item.color}}">♥</text>
+      </view>
     </view>
   </view>
 
   <view class="unknown" wx:if="{{unknownCount}}">另有 {{unknownCount}} 座手动添加的城市未归类</view>
 
-  <view class="open-3d" bindtap="goAdd">＋ 添加一段旅程</view>
-  <view class="motto">去过的地方，都会发光。</view>
+  <view class="add-cta" bindtap="goAdd">＋ 添加一段旅程</view>
+  <view class="motto"><text class="motto-dot"></text>去过的地方，都会发光。</view>
 
   <view class="sheet-mask" wx:if="{{sheetOpen}}" catchtouchmove="noop" bindtap="closeSheet">
     <view class="sheet" catchtap="noop">
+      <view class="sheet-accent" style="background: linear-gradient(90deg, {{activeProvince.color}}, {{activeProvince.soft}})"></view>
       <view class="sheet-head">
         <view>
-          <view class="sheet-title">{{activeProvince.name}}</view>
-          <view class="sheet-sub">{{activeProvince.visited}} / {{activeProvince.total}} 座城市已点亮</view>
+          <view class="sheet-title-row">
+            <text class="sheet-dot" style="background: {{activeProvince.color}}"></text>
+            <view class="sheet-title">{{activeProvince.name}}</view>
+          </view>
+          <view class="sheet-sub">{{activeProvince.regionName}} · {{activeProvince.visited}} / {{activeProvince.total}} 座城市已点亮</view>
         </view>
         <view class="sheet-close" bindtap="closeSheet">×</view>
       </view>
@@ -47,8 +72,9 @@
         <view class="city-row {{item.visited ? 'visited' : ''}}" wx:for="{{activeCities}}" wx:key="name"
           data-index="{{index}}" bindtap="openCity">
           <view class="city-main">
+            <text class="city-dot" wx:if="{{item.visited}}" style="background: {{activeProvince.color}}"></text>
             <text class="city-name">{{item.name}}</text>
-            <text class="city-tag" wx:if="{{item.visited}}">已点亮</text>
+            <text class="city-tag" wx:if="{{item.visited}}" style="color: {{activeProvince.color}}; background: {{activeProvince.soft}}">已点亮</text>
           </view>
           <text class="city-chev">{{item.visited ? '查看 ›' : '去点亮 ›'}}</text>
         </view>
