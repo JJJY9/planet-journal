@@ -4,8 +4,8 @@ const WORLD = require('../../data/world');
 
 const MAX_PHOTOS = 200;
 const MAX_VIDEOS = 12;
-const MAX_VIDEO_DURATION = 30;
-const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
+const MAX_VIDEO_DURATION = 60;
+const MAX_VIDEO_SIZE = 180 * 1024 * 1024;
 const MAX_VIDEO_TOTAL = 180 * 1024 * 1024;
 const VIDEO_ORIGINAL_KEY = 'pj_video_original';
 
@@ -212,7 +212,7 @@ Page({
         if (rejected) {
           wx.showModal({
             title: '部分视频未加入',
-            content: '单个视频需不超过 30 秒、100MB，本地视频总大小不超过 180MB。',
+            content: '单个视频需不超过 60 秒、180MB，本地视频总大小不超过 180MB。更长的原画质视频建议先导出到手机相册或使用云存储。',
             showCancel: false
           });
         }
@@ -263,7 +263,8 @@ Page({
       bytes += photoUtil.estimatePhotoBytes(this.data.photos[i]);
     }
     for (let i = 0; i < this.data.videos.length; i++) {
-      bytes += Number(this.data.videos[i].size) || 0;
+      const size = Number(this.data.videos[i].size) || 0;
+      bytes += this.data.originalVideo ? size : photoUtil.estimateVideoBytes(size);
     }
     return bytes;
   },
@@ -284,11 +285,17 @@ Page({
     const selectedBytes = this.estimateSelectedBytes();
     const safeLimit = 190 * 1024 * 1024;
     if (usage.bytes + selectedBytes > safeLimit) {
+      const canCompress = d.originalVideo && d.videos.length > 0;
       wx.showModal({
         title: '本地空间不足',
         content: '当前已用 ' + photoUtil.formatBytes(usage.bytes) + '，本次约 ' +
-          photoUtil.formatBytes(selectedBytes) + '，接近 200MB 上限。请减少照片或视频后再试。',
-        showCancel: false
+          photoUtil.formatBytes(selectedBytes) + '，接近微信 200MB 本地上限。' +
+          (canCompress ? '可以关闭「视频原画质」压缩后保存，或先清理其他旅程。' : '请减少照片或视频，或先清理其他旅程。'),
+        confirmText: canCompress ? '关闭原画质' : '知道了',
+        showCancel: canCompress,
+        success: (res) => {
+          if (res.confirm && canCompress) this.setData({ originalVideo: false });
+        }
       });
       return;
     }

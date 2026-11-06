@@ -135,6 +135,14 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
     'gif estimate stays exact',
     photoUtil.estimatePhotoBytes('http://tmp/anim.gif') === 2 * 1024 * 1024
   );
+  check(
+    'small video estimate stays exact',
+    photoUtil.estimateVideoBytes(5 * 1024 * 1024) === 5 * 1024 * 1024
+  );
+  check(
+    'large video estimate uses compressed size',
+    photoUtil.estimateVideoBytes(180 * 1024 * 1024) === photoUtil.VIDEO_COMPRESS_ESTIMATE
+  );
 
   const rel = await photoUtil.savePhoto('http://tmp/photo.jpg', '392-123', 0);
   check('saved path uses local marker', /^local:\/\/photos\/392-123\/0_[a-z0-9]+\.jpg$/.test(rel), rel);
