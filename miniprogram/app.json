@@ -10,6 +10,7 @@
     "pages/poster/index",
     "pages/passport-poster/index",
     "pages/journeys/index",
+    "pages/highlights/index",
     "pages/insights/index",
     "pages/calendar/index",
     "pages/backup/index",

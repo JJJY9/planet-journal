@@ -40,6 +40,11 @@
       <text class="row-sub">{{tripCount}} 段</text>
       <text class="chev">›</text>
     </view>
+    <view class="row" bindtap="openHighlights">
+      <text class="row-title">精选瞬间</text>
+      <text class="row-sub">{{highlightCount ? highlightCount + ' 张' : '还没有'}}</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="openBackup">
       <text class="row-title">备份与恢复</text>
       <text class="row-sub {{backupWarn ? 'warn' : ''}}">{{backupHint}}</text>
