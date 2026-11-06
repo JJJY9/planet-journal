@@ -25,6 +25,17 @@ function hexToRgba(hex, alpha) {
   return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
 }
 
+function textOn(hex) {
+  const value = String(hex || '').replace('#', '');
+  if (value.length !== 6) return '#FFFDF8';
+  const channel = (start) => {
+    const c = parseInt(value.slice(start, start + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  return luminance > 0.3 ? '#171A2E' : '#FFFDF8';
+}
+
 function hashOf(text) {
   let hash = 7;
   for (let i = 0; i < text.length; i++) {
@@ -78,7 +89,7 @@ Page({
     mapReviewNumber: config.MAP_REVIEW_NUMBER,
     code: '',
     province: { name: '', code: '' },
-    region: { name: '', color: '#F0523D', soft: '#FFE5DF', wash: 'rgba(240,82,61,.16)' },
+    region: { name: '', color: '#F0523D', soft: '#FFE5DF', wash: 'rgba(240,82,61,.16)', textColor: '#FFFDF8' },
     terrain: { tags: [], desc: '' },
     cityTotal: 0,
     visitedCityCount: 0,
@@ -141,7 +152,8 @@ Page({
         name: region.name,
         color: region.color,
         soft: region.soft,
-        wash: hexToRgba(region.color, 0.16)
+        wash: hexToRgba(region.color, 0.16),
+        textColor: textOn(region.color)
       },
       terrain: terrain,
       cityTotal: province.cities.length,
