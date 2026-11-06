@@ -58,6 +58,14 @@ const yearVisits = flipbook.visitsInYear([
 ], '2025');
 check('year filter keeps matching dates', yearVisits.length === 2 && yearVisits[0].date === '2025-01-01', JSON.stringify(yearVisits));
 check('year filter rejects bad year', flipbook.visitsInYear([{ date: '2025-01-01' }], '25').length === 0);
+const monthVisits = flipbook.visitsInMonth([
+  { date: '2025-07-31' },
+  { date: '2025-08-01' },
+  { date: '2025-08-31' },
+  { date: '2025-09-01' }
+], '2025-08');
+check('month filter keeps matching dates', monthVisits.length === 2, JSON.stringify(monthVisits));
+check('month filter rejects bad month', flipbook.visitsInMonth([{ date: '2025-08-01' }], '2025-8').length === 0);
 check('theme normalize', theme.normalize('night') === 'night' && theme.normalize('bad') === 'paper');
 check('theme cycles', theme.next('paper') === 'kraft' && theme.next('kraft') === 'night' && theme.next('night') === 'paper');
 check('theme labels', theme.label('paper') === '米白' && theme.label('kraft') === '牛皮' && theme.label('night') === '夜色');

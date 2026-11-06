@@ -52,6 +52,17 @@ Page({
     });
   },
 
+  openMonthBook(e) {
+    const month = Number(e.currentTarget.dataset.month);
+    const year = this.data.activeYear;
+    if (!month || !year) return;
+    const value = year + '-' + (month < 10 ? '0' + month : String(month));
+    wx.navigateTo({
+      url: '/pages/flipbook/index?mode=month&month=' + encodeURIComponent(value),
+      fail: () => wx.showToast({ title: '月度手账暂时不可用', icon: 'none' })
+    });
+  },
+
   openDay(e) {
     const date = e.currentTarget.dataset.date;
     if (!date) return;
