@@ -233,6 +233,7 @@ function provinceForVisit(visit) {
   const countryId = String(visit.countryId || '');
   const place = String(visit.place || '').trim();
   if (countryId === '158') return SPECIAL_BY_CODE.TW;
+  if (countryId && countryId !== '156') return null;
   const explicit = String(visit.provinceCode || '');
   let explicitProvince = null;
   if (explicit) {
@@ -246,6 +247,11 @@ function provinceForVisit(visit) {
         countryZh: '中国'
       };
     }
+  }
+  const storedPref = String(visit.prefecture || '').trim();
+  if (explicitProvince && storedPref) {
+    const explicitIndex = PREFECTURE_INDEX[explicitProvince.code];
+    if (explicitIndex && explicitIndex.alias[place] === storedPref) return explicitProvince;
   }
   const provinceNameCode = PROVINCE_CODE_BY_NAME[place];
   // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
@@ -326,7 +332,7 @@ function stampList(visits) {
 function unvisitedProvinces(stats) {
   const visited = {};
   for (let i = 0; i < (stats.provinces || []).length; i++) {
-    if (stats.provinces[i].visited) visited[stats.provinces[i].code] = true;
+    if (stats.provinces[i].visited || stats.provinces[i].touched) visited[stats.provinces[i].code] = true;
   }
   const order = PROVINCES.order.concat(SPECIALS.map((s) => s.code));
   const names = Object.assign({}, PROVINCES.names);

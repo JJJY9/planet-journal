@@ -64,11 +64,16 @@ Page({
     provinces.sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh'));
     let filterProvince = this.data.filterProvince;
     if (filterProvince !== 'all' && !provinceMap[filterProvince]) filterProvince = 'all';
+    let resume = lastBook.get();
+    if (!allBooks.length) {
+      lastBook.clear();
+      resume = null;
+    }
     this.setData({
       allCount: allBooks.length,
       provinces: provinces,
       filterProvince: filterProvince,
-      resume: lastBook.get()
+      resume: resume
     }, () => this.applyView());
   },
 
@@ -113,6 +118,10 @@ Page({
       url: resume.path,
       fail: () => wx.showToast({ title: '这本小书暂时打不开', icon: 'none' })
     });
+  },
+
+  onResumeCoverError() {
+    if (this.data.resume && this.data.resume.cover) this.setData({ 'resume.cover': '' });
   },
 
   openBook(e) {    const index = Number(e.currentTarget.dataset.index);

@@ -5,6 +5,7 @@ const books = require('../miniprogram/utils/books.js');
 const districtUtil = require('../miniprogram/utils/districts.js');
 const bookCover = require('../miniprogram/utils/bookcover.js');
 const lastBook = require('../miniprogram/utils/lastbook.js');
+const chinaUtil = require('../miniprogram/utils/china.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -40,6 +41,10 @@ check('district full name matches', districtUtil.matchesDistrict('锦江区', '�
 check('district short name matches', districtUtil.matchesDistrict('锦江', '锦江区'));
 check('district unrelated does not match', !districtUtil.matchesDistrict('成都', '锦江区'));
 check('prefecture lookup', books.prefectureOf('04', '昆山').name === '苏州');
+const duplicateVisit = { countryId: '156', place: '市中区', provinceCode: '32', date: '2025-01-01', photos: ['z'], videos: [] };
+const duplicateBook = books.buildBooks([duplicateVisit], () => 'cover')[0];
+const duplicatePref = chinaUtil.prefectureForVisit(duplicateVisit);
+check('duplicate district agrees with china resolver', duplicateBook.name === duplicatePref.name, duplicateBook.name + '/' + (duplicatePref && duplicatePref.name));
 check('stored prefecture groups district visit', (() => {
   const list = books.buildBooks([
     { countryId: '156', place: '市中区', provinceCode: '32', prefecture: '内江', date: '2025-01-01', photos: ['x'], videos: [] }
@@ -55,6 +60,11 @@ const custom = books.buildBooks(visits, (visit) => 'cover-' + visit.place, (book
 check('book cover override', custom.find((b) => b.name === '苏州').cover === 'custom-b', JSON.stringify(custom.find((b) => b.name === '苏州')));
 check('photoPaths not exposed', custom.every((b) => b.photoPaths === undefined));
 check('unmatched override keeps default', custom.find((b) => b.name === '成都').cover === 'cover-成都');
+const sameDay = books.buildBooks([
+  { id: 's1', countryId: '156', place: '成都', date: '2025-01-01', createdAt: 2, photos: ['x'], videos: [] },
+  { id: 's2', countryId: '156', place: '成都', date: '2025-01-01', createdAt: 1, photos: ['y'], videos: [] }
+], (visit) => 'cover-' + visit.photos[0]);
+check('same-date cover uses newest createdAt', sameDay[0].cover === 'cover-x', sameDay[0].cover);
 const chengduBook = custom.find((b) => b.name === '成都');
 check('filter books by province', books.filterBooks(custom, chengduBook.provinceCode).length === 1, JSON.stringify(books.filterBooks(custom, chengduBook.provinceCode).map((b) => b.name)));
 check('filter all returns everything', books.filterBooks(custom, 'all').length === custom.length);
@@ -65,7 +75,8 @@ check('sort by province groups names', byProvince.length === custom.length && by
 const memory = {};
 globalThis.wx = {
   getStorageSync(key) { return memory[key]; },
-  setStorageSync(key, value) { memory[key] = value; }
+  setStorageSync(key, value) { memory[key] = value; },
+  removeStorageSync(key) { delete memory[key]; }
 };
 check('cover set/get', bookCover.set('22|北京', 'a.jpg') && bookCover.get('22|北京') === 'a.jpg');
 check('cover clear', bookCover.set('22|北京', '') && bookCover.get('22|北京') === '');
@@ -73,6 +84,7 @@ check('last book empty', lastBook.get() === null);
 check('last book set/get', lastBook.set({ path: '/pages/flipbook/index?mode=year&year=2025', name: '2025 年', cover: 'c.jpg' }) &&
   lastBook.get().name === '2025 年' && lastBook.get().cover === 'c.jpg');
 check('last book rejects invalid', lastBook.set({}) === false);
+check('last book clear', lastBook.clear() && lastBook.get() === null);
 delete globalThis.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

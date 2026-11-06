@@ -5,13 +5,14 @@ const flipbookUtil = require('./flipbook');
 
 function prefectureOf(provinceCode, place) {
   const list = prefectures[provinceCode] || [];
+  let aliasMatch = null;
   for (let i = 0; i < list.length; i++) {
     const pref = list[i];
     if (pref.name === place) return pref;
     const aliases = pref.aliases || [];
-    if (aliases.indexOf(place) >= 0) return pref;
+    if (aliases.indexOf(place) >= 0) aliasMatch = pref;
   }
-  return null;
+  return aliasMatch;
 }
 
 function buildBooks(visits, resolveCover, resolveBookCover) {
@@ -49,7 +50,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
         photoPaths: [],
         dates: [],
         latest: '',
-        coverDate: ''
+        coverStamp: ''
       };
     }
     const book = map[key];
@@ -59,9 +60,10 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     for (let j = 0; j < photos.length; j++) book.photoPaths.push(photos[j]);
     const date = String(visit.date || '');
     const cover = resolveCover ? (resolveCover(visit) || '') : '';
-    if (cover && (!book.cover || date >= (book.coverDate || ''))) {
+    const coverStamp = date + '|' + String(Number(visit.createdAt) || 0).padStart(15, '0');
+    if (cover && (!book.cover || coverStamp >= (book.coverStamp || ''))) {
       book.cover = cover;
-      book.coverDate = date;
+      book.coverStamp = coverStamp;
     }
     if (date) {
       book.dates.push(date);
@@ -79,7 +81,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     }
     delete book.photoPaths;
     delete book.dates;
-    delete book.coverDate;
+    delete book.coverStamp;
     books.push(book);
   }
   books.sort((a, b) => {

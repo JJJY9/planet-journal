@@ -47,6 +47,7 @@ check(
   y2024.months[9].weeks.some((week) => week.days.some((day) => day.date === '2024-10-03' && day.level === 1))
 );
 check('month active days', y2024.months[9].activeDays === 1, y2024.months[9].activeDays);
+check('month media counts', y2024.months[9].photos === 1 && y2024.months[1].photos === 0 && y2024.months[1].videos === 0, JSON.stringify([y2024.months[9].photos, y2024.months[1].photos]));
 
 const sameDay = calendar.buildYearCalendar([
   { date: '2024-10-03', photos: ['a'] },

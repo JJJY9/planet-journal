@@ -159,6 +159,35 @@ check('prefecture-only province counted', statsNew.visitedProvinceCount === 2, s
 check('prefecture-only visit not unknown', statsNew.unknownCities.length === 0, JSON.stringify(statsNew.unknownCities));
 const twStat = statsNew.provinces.find((p) => p.code === 'TW');
 check('156 Taipei lights Taiwan stamp', twStat && twStat.visited === 1, twStat && JSON.stringify(twStat.visited));
+const gannanStats = china.buildStats([{ countryId: '156', place: '甘南' }]);
+const gansuStat = gannanStats.provinces.find((p) => p.name === '甘肃');
+const heilongjiangStat = gannanStats.provinces.find((p) => p.name === '黑龙江');
+check('Gannan counts Gansu', gannanStats.visitedProvinceCount === 1 && gansuStat.touched && heilongjiangStat.visited === 0 && !heilongjiangStat.touched, JSON.stringify([gansuStat, heilongjiangStat]));
+const shuangheStats = china.buildStats([{ countryId: '156', place: '双河' }]);
+check('Shuanghe counts Xinjiang', shuangheStats.provinces.find((p) => p.name === '新疆').touched && shuangheStats.provinces.find((p) => p.name === '重庆').visited === 0);
+const explicitAliases = [
+  ['朝阳', '22', '北京', '北京'],
+  ['资阳', '11', '益阳', '湖南'],
+  ['中山', '19', '大连', '辽宁'],
+  ['西安', '05', '辽源', '吉林'],
+  ['新北', '04', '常州', '江苏']
+];
+const aliasBad = [];
+for (const [place, code, pref, expected] of explicitAliases) {
+  const visit = { countryId: '156', place: place, provinceCode: code, prefecture: pref };
+  const province = china.provinceForVisit(visit);
+  const prefecture = china.prefectureForVisit(visit);
+  if (!province || province.name !== expected || !prefecture || prefecture.name !== pref) {
+    aliasBad.push([place, province && province.name, prefecture && prefecture.name]);
+  }
+}
+check('stored prefecture disambiguates short aliases', aliasBad.length === 0, JSON.stringify(aliasBad));
+check('foreign country with Chinese place is ignored', china.provinceForVisit({ countryId: '392', place: '海南' }) === null);
+const specialDistrict = china.buildStats([{ countryId: '158', place: '中正区', provinceCode: 'TW', prefecture: '台北' }]);
+const specialTw = specialDistrict.provinces.find((p) => p.code === 'TW');
+check('special district lights province', specialDistrict.visitedProvinceCount === 1 && specialTw.visited === 1 && specialTw.touched, JSON.stringify(specialTw));
+const unvisited = china.unvisitedProvinces(china.buildStats([{ countryId: '156', place: '湖州' }]));
+check('touched prefecture-only province is not ghost', !unvisited.some((p) => p.code === '02'), JSON.stringify(unvisited.slice(0, 3)));
 const prefectures = require('../miniprogram/data/cn-prefectures.js');
 const xinjiang = prefectures['13'] || [];
 const xinxing = xinjiang.find((p) => p.name === '新星');

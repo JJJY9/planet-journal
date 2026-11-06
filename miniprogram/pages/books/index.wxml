@@ -8,7 +8,7 @@
   </view>
 
   <view class="resume" wx:if="{{resume}}" bindtap="openResume">
-    <image class="resume-cover" wx:if="{{resume.cover}}" src="{{resume.cover}}" mode="aspectFill" />
+    <image class="resume-cover" wx:if="{{resume.cover}}" src="{{resume.cover}}" mode="aspectFill" binderror="onResumeCoverError" />
     <view class="resume-cover resume-fallback" wx:else>▤</view>
     <view class="resume-copy">
       <view class="resume-label">继续翻看</view>
