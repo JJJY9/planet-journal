@@ -114,6 +114,7 @@
 
     <view class="flip-actions" wx:if="{{index === pages.length - 1}}">
       <button class="flip-share" open-type="share">分享这本小书</button>
+      <view class="flip-poster" catchtap="openPoster">生成海报</view>
       <view class="flip-back" catchtap="backToCity">返回</view>
     </view>
   </view>
