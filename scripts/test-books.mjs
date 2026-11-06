@@ -53,6 +53,13 @@ const custom = books.buildBooks(visits, (visit) => 'cover-' + visit.place, (book
 check('book cover override', custom.find((b) => b.name === '苏州').cover === 'custom-b', JSON.stringify(custom.find((b) => b.name === '苏州')));
 check('photoPaths not exposed', custom.every((b) => b.photoPaths === undefined));
 check('unmatched override keeps default', custom.find((b) => b.name === '成都').cover === 'cover-成都');
+const chengduBook = custom.find((b) => b.name === '成都');
+check('filter books by province', books.filterBooks(custom, chengduBook.provinceCode).length === 1, JSON.stringify(books.filterBooks(custom, chengduBook.provinceCode).map((b) => b.name)));
+check('filter all returns everything', books.filterBooks(custom, 'all').length === custom.length);
+const byMedia = books.sortBooks(custom, 'media');
+check('sort by media keeps length', byMedia.length === custom.length && byMedia[0].name === '成都', byMedia.map((b) => b.name + ':' + b.mediaCount).join(','));
+const byProvince = books.sortBooks(custom, 'province');
+check('sort by province groups names', byProvince.length === custom.length && byProvince.every((b, i) => i === 0 || String(byProvince[i - 1].provinceName).localeCompare(String(b.provinceName), 'zh') <= 0));
 const memory = {};
 globalThis.wx = {
   getStorageSync(key) { return memory[key]; },

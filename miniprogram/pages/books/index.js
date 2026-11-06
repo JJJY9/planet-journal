@@ -23,6 +23,11 @@ function coverOf(visit) {
 Page({
   data: {
     books: [],
+    allCount: 0,
+    provinces: [],
+    filterProvince: 'all',
+    sortMode: 'recent',
+    filteredEmpty: false,
     totalPhotos: 0,
     totalVideos: 0,
     loaded: false
@@ -34,18 +39,68 @@ Page({
 
   load() {
     const visits = store.all();
-    const books = booksUtil.buildBooks(visits, coverOf, (book) => {
+    const allBooks = booksUtil.buildBooks(visits, coverOf, (book) => {
       const raw = bookCover.get(book.key);
       if (!raw || book.photoPaths.indexOf(raw) < 0) return '';
       return photoUtil.resolvePhotoPath(raw);
     });
+    this.allBooks = allBooks;
+    const provinceMap = {};
+    for (let i = 0; i < allBooks.length; i++) {
+      const book = allBooks[i];
+      if (!book.provinceCode) continue;
+      if (!provinceMap[book.provinceCode]) {
+        provinceMap[book.provinceCode] = {
+          code: book.provinceCode,
+          name: book.provinceName || book.provinceCode,
+          count: 0
+        };
+      }
+      provinceMap[book.provinceCode].count++;
+    }
+    const provinces = Object.keys(provinceMap).map((code) => provinceMap[code]);
+    provinces.sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh'));
+    let filterProvince = this.data.filterProvince;
+    if (filterProvince !== 'all' && !provinceMap[filterProvince]) filterProvince = 'all';
+    this.setData({
+      allCount: allBooks.length,
+      provinces: provinces,
+      filterProvince: filterProvince
+    }, () => this.applyView());
+  },
+
+  applyView() {
+    const filtered = booksUtil.filterBooks(this.allBooks, this.data.filterProvince);
+    const books = booksUtil.sortBooks(filtered, this.data.sortMode);
     let totalPhotos = 0;
     let totalVideos = 0;
     for (let i = 0; i < books.length; i++) {
       totalPhotos += books[i].photoCount;
       totalVideos += books[i].videoCount;
     }
-    this.setData({ books: books, totalPhotos: totalPhotos, totalVideos: totalVideos, loaded: true });
+    this.setData({
+      books: books,
+      totalPhotos: totalPhotos,
+      totalVideos: totalVideos,
+      filteredEmpty: this.allBooks.length > 0 && books.length === 0,
+      loaded: true
+    });
+  },
+
+  selectProvince(e) {
+    const code = e.currentTarget.dataset.code || 'all';
+    if (code === this.data.filterProvince) return;
+    this.setData({ filterProvince: code }, () => this.applyView());
+  },
+
+  selectSort(e) {
+    const mode = e.currentTarget.dataset.mode || 'recent';
+    if (mode === this.data.sortMode) return;
+    this.setData({ sortMode: mode }, () => this.applyView());
+  },
+
+  clearFilter() {
+    this.setData({ filterProvince: 'all' }, () => this.applyView());
   },
 
   openBook(e) {
