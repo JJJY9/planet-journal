@@ -1,0 +1,231 @@
+const store = require('../../utils/store');
+const photoUtil = require('../../utils/photo');
+const favoriteUtil = require('../../utils/favorites');
+const chinaUtil = require('../../utils/china');
+const prefectureData = require('../../data/cn-prefectures');
+const flipbookUtil = require('../../utils/flipbook');
+
+function decode(value) {
+  if (value == null) return '';
+  try {
+    return decodeURIComponent(value);
+  } catch (e) {
+    return String(value);
+  }
+}
+
+Page({
+  data: {
+    ready: false,
+    pages: [],
+    index: 0,
+    flipPage: null,
+    flipping: false,
+    prevAnim: false,
+    place: '',
+    countryZh: '',
+    totalPhotos: 0,
+    fromShare: false
+  },
+
+  onLoad(options) {
+    options = options || {};
+    this.query = {
+      countryId: options.countryId || '',
+      place: decode(options.place),
+      countryZh: decode(options.countryZh),
+      provinceCode: decode(options.provinceCode),
+      lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
+      lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
+    };
+    this.fromShare = options.from === 'share';
+    this.windowWidth = (wx.getWindowInfo ? wx.getWindowInfo().windowWidth : wx.getSystemInfoSync().windowWidth) || 375;
+    wx.setNavigationBarTitle({ title: '翻页手账' });
+    this.load();
+  },
+
+  onShow() {
+    if (this.loadedOnce) this.load();
+  },
+
+  load() {
+    const q = this.query;
+    const province = chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
+    const provinceCode = q.provinceCode || (province ? province.code : '');
+    const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
+    const prefecture = prefectures.find((p) => p.name === q.place) || null;
+    const source = this.fromShare ? store.realVisits(store.all()) : store.all();
+    let visits;
+    if (prefecture) {
+      const aliases = prefecture.aliases || [];
+      const aliasSet = {};
+      for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
+      visits = source.filter((visit) => {
+        if (visit.countryId !== q.countryId) return false;
+        return !!aliasSet[String(visit.place || '').trim()];
+      });
+    } else {
+      visits = store.byPlace(source, q.countryId, q.place, q.lon, q.lat);
+    }
+    visits = store.byDateDesc(visits).reverse();
+
+    const photos = [];
+    for (let i = 0; i < visits.length; i++) {
+      const visit = visits[i];
+      const ordered = favoriteUtil.order(visit);
+      for (let j = 0; j < ordered.length; j++) {
+        const src = photoUtil.resolvePhotoPath(ordered[j]);
+        if (!src) continue;
+        photos.push({
+          src: src,
+          date: visit.date || '',
+          place: visit.place || q.place,
+          note: visit.note || '',
+          visitId: visit.id || ''
+        });
+      }
+    }
+
+    const place = q.place || '旅行手账';
+    const dates = [];
+    for (let i = 0; i < visits.length; i++) if (visits[i].date) dates.push(visits[i].date);
+    const range = flipbookUtil.dateRange(dates);
+    const built = flipbookUtil.buildPages(photos, place, range);
+    this.loadedOnce = true;
+    this.setData({
+      ready: true,
+      pages: built.pages,
+      index: 0,
+      flipPage: null,
+      flipping: false,
+      place: place,
+      countryZh: q.countryZh || '中国',
+      totalPhotos: built.photoCount,
+      fromShare: this.fromShare
+    });
+  },
+
+  next() {
+    const d = this.data;
+    if (d.flipping || !d.pages.length || d.index >= d.pages.length - 1) return;
+    const old = d.pages[d.index];
+    this.setData({
+      index: d.index + 1,
+      flipPage: old,
+      flipping: true
+    });
+    if (this.flipTimer) clearTimeout(this.flipTimer);
+    this.flipTimer = setTimeout(() => {
+      this.setData({ flipping: false, flipPage: null });
+      this.flipTimer = null;
+    }, 520);
+    try {
+      wx.vibrateShort({ type: 'light', fail() {} });
+    } catch (e) {}
+  },
+
+  prev() {
+    const d = this.data;
+    if (d.flipping || !d.pages.length || d.index <= 0) return;
+    this.setData({ index: d.index - 1, prevAnim: true });
+    if (this.prevTimer) clearTimeout(this.prevTimer);
+    this.prevTimer = setTimeout(() => {
+      this.setData({ prevAnim: false });
+      this.prevTimer = null;
+    }, 240);
+    try {
+      wx.vibrateShort({ type: 'light', fail() {} });
+    } catch (e) {}
+  },
+
+  onTouchStart(e) {
+    const touch = e.touches && e.touches[0];
+    if (!touch) return;
+    this.touchStart = { x: touch.clientX, y: touch.clientY };
+    this.touchMoved = false;
+  },
+
+  onTouchMove(e) {
+    const touch = e.touches && e.touches[0];
+    if (!touch || !this.touchStart) return;
+    if (Math.abs(touch.clientX - this.touchStart.x) > 8 || Math.abs(touch.clientY - this.touchStart.y) > 8) {
+      this.touchMoved = true;
+    }
+  },
+
+  onTouchEnd(e) {
+    const touch = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
+    if (!touch || !this.touchStart) return;
+    const dx = touch.clientX - this.touchStart.x;
+    const dy = touch.clientY - this.touchStart.y;
+    const moved = this.touchMoved || Math.abs(dx) > 45;
+    this.touchStart = null;
+    if (this.data.flipping) return;
+    this.lastTouchAt = Date.now();
+    if (moved) {
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) this.next();
+        else this.prev();
+      }
+      return;
+    }
+    if (touch.clientX < this.windowWidth * 0.26) this.prev();
+    else this.next();
+  },
+
+  onTap(e) {
+    if (this.data.flipping) return;
+    if (Date.now() - (this.lastTouchAt || 0) < 500) return;
+    const x = e && e.detail && e.detail.x != null ? e.detail.x : this.windowWidth / 2;
+    if (x < this.windowWidth * 0.26) this.prev();
+    else this.next();
+  },
+
+  goAdd() {
+    const q = this.query;
+    let url = '/pages/add/index?countryId=' + encodeURIComponent(q.countryId || '156') +
+      '&countryZh=' + encodeURIComponent(q.countryZh || '中国') +
+      '&place=' + encodeURIComponent(q.place);
+    if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
+    });
+  },
+
+  backToCity() {
+    wx.navigateBack({
+      fail: () => {
+        const q = this.query;
+        let url = '/pages/city/index?countryId=' + encodeURIComponent(q.countryId || '156') +
+          '&place=' + encodeURIComponent(q.place) +
+          '&countryZh=' + encodeURIComponent(q.countryZh || '') +
+          '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+        if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
+        wx.redirectTo({ url: url });
+      }
+    });
+  },
+
+  onUnload() {
+    if (this.flipTimer) clearTimeout(this.flipTimer);
+    if (this.prevTimer) clearTimeout(this.prevTimer);
+  },
+
+  onShareAppMessage() {
+    const q = this.query;
+    let path = '/pages/flipbook/index?from=share&countryId=' + encodeURIComponent(q.countryId || '156') +
+      '&place=' + encodeURIComponent(q.place) +
+      '&countryZh=' + encodeURIComponent(q.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+    if (q.lon != null && q.lat != null) path += '&lon=' + q.lon + '&lat=' + q.lat;
+    return {
+      title: (this.data.place || '旅行') + ' · 翻页手账',
+      path: path
+    };
+  },
+
+  onShareTimeline() {
+    return { title: (this.data.place || '旅行') + ' · 翻页手账' };
+  }
+});

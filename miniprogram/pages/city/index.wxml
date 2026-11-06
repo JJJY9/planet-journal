@@ -31,6 +31,15 @@
     </view>
   </view>
 
+  <view class="flip-entry" wx:if="{{totalPhotos && !selectMode}}" bindtap="goFlipbook">
+    <view class="flip-mark">▤</view>
+    <view class="flip-copy">
+      <view class="flip-title">翻页手账</view>
+      <view class="flip-sub">把 {{place}} 的 {{totalPhotos}} 张照片翻成一本小书</view>
+    </view>
+    <text class="flip-chev">›</text>
+  </view>
+
   <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{!selectMode && years.length > 1}}">
     <view class="year-tab {{activeYear === 'all' ? 'active' : ''}}" data-year="all" bindtap="selectYear">全部</view>
     <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this"

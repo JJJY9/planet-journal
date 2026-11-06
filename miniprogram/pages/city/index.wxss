@@ -168,6 +168,57 @@ page {
   flex: none;
 }
 
+.flip-entry {
+  display: flex;
+  align-items: center;
+  margin-top: 18rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(110deg, #171A2E, #2A2140 58%, #3A1F3E);
+  box-shadow: 0 12rpx 28rpx rgba(30, 20, 50, 0.2);
+}
+
+.flip-mark {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  color: #1A1208;
+  background: linear-gradient(135deg, #FFD24A, #FF6B1A);
+  flex: none;
+}
+
+.flip-copy {
+  flex: 1;
+  min-width: 0;
+  margin-left: 16rpx;
+}
+
+.flip-title {
+  font-size: 26rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  color: #FFF8E8;
+}
+
+.flip-sub {
+  margin-top: 4rpx;
+  font-size: 18rpx;
+  color: #B9B3C8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flip-chev {
+  margin-left: 12rpx;
+  font-size: 30rpx;
+  color: #FFD24A;
+}
+
 .year-tabs {
   margin-top: 18rpx;
   white-space: nowrap;

@@ -1,8 +1,8 @@
 # 地图合规说明
 
-## 当前状态（v0.11）
+## 当前状态（v0.12）
 
-v0.10 在首页加入中国省级足迹地图（`miniprogram/components/china-map`），并在省份详情页加入地形浮雕（`miniprogram/components/province-map`）；v0.11 增加城市方位筛选与城市区划。当前实现：
+v0.10 在首页加入中国省级足迹地图（`miniprogram/components/china-map`），并在省份详情页加入地形浮雕（`miniprogram/components/province-map`）；v0.11 增加城市方位筛选与城市区划；v0.12 增加翻页手账。当前实现：
 
 - 边界数据：DataV GeoAtlas `100000_full.json`，经 `scripts/build-china-map.mjs` 简化为 `miniprogram/data/cn-map.js`；
 - 地形数据：Mapzen Terrarium 高程瓦片（AWS Open Data，ETOPO1 等），经 `scripts/build-terrain.mjs` 生成 `miniprogram/images/cn-relief.jpg`；

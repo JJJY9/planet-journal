@@ -24,6 +24,7 @@ Page({
   data: {
     countryId: '',
     countryZh: '',
+    provinceCode: '',
     region: '',
     districts: [],
     districtColor: '#FF6B1A',
@@ -63,6 +64,7 @@ Page({
     this.setData({
       countryId: options.countryId || '',
       countryZh: countryZh,
+      provinceCode: provinceCode,
       region: chinaUtil.regionLabel(province, place, countryZh),
       districts: cityDistricts,
       districtColor: region ? region.color : '#FF6B1A',
@@ -867,6 +869,19 @@ Page({
         next();
       }
       });
+    });
+  },
+
+  goFlipbook() {
+    const d = this.data;
+    let url = '/pages/flipbook/index?countryId=' + encodeURIComponent(d.countryId) +
+      '&place=' + encodeURIComponent(d.place) +
+      '&countryZh=' + encodeURIComponent(d.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
+    if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '翻页手账暂时不可用', icon: 'none' })
     });
   },
 
