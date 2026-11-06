@@ -24,6 +24,7 @@ Page({
     flipPage: null,
     flipping: false,
     prevAnim: false,
+    autoPlay: false,
     place: '',
     countryZh: '',
     totalPhotos: 0,
@@ -122,6 +123,7 @@ Page({
       index: 0,
       flipPage: null,
       flipping: false,
+      autoPlay: false,
       place: place,
       countryZh: q.countryZh || '中国',
       totalPhotos: built.photoCount,
@@ -151,6 +153,7 @@ Page({
   },
 
   prev() {
+    this.stopAuto();
     const d = this.data;
     if (d.flipping || !d.pages.length || d.index <= 0) return;
     this.setData({ index: d.index - 1, thumbAnchor: 'thumb-' + (d.index - 1), prevAnim: true });
@@ -165,6 +168,7 @@ Page({
   },
 
   onTouchStart(e) {
+    this.stopAuto();
     const touch = e.touches && e.touches[0];
     if (!touch) return;
     this.touchStart = { x: touch.clientX, y: touch.clientY };
@@ -222,10 +226,40 @@ Page({
   },
 
   jumpTo(e) {
+    this.stopAuto();
     if (this.data.flipping) return;
     const index = Number(e.currentTarget.dataset.index);
     if (!isFinite(index) || index < 0 || index >= this.data.pages.length || index === this.data.index) return;
     this.setData({ index: index, thumbAnchor: 'thumb-' + index, prevAnim: false });
+  },
+
+  toggleAuto() {
+    if (this.data.autoPlay) {
+      this.stopAuto();
+      return;
+    }
+    if (this.data.pages.length < 2) return;
+    if (this.data.index >= this.data.pages.length - 1) {
+      this.setData({ index: 0, thumbAnchor: 'thumb-0', prevAnim: false });
+    }
+    this.setData({ autoPlay: true });
+    if (this.autoTimer) clearInterval(this.autoTimer);
+    this.autoTimer = setInterval(() => {
+      const d = this.data;
+      if (!d.pages.length || d.index >= d.pages.length - 1) {
+        this.stopAuto();
+        return;
+      }
+      this.next();
+    }, 2800);
+  },
+
+  stopAuto() {
+    if (this.autoTimer) {
+      clearInterval(this.autoTimer);
+      this.autoTimer = null;
+    }
+    if (this.data.autoPlay) this.setData({ autoPlay: false });
   },
 
   goAdd() {
@@ -254,9 +288,14 @@ Page({
     });
   },
 
+  onHide() {
+    this.stopAuto();
+  },
+
   onUnload() {
     if (this.flipTimer) clearTimeout(this.flipTimer);
     if (this.prevTimer) clearTimeout(this.prevTimer);
+    this.stopAuto();
   },
 
   onShareAppMessage() {

@@ -7,7 +7,7 @@ v0.10 在首页加入中国省级足迹地图（`miniprogram/components/china-ma
 - 边界数据：DataV GeoAtlas `100000_full.json`，经 `scripts/build-china-map.mjs` 简化为 `miniprogram/data/cn-map.js`；
 - 地形数据：Mapzen Terrarium 高程瓦片（AWS Open Data，ETOPO1 等），经 `scripts/build-terrain.mjs` 生成 `miniprogram/images/cn-relief.jpg`；
 - 展示内容：34 个省级单位 + 南海诸岛小图；去过的省份按地理区域点亮成不同颜色；省份页按省裁切地形浮雕并叠加城市光点；
-- 交互：点首页地图或省份卡进入省份详情页，点城市光点/城市卡进入相册或添加旅程；
+- 交互：点首页地图或省份卡进入省份详情页，点地级市进入城市页查看区县/相册；
 - 页面标注：地图卡片显示「省份示意图 · 非标准地图」，省份页标注「地形浮雕 · 非标准地图」（没有审图号时）。
 
 **这套底图与地形都不是自然资源部标准地图，也没有审图号，不能直接提交微信审核。** DataV 数据中的台湾、港澳、南海诸岛边界与标准地图口径不一定一致；Mapzen 地形是公开高程数据的开发占位。请把它们当作开发预览，而不是可发布的合规底图。

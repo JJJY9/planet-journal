@@ -82,6 +82,10 @@
       <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next">›</view>
     </view>
 
+    <view class="auto-row" wx:if="{{pages.length > 1}}">
+      <view class="auto-pill {{autoPlay ? 'on' : ''}}" catchtap="toggleAuto">{{autoPlay ? '暂停自动翻阅' : '自动翻阅'}}</view>
+    </view>
+
     <scroll-view class="thumb-strip" scroll-x="{{true}}" scroll-into-view="{{thumbAnchor}}" scroll-with-animation="{{true}}" wx:if="{{thumbs.length}}">
       <view class="thumb-item {{index === item.pageIndex ? 'active' : ''}}" wx:for="{{thumbs}}" wx:key="pageIndex"
         id="thumb-{{item.pageIndex}}" data-index="{{item.pageIndex}}" catchtap="jumpTo">
