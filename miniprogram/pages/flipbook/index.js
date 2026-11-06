@@ -6,6 +6,7 @@ const chinaUtil = require('../../utils/china');
 const districtUtil = require('../../utils/districts');
 const prefectureData = require('../../data/cn-prefectures');
 const flipbookUtil = require('../../utils/flipbook');
+const themeUtil = require('../../utils/flipbooktheme');
 const bookCover = require('../../utils/bookcover');
 const sound = require('../../utils/sound');
 
@@ -34,6 +35,8 @@ Page({
     dragPage: null,
     dragUnder: null,
     soundOn: false,
+    bookTheme: 'paper',
+    themeLabel: '米白',
     autoPlay: false,
     mode: 'place',
     year: '',
@@ -65,6 +68,11 @@ Page({
     wx.setNavigationBarTitle({ title: this.mode === 'year' ? '年度手账' : '翻页手账' });
     this.setData({ soundOn: sound.isOn() });
     sound.preload();
+    let theme = 'paper';
+    try {
+      theme = themeUtil.normalize(wx.getStorageSync('pj_flipbook_theme'));
+    } catch (e) {}
+    this.setData({ bookTheme: theme, themeLabel: themeUtil.label(theme) });
     this.load();
   },
 
@@ -593,6 +601,14 @@ Page({
     const next = !this.data.soundOn;
     sound.setOn(next);
     this.setData({ soundOn: next });
+  },
+
+  cycleTheme() {
+    const theme = themeUtil.next(this.data.bookTheme);
+    this.setData({ bookTheme: theme, themeLabel: themeUtil.label(theme) });
+    try {
+      wx.setStorageSync('pj_flipbook_theme', theme);
+    } catch (e) {}
   },
 
   toggleAuto() {

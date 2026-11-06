@@ -67,7 +67,7 @@
   </block>
 </template>
 
-<view class="flip-page">
+<view class="flip-page theme-{{bookTheme}}">
   <view class="flip-stage" wx:if="{{pages.length}}">
     <view class="book {{prevAnim ? 'prev-in' : ''}}" bindtouchstart="onTouchStart" bindtouchmove="onTouchMove" bindtouchend="onTouchEnd" bindtouchcancel="onTouchCancel" bindtap="onTap">
       <view class="book-page page-under">
@@ -99,6 +99,7 @@
     <view class="auto-row" wx:if="{{pages.length > 1}}">
       <view class="auto-pill {{autoPlay ? 'on' : ''}}" catchtap="toggleAuto" aria-role="button" aria-label="{{autoPlay ? '暂停自动翻阅' : '自动翻阅'}}">{{autoPlay ? '暂停自动翻阅' : '自动翻阅'}}</view>
       <view class="auto-pill sound {{soundOn ? 'on' : ''}}" catchtap="toggleSound" aria-role="button" aria-label="{{soundOn ? '关闭音效' : '开启音效'}}">{{soundOn ? '音效开' : '音效关'}}</view>
+      <view class="auto-pill" catchtap="cycleTheme" aria-role="button" aria-label="切换纸张主题">纸色·{{themeLabel}}</view>
     </view>
 
     <scroll-view class="thumb-strip" scroll-x="{{true}}" scroll-into-view="{{thumbAnchor}}" scroll-with-animation="{{true}}" wx:if="{{thumbs.length}}">

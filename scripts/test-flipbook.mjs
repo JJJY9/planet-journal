@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const flipbook = require('../miniprogram/utils/flipbook.js');
+const theme = require('../miniprogram/utils/flipbooktheme.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -57,6 +58,9 @@ const yearVisits = flipbook.visitsInYear([
 ], '2025');
 check('year filter keeps matching dates', yearVisits.length === 2 && yearVisits[0].date === '2025-01-01', JSON.stringify(yearVisits));
 check('year filter rejects bad year', flipbook.visitsInYear([{ date: '2025-01-01' }], '25').length === 0);
+check('theme normalize', theme.normalize('night') === 'night' && theme.normalize('bad') === 'paper');
+check('theme cycles', theme.next('paper') === 'kraft' && theme.next('kraft') === 'night' && theme.next('night') === 'paper');
+check('theme labels', theme.label('paper') === '米白' && theme.label('kraft') === '牛皮' && theme.label('night') === '夜色');
 const thumbs = flipbook.thumbnailList(book.pages);
 check('thumbnail strip excludes end page', thumbs.length === 3 && thumbs[0].type === 'cover' && thumbs[2].thumb === 'local://b.jpg', JSON.stringify(thumbs));
 
