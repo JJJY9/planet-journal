@@ -158,6 +158,18 @@ const xinxing = xinjiang.find((p) => p.name === '新星');
 const baiyang = xinjiang.find((p) => p.name === '白杨');
 check('direct city centers patched', xinxing && baiyang && xinxing.lon === 93.746 && baiyang.lon === 82.896, JSON.stringify([xinxing, baiyang].map((p) => p && [p.lon, p.lat])));
 check('direct city centers distinct', xinxing && baiyang && (xinxing.lon !== baiyang.lon || xinxing.lat !== baiyang.lat));
+let unresolvedPrefs = [];
+for (const code of Object.keys(prefectures)) {
+  for (const pref of prefectures[code]) {
+    const visit = { countryId: '156', place: pref.name, provinceCode: code, prefecture: pref.name, date: '2025-01-01' };
+    const stat = china.buildStats([visit]);
+    const resolved = china.prefectureForVisit(visit);
+    if (stat.visitedProvinceCount !== 1 || stat.unknownCities.length || !resolved || resolved.name !== pref.name) {
+      unresolvedPrefs.push([code, pref.name, stat.visitedProvinceCount, stat.unknownCities, resolved && resolved.name]);
+    }
+  }
+}
+check('all prefecture units resolve and count', unresolvedPrefs.length === 0, JSON.stringify(unresolvedPrefs.slice(0, 5)));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
