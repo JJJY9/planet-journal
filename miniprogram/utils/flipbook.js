@@ -24,6 +24,12 @@ function visitsInYear(visits, year) {
   return (visits || []).filter((visit) => String((visit && visit.date) || '').slice(0, 4) === target);
 }
 
+function visitsInMonth(visits, month) {
+  const target = String(month || '');
+  if (!/^\d{4}-\d{2}$/.test(target)) return [];
+  return (visits || []).filter((visit) => String((visit && visit.date) || '').slice(0, 7) === target);
+}
+
 function buildPages(media, place, range, cover) {
   const list = media || [];
   const pages = [];
@@ -85,6 +91,7 @@ module.exports = {
   dateRange,
   formatDuration,
   visitsInYear,
+  visitsInMonth,
   buildPages,
   thumbnailList
 };

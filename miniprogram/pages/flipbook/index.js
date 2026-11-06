@@ -19,6 +19,11 @@ function decode(value) {
   }
 }
 
+function monthTitle(value) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value || ''));
+  return match ? match[1] + ' 年 ' + Number(match[2]) + ' 月' : '月度手账';
+}
+
 Page({
   data: {
     ready: false,
@@ -40,6 +45,7 @@ Page({
     autoPlay: false,
     mode: 'place',
     year: '',
+    month: '',
     place: '',
     countryZh: '',
     totalPhotos: 0,
@@ -60,12 +66,14 @@ Page({
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
     };
     this.fromShare = options.from === 'share';
-    this.mode = options.mode === 'year' ? 'year' : 'place';
+    this.mode = options.mode === 'year' ? 'year' : (options.mode === 'month' ? 'month' : 'place');
     this.year = this.mode === 'year' && /^\d{4}$/.test(options.year || '') ? options.year : '';
+    this.month = this.mode === 'month' && /^\d{4}-\d{2}$/.test(options.month || '') ? options.month : '';
     this.shownOnce = false;
     this.windowWidth = (wx.getWindowInfo ? wx.getWindowInfo().windowWidth : wx.getSystemInfoSync().windowWidth) || 375;
     this.bookWidth = (this.windowWidth * 610) / 750;
-    wx.setNavigationBarTitle({ title: this.mode === 'year' ? '年度手账' : '翻页手账' });
+    const title = this.mode === 'year' ? '年度手账' : (this.mode === 'month' ? '月度手账' : '翻页手账');
+    wx.setNavigationBarTitle({ title: title });
     this.setData({ soundOn: sound.isOn() });
     sound.preload();
     let theme = 'paper';
@@ -111,17 +119,20 @@ Page({
     const previousIndex = this.data.index || 0;
     const q = this.query;
     const isYear = this.mode === 'year';
-    const province = isYear ? null : chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
+    const isMonth = this.mode === 'month';
+    const province = (isYear || isMonth) ? null : chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
     const provinceCode = q.provinceCode || (province ? province.code : '');
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     const prefecture = prefectures.find((p) => p.name === q.place) || null;
     this.bookKey = isYear
       ? bookCover.keyForYear(this.year)
-      : (prefecture ? bookCover.keyForPlace(provinceCode, prefecture.name) : '');
+      : (isMonth ? bookCover.keyForMonth(this.month) : (prefecture ? bookCover.keyForPlace(provinceCode, prefecture.name) : ''));
     const source = this.fromShare ? store.realVisits(store.all()) : store.all();
     let visits;
     if (isYear) {
       visits = flipbookUtil.visitsInYear(source, this.year);
+    } else if (isMonth) {
+      visits = flipbookUtil.visitsInMonth(source, this.month);
     } else if (prefecture) {
       const aliases = prefecture.aliases || [];
       const aliasSet = {};
@@ -189,7 +200,7 @@ Page({
       if (media.length > before && visitCover) latestCover = visitCover;
     }
 
-    const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (q.place || '旅行手账');
+    const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (isMonth ? monthTitle(this.month) : (q.place || '旅行手账'));
     const override = this.bookKey ? bookCover.get(this.bookKey) : '';
     let cover = latestCover;
     if (override) {
@@ -223,6 +234,7 @@ Page({
       autoPlay: false,
       mode: this.mode,
       year: this.year,
+      month: this.month,
       place: place,
       countryZh: q.countryZh || '中国',
       totalPhotos: built.photoCount,
@@ -629,6 +641,12 @@ Page({
         this.stopAuto();
         return;
       }
+      const nextPage = d.pages[d.index + 1];
+      if (nextPage && nextPage.type === 'video') {
+        this.next();
+        this.stopAuto();
+        return;
+      }
       this.next();
     }, 2800);
   },
@@ -646,6 +664,8 @@ Page({
     let url;
     if (this.mode === 'year') {
       url = '/pages/add/index' + (this.year ? '?date=' + this.year + '-01-01' : '');
+    } else if (this.mode === 'month') {
+      url = '/pages/add/index' + (this.month ? '?date=' + this.month + '-01' : '');
     } else {
       url = '/pages/add/index?countryId=' + encodeURIComponent(q.countryId || '156') +
         '&countryZh=' + encodeURIComponent(q.countryZh || '中国') +
@@ -662,6 +682,11 @@ Page({
     if (this.mode === 'year') {
       if (!this.year) return;
       wx.navigateTo({ url: '/pages/poster/index?year=' + this.year });
+      return;
+    }
+    if (this.mode === 'month') {
+      if (!this.month) return;
+      wx.navigateTo({ url: '/pages/poster/index?month=' + encodeURIComponent(this.month) });
       return;
     }
     const q = this.query;
@@ -681,6 +706,10 @@ Page({
   backToCity() {
     if (this.mode === 'year') {
       wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/insights/index' }) });
+      return;
+    }
+    if (this.mode === 'month') {
+      wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/calendar/index' }) });
       return;
     }
     wx.navigateBack({
@@ -713,6 +742,9 @@ Page({
     if (this.mode === 'year') {
       return 'from=share&mode=year&year=' + encodeURIComponent(this.year);
     }
+    if (this.mode === 'month') {
+      return 'from=share&mode=month&month=' + encodeURIComponent(this.month);
+    }
     const q = this.query;
     let query = 'from=share&countryId=' + encodeURIComponent(q.countryId || '156') +
       '&place=' + encodeURIComponent(q.place) +
@@ -725,7 +757,8 @@ Page({
   },
 
   shareTitle() {
-    return (this.data.place || '旅行') + ' · ' + (this.mode === 'year' ? '年度手账' : '翻页手账');
+    const label = this.mode === 'year' ? '年度手账' : (this.mode === 'month' ? '月度手账' : '翻页手账');
+    return (this.data.place || '旅行') + ' · ' + label;
   },
 
   onShareAppMessage() {

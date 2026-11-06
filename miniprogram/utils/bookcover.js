@@ -5,6 +5,10 @@ function keyForYear(year) {
   return 'year|' + String(year || '');
 }
 
+function keyForMonth(month) {
+  return 'month|' + String(month || '');
+}
+
 function keyForPlace(provinceCode, name) {
   return String(provinceCode || '') + '|' + String(name || '');
 }
@@ -39,6 +43,7 @@ function set(key, path) {
 
 module.exports = {
   keyForYear,
+  keyForMonth,
   keyForPlace,
   get,
   set

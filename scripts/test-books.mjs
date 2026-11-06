@@ -47,6 +47,7 @@ check('stored prefecture groups district visit', (() => {
 })(), 'expected 内江');
 check('place cover key', bookCover.keyForPlace('32', '苏州') === '32|苏州');
 check('year cover key', bookCover.keyForYear(2025) === 'year|2025');
+check('month cover key', bookCover.keyForMonth('2025-08') === 'month|2025-08');
 const custom = books.buildBooks(visits, (visit) => 'cover-' + visit.place, (book) => {
   return book.photoPaths.indexOf('b') >= 0 && book.name === '苏州' ? 'custom-b' : '';
 });

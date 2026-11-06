@@ -122,9 +122,9 @@
 
   <view class="flip-empty" wx:else>
     <view class="empty-mark">▤</view>
-    <view class="empty-title">{{fromShare ? '照片在朋友的手机里' : (mode === 'year' ? (year + ' 年还没有照片') : '这本小书还没有照片')}}</view>
-    <view class="empty-sub">{{fromShare ? (mode === 'year' ? '翻页手账只读取本机照片；添加一段发生在 ' + year + ' 年的旅程，就能翻开自己的年度手账。' : '翻页手账只读取本机照片；添加你在' + place + '的旅程，就能翻开自己的小书。') : (mode === 'year' ? '先添加一段发生在 ' + year + ' 年的旅程，日期可以在添加页修改。' : '先为' + place + '添加一段带照片的旅程，再回来翻开。')}}</view>
-    <view class="empty-btn" bindtap="goAdd">{{fromShare ? '记录我的旅程' : (mode === 'year' ? '＋ 添加 ' + year + ' 年的旅程' : '＋ 添加旅程')}}</view>
+    <view class="empty-title">{{fromShare ? '照片在朋友的手机里' : ((mode === 'year' || mode === 'month') ? place + '还没有照片' : '这本小书还没有照片')}}</view>
+    <view class="empty-sub">{{fromShare ? '翻页手账只读取本机照片；添加一段发生在' + place + '的旅程，就能翻开自己的手账。' : ((mode === 'year' || mode === 'month') ? '先添加一段发生在 ' + place + ' 的旅程，日期可以在添加页修改。' : '先为' + place + '添加一段带照片的旅程，再回来翻开。')}}</view>
+    <view class="empty-btn" bindtap="goAdd">{{fromShare ? '记录我的旅程' : ((mode === 'year' || mode === 'month') ? '＋ 添加 ' + place + ' 的旅程' : '＋ 添加旅程')}}</view>
   </view>
 
   <privacy-gate id="privacy-gate" />
