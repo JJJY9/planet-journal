@@ -7,6 +7,7 @@ import sharp from 'sharp';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'miniprogram', 'images', 'cn-relief.jpg');
+const LOW_OUT = path.join(ROOT, 'miniprogram', 'images', 'cn-relief-low.jpg');
 const BOUNDS = { lonMin: 73, lonMax: 135.5, latMin: 17.5, latMax: 54 };
 const Z = 6;
 const WIDTH = 1440;
@@ -137,6 +138,11 @@ for (let y = 0; y < HEIGHT; y++) {
 }
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
-await sharp(rgb, { raw: { width: WIDTH, height: HEIGHT, channels: 3 } }).jpeg({ quality: 84, mozjpeg: true }).toFile(OUT);
-const size = fs.statSync(OUT).size;
-console.log('wrote', OUT, WIDTH + 'x' + HEIGHT, (size / 1024).toFixed(1) + 'KB');
+const image = sharp(rgb, { raw: { width: WIDTH, height: HEIGHT, channels: 3 } });
+await image.jpeg({ quality: 84, mozjpeg: true }).toFile(OUT);
+await sharp(rgb, { raw: { width: WIDTH, height: HEIGHT, channels: 3 } })
+  .resize({ width: 360 })
+  .jpeg({ quality: 76, mozjpeg: true })
+  .toFile(LOW_OUT);
+console.log('wrote', OUT, (fs.statSync(OUT).size / 1024).toFixed(1) + 'KB');
+console.log('wrote', LOW_OUT, (fs.statSync(LOW_OUT).size / 1024).toFixed(1) + 'KB');
