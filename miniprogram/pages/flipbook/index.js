@@ -5,6 +5,7 @@ const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const prefectureData = require('../../data/cn-prefectures');
 const flipbookUtil = require('../../utils/flipbook');
+const bookCover = require('../../utils/bookcover');
 const sound = require('../../utils/sound');
 
 function decode(value) {
@@ -74,6 +75,9 @@ Page({
     const provinceCode = q.provinceCode || (province ? province.code : '');
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     const prefecture = prefectures.find((p) => p.name === q.place) || null;
+    this.bookKey = isYear
+      ? bookCover.keyForYear(this.year)
+      : (prefecture ? bookCover.keyForPlace(provinceCode, prefecture.name) : '');
     const source = this.fromShare ? store.realVisits(store.all()) : store.all();
     let visits;
     if (isYear) {
@@ -101,6 +105,7 @@ Page({
         media.push({
           type: 'photo',
           src: src,
+          raw: ordered[j],
           date: visit.date || '',
           place: visit.place || q.place,
           note: visit.note || '',
@@ -128,6 +133,15 @@ Page({
     }
 
     const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (q.place || '旅行手账');
+    const override = this.bookKey ? bookCover.get(this.bookKey) : '';
+    if (override) {
+      for (let i = 0; i < media.length; i++) {
+        if (media[i].type === 'photo' && media[i].raw === override) {
+          media.unshift(media.splice(i, 1)[0]);
+          break;
+        }
+      }
+    }
     const dates = [];
     for (let i = 0; i < visits.length; i++) if (visits[i].date) dates.push(visits[i].date);
     const range = flipbookUtil.dateRange(dates);
@@ -337,6 +351,8 @@ Page({
     if (page.type !== 'photo' || !page.src) return;
     const actions = ['查看大图', '保存到相册'];
     if (wx.showShareImageMenu) actions.push('分享给朋友');
+    if (this.bookKey && page.raw) actions.push('设为本书封面');
+    if (this.bookKey && bookCover.get(this.bookKey)) actions.push('恢复默认封面');
     wx.showActionSheet({
       itemList: actions,
       success: (res) => {
@@ -344,6 +360,8 @@ Page({
         if (action === '查看大图') this.previewPhotos(page);
         else if (action === '保存到相册') this.saveCurrentPhoto(page);
         else if (action === '分享给朋友') this.shareCurrentPhoto(page);
+        else if (action === '设为本书封面') this.setBookCover(page.raw);
+        else if (action === '恢复默认封面') this.restoreBookCover();
       },
       fail: (err) => {
         const msg = (err && err.errMsg) || '';
@@ -414,6 +432,23 @@ Page({
         complete: () => photoUtil.cleanupAlbumFile(file)
       });
     }).catch(() => wx.showToast({ title: '照片暂时无法分享', icon: 'none' }));
+  },
+
+  setBookCover(raw) {
+    if (!this.bookKey || !raw) return;
+    if (!bookCover.set(this.bookKey, raw)) {
+      wx.showToast({ title: '封面保存失败', icon: 'none' });
+      return;
+    }
+    this.load();
+    wx.showToast({ title: '已设为本书封面', icon: 'success' });
+  },
+
+  restoreBookCover() {
+    if (!this.bookKey) return;
+    bookCover.set(this.bookKey, '');
+    this.load();
+    wx.showToast({ title: '已恢复默认封面', icon: 'none' });
   },
 
   jumpTo(e) {

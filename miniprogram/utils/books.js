@@ -14,7 +14,7 @@ function prefectureOf(provinceCode, place) {
   return null;
 }
 
-function buildBooks(visits, resolveCover) {
+function buildBooks(visits, resolveCover, resolveBookCover) {
   const map = {};
   const list = visits || [];
   for (let i = 0; i < list.length; i++) {
@@ -41,6 +41,7 @@ function buildBooks(visits, resolveCover) {
         videoCount: 0,
         mediaCount: 0,
         cover: '',
+        photoPaths: [],
         dates: [],
         latest: ''
       };
@@ -49,6 +50,7 @@ function buildBooks(visits, resolveCover) {
     book.photoCount += photos.length;
     book.videoCount += videos.length;
     book.mediaCount += photos.length + videos.length;
+    for (let j = 0; j < photos.length; j++) book.photoPaths.push(photos[j]);
     if (!book.cover && resolveCover) book.cover = resolveCover(visit) || '';
     const date = String(visit.date || '');
     if (date) {
@@ -61,6 +63,11 @@ function buildBooks(visits, resolveCover) {
     const book = map[key];
     if (!book.mediaCount) continue;
     book.dateRange = flipbookUtil.dateRange(book.dates);
+    if (resolveBookCover) {
+      const cover = resolveBookCover(book);
+      if (cover) book.cover = cover;
+    }
+    delete book.photoPaths;
     delete book.dates;
     books.push(book);
   }
