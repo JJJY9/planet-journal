@@ -88,6 +88,13 @@ Component({
     }
   },
 
+  pageLifetimes: {
+    show() {
+      if (this.ctx) this.draw();
+      else this.initCanvas();
+    }
+  },
+
   methods: {
     initCanvas() {
       if (this.ctx) return;
@@ -114,6 +121,9 @@ Component({
           this.setData({ ready: true });
           this.loadRelief(canvas, '/images/cn-relief-low.jpg', true);
           this.draw();
+          setTimeout(() => {
+            if (this.ctx) this.draw();
+          }, 120);
         });
     },
 
