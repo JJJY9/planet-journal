@@ -75,6 +75,11 @@
       <text class="row-sub">手势、管理与备份</text>
       <text class="chev">›</text>
     </view>
+    <view class="row" bindtap="openWelcome">
+      <text class="row-title">新手引导</text>
+      <text class="row-sub">重新看一遍</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="openPrivacy">
       <text class="row-title">隐私说明</text>
       <text class="row-sub">照片只存本机</text>

@@ -214,6 +214,13 @@ Page({
     });
   },
 
+  openWelcome() {
+    wx.navigateTo({
+      url: '/pages/welcome/index',
+      fail: () => wx.showToast({ title: '引导暂时不可用', icon: 'none' })
+    });
+  },
+
   exportAllMedia() {
     const visits = store.all();
     const jobs = [];

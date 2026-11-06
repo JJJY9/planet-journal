@@ -141,6 +141,7 @@ Page({
       countryZh: this.country.nz || this.country.n,
       countryEn: this.country.n
     });
+    this.bindMemoryWarning();
 
     this.imageCache = {};
     this.buildings = {};
@@ -188,6 +189,23 @@ Page({
 
   onUnload() {
     if (this.state) this.state.alive = false;
+    if (this.memoryHandler && wx.offMemoryWarning) {
+      try {
+        wx.offMemoryWarning(this.memoryHandler);
+      } catch (e) {}
+    }
+  },
+
+  bindMemoryWarning() {
+    if (!wx.onMemoryWarning) return;
+    this.memoryHandler = () => {
+      this.imageCache = {};
+      this.buildings = {};
+      console.warn('[country3d] memory warning: cleared image cache');
+    };
+    try {
+      wx.onMemoryWarning(this.memoryHandler);
+    } catch (e) {}
   },
 
   loadScene() {

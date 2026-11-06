@@ -39,7 +39,7 @@
 
     <view class="media-grid" wx:if="{{visit.photos.length}}">
       <view class="media-item {{photo.selected ? 'picked' : ''}}" wx:for="{{visit.photos}}" wx:for-item="photo" wx:for-index="pi" wx:key="path">
-        <image class="media-photo" src="{{photo.src}}" mode="aspectFill" lazy-load="{{true}}"
+        <image class="media-photo" src="{{photo.thumb || photo.src}}" mode="aspectFill" lazy-load="{{true}}"
           data-vindex="{{vi}}" data-index="{{pi}}" bindtap="onPhotoTap" bindlongpress="photoActions" />
         <view class="pick-badge" wx:if="{{selectMode}}">{{photo.selected ? '✓' : ''}}</view>
         <view class="photo-note" wx:if="{{photo.note}}">{{photo.note}}</view>

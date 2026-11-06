@@ -1,0 +1,38 @@
+<view class="welcome">
+  <view class="glow"></view>
+
+  <view class="brand"><view class="mark"></view><text>星球手账</text></view>
+
+  <view class="title">把去过的地方，<text class="title-line">收进一本会发光的手账。</text></view>
+  <view class="sub">世界地图 · 3D 城市 · 照片手账</view>
+
+  <view class="steps">
+    <view class="step">
+      <view class="step-icon">◎</view>
+      <view class="step-main">
+        <view class="step-title">转动星球</view>
+        <view class="step-text">左右拖动旋转，上下拖动看南北半球；去过的国家会发光。</view>
+      </view>
+    </view>
+    <view class="step">
+      <view class="step-icon">◇</view>
+      <view class="step-main">
+        <view class="step-title">走进 3D 城市</view>
+        <view class="step-text">点国家进入城市场景，每座城市有一座地标，去过的城市会被点亮。</view>
+      </view>
+    </view>
+    <view class="step">
+      <view class="step-icon">✺</view>
+      <view class="step-main">
+        <view class="step-title">收好照片与视频</view>
+        <view class="step-text">每段旅程最多 200 张照片、12 段视频，可生成海报、壁纸和旅行护照。</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="privacy">照片和视频只保存在本机，不上传云端 · <text class="link" bindtap="openPrivacy">隐私说明</text></view>
+
+  <button class="primary" bindtap="seeDemo">先看看示例</button>
+  <view class="ghost {{starting ? 'disabled' : ''}}" bindtap="startFresh">{{starting ? '正在清空…' : '从空白开始'}}</view>
+  <view class="help" bindtap="openHelp">查看完整使用说明 ›</view>
+</view>

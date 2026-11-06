@@ -32,6 +32,10 @@ const payload = backup.buildBackup([
       'local://photos/v1/a.jpg': '竹林',
       'local://photos/v1/gone.jpg': '已经没有这张'
     },
+    photoThumbs: {
+      'local://photos/v1/a.jpg': 'local://photos/thumbs/v1/a.jpg',
+      'local://photos/v1/gone.jpg': 'local://photos/thumbs/v1/gone.jpg'
+    },
     createdAt: 1754966400000
   }
 ], 1760000000000);
@@ -42,6 +46,8 @@ check('invalid photo paths removed', payload.visits[0].photos.length === 1, JSON
 check('video without src removed', payload.visits[0].videos.length === 1, JSON.stringify(payload.visits[0].videos));
 check('notes kept only for existing photos', payload.visits[0].photoNotes['local://photos/v1/a.jpg'] === '竹林' &&
   !payload.visits[0].photoNotes['local://photos/v1/gone.jpg']);
+check('thumbs kept only for existing photos', payload.visits[0].photoThumbs['local://photos/v1/a.jpg'] === 'local://photos/thumbs/v1/a.jpg' &&
+  !payload.visits[0].photoThumbs['local://photos/v1/gone.jpg']);
 
 const fromDate = backup.buildBackup([{ id: 'v2', countryId: '250', place: '巴黎', date: '2024-10-03' }], 0);
 check('createdAt falls back to date', fromDate.visits[0].createdAt > 0, fromDate.visits[0].createdAt);
@@ -93,6 +99,10 @@ const cleaned = backup.stripMissingMedia([
     photoNotes: {
       'local://photos/v3/here.jpg': '还在',
       'local://photos/v3/gone.jpg': '不在了'
+    },
+    photoThumbs: {
+      'local://photos/v3/here.jpg': 'local://photos/thumbs/v3/here.jpg',
+      'local://photos/v3/gone.jpg': 'local://photos/thumbs/v3/gone.jpg'
     }
   }
 ], (path) => path.indexOf('here') >= 0);
@@ -101,6 +111,8 @@ check('missing photo stripped', cleaned.visits[0].photos.length === 1 && cleaned
 check('missing video stripped', cleaned.visits[0].videos.length === 1 && cleaned.missingVideos === 1, JSON.stringify(cleaned));
 check('notes for missing photo removed', cleaned.visits[0].photoNotes['local://photos/v3/here.jpg'] === '还在' &&
   !cleaned.visits[0].photoNotes['local://photos/v3/gone.jpg']);
+check('thumbs for missing photo removed', cleaned.visits[0].photoThumbs['local://photos/v3/here.jpg'] === 'local://photos/thumbs/v3/here.jpg' &&
+  !cleaned.visits[0].photoThumbs['local://photos/v3/gone.jpg']);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

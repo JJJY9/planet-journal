@@ -2,6 +2,7 @@ const geo = require('../../utils/geo');
 const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const memoryUtil = require('../../utils/memory');
+const onboarding = require('../../utils/onboarding');
 const WORLD = require('../../data/world');
 
 const BY_ID = {};
@@ -68,6 +69,19 @@ Page({
     this.loopToken = 0;
     this.rafId = null;
     this.loadData();
+    this.maybeWelcome();
+  },
+
+  maybeWelcome() {
+    if (this.welcomeShown || onboarding.hasWelcomed()) return;
+    this.welcomeShown = true;
+    setTimeout(() => {
+      if (onboarding.hasWelcomed()) return;
+      wx.navigateTo({
+        url: '/pages/welcome/index',
+        fail: () => {}
+      });
+    }, 350);
   },
 
   onShow() {
