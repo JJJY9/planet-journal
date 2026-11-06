@@ -4,6 +4,7 @@ const require = createRequire(import.meta.url);
 const books = require('../miniprogram/utils/books.js');
 const districtUtil = require('../miniprogram/utils/districts.js');
 const bookCover = require('../miniprogram/utils/bookcover.js');
+const lastBook = require('../miniprogram/utils/lastbook.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -68,6 +69,10 @@ globalThis.wx = {
 };
 check('cover set/get', bookCover.set('22|北京', 'a.jpg') && bookCover.get('22|北京') === 'a.jpg');
 check('cover clear', bookCover.set('22|北京', '') && bookCover.get('22|北京') === '');
+check('last book empty', lastBook.get() === null);
+check('last book set/get', lastBook.set({ path: '/pages/flipbook/index?mode=year&year=2025', name: '2025 年', cover: 'c.jpg' }) &&
+  lastBook.get().name === '2025 年' && lastBook.get().cover === 'c.jpg');
+check('last book rejects invalid', lastBook.set({}) === false);
 delete globalThis.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
