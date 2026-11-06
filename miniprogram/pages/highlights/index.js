@@ -15,7 +15,8 @@ Page({
     groups: [],
     total: 0,
     cityCount: 0,
-    loaded: false
+    loaded: false,
+    saving: false
   },
 
   onShow() {
@@ -27,7 +28,7 @@ Page({
     const groups = [];
     const groupIndex = {};
     const cities = {};
-    const previewUrls = [];
+    const items = [];
     let total = 0;
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
@@ -52,20 +53,29 @@ Page({
           groups.push(group);
         }
         const thumbPath = thumbs[path] ? photoUtil.resolvePhotoPath(thumbs[path]) : '';
-        group.items.push({
+        const item = {
+          index: items.length,
           src: src,
           thumb: thumbPath || src,
+          path: path,
+          visitId: v.id,
+          countryId: v.countryId,
+          countryZh: v.countryZh || '',
           place: v.place || '旅行足迹',
+          lon: v.lon,
+          lat: v.lat,
           dateText: dateText(v.date),
           note: notes[path] || ''
-        });
+        };
+        group.items.push(item);
+        items.push(item);
         group.count++;
         total++;
         cities[v.countryId + '|' + v.place] = true;
-        previewUrls.push(src);
       }
     }
-    this.previewUrls = previewUrls;
+    this.items = items;
+    this.previewUrls = items.map((item) => item.src);
     this.setData({
       groups: groups,
       total: total,
@@ -75,12 +85,121 @@ Page({
   },
 
   preview(e) {
-    const src = e.currentTarget.dataset.src;
-    if (!src) return;
+    const item = this.items && this.items[Number(e.currentTarget.dataset.index)];
+    if (!item) return;
     wx.previewImage({
       urls: this.previewUrls,
-      current: src
+      current: item.src
     });
+  },
+
+  photoActions(e) {
+    const item = this.items && this.items[Number(e.currentTarget.dataset.index)];
+    if (!item) return;
+    wx.showActionSheet({
+      itemList: ['取消精选', '查看所在旅程'],
+      success: (res) => {
+        if (res.tapIndex === 0) this.removeFavorite(item);
+        else if (res.tapIndex === 1) this.openVisit(item);
+      }
+    });
+  },
+
+  removeFavorite(item) {
+    const raw = store.get(item.visitId);
+    if (!raw) return;
+    const favorites = favoriteUtil.toggle(raw, item.path);
+    store.update(raw.id, { favorites: favorites });
+    if (!store.lastWriteOk()) {
+      wx.showModal({
+        title: '操作未保存',
+        content: '本地存储写入失败，本次修改没有生效。请清理微信存储空间后重试。',
+        showCancel: false
+      });
+      return;
+    }
+    this.load();
+    wx.showToast({ title: '已取消精选', icon: 'success' });
+  },
+
+  openVisit(item) {
+    let url = '/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
+      '&place=' + encodeURIComponent(item.place) +
+      '&countryZh=' + encodeURIComponent(item.countryZh);
+    if (item.lon != null && item.lat != null) url += '&lon=' + item.lon + '&lat=' + item.lat;
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '旅程暂时不可用', icon: 'none' })
+    });
+  },
+
+  saveAll() {
+    if (this.data.saving || !this.items || !this.items.length) return;
+    wx.showModal({
+      title: '保存全部精选',
+      content: '将保存 ' + this.items.length + ' 张照片到手机相册。',
+      confirmText: '保存',
+      success: (res) => {
+        if (res.confirm) this.exportAll();
+      }
+    });
+  },
+
+  exportAll() {
+    const items = (this.items || []).slice();
+    let index = 0;
+    let saved = 0;
+    this.setData({ saving: true });
+    wx.showLoading({ title: '保存到相册', mask: true });
+    const finish = () => {
+      wx.hideLoading();
+      this.setData({ saving: false });
+      if (saved) wx.showToast({ title: '已保存 ' + saved + ' 张', icon: 'success' });
+      else wx.showToast({ title: '没有保存成功', icon: 'none' });
+    };
+    const next = () => {
+      if (index >= items.length) {
+        finish();
+        return;
+      }
+      const item = items[index++];
+      photoUtil.prepareForAlbum(item.path, 'image')
+        .then((file) => {
+          if (!wx.saveImageToPhotosAlbum) {
+            photoUtil.cleanupAlbumFile(file);
+            next();
+            return;
+          }
+          wx.saveImageToPhotosAlbum({
+            filePath: file.path,
+            success: () => {
+              photoUtil.cleanupAlbumFile(file);
+              saved++;
+              next();
+            },
+            fail: (err) => {
+              photoUtil.cleanupAlbumFile(file);
+              const msg = (err && err.errMsg) || '';
+              if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+                wx.hideLoading();
+                this.setData({ saving: false });
+                wx.showModal({
+                  title: '需要相册权限',
+                  content: '请在设置中允许保存图片到相册。',
+                  confirmText: '去设置',
+                  success: (r) => {
+                    if (r.confirm) wx.openSetting();
+                  }
+                });
+                return;
+              }
+              next();
+            }
+          });
+        })
+        .catch(() => next());
+    };
+    next();
   },
 
   goJourneys() {
