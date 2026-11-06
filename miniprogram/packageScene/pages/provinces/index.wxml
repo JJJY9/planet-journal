@@ -3,6 +3,7 @@
     <view class="eyebrow">CHINA · PROVINCES</view>
     <view class="title">中国足迹</view>
     <view class="summary">已点亮 {{visitedProvinceCount}} / {{totalProvinces}} 个省级行政区 · {{visitedCityCount}} 座城市</view>
+    <view class="province-progress"><view class="province-progress-fill" style="width: {{provincePercent}}%"></view></view>
     <view class="sub">按 GeoNames 城市数据统计 · 港澳台单独成章</view>
   </view>
 

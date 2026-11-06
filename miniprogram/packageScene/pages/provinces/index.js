@@ -48,6 +48,7 @@ Page({
     provinces: [],
     visitedProvinceCount: 0,
     visitedCityCount: 0,
+    provincePercent: 0,
     totalProvinces: 31 + SPECIALS.length,
     unknownCount: 0,
     sheetOpen: false,
@@ -95,6 +96,7 @@ Page({
       provinces: provinces,
       visitedProvinceCount: stats.visitedProvinceCount,
       visitedCityCount: stats.visitedCityCount,
+      provincePercent: Math.round((stats.visitedProvinceCount / (31 + SPECIALS.length)) * 100),
       unknownCount: stats.unknownCities.length,
       loaded: true,
       sheetOpen: false

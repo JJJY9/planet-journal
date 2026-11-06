@@ -103,4 +103,5 @@ npm run build:provinces # GeoNames 中国城市 → 省级行政区映射
 
 - 小程序 ICP 备案、类目选择（工具类；个人主体不可选社交类目）
 - 公开地图展示的审图号 / 标准地图底图
-- 用户隐私保护指引（相册、位置权限）
+- 用户隐私保护指引：照片/视频、相册写入、文件、剪贴板、昵称头像；配置草稿见 [docs/privacy-guide-draft.md](docs/privacy-guide-draft.md)
+- 自定义隐私授权弹窗已在代码接入，需在后台配置并审核通过隐私指引；提审说明草稿见 [docs/review-notes.md](docs/review-notes.md)
