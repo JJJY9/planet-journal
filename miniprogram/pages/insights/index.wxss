@@ -137,6 +137,22 @@ page {
   background: linear-gradient(90deg, #FFC24D, #FF6B1A);
 }
 
+.year-link-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12rpx;
+}
+
+.year-link {
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: rgba(224, 85, 46, 0.1);
+  font-size: 21rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  color: #D94F2A;
+}
+
 .month-strip {
   display: flex;
   align-items: flex-end;
