@@ -52,6 +52,26 @@ page {
   animation: flipNext 0.52s cubic-bezier(0.3, 0.7, 0.3, 1) forwards;
 }
 
+.drag-page {
+  z-index: 4;
+  transform-origin: left center;
+}
+
+.drag-page::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(40, 24, 8, 0.24), rgba(40, 24, 8, 0) 34%, rgba(255, 255, 255, 0.08) 72%, rgba(40, 24, 8, 0.2));
+}
+
+.drag-release {
+  transition: transform 0.32s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
 @keyframes flipNext {
   0% {
     transform: rotateY(0deg);
