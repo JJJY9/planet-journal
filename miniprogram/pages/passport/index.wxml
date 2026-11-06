@@ -11,7 +11,7 @@
     <view class="guest-card">
       <view class="guest-card-row">
         <text class="guest-card-label">WORLD STAMPS</text>
-        <text class="guest-card-num">195</text>
+        <text class="guest-card-num">{{countryTotal}}</text>
       </view>
       <view class="guest-card-text">每一枚印章，都是一次出发。</view>
     </view>
@@ -70,7 +70,7 @@
   <view class="section">
     <view class="sec-head">
       <text class="sec-title">印章收藏</text>
-      <text class="sec-sub">{{stats.countries}} / 195 枚 · 未点亮的国家以幽灵章等待</text>
+      <text class="sec-sub">{{stats.countries}} / {{countryTotal}} 枚 · 未点亮的国家以幽灵章等待</text>
     </view>
     <view class="grid">
       <view class="cell" wx:for="{{stamps}}" wx:key="zh" data-id="{{item.id}}" bindtap="openCountry">
@@ -98,5 +98,5 @@
     </view>
   </view>
 
-  <view class="mrz">P&lt;CHN{{mrzName}}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt; 0001&lt;&lt;&lt;195</view>
+  <view class="mrz">P&lt;CHN{{mrzName}}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt; 0001&lt;&lt;&lt;{{countryTotal}}</view>
 </view>

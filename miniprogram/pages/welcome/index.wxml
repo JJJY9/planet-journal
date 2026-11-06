@@ -2,6 +2,7 @@
   <view class="glow"></view>
 
   <view class="brand"><view class="mark"></view><text>星球手账</text></view>
+  <view class="skip" bindtap="skip">跳过</view>
 
   <view class="title">把去过的地方，<text class="title-line">收进一本会发光的手账。</text></view>
   <view class="sub">世界地图 · 3D 城市 · 照片手账</view>

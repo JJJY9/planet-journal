@@ -1,5 +1,5 @@
 const store = require('../../../utils/store');
-const CITIES = require('../../data/cities');
+const CITIES = require('../../data/cn-cities');
 const PROVINCES = require('../../data/cn-provinces');
 const provinceUtil = require('../../utils/provinces');
 

@@ -92,6 +92,15 @@ const data = {
 };
 const file = 'miniprogram/packageScene/data/cn-provinces.js';
 fs.writeFileSync(file, 'module.exports=' + JSON.stringify(data) + ';\n');
+
+// 省级页面只加载中国/台湾城市，避免冷启动解析 981KB 全量城市库
+const compact = {
+  '156': cities.map((rec) => [rec[0], rec[1], rec[2]]),
+  '158': (CITIES['158'] || []).map((rec) => [rec[0], rec[1], rec[2]])
+};
+const compactFile = 'miniprogram/packageScene/data/cn-cities.js';
+fs.writeFileSync(compactFile, 'module.exports=' + JSON.stringify(compact) + ';\n');
 console.log('cities: ' + cities.length + ', mapped: ' + Object.keys(cityProvince).length + ', provinces: ' + PROVINCE_ORDER.length);
 console.log('counts: ' + JSON.stringify(counts));
 console.log('written: ' + file);
+console.log('written: ' + compactFile);

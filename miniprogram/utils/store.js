@@ -170,7 +170,7 @@ function ensureSeed() {
 
 function all() {
   ensureSeed();
-  return readRaw() || SEED;
+  return readRaw() || SEED.slice();
 }
 
 function add(visit) {
@@ -254,6 +254,10 @@ function isSeed(visit) {
   return String((visit && visit.id) || '').indexOf('seed-') === 0;
 }
 
+function realVisits(list) {
+  return (list || []).filter((visit) => visit && !isSeed(visit));
+}
+
 function removeSeeds() {
   const list = all();
   const removed = list.filter(isSeed);
@@ -274,7 +278,8 @@ function byPlace(list, countryId, place, lon, lat) {
     if (lon == null || lat == null || v.lon == null || v.lat == null) return false;
     const dLat = Math.abs(v.lat - lat);
     const dLon = Math.abs(v.lon - lon) * Math.cos(lat * DEG);
-    return Math.max(dLat, dLon) < 0.25;
+    // 坐标只做极小范围兜底，避免广州/佛山、香港/深圳被合并
+    return Math.max(dLat, dLon) < 0.02;
   });
 }
 
@@ -323,6 +328,8 @@ module.exports = {
   reset,
   clear,
   removeSeeds,
+  isSeed,
+  realVisits,
   byCountry,
   byPlace,
   byDateDesc,

@@ -189,7 +189,7 @@ function buildScene(country, visits) {
         unmatched.push(v);
         continue;
       }
-      let bestD = 0.25;
+      let bestD = 0.02;
       for (let ci = 0; ci < dataset.length; ci++) {
         const c = dataset[ci];
         const dLat = Math.abs(v.lat - c.lat);
@@ -211,11 +211,15 @@ function buildScene(country, visits) {
     const matched = matches[ci];
     const p = toLocal(c.lon, c.lat);
     const photos = [];
+    const previews = [];
     const videos = [];
     let date = '';
     for (let mi = 0; mi < matched.length; mi++) {
       const v = matched[mi];
-      photos.push.apply(photos, v.photos || []);
+      const list = v.photos || [];
+      photos.push.apply(photos, list);
+      const thumbs = v.photoThumbs || {};
+      for (let pi = 0; pi < list.length; pi++) previews.push(thumbs[list[pi]] || list[pi]);
       videos.push.apply(videos, v.videos || []);
       if ((v.date || '') > date) date = v.date;
     }
@@ -228,13 +232,14 @@ function buildScene(country, visits) {
       y: c.y,
       visits: matched.length,
       photos,
+      previews,
       videos,
       date,
       lit: matched.length > 0,
       cap: ci === 0,
       landmark: c.landmark || { t: genericLandmarkType(c.name, country.id) },
       seed: hashString(country.id + '|' + c.name),
-      photo: photos[0] || (videos[0] && videos[0].thumb) || ''
+      photo: previews[0] || (videos[0] && videos[0].thumb) || ''
     });
   }
 
@@ -243,6 +248,8 @@ function buildScene(country, visits) {
     const p = toLocal(v.lon, v.lat);
     if (!insideFocus(p[0], p[1])) continue;
     const photos = (v.photos || []).slice();
+    const thumbs = v.photoThumbs || {};
+    const previews = photos.map((path) => thumbs[path] || path);
     const videos = (v.videos || []).slice();
     cities.push({
       place: v.place || '旅行足迹',
@@ -253,13 +260,14 @@ function buildScene(country, visits) {
       y: p[1],
       visits: 1,
       photos,
+      previews,
       videos,
       date: v.date || '',
       lit: true,
       cap: false,
       landmark: { t: genericLandmarkType(v.place || 'visit', country.id) },
       seed: hashString(country.id + '|' + (v.place || 'visit')),
-      photo: photos[0] || (videos[0] && videos[0].thumb) || ''
+      photo: previews[0] || (videos[0] && videos[0].thumb) || ''
     });
   }
 

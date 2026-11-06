@@ -180,15 +180,34 @@ Page({
   onShow() {
     if (!this.state) return;
     this.state.hidden = false;
+    this.state.lastDraw = 0;
+    if (this.state.alive && !this.loopActive) this.schedule();
     if (this.canvasReady) this.loadScene();
   },
 
   onHide() {
-    if (this.state) this.state.hidden = true;
+    if (!this.state) return;
+    this.state.hidden = true;
+    this.stopLoop();
+  },
+
+  stopLoop() {
+    this.loopActive = false;
+    if (this.rafId && this.canvas && this.canvas.cancelAnimationFrame) {
+      try {
+        this.canvas.cancelAnimationFrame(this.rafId);
+      } catch (e) {}
+    }
+    if (this.rafTimer) {
+      clearTimeout(this.rafTimer);
+    }
+    this.rafId = null;
+    this.rafTimer = null;
   },
 
   onUnload() {
     if (this.state) this.state.alive = false;
+    this.stopLoop();
     if (this.memoryHandler && wx.offMemoryWarning) {
       try {
         wx.offMemoryWarning(this.memoryHandler);
@@ -395,7 +414,7 @@ Page({
       }
     }
     if (!city && q.lon != null && q.lat != null) {
-      let best = 0.25;
+      let best = 0.02;
       for (let i = 0; i < this.scene.cities.length; i++) {
         const c = this.scene.cities[i];
         const dLat = Math.abs(c.lat - q.lat);
@@ -596,7 +615,10 @@ Page({
   },
 
   loop() {
-    if (!this.state || !this.state.alive || !this.canvas) return;
+    this.loopActive = false;
+    this.rafId = null;
+    this.rafTimer = null;
+    if (!this.state || !this.state.alive || !this.canvas || this.state.hidden) return;
     const now = Date.now();
     if (!this.state.hidden && now - this.state.lastDraw >= 33) {
       this.state.lastDraw = now;
@@ -625,13 +647,14 @@ Page({
 
   schedule() {
     const canvas = this.canvas;
-    if (!canvas) return;
+    if (!canvas || !this.state || !this.state.alive || this.state.hidden) return;
+    this.loopActive = true;
     const cb = () => this.loop();
     try {
-      if (canvas.requestAnimationFrame) canvas.requestAnimationFrame(cb);
-      else setTimeout(cb, 50);
+      if (canvas.requestAnimationFrame) this.rafId = canvas.requestAnimationFrame(cb) || null;
+      else this.rafTimer = setTimeout(cb, 50);
     } catch (e) {
-      setTimeout(cb, 50);
+      this.rafTimer = setTimeout(cb, 50);
     }
   },
 
@@ -1957,7 +1980,15 @@ Page({
   selectCity(city) {
     this.selectedPlace = city.place;
     const landmarkName = city.landmark && city.landmark.z ? city.landmark.z : '城市地标';
-    const photos = (city.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+    const rawPhotos = city.photos || [];
+    const photos = [];
+    const previews = [];
+    for (let i = 0; i < rawPhotos.length; i++) {
+      const src = photoUtil.resolvePhotoPath(rawPhotos[i]);
+      if (!src) continue;
+      photos.push(src);
+      previews.push(photoUtil.resolvePhotoPath((city.previews && city.previews[i]) || rawPhotos[i]) || src);
+    }
     const videos = (city.videos || []).map((v) => ({
       src: v.src,
       thumb: v.thumb ? photoUtil.resolvePhotoPath(v.thumb) : '',
@@ -1973,6 +2004,7 @@ Page({
         place: city.place,
         lit: city.lit,
         photos: photos,
+        previews: previews.slice(0, 12),
         videos: videos,
         landmarkName: landmarkName,
         lon: city.lon,
@@ -2075,17 +2107,17 @@ Page({
   },
 
   onShareAppMessage() {
-    const zh = this.data.countryZh || '我的';
+    const zh = this.data.countryZh || '世界';
     return {
-      title: zh + '城市场景 · 已点亮 ' + this.data.stats.lit + ' 座',
+      title: zh + ' 3D 城市 · 看看城市地标',
       path: '/packageScene/pages/country3d/index?countryId=' + encodeURIComponent(this.countryId || '')
     };
   },
 
   onShareTimeline() {
-    const zh = this.data.countryZh || '我的';
+    const zh = this.data.countryZh || '世界';
     return {
-      title: zh + '城市场景 · 已点亮 ' + this.data.stats.lit + ' 座',
+      title: zh + ' 3D 城市 · 看看城市地标',
       query: 'countryId=' + encodeURIComponent(this.countryId || '')
     };
   },

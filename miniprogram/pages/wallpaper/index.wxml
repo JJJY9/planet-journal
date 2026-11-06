@@ -12,7 +12,7 @@
       <view class="guest-card">
         <view class="guest-card-mark">✦</view>
         <view class="guest-card-title">去过的地方，都会发光。</view>
-        <view class="guest-card-sub">195 个国家，等你在自己的星球上点亮。</view>
+        <view class="guest-card-sub">{{countryTotal}} 个国家，等你在自己的星球上点亮。</view>
       </view>
       <view class="guest-btn" bindtap="goPlanet">开始记录我的旅行</view>
       <view class="guest-link" bindtap="openHelp">使用说明 ›</view>

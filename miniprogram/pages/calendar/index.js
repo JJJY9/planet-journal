@@ -108,17 +108,15 @@ Page({
   },
 
   onShareAppMessage() {
-    const calendar = this.data.calendar || {};
     return {
-      title: '我的 ' + this.data.activeYear + ' 年旅行日历 · ' + (calendar.daysTraveled || 0) + ' 天在路上',
+      title: '旅行日历 · 点亮出发的日子',
       path: '/pages/calendar/index'
     };
   },
 
   onShareTimeline() {
-    const calendar = this.data.calendar || {};
     return {
-      title: '我的 ' + this.data.activeYear + ' 年旅行日历 · ' + (calendar.daysTraveled || 0) + ' 天在路上'
+      title: '旅行日历 · 点亮出发的日子'
     };
   }
 });

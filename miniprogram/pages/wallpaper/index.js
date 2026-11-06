@@ -28,6 +28,7 @@ function globePoint(lon, lat, rotation, cx, cy, radius) {
 Page({
   data: {
     year: String(new Date().getFullYear()),
+    countryTotal: WORLD.length,
     stats: { countries: 0, cities: 0, photos: 0, videos: 0 },
     countryNames: [],
     author: '旅行者',
@@ -40,9 +41,10 @@ Page({
   onLoad(options) {
     options = options || {};
     this.fromShare = options.from === 'share';
-    const visits = store.all();
+    const allVisits = store.all();
+    const visits = this.fromShare ? store.realVisits(allVisits) : allVisits;
     const stats = store.stats(visits);
-    if (this.fromShare && stats.countries === 0) {
+    if (this.fromShare && visits.length === 0) {
       this.setData({ guest: true, ready: true });
       return;
     }
@@ -332,7 +334,7 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: (this.data.year || '我的') + ' · 星球手账足迹壁纸',
+      title: '星球手账 · 把走过的世界做成壁纸',
       path: '/pages/wallpaper/index?from=share',
       imageUrl: this.data.posterPath || undefined
     };

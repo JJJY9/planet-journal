@@ -10,6 +10,14 @@ const THUMB_WIDTH = 480;
 const THUMB_QUALITY = 70;
 const VIDEO_COMPRESS_THRESHOLD = 8 * 1024 * 1024;
 const VIDEO_COMPRESS_ESTIMATE = 100 * 1024 * 1024;
+let mediaVersion = 0;
+let usageCache = null;
+const sizeCache = {};
+
+function bumpMediaVersion() {
+  mediaVersion++;
+  usageCache = null;
+}
 
 function resolvePhotoPath(path) {
   if (!path || typeof path !== 'string') return '';
@@ -105,10 +113,15 @@ function sdkAtLeast(major, minor) {
 }
 
 function fileSize(path) {
+  if (!path) return 0;
+  if (Object.prototype.hasOwnProperty.call(sizeCache, path)) return sizeCache[path];
   try {
     const stat = wx.getFileSystemManager().statSync(path);
-    return (stat && stat.size) || 0;
+    const size = (stat && stat.size) || 0;
+    sizeCache[path] = size;
+    return size;
   } catch (e) {
+    sizeCache[path] = 0;
     return 0;
   }
 }
@@ -322,9 +335,14 @@ function saveToDir(tempFilePath, visitId, index, kind, extFn, suffix) {
           )
         )
       )
-      .then(() => resolve(LOCAL_PREFIX + rel))
+      .then(() => {
+        fileSize(dest);
+        bumpMediaVersion();
+        resolve(LOCAL_PREFIX + rel);
+      })
       .catch((err) => {
         unlink(fs, dest);
+        delete sizeCache[dest];
         reject(err);
       });
   });
@@ -454,7 +472,10 @@ function removeFile(path) {
     const base = wx.env && wx.env.USER_DATA_PATH;
     if (!base) return;
     const fs = wx.getFileSystemManager();
-    unlink(fs, base + '/' + path.slice(LOCAL_PREFIX.length));
+    const full = base + '/' + path.slice(LOCAL_PREFIX.length);
+    unlink(fs, full);
+    delete sizeCache[full];
+    bumpMediaVersion();
   } catch (e) {}
 }
 
@@ -489,13 +510,20 @@ function dirBytes(fs, dir) {
 }
 
 function storageUsage() {
+  if (usageCache && usageCache.version === mediaVersion) return usageCache;
   try {
     const fs = wx.getFileSystemManager();
     const base = wx.env && wx.env.USER_DATA_PATH;
     if (!fs || !base) return { bytes: 0, photoBytes: 0, videoBytes: 0 };
     const photoBytes = dirBytes(fs, base + '/' + PHOTO_DIR);
     const videoBytes = dirBytes(fs, base + '/videos');
-    return { bytes: photoBytes + videoBytes, photoBytes: photoBytes, videoBytes: videoBytes };
+    usageCache = {
+      version: mediaVersion,
+      bytes: photoBytes + videoBytes,
+      photoBytes: photoBytes,
+      videoBytes: videoBytes
+    };
+    return usageCache;
   } catch (e) {
     return { bytes: 0, photoBytes: 0, videoBytes: 0 };
   }
@@ -536,6 +564,8 @@ function clearAllMedia() {
     removeDir(fs, base + '/videos');
     removeDir(fs, base + '/album-tmp');
   } catch (e) {}
+  for (const key of Object.keys(sizeCache)) delete sizeCache[key];
+  bumpMediaVersion();
   try {
     wx.removeStorageSync(COMPRESS_SAVED_KEY);
   } catch (e) {}

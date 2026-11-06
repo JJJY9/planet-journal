@@ -14,7 +14,7 @@
 
     <view class="field">
       <view class="label">昵称</view>
-      <input class="name-input" type="nickname" value="{{name}}" maxlength="12" placeholder="旅行者" placeholder-class="placeholder" bindinput="onName" />
+      <input class="name-input" type="nickname" value="{{name}}" maxlength="12" placeholder="旅行者" placeholder-class="placeholder" bindinput="onName" bindfocus="onNameFocus" />
     </view>
   </view>
 

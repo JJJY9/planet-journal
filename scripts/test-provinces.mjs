@@ -13,6 +13,7 @@ function check(name, cond, extra) {
 
 const data = require('../miniprogram/packageScene/data/cn-provinces.js');
 const cities = require('../miniprogram/packageScene/data/cities.js');
+const compact = require('../miniprogram/packageScene/data/cn-cities.js');
 const util = require('../miniprogram/packageScene/utils/provinces.js');
 
 const cnCities = cities['156'] || [];
@@ -33,7 +34,13 @@ for (const name of Object.keys(data.cityProvince)) {
   counts[code] = (counts[code] || 0) + 1;
 }
 const countSum = Object.keys(counts).reduce((sum, code) => sum + counts[code], 0);
-check('province counts sum to all cities', countSum === cnCities.length, countSum);
+check('city counts sum to all cities', countSum === cnCities.length, countSum);
+check('compact CN city data matches', (compact['156'] || []).length === cnCities.length);
+check('compact TW city data present', (compact['158'] || []).length === (cities['158'] || []).length);
+check(
+  'compact city names match',
+  (compact['156'] || []).every((rec, i) => rec[2] === cnCities[i][2] && rec[0] === cnCities[i][0] && rec[1] === cnCities[i][1])
+);
 
 const options = {
   order: ['22', '02'],
