@@ -10,7 +10,7 @@ const OUT = path.join(ROOT, 'miniprogram', 'images', 'cn-relief.jpg');
 const LOW_OUT = path.join(ROOT, 'miniprogram', 'images', 'cn-relief-low.jpg');
 const BOUNDS = { lonMin: 73, lonMax: 135.5, latMin: 17.5, latMax: 54 };
 const Z = 6;
-const WIDTH = 1440;
+const WIDTH = 1080;
 const COS = Math.cos(((BOUNDS.latMin + BOUNDS.latMax) / 2) * Math.PI / 180);
 const HEIGHT = Math.round(WIDTH * (BOUNDS.latMax - BOUNDS.latMin) / ((BOUNDS.lonMax - BOUNDS.lonMin) * COS));
 

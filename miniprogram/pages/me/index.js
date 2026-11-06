@@ -6,6 +6,7 @@ const levelUtil = require('../../utils/level');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
+const booksUtil = require('../../utils/books');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -38,7 +39,8 @@ Page({
     reportYear: String(new Date().getFullYear()),
     reportYears: [],
     tripCount: 0,
-    highlightCount: 0
+    highlightCount: 0,
+    bookCount: 0
   },
 
   onShow() {
@@ -64,6 +66,7 @@ Page({
     const usage = photoUtil.storageUsage();
     const savedBytes = photoUtil.compressionSavedBytes();
     const hint = backupHint(wx.getStorageSync(backupUtil.LAST_BACKUP_KEY));
+    const books = booksUtil.buildBooks(visits, () => '');
     const storageRank = [];
     for (let i = 0; i < visits.length; i++) {
       const bytes = photoUtil.visitBytes(visits[i]);
@@ -108,7 +111,8 @@ Page({
       reportYear: latestYear || String(new Date().getFullYear()),
       reportYears: reportYears,
       tripCount: visits.length,
-      highlightCount: favoriteUtil.count(visits)
+      highlightCount: favoriteUtil.count(visits),
+      bookCount: books.length
     });
   },
 
@@ -142,6 +146,13 @@ Page({
     wx.navigateTo({
       url: '/pages/journeys/index',
       fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+    });
+  },
+
+  openBooks() {
+    wx.navigateTo({
+      url: '/pages/books/index',
+      fail: () => wx.showToast({ title: '小书书架暂时不可用', icon: 'none' })
     });
   },
 

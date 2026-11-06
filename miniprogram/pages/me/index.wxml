@@ -40,6 +40,11 @@
       <text class="row-sub">{{tripCount}} 段</text>
       <text class="chev">›</text>
     </view>
+    <view class="row" bindtap="openBooks">
+      <text class="row-title">我的小书</text>
+      <text class="row-sub">{{bookCount ? bookCount + ' 本' : '还没有'}}</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="openHighlights">
       <text class="row-title">精选瞬间</text>
       <text class="row-sub">{{highlightCount ? highlightCount + ' 张' : '还没有'}}</text>
@@ -87,7 +92,7 @@
     </view>
     <view class="row" bindtap="about">
       <text class="row-title">关于星球手账</text>
-      <text class="row-sub">v0.7</text>
+      <text class="row-sub">v0.12</text>
       <text class="chev">›</text>
     </view>
   </view>

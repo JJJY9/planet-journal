@@ -1,0 +1,67 @@
+const store = require('../../utils/store');
+const photoUtil = require('../../utils/photo');
+const favoriteUtil = require('../../utils/favorites');
+const booksUtil = require('../../utils/books');
+
+function coverOf(visit) {
+  const ordered = favoriteUtil.order(visit);
+  const thumbs = visit.photoThumbs || {};
+  for (let i = 0; i < ordered.length; i++) {
+    const src = photoUtil.resolvePhotoPath(thumbs[ordered[i]] || ordered[i]);
+    if (src) return src;
+  }
+  return '';
+}
+
+Page({
+  data: {
+    books: [],
+    totalPhotos: 0,
+    loaded: false
+  },
+
+  onShow() {
+    this.load();
+  },
+
+  load() {
+    const visits = store.all();
+    const books = booksUtil.buildBooks(visits, coverOf);
+    let totalPhotos = 0;
+    for (let i = 0; i < books.length; i++) totalPhotos += books[i].photoCount;
+    this.setData({ books: books, totalPhotos: totalPhotos, loaded: true });
+  },
+
+  openBook(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const book = this.data.books[index];
+    if (!book) return;
+    let url = '/pages/flipbook/index?countryId=' + encodeURIComponent(book.countryId) +
+      '&place=' + encodeURIComponent(book.name) +
+      '&countryZh=' + encodeURIComponent(book.countryZh) +
+      '&provinceCode=' + encodeURIComponent(book.provinceCode || '');
+    if (book.lon != null && book.lat != null) url += '&lon=' + book.lon + '&lat=' + book.lat;
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '小书暂时打不开', icon: 'none' })
+    });
+  },
+
+  goChina() {
+    wx.switchTab({
+      url: '/pages/china/index',
+      fail: () => wx.reLaunch({ url: '/pages/china/index' })
+    });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: '我的翻页小书 · 把旅行翻成一本小书',
+      path: '/pages/books/index'
+    };
+  },
+
+  onShareTimeline() {
+    return { title: '我的翻页小书 · 把旅行翻成一本小书' };
+  }
+});
