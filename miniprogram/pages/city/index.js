@@ -36,11 +36,13 @@ Page({
     selectMode: false,
     selectionCount: 0,
     allSelected: false,
-    loaded: false
+    loaded: false,
+    guest: false
   },
 
   onLoad(options) {
     options = options || {};
+    this.fromShare = options.from === 'share';
     this.setData({
       countryId: options.countryId || '',
       countryZh: decode(options.countryZh),
@@ -57,6 +59,28 @@ Page({
   load() {
     const d = this.data;
     const allRaw = store.byDateDesc(store.byPlace(store.all(), d.countryId, d.place, d.lon, d.lat));
+    if (this.fromShare && !allRaw.length) {
+      this.setData({
+        visits: [],
+        years: [],
+        activeYear: 'all',
+        activeFilter: 'all',
+        favoriteCount: 0,
+        totalPhotos: 0,
+        totalVideos: 0,
+        countryZh: d.countryZh,
+        storageText: '',
+        shareImage: '',
+        selectMode: false,
+        selectionCount: 0,
+        allSelected: false,
+        loaded: true,
+        guest: true
+      });
+      if (d.countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + d.countryZh });
+      else wx.setNavigationBarTitle({ title: d.place || '旅程' });
+      return;
+    }
     const yearSet = {};
     for (let i = 0; i < allRaw.length; i++) {
       const year = String(allRaw[i].date || '').slice(0, 4);
@@ -155,7 +179,8 @@ Page({
       selectMode: false,
       selectionCount: 0,
       allSelected: false,
-      loaded: true
+      loaded: true,
+      guest: false
     });
     if (countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + countryZh });
     else wx.setNavigationBarTitle({ title: d.place || '旅程' });
@@ -748,6 +773,7 @@ Page({
       '&place=' + encodeURIComponent(d.place) +
       '&countryZh=' + encodeURIComponent(d.countryZh || '');
     if (d.lon != null && d.lat != null) path += '&lon=' + d.lon + '&lat=' + d.lat;
+    path += '&from=share';
     return {
       title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
       path: path,
@@ -761,6 +787,7 @@ Page({
       '&place=' + encodeURIComponent(d.place) +
       '&countryZh=' + encodeURIComponent(d.countryZh || '');
     if (d.lon != null && d.lat != null) query += '&lon=' + d.lon + '&lat=' + d.lat;
+    query += '&from=share';
     return {
       title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
       query: query,
