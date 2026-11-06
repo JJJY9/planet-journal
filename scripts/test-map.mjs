@@ -6,6 +6,7 @@ const map = require('../miniprogram/utils/map.js');
 const provinces = require('../miniprogram/data/cn-provinces.js');
 const terrain = require('../miniprogram/data/terrain.js');
 const prefectures = require('../miniprogram/data/cn-prefectures.js');
+const china = require('../miniprogram/utils/china.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -15,6 +16,10 @@ function check(name, cond, extra) {
     failed++;
   }
 }
+
+check('prefectureForVisit maps county to city', china.prefectureForVisit({ countryId: '156', place: '昆山' }).name === '苏州');
+check('prefectureForVisit maps prefecture', china.prefectureForVisit({ countryId: '156', place: '阿坝' }).name === '阿坝');
+check('prefectureForVisit ignores foreign', china.prefectureForVisit({ countryId: '392', place: '京都' }) === null);
 
 const features = map.MAP.features;
 const byCode = {};

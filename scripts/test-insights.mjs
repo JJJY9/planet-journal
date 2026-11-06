@@ -33,6 +33,11 @@ const chinaProvinces = insights.buildInsights([
   { countryId: '156', countryZh: '中国', place: '杭州', date: '2025-02-01' },
   { countryId: '158', countryZh: '中国台湾省', place: '台北', date: '2025-03-01' }
 ]);
+const countyMerge = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '昆山', date: '2024-01-01' },
+  { countryId: '156', countryZh: '中国', place: '苏州', date: '2024-02-01' }
+]);
+check('county city groups into prefecture city', countyMerge.cities === 1 && countyMerge.topCities[0].name === '苏州', JSON.stringify(countyMerge.topCities));
 check('China trips group by province', chinaProvinces.countries === 3 && chinaProvinces.cities === 3, JSON.stringify(chinaProvinces));
 check('media counts', stats.photos === 10 && stats.videos === 1, stats.photos + '/' + stats.videos);
 check('average photos', stats.averagePhotos === 2, stats.averagePhotos);
