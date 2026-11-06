@@ -24,6 +24,11 @@ Page({
     flipPage: null,
     flipping: false,
     prevAnim: false,
+    dragging: false,
+    dragRelease: false,
+    dragAngle: 0,
+    dragPage: null,
+    dragUnder: null,
     autoPlay: false,
     mode: 'place',
     year: '',
@@ -48,6 +53,7 @@ Page({
     this.mode = options.mode === 'year' ? 'year' : 'place';
     this.year = this.mode === 'year' && /^\d{4}$/.test(options.year || '') ? options.year : '';
     this.windowWidth = (wx.getWindowInfo ? wx.getWindowInfo().windowWidth : wx.getSystemInfoSync().windowWidth) || 375;
+    this.bookWidth = (this.windowWidth * 610) / 750;
     wx.setNavigationBarTitle({ title: this.mode === 'year' ? '年度手账' : '翻页手账' });
     this.load();
   },
@@ -130,6 +136,11 @@ Page({
       index: 0,
       flipPage: null,
       flipping: false,
+      dragging: false,
+      dragRelease: false,
+      dragAngle: 0,
+      dragPage: null,
+      dragUnder: null,
       autoPlay: false,
       mode: this.mode,
       year: this.year,
@@ -143,7 +154,7 @@ Page({
 
   next() {
     const d = this.data;
-    if (d.flipping || !d.pages.length || d.index >= d.pages.length - 1) return;
+    if (d.flipping || this.dragging || this.dragSettling || !d.pages.length || d.index >= d.pages.length - 1) return;
     const old = d.pages[d.index];
     this.setData({
       index: d.index + 1,
@@ -164,7 +175,7 @@ Page({
   prev() {
     this.stopAuto();
     const d = this.data;
-    if (d.flipping || !d.pages.length || d.index <= 0) return;
+    if (d.flipping || this.dragging || this.dragSettling || !d.pages.length || d.index <= 0) return;
     this.setData({ index: d.index - 1, thumbAnchor: 'thumb-' + (d.index - 1), prevAnim: true });
     if (this.prevTimer) clearTimeout(this.prevTimer);
     this.prevTimer = setTimeout(() => {
@@ -178,27 +189,96 @@ Page({
 
   onTouchStart(e) {
     this.stopAuto();
+    if (this.dragSettling) {
+      this.touchStart = null;
+      return;
+    }
     const touch = e.touches && e.touches[0];
     if (!touch) return;
     this.touchStart = { x: touch.clientX, y: touch.clientY };
     this.touchMoved = false;
   },
 
+  canDragNext() {
+    const d = this.data;
+    return !d.flipping && !d.prevAnim && d.pages.length > 1 && d.index < d.pages.length - 1;
+  },
+
+  startDrag() {
+    const d = this.data;
+    this.dragging = true;
+    this.lastDragDx = 0;
+    this.setData({
+      dragging: true,
+      dragRelease: false,
+      dragAngle: 0,
+      dragPage: d.pages[d.index],
+      dragUnder: d.pages[d.index + 1]
+    });
+  },
+
+  updateDrag(dx) {
+    this.lastDragDx = dx;
+    let angle = (dx / this.bookWidth) * 170;
+    if (angle > 0) angle = 0;
+    if (angle < -172) angle = -172;
+    this.setData({ dragAngle: Math.round(angle * 10) / 10 });
+  },
+
+  finishDrag() {
+    const complete = this.data.dragAngle <= -62;
+    this.dragging = false;
+    this.dragSettling = true;
+    this.setData({ dragRelease: true, dragAngle: complete ? -175 : 0 });
+    if (this.dragTimer) clearTimeout(this.dragTimer);
+    this.dragTimer = setTimeout(() => {
+      this.dragTimer = null;
+      this.dragSettling = false;
+      if (complete) {
+        const nextIndex = Math.min(this.data.index + 1, this.data.pages.length - 1);
+        this.setData({
+          index: nextIndex,
+          thumbAnchor: 'thumb-' + nextIndex,
+          dragging: false,
+          dragRelease: false,
+          dragAngle: 0,
+          dragPage: null,
+          dragUnder: null
+        });
+        try {
+          wx.vibrateShort({ type: 'light', fail() {} });
+        } catch (e) {}
+      } else {
+        this.setData({ dragging: false, dragRelease: false, dragAngle: 0, dragPage: null, dragUnder: null });
+      }
+    }, 320);
+  },
+
   onTouchMove(e) {
     const touch = e.touches && e.touches[0];
-    if (!touch || !this.touchStart) return;
-    if (Math.abs(touch.clientX - this.touchStart.x) > 8 || Math.abs(touch.clientY - this.touchStart.y) > 8) {
-      this.touchMoved = true;
+    if (!touch || !this.touchStart || this.dragSettling) return;
+    const dx = touch.clientX - this.touchStart.x;
+    const dy = touch.clientY - this.touchStart.y;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) this.touchMoved = true;
+    if (!this.dragging && dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.2 && this.canDragNext()) {
+      this.startDrag();
     }
+    if (this.dragging) this.updateDrag(dx);
   },
 
   onTouchEnd(e) {
+    if (this.dragSettling) return;
     const touch = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
     if (!touch || !this.touchStart) return;
     const dx = touch.clientX - this.touchStart.x;
     const dy = touch.clientY - this.touchStart.y;
     const moved = this.touchMoved || Math.abs(dx) > 45;
     this.touchStart = null;
+    if (this.dragging) {
+      this.lastTouchAt = Date.now();
+      this.finishDrag();
+      return;
+    }
     if (this.data.flipping) return;
     this.lastTouchAt = Date.now();
     if (moved) {
@@ -213,7 +293,7 @@ Page({
   },
 
   onTap(e) {
-    if (this.data.flipping) return;
+    if (this.data.flipping || this.dragging || this.dragSettling) return;
     if (Date.now() - (this.lastTouchAt || 0) < 500) return;
     const x = e && e.detail && e.detail.x != null ? e.detail.x : this.windowWidth / 2;
     if (x < this.windowWidth * 0.26) this.prev();
@@ -236,13 +316,14 @@ Page({
 
   jumpTo(e) {
     this.stopAuto();
-    if (this.data.flipping) return;
+    if (this.data.flipping || this.dragging || this.dragSettling) return;
     const index = Number(e.currentTarget.dataset.index);
     if (!isFinite(index) || index < 0 || index >= this.data.pages.length || index === this.data.index) return;
     this.setData({ index: index, thumbAnchor: 'thumb-' + index, prevAnim: false });
   },
 
   toggleAuto() {
+    if (this.dragging || this.dragSettling) return;
     if (this.data.autoPlay) {
       this.stopAuto();
       return;
@@ -313,6 +394,9 @@ Page({
   onUnload() {
     if (this.flipTimer) clearTimeout(this.flipTimer);
     if (this.prevTimer) clearTimeout(this.prevTimer);
+    if (this.dragTimer) clearTimeout(this.dragTimer);
+    this.dragSettling = false;
+    this.dragging = false;
     this.stopAuto();
   },
 
