@@ -46,6 +46,8 @@ function normalizeVisit(visit) {
     countryZh: visit.countryZh || '',
     countryEn: visit.countryEn || '',
     place: visit.place || '',
+    provinceCode: typeof visit.provinceCode === 'string' ? visit.provinceCode.slice(0, 4) : '',
+    prefecture: typeof visit.prefecture === 'string' ? visit.prefecture.slice(0, 40) : '',
     date: visit.date || '',
     note: visit.note || '',
     lon: typeof visit.lon === 'number' && isFinite(visit.lon) ? visit.lon : null,
