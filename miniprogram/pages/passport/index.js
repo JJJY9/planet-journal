@@ -30,7 +30,13 @@ Page({
     stamps: [],
     ghosts: [],
     percent: '0.0',
-    remain: 195
+    remain: 195,
+    guest: false
+  },
+
+  onLoad(options) {
+    options = options || {};
+    this.fromShare = options.from === 'share';
   },
 
   onShow() {
@@ -91,7 +97,15 @@ Page({
       stamps,
       ghosts,
       percent,
-      remain: Math.max(0, 195 - stats.countries)
+      remain: Math.max(0, 195 - stats.countries),
+      guest: !!this.fromShare && stats.countries === 0
+    });
+  },
+
+  openHelp() {
+    wx.navigateTo({
+      url: '/pages/help/index',
+      fail: () => wx.showToast({ title: '使用说明暂时不可用', icon: 'none' })
     });
   },
 
@@ -124,13 +138,14 @@ Page({
   onShareAppMessage() {
     return {
       title: '我的旅行护照 · 已点亮 ' + this.data.stats.countries + ' 个国家',
-      path: '/pages/passport/index'
+      path: '/pages/passport/index?from=share'
     };
   },
 
   onShareTimeline() {
     return {
-      title: '我的旅行护照 · 已点亮 ' + this.data.stats.countries + ' 个国家'
+      title: '我的旅行护照 · 已点亮 ' + this.data.stats.countries + ' 个国家',
+      query: 'from=share'
     };
   }
 });

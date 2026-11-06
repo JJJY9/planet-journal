@@ -11,6 +11,125 @@ page {
     linear-gradient(180deg, #F7F0E2, #F0E5D1);
 }
 
+.guest-passport {
+  min-height: 100vh;
+  padding: 80rpx 48rpx 90rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  background:
+    radial-gradient(100% 55% at 82% 0%, rgba(255, 107, 26, 0.12), transparent 60%),
+    linear-gradient(180deg, #FBF6E9, #F0E4CE);
+}
+
+.guest-brand {
+  font-size: 20rpx;
+  letter-spacing: 5rpx;
+  color: #A39B8A;
+}
+
+.guest-stamps {
+  display: flex;
+  margin-top: 40rpx;
+}
+
+.guest-stamp {
+  width: 96rpx;
+  height: 96rpx;
+  margin-right: 20rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  color: #D92B14;
+  border: 3rpx dashed rgba(217, 43, 20, 0.4);
+  transform: rotate(-8deg);
+  box-sizing: border-box;
+}
+
+.guest-stamp.b {
+  color: #1D4ED8;
+  border-color: rgba(29, 78, 216, 0.35);
+  transform: rotate(5deg);
+}
+
+.guest-stamp.c {
+  color: #C21E6B;
+  border-color: rgba(194, 30, 107, 0.35);
+  transform: rotate(-3deg);
+}
+
+.guest-title {
+  margin-top: 44rpx;
+  font-size: 52rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+}
+
+.guest-sub {
+  margin-top: 18rpx;
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: #7D776C;
+}
+
+.guest-card {
+  margin-top: 48rpx;
+  padding: 32rpx 34rpx;
+  border-radius: 26rpx;
+  background: rgba(255, 253, 247, 0.86);
+  border: 1rpx solid rgba(120, 105, 80, 0.16);
+  box-shadow: 0 14rpx 36rpx rgba(80, 60, 30, 0.08);
+}
+
+.guest-card-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.guest-card-label {
+  font-size: 18rpx;
+  letter-spacing: 3rpx;
+  color: #A39B8A;
+}
+
+.guest-card-num {
+  font-size: 40rpx;
+  font-weight: 800;
+  color: #8C5B12;
+}
+
+.guest-card-text {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #8C887E;
+}
+
+.guest-btn {
+  margin-top: 54rpx;
+  height: 96rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  letter-spacing: 3rpx;
+  color: #FFFDF7;
+  background: linear-gradient(120deg, #20201E, #3A352C);
+  box-shadow: 0 16rpx 34rpx rgba(32, 32, 30, 0.2);
+}
+
+.guest-link {
+  margin-top: 28rpx;
+  text-align: center;
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+  color: #A39B8A;
+}
+
 .head {
   display: flex;
   justify-content: space-between;
