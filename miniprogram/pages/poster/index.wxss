@@ -21,6 +21,29 @@ page {
   background: #0A0D24;
 }
 
+.themes {
+  display: flex;
+  justify-content: center;
+  margin-top: 20rpx;
+}
+
+.theme {
+  margin: 0 8rpx;
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+  color: #8A93B2;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1rpx solid rgba(255, 255, 255, 0.12);
+}
+
+.theme.active {
+  color: #1B0B05;
+  background: linear-gradient(120deg, #FFD24A, #FF6B1A);
+  border-color: transparent;
+}
+
 .actions {
   display: flex;
   margin-top: 24rpx;

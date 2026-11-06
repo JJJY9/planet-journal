@@ -1,6 +1,11 @@
 <view class="poster-page">
   <canvas type="2d" id="poster" class="poster"></canvas>
 
+  <view class="themes">
+    <view class="theme {{theme === item.id ? 'active' : ''}}" wx:for="{{themes}}" wx:key="id"
+      data-theme="{{item.id}}" bindtap="setTheme">{{item.label}}</view>
+  </view>
+
   <view class="actions">
     <view class="btn ghost" bindtap="previewPoster">预览</view>
     <view class="btn primary {{saving ? 'disabled' : ''}}" bindtap="saveToAlbum">{{saving ? '生成中…' : '保存到相册'}}</view>
