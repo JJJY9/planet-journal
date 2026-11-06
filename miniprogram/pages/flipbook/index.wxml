@@ -1,0 +1,78 @@
+<template name="pageContent">
+  <block wx:if="{{page.type === 'cover'}}">
+    <view class="cover-page">
+      <image class="cover-photo" src="{{page.cover}}" mode="aspectFill" />
+      <view class="cover-shade"></view>
+      <view class="cover-copy">
+        <view class="cover-eyebrow">PHOTO FLIPBOOK</view>
+        <view class="cover-title">{{page.place}}</view>
+        <view class="cover-rule"></view>
+        <view class="cover-meta" wx:if="{{page.dateRange}}">{{page.dateRange}}</view>
+        <view class="cover-meta">{{page.count}} 张照片</view>
+        <view class="cover-hint">轻触翻开</view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:elif="{{page.type === 'photo'}}">
+    <view class="photo-page">
+      <view class="photo-head">
+        <text class="photo-place">{{page.place}}</text>
+        <text class="photo-date">{{page.date}}</text>
+      </view>
+      <view class="photo-frame">
+        <image class="photo-img" src="{{page.src}}" mode="aspectFit" />
+      </view>
+      <view class="photo-foot">
+        <view class="photo-note" wx:if="{{page.note}}">{{page.note}}</view>
+        <view class="photo-index">{{page.index}} / {{page.total}}</view>
+      </view>
+      <view class="page-corner">✦</view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="end-page">
+      <view class="end-mark">✦</view>
+      <view class="end-title">翻完了</view>
+      <view class="end-sub">{{page.place}}</view>
+      <view class="end-meta">{{page.dateRange}} · {{page.count}} 张照片</view>
+      <view class="end-rule"></view>
+      <view class="end-hint">照片和故事都留在本机</view>
+    </view>
+  </block>
+</template>
+
+<view class="flip-page">
+  <view class="flip-stage" wx:if="{{pages.length}}">
+    <view class="book {{prevAnim ? 'prev-in' : ''}}" catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" bindtap="onTap">
+      <view class="book-page page-under">
+        <template is="pageContent" data="{{page: pages[index]}}" />
+      </view>
+      <view class="book-page page-flip" wx:if="{{flipping && flipPage}}">
+        <template is="pageContent" data="{{page: flipPage}}" />
+      </view>
+    </view>
+
+    <view class="flip-hud">
+      <view class="hud-btn {{index === 0 ? 'disabled' : ''}}" catchtap="prev">‹</view>
+      <view class="hud-center">
+        <view class="hud-count">{{index + 1}} / {{pages.length}}</view>
+        <view class="hud-hint">{{index === 0 ? '轻触或右滑翻开' : (index === pages.length - 1 ? '分享这本小书' : '左滑翻页')}}</view>
+      </view>
+      <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next">›</view>
+    </view>
+
+    <view class="flip-actions" wx:if="{{index === pages.length - 1}}">
+      <button class="flip-share" open-type="share">分享这本小书</button>
+      <view class="flip-back" catchtap="backToCity">回到 {{place}}</view>
+    </view>
+  </view>
+
+  <view class="flip-empty" wx:else>
+    <view class="empty-mark">▤</view>
+    <view class="empty-title">{{fromShare ? '照片在朋友的手机里' : '这本小书还没有照片'}}</view>
+    <view class="empty-sub">{{fromShare ? '分享页不会上传照片；你可以记录自己的 ' + place + '。' : '先为 ' + place + ' 添加一段带照片的旅程，再回来翻开。'}}</view>
+    <view class="empty-btn" bindtap="goAdd">{{fromShare ? '记录我的 ' + place : '＋ 添加旅程'}}</view>
+  </view>
+</view>
