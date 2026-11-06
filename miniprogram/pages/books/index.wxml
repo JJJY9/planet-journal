@@ -13,7 +13,7 @@
         <view class="book-placeholder" wx:else>✦</view>
         <view class="book-spine"></view>
         <view class="book-pages"></view>
-        <view class="book-badge">{{item.mediaCount}} 媒体</view>
+        <view class="book-badge"><text wx:if="{{item.photoCount}}">{{item.photoCount}} 照片</text><text wx:if="{{item.photoCount && item.videoCount}}"> · </text><text wx:if="{{item.videoCount}}">{{item.videoCount}} 视频</text></view>
       </view>
       <view class="book-name">{{item.name}}</view>
       <view class="book-meta">{{item.provinceName}}<text wx:if="{{item.dateRange}}"> · {{item.dateRange}}</text></view>

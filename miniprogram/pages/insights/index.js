@@ -22,6 +22,13 @@ Page({
     wx.navigateTo({ url: '/pages/journeys/index' });
   },
 
+  goChina() {
+    wx.switchTab({
+      url: '/pages/china/index',
+      fail: () => wx.reLaunch({ url: '/pages/china/index' })
+    });
+  },
+
   openCalendar() {
     wx.navigateTo({ url: '/pages/calendar/index' });
   },

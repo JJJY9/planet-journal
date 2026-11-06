@@ -84,6 +84,7 @@
     <view class="empty-mark">✺</view>
     <view class="empty-title">还没有可以统计的旅程</view>
     <view class="empty-sub">去中国足迹点亮一个地方，这里就会长出你的旅行节奏。</view>
+    <view class="empty-btn" bindtap="goChina">去点亮第一座城市</view>
   </view>
 
   <view class="motto">数字会记住那些出发的日子。</view>

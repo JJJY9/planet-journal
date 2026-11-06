@@ -322,6 +322,19 @@ page {
   color: #8C887E;
 }
 
+.empty-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 28rpx;
+  padding: 18rpx 34rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 800;
+  color: #1A1208;
+  background: linear-gradient(100deg, #FFD24A, #FF7A18);
+}
+
 .motto {
   margin-top: 56rpx;
   text-align: center;
