@@ -2,6 +2,78 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const profileUtil = require('../../utils/profile');
 
+const THEME_KEY = 'pj_poster_theme';
+const THEMES = {
+  night: {
+    label: '夜色',
+    bg: ['#0B1029', '#111A3D', '#070811'],
+    star: '#FFFFFF',
+    starAlt: '#8FF7FF',
+    starGold: '#FFD9A8',
+    starAlpha: 1,
+    glow: ['rgba(255,107,26,0.22)', 'rgba(255,107,26,0)'],
+    brand: 'rgba(255,217,138,0.8)',
+    text: '#F8F2E7',
+    sub: 'rgba(255,255,255,0.55)',
+    sub2: 'rgba(255,255,255,0.5)',
+    accent: '#FFC24D',
+    frame: '#FFFDF7',
+    placeholder: ['#22336E', '#111A3D', '#FF6B1A'],
+    placeholderMark: 'rgba(255,217,138,0.9)',
+    note: 'rgba(255,255,255,0.82)',
+    footer: 'rgba(255,217,138,0.9)',
+    footerSub: 'rgba(255,255,255,0.35)',
+    mark: 'rgba(255,255,255,0.3)'
+  },
+  sunset: {
+    label: '落日',
+    bg: ['#1A0B2E', '#3A1440', '#120714'],
+    star: '#FFF4E6',
+    starAlt: '#FFD1A8',
+    starGold: '#FFB347',
+    starAlpha: 0.9,
+    glow: ['rgba(255,107,26,0.28)', 'rgba(255,107,26,0)'],
+    brand: 'rgba(255,217,168,0.85)',
+    text: '#FFF4E6',
+    sub: 'rgba(255,235,220,0.62)',
+    sub2: 'rgba(255,235,220,0.55)',
+    accent: '#FFB347',
+    frame: '#FFF8F0',
+    placeholder: ['#5A2A6E', '#2A0E3F', '#FF6B1A'],
+    placeholderMark: 'rgba(255,218,138,0.9)',
+    note: 'rgba(255,240,225,0.85)',
+    footer: 'rgba(255,209,168,0.9)',
+    footerSub: 'rgba(255,244,230,0.4)',
+    mark: 'rgba(255,244,230,0.35)'
+  },
+  paper: {
+    label: '纸页',
+    bg: ['#FBF6E9', '#F0E4CE', '#E8D9BF'],
+    star: '#B18345',
+    starAlt: '#D8B98A',
+    starGold: '#C8891E',
+    starAlpha: 0.45,
+    glow: ['rgba(214,150,40,0.22)', 'rgba(214,150,40,0)'],
+    brand: 'rgba(140,91,18,0.9)',
+    text: '#2B2620',
+    sub: 'rgba(43,38,32,0.62)',
+    sub2: 'rgba(43,38,32,0.55)',
+    accent: '#C2542D',
+    frame: '#FFFDF7',
+    placeholder: ['#E8D9BF', '#D8C7A8', '#C8891E'],
+    placeholderMark: 'rgba(140,91,18,0.9)',
+    note: 'rgba(43,38,32,0.82)',
+    footer: 'rgba(140,91,18,0.9)',
+    footerSub: 'rgba(43,38,32,0.48)',
+    mark: 'rgba(43,38,32,0.32)'
+  }
+};
+const THEME_LIST = [
+  { id: 'night', label: THEMES.night.label },
+  { id: 'sunset', label: THEMES.sunset.label },
+  { id: 'paper', label: THEMES.paper.label }
+];
+
 function decode(value) {
   if (value == null) return '';
   try {
@@ -40,6 +112,8 @@ Page({
     year: '',
     place: '',
     countryZh: '',
+    theme: 'night',
+    themes: THEME_LIST,
     tripCount: 0,
     photoCount: 0,
     videoCount: 0,
@@ -54,6 +128,12 @@ Page({
 
   onLoad(options) {
     options = options || {};
+    let theme = 'night';
+    try {
+      const savedTheme = wx.getStorageSync(THEME_KEY);
+      if (THEMES[savedTheme]) theme = savedTheme;
+    } catch (e) {}
+    this.setData({ theme: theme });
     if (options.year) {
       this.loadYear(String(options.year));
       return;
@@ -160,6 +240,20 @@ Page({
     });
   },
 
+  setTheme(e) {
+    const theme = e.currentTarget.dataset.theme;
+    if (!THEMES[theme] || theme === this.data.theme) return;
+    this.setData({ theme: theme });
+    try {
+      wx.setStorageSync(THEME_KEY, theme);
+    } catch (e) {}
+    this.posterPath = '';
+    if (this.ctx) {
+      this.draw();
+      setTimeout(() => this.exportPoster(), 80);
+    }
+  },
+
   onReady() {
     this.initCanvas();
   },
@@ -226,12 +320,13 @@ Page({
     const W = this.width;
     const H = this.height;
     const pad = 34;
+    const theme = THEMES[this.data.theme] || THEMES.night;
     ctx.clearRect(0, 0, W, H);
 
     const bg = ctx.createLinearGradient(0, 0, W * 0.6, H);
-    bg.addColorStop(0, '#0B1029');
-    bg.addColorStop(0.55, '#111A3D');
-    bg.addColorStop(1, '#070811');
+    bg.addColorStop(0, theme.bg[0]);
+    bg.addColorStop(0.55, theme.bg[1]);
+    bg.addColorStop(1, theme.bg[2]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -240,8 +335,8 @@ Page({
       const x = rand() * W;
       const y = rand() * H * 0.72;
       const r = 0.4 + rand() * 1.2;
-      ctx.globalAlpha = 0.15 + rand() * 0.55;
-      ctx.fillStyle = i % 5 === 0 ? '#8FF7FF' : i % 7 === 0 ? '#FFD9A8' : '#FFFFFF';
+      ctx.globalAlpha = (0.15 + rand() * 0.55) * theme.starAlpha;
+      ctx.fillStyle = i % 5 === 0 ? theme.starAlt : i % 7 === 0 ? theme.starGold : theme.star;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -249,46 +344,46 @@ Page({
     ctx.globalAlpha = 1;
 
     const glow = ctx.createRadialGradient(W * 0.82, H * 0.18, 4, W * 0.82, H * 0.18, W * 0.55);
-    glow.addColorStop(0, 'rgba(255,107,26,0.22)');
-    glow.addColorStop(1, 'rgba(255,107,26,0)');
+    glow.addColorStop(0, theme.glow[0]);
+    glow.addColorStop(1, theme.glow[1]);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = 'rgba(255,217,138,0.8)';
+    ctx.fillStyle = theme.brand;
     ctx.font = '600 10px sans-serif';
     ctx.fillText(this.data.mode === 'year' ? 'PLANET JOURNAL · 年度报告' : 'PLANET JOURNAL · 星球手账', pad, 42);
 
-    ctx.fillStyle = '#F8F2E7';
+    ctx.fillStyle = theme.text;
     ctx.font = '800 34px sans-serif';
     ctx.fillText(this.data.place || '旅行手账', pad, 86);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillStyle = theme.sub;
     ctx.font = '13px sans-serif';
     ctx.fillText((this.data.countryZh || '') + (this.data.dateText ? ' · ' + this.data.dateText : ''), pad, 108);
 
-    ctx.fillStyle = '#FFC24D';
+    ctx.fillStyle = theme.accent;
     ctx.fillRect(pad, 126, 36, 3);
 
     const statsY = 158;
-    ctx.fillStyle = '#F8F2E7';
+    ctx.fillStyle = theme.text;
     ctx.font = '700 18px sans-serif';
     ctx.fillText(String(this.data.photoCount), pad, statsY);
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillStyle = theme.sub2;
     ctx.font = '11px sans-serif';
     ctx.fillText('张照片', pad + (this.data.photoCount > 99 ? 42 : 30), statsY);
 
-    ctx.fillStyle = '#F8F2E7';
+    ctx.fillStyle = theme.text;
     ctx.font = '700 18px sans-serif';
     ctx.fillText(String(this.data.videoCount), pad + 92, statsY);
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillStyle = theme.sub2;
     ctx.font = '11px sans-serif';
     ctx.fillText('段视频', pad + 112, statsY);
 
-    ctx.fillStyle = '#F8F2E7';
+    ctx.fillStyle = theme.text;
     ctx.font = '700 18px sans-serif';
     ctx.fillText(String(this.data.tripCount), pad + 186, statsY);
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillStyle = theme.sub2;
     ctx.font = '11px sans-serif';
     ctx.fillText('次旅程', pad + 206, statsY);
 
@@ -304,7 +399,7 @@ Page({
     ctx.shadowBlur = 22;
     ctx.shadowOffsetY = 12;
     roundRect(ctx, -photoW / 2, -photoH / 2, photoW, photoH, 12);
-    ctx.fillStyle = '#FFFDF7';
+    ctx.fillStyle = theme.frame;
     ctx.fill();
     ctx.restore();
 
@@ -318,13 +413,13 @@ Page({
       this.drawCover(main, ix, iy, iw, ih, 7);
     } else {
       const g = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
-      g.addColorStop(0, '#22336E');
-      g.addColorStop(0.6, '#111A3D');
-      g.addColorStop(1, '#FF6B1A');
+      g.addColorStop(0, theme.placeholder[0]);
+      g.addColorStop(0.6, theme.placeholder[1]);
+      g.addColorStop(1, theme.placeholder[2]);
       roundRect(ctx, ix, iy, iw, ih, 7);
       ctx.fillStyle = g;
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,217,138,0.9)';
+      ctx.fillStyle = theme.placeholderMark;
       ctx.font = '42px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -349,7 +444,7 @@ Page({
         ctx.translate(x + smallW / 2, smallY + smallH / 2);
         ctx.rotate((i % 2 === 0 ? 1 : -1) * 0.02);
         roundRect(ctx, -smallW / 2, -smallH / 2, smallW, smallH, 7);
-        ctx.fillStyle = '#FFFDF7';
+        ctx.fillStyle = theme.frame;
         ctx.fill();
         this.drawCover(extras[i], -smallW / 2 + 5, -smallH / 2 + 5, smallW - 10, smallH - 10, 4);
         ctx.restore();
@@ -358,21 +453,21 @@ Page({
 
     const noteY = extras.length ? smallY + smallH + 26 : photoY + photoH + 34;
     if (this.data.note) {
-      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.fillStyle = theme.note;
       ctx.font = '13px sans-serif';
       const text = this.data.note.length > 26 ? this.data.note.slice(0, 26) + '…' : this.data.note;
       ctx.fillText('“' + text + '”', pad, noteY);
     }
 
-    ctx.fillStyle = 'rgba(255,217,138,0.9)';
+    ctx.fillStyle = theme.footer;
     ctx.font = '600 12px sans-serif';
     ctx.fillText('去过的地方，都会发光。', pad, H - 48);
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillStyle = theme.footerSub;
     ctx.font = '9px sans-serif';
     ctx.fillText('PLANET JOURNAL · ' + (this.data.place || '') +
       (this.data.author ? ' · by ' + this.data.author : ''), pad, H - 26);
     ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillStyle = theme.mark;
     ctx.fillText('✦', W - pad, H - 28);
     ctx.textAlign = 'left';
   },
