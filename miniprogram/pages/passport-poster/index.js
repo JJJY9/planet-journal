@@ -6,7 +6,7 @@ const achievementsUtil = require('../../utils/achievements');
 const privacyUtil = require('../../utils/privacy');
 const WORLD = require('../../data/world');
 
-const COUNTRY_TOTAL = WORLD.length;
+const COUNTRY_TOTAL = WORLD.filter((c) => c.id !== '158').length;
 
 const COLORS = ['#FF6B1A', '#8FF7FF', '#FFD98A', '#FF3D5E', '#7C9CFF', '#3DD68C'];
 
@@ -56,9 +56,10 @@ Page({
     const by = {};
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
-      if (!by[v.countryId]) by[v.countryId] = { zh: v.countryZh || '', year: '' };
+      const key = store.countryKey(v.countryId);
+      if (!by[key]) by[key] = { zh: v.countryZh || '', year: '' };
       const year = String(v.date || '').slice(0, 4);
-      if (year > by[v.countryId].year) by[v.countryId].year = year;
+      if (year > by[key].year) by[key].year = year;
     }
     const ids = Object.keys(by);
     const stamps = ids.slice(0, 6).map((id, i) => ({

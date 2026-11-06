@@ -158,6 +158,7 @@ Page({
     posterPath: '',
     saving: false,
     guest: false,
+    guestFromShare: false,
     privacyOpen: false
   },
 
@@ -184,7 +185,7 @@ Page({
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
     const raw = store.byDateDesc(store.byPlace(this.fromShare ? store.realVisits(store.all()) : store.all(), countryId, place, lon, lat));
-    if (this.fromShare && !raw.length) {
+    if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = {
         countryId: countryId,
         place: place,
@@ -196,6 +197,7 @@ Page({
       this.setData({
         mode: 'city',
         guest: true,
+        guestFromShare: this.fromShare,
         place: place,
         countryZh: countryZh,
         hint: '',
@@ -243,12 +245,13 @@ Page({
 
   loadYear(year) {
     const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => v && String(v.date || '').slice(0, 4) === year));
-    if (this.fromShare && !raw.length) {
+    if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = { year: year };
       this.photoUrls = [];
       this.setData({
         mode: 'year',
         guest: true,
+        guestFromShare: this.fromShare,
         year: year,
         place: year,
         countryZh: '年度旅行报告',
@@ -307,12 +310,13 @@ Page({
     }
     const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => v && String(v.date || '').slice(0, 7) === prefix));
     const label = prefix.replace('-', '.');
-    if (this.fromShare && !raw.length) {
+    if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = { month: prefix };
       this.photoUrls = [];
       this.setData({
         mode: 'month',
         guest: true,
+        guestFromShare: this.fromShare,
         month: prefix,
         year: prefix.slice(0, 4),
         place: label,

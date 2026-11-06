@@ -5,7 +5,7 @@ const levelUtil = require('../../utils/level');
 const achievementsUtil = require('../../utils/achievements');
 const WORLD = require('../../data/world');
 
-const COUNTRY_TOTAL = WORLD.length;
+const COUNTRY_TOTAL = WORLD.filter((c) => c.id !== '158').length;
 
 const COLORS = ['#D92B14', '#1D4ED8', '#0B9E63', '#E8890C', '#C21E6B', '#7C3AED'];
 const GHOSTS = [
@@ -50,11 +50,12 @@ Page({
     const by = {};
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
-      if (!by[v.countryId]) {
-        by[v.countryId] = { zh: v.countryZh, en: v.countryEn, year: '' };
+      const key = store.countryKey(v.countryId);
+      if (!by[key]) {
+        by[key] = { zh: v.countryZh, en: v.countryEn, year: '' };
       }
       const year = (v.date || '').slice(0, 4);
-      if (year > by[v.countryId].year) by[v.countryId].year = year;
+      if (year > by[key].year) by[key].year = year;
     }
     const ids = Object.keys(by);
     const stamps = ids.map((id, i) => ({

@@ -57,10 +57,17 @@ Page({
     this.load();
   },
 
-  load() {
+  load(force) {
     const d = this.data;
+    const loadKey = store.dataVersion() + '|' + d.activeYear + '|' + d.activeFilter;
+    if (!force && this.loadedOnce && this.lastLoadKey === loadKey) {
+      if (d.selectMode) this.setData({ selectMode: false, selectionCount: 0, allSelected: false });
+      return;
+    }
     const allRaw = store.byDateDesc(store.byPlace(this.fromShare ? store.realVisits(store.all()) : store.all(), d.countryId, d.place, d.lon, d.lat));
     if (this.fromShare && !allRaw.length) {
+      this.loadedOnce = true;
+      this.lastLoadKey = loadKey;
       this.setData({
         visits: [],
         years: [],
@@ -166,6 +173,8 @@ Page({
         if (shareImage) break;
       }
     }
+    this.loadedOnce = true;
+    this.lastLoadKey = store.dataVersion() + '|' + activeYear + '|' + activeFilter;
     this.setData({
       visits: visits,
       years: years,
@@ -215,19 +224,17 @@ Page({
   selectYear(e) {
     const year = e.currentTarget.dataset.year || 'all';
     if (year === this.data.activeYear) return;
-    this.setData({ activeYear: year });
-    this.load();
+    this.setData({ activeYear: year }, () => this.load(true));
   },
 
   selectFilter(e) {
     const filter = e.currentTarget.dataset.filter === 'favorites' ? 'favorites' : 'all';
     if (filter === this.data.activeFilter) return;
-    this.setData({ activeFilter: filter });
-    this.load();
+    this.setData({ activeFilter: filter }, () => this.load(true));
   },
 
   cancelSelect() {
-    this.load();
+    this.load(true);
   },
 
   onPhotoTap(e) {

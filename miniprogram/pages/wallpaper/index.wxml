@@ -7,8 +7,8 @@
         <view class="guest-orbit-dot b"></view>
         <view class="guest-orbit-dot c"></view>
       </view>
-      <view class="guest-title">朋友分享了足迹壁纸</view>
-      <view class="guest-sub">壁纸由已点亮的国家生成，只保存在分享者自己的手机里。点亮第一个国家，你也能生成自己的星球壁纸。</view>
+      <view class="guest-title">{{guestFromShare ? '朋友分享了足迹壁纸' : '还没有足迹壁纸'}}</view>
+      <view class="guest-sub">{{guestFromShare ? '壁纸由已点亮的国家生成，只保存在分享者自己的手机里。点亮第一个国家，你也能生成自己的星球壁纸。' : '点亮第一个国家后，这里会生成属于你的星球壁纸。'}}</view>
       <view class="guest-card">
         <view class="guest-card-mark">✦</view>
         <view class="guest-card-title">去过的地方，都会发光。</view>

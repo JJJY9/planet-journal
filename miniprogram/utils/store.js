@@ -1,6 +1,7 @@
 // 本地数据层：v0.1 先用本地存储，后续换成云开发只需替换本文件
 const KEY = 'pj_visits_v1';
 let lastOk = true;
+let dataVersion = 0;
 
 function persist(list) {
   try {
@@ -10,7 +11,12 @@ function persist(list) {
   } catch (e) {
     lastOk = false;
   }
+  if (lastOk) dataVersion++;
   return lastOk;
+}
+
+function version() {
+  return dataVersion;
 }
 
 function lastWriteOk() {
@@ -254,6 +260,12 @@ function isSeed(visit) {
   return String((visit && visit.id) || '').indexOf('seed-') === 0;
 }
 
+// 台湾在数据源中是独立 feature，但在护照/统计中并入中国口径
+function countryKey(countryId) {
+  const id = String(countryId || '');
+  return id === '158' ? '156' : id;
+}
+
 function realVisits(list) {
   return (list || []).filter((visit) => visit && !isSeed(visit));
 }
@@ -304,8 +316,9 @@ function stats(list) {
   let videos = 0;
   for (let i = 0; i < list.length; i++) {
     const v = list[i];
-    countries[v.countryId] = true;
-    cities[v.countryId + '|' + (v.place || '')] = true;
+    const key = countryKey(v.countryId);
+    countries[key] = true;
+    cities[key + '|' + (v.place || '')] = true;
     photos += (v.photos || []).length;
     videos += (v.videos || []).length;
   }
@@ -330,11 +343,13 @@ module.exports = {
   removeSeeds,
   isSeed,
   realVisits,
+  countryKey,
   byCountry,
   byPlace,
   byDateDesc,
   recent,
   stats,
   lastWriteOk,
+  dataVersion: version,
   ensureSeed
 };

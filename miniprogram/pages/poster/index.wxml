@@ -3,7 +3,7 @@
     <view class="guest">
       <view class="guest-brand">PLANET JOURNAL · 星球手账</view>
       <view class="guest-title">{{mode === 'year' ? year : place}}</view>
-      <view class="guest-kicker">{{mode === 'year' ? '年度旅行报告' : (countryZh || '旅行海报')}} · 来自朋友的分享</view>
+      <view class="guest-kicker">{{mode === 'year' ? '年度旅行报告' : (countryZh || '旅行海报')}} · {{guestFromShare ? '来自朋友的分享' : '还没有旅程'}}</view>
       <view class="guest-card">
         <view class="guest-mark">✦</view>
         <view class="guest-card-title">去过的地方，都会发光。</view>
