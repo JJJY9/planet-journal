@@ -1,4 +1,26 @@
-<view class="passport">
+<block wx:if="{{guest}}">
+  <view class="guest-passport">
+    <view class="guest-brand">PASSPORT · 星球手账</view>
+    <view class="guest-stamps">
+      <view class="guest-stamp a">✈</view>
+      <view class="guest-stamp b">✦</view>
+      <view class="guest-stamp c">♥</view>
+    </view>
+    <view class="guest-title">朋友分享了旅行护照</view>
+    <view class="guest-sub">护照、照片和印章只保存在分享者自己的手机里。点亮第一个国家，就能开始收集你的印章。</view>
+    <view class="guest-card">
+      <view class="guest-card-row">
+        <text class="guest-card-label">WORLD STAMPS</text>
+        <text class="guest-card-num">195</text>
+      </view>
+      <view class="guest-card-text">每一枚印章，都是一次出发。</view>
+    </view>
+    <view class="guest-btn" bindtap="goPlanet">开始记录我的旅行</view>
+    <view class="guest-link" bindtap="openHelp">使用说明 ›</view>
+  </view>
+</block>
+
+<view class="passport" wx:else>
   <view class="head">
     <view class="head-left">
       <text class="head-title">PASSPORT</text>

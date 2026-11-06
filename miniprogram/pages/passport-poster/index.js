@@ -413,7 +413,7 @@ Page({
   onShareAppMessage() {
     return {
       title: this.data.profileName + ' 的旅行护照',
-      path: '/pages/passport/index',
+      path: '/pages/passport/index?from=share',
       imageUrl: this.data.posterPath || undefined
     };
   },
