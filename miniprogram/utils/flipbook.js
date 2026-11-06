@@ -58,9 +58,21 @@ function buildPages(media, place, range) {
   return { pages: pages, photoCount: photoCount, videoCount: videoCount, dateRange: range || '' };
 }
 
+function thumbnailList(pages) {
+  const list = [];
+  for (let i = 0; i < (pages || []).length; i++) {
+    const page = pages[i];
+    if (page.type === 'cover') list.push({ pageIndex: i, type: 'cover', thumb: page.cover });
+    else if (page.type === 'photo') list.push({ pageIndex: i, type: 'photo', thumb: page.src });
+    else if (page.type === 'video') list.push({ pageIndex: i, type: 'video', thumb: page.thumb });
+  }
+  return list;
+}
+
 module.exports = {
   dateLabel,
   dateRange,
   formatDuration,
-  buildPages
+  buildPages,
+  thumbnailList
 };

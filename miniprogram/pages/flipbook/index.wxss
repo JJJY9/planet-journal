@@ -377,6 +377,55 @@ page {
   color: #8A96BC;
 }
 
+.thumb-strip {
+  width: 610rpx;
+  margin-top: 18rpx;
+  white-space: nowrap;
+}
+
+.thumb-item {
+  position: relative;
+  display: inline-block;
+  width: 62rpx;
+  height: 80rpx;
+  margin-right: 8rpx;
+  border-radius: 7rpx;
+  overflow: hidden;
+  border: 2rpx solid rgba(255, 255, 255, 0.12);
+  opacity: 0.55;
+  vertical-align: bottom;
+  background: #1D2648;
+  box-sizing: border-box;
+}
+
+.thumb-item.active {
+  border-color: #FFD24A;
+  opacity: 1;
+  box-shadow: 0 0 12rpx rgba(255, 210, 74, 0.35);
+}
+
+.thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.thumb-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28rpx;
+  height: 28rpx;
+  margin: -14rpx 0 0 -14rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13rpx;
+  color: #1A1208;
+  background: rgba(255, 210, 74, 0.92);
+}
+
 .video-action {
   display: inline-flex;
   align-items: center;

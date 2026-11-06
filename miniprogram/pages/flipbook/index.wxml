@@ -82,6 +82,14 @@
       <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="next">›</view>
     </view>
 
+    <scroll-view class="thumb-strip" scroll-x="{{true}}" scroll-into-view="{{thumbAnchor}}" scroll-with-animation="{{true}}" wx:if="{{thumbs.length}}">
+      <view class="thumb-item {{index === item.pageIndex ? 'active' : ''}}" wx:for="{{thumbs}}" wx:key="pageIndex"
+        id="thumb-{{item.pageIndex}}" data-index="{{item.pageIndex}}" catchtap="jumpTo">
+        <image class="thumb-img" src="{{item.thumb}}" mode="aspectFill" lazy-load="{{true}}" />
+        <view class="thumb-play" wx:if="{{item.type === 'video'}}">▶</view>
+      </view>
+    </scroll-view>
+
     <view class="video-action" wx:if="{{pages.length && pages[index].type === 'video'}}" catchtap="playVideo">▶ 播放这段视频</view>
 
     <view class="flip-actions" wx:if="{{index === pages.length - 1}}">

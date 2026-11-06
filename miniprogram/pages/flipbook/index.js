@@ -18,6 +18,8 @@ Page({
   data: {
     ready: false,
     pages: [],
+    thumbs: [],
+    thumbAnchor: '',
     index: 0,
     flipPage: null,
     flipping: false,
@@ -115,6 +117,8 @@ Page({
     this.setData({
       ready: true,
       pages: built.pages,
+      thumbs: flipbookUtil.thumbnailList(built.pages),
+      thumbAnchor: built.pages.length ? 'thumb-0' : '',
       index: 0,
       flipPage: null,
       flipping: false,
@@ -132,6 +136,7 @@ Page({
     const old = d.pages[d.index];
     this.setData({
       index: d.index + 1,
+      thumbAnchor: 'thumb-' + (d.index + 1),
       flipPage: old,
       flipping: true
     });
@@ -148,7 +153,7 @@ Page({
   prev() {
     const d = this.data;
     if (d.flipping || !d.pages.length || d.index <= 0) return;
-    this.setData({ index: d.index - 1, prevAnim: true });
+    this.setData({ index: d.index - 1, thumbAnchor: 'thumb-' + (d.index - 1), prevAnim: true });
     if (this.prevTimer) clearTimeout(this.prevTimer);
     this.prevTimer = setTimeout(() => {
       this.setData({ prevAnim: false });
@@ -214,6 +219,13 @@ Page({
       current: 0,
       fail: () => wx.showToast({ title: '视频暂时无法预览', icon: 'none' })
     });
+  },
+
+  jumpTo(e) {
+    if (this.data.flipping) return;
+    const index = Number(e.currentTarget.dataset.index);
+    if (!isFinite(index) || index < 0 || index >= this.data.pages.length || index === this.data.index) return;
+    this.setData({ index: index, thumbAnchor: 'thumb-' + index, prevAnim: false });
   },
 
   goAdd() {
