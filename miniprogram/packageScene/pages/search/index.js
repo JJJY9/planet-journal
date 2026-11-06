@@ -98,6 +98,11 @@ Page({
       this.setData({ countries: [], cities: [], myVisits: [], hasQuery: false });
       return;
     }
+    if (!this.resultCache) this.resultCache = {};
+    if (this.resultCache[q]) {
+      this.setData(this.resultCache[q]);
+      return;
+    }
     const countries = [];
     for (let i = 0; i < WORLD.length && countries.length < 12; i++) {
       const c = WORLD[i];
@@ -123,9 +128,12 @@ Page({
       for (let i = 0; i < list.length && cities.length < 30; i++) {
         const rec = list[i];
         const name = rec[2] || '';
+        const nameLower = name.toLowerCase();
+        const curatedLower = (rec[3] || '').toLowerCase();
+        if (nameLower.indexOf(q) < 0 && curatedLower.indexOf(q) < 0) continue;
         const landmarkInfo = landmarks.landmarkFor(countryId, name, rec[3], rec[4]);
         const landmark = landmarkInfo ? landmarkInfo.z : '';
-        if (name.toLowerCase().indexOf(q) < 0 && landmark.toLowerCase().indexOf(q) < 0) continue;
+        if (nameLower.indexOf(q) < 0 && landmark.toLowerCase().indexOf(q) < 0) continue;
         const lon = rec[0];
         const lat = rec[1];
         let visited = false;
@@ -152,8 +160,7 @@ Page({
 
     this.setData({ countries: countries, cities: cities, hasQuery: true });
 
-    const cityKeys = {};
-    for (let i = 0; i < cities.length; i++) cityKeys[cities[i].countryId + '|' + cities[i].place] = true;
+    const cityKeys = {};    for (let i = 0; i < cities.length; i++) cityKeys[cities[i].countryId + '|' + cities[i].place] = true;
     const myVisits = [];
     for (let i = 0; i < this.visits.length && myVisits.length < 10; i++) {
       const v = this.visits[i];
@@ -171,6 +178,7 @@ Page({
         lat: v.lat
       });
     }
+    this.resultCache[q] = { countries: countries, cities: cities, myVisits: myVisits, hasQuery: true };
     this.setData({ myVisits: myVisits });
   },
 

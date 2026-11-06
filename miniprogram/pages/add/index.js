@@ -382,7 +382,12 @@ Page({
       saving: true,
       savingText: mediaTotal ? '保存中 0 / ' + mediaTotal : (appendVisit ? '保存补充' : '保存旅程')
     });
-    if (mediaTotal) wx.showLoading({ title: '保存到本地', mask: true });
+    if (mediaTotal) wx.showLoading({ title: '保存 0/' + mediaTotal, mask: true });
+    const progress = (current) => {
+      if (mediaTotal) {
+        wx.showLoading({ title: '保存 ' + Math.min(mediaTotal, current) + '/' + mediaTotal, mask: true });
+      }
+    };
 
     const saved = [];
     const savedVideos = [];
@@ -465,6 +470,7 @@ Page({
         return;
       }
       this.setData({ savingText: '保存视频 ' + (vi + 1) + ' / ' + videoTotal });
+      progress(photoTotal + vi + 1);
       const video = d.videos[vi];
       photoUtil.saveVideo(video.tempFilePath, video.thumbTempFilePath, visitId, vi, !d.originalVideo)
         .then((savedVideo) => {
@@ -484,6 +490,7 @@ Page({
         return;
       }
       this.setData({ savingText: '保存照片 ' + (i + 1) + ' / ' + photoTotal });
+      progress(i + 1);
       photoUtil.savePhotoSet(d.photos[i], visitId, i, !d.originalPhoto)
         .then((photo) => {
           saved.push(photo.src);
