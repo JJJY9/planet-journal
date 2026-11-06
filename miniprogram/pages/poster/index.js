@@ -5,6 +5,7 @@ const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const prefectureData = require('../../data/cn-prefectures');
+const districtUtil = require('../../utils/districts');
 
 const THEME_KEY = 'pj_poster_theme';
 const THEMES = {
@@ -206,11 +207,22 @@ Page({
       raw = store.byPlace(source, countryId, place, lon, lat);
     }
     raw = store.byDateDesc(raw);
+    const filterYear = /^\d{4}$/.test(options.filterYear || '') ? options.filterYear : '';
+    const district = decode(options.district);
+    if (filterYear) {
+      raw = raw.filter((visit) => String((visit && visit.date) || '').slice(0, 4) === filterYear);
+    }
+    if (district) {
+      raw = raw.filter((visit) => districtUtil.matchesDistrict(visit.place, district));
+    }
     if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = {
         countryId: countryId,
         place: place,
         countryZh: countryZh,
+        provinceCode: provinceCode,
+        filterYear: filterYear,
+        district: district,
         lon: lon,
         lat: lat
       };
@@ -245,6 +257,9 @@ Page({
       countryId: countryId,
       place: place,
       countryZh: countryZh,
+      provinceCode: provinceCode,
+      filterYear: filterYear,
+      district: district,
       lon: lon,
       lat: lat
     };
@@ -750,7 +765,10 @@ Page({
     }
     let path = '/pages/poster/index?countryId=' + encodeURIComponent(q.countryId || '') +
       '&place=' + encodeURIComponent(q.place || '') +
-      '&countryZh=' + encodeURIComponent(q.countryZh || '');
+      '&countryZh=' + encodeURIComponent(q.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+    if (q.filterYear) path += '&filterYear=' + encodeURIComponent(q.filterYear);
+    if (q.district) path += '&district=' + encodeURIComponent(q.district);
     if (q.lon != null && q.lat != null) path += '&lon=' + q.lon + '&lat=' + q.lat;
     path += '&from=share';
     return {
