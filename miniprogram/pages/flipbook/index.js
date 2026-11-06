@@ -25,6 +25,8 @@ Page({
     flipping: false,
     prevAnim: false,
     autoPlay: false,
+    mode: 'place',
+    year: '',
     place: '',
     countryZh: '',
     totalPhotos: 0,
@@ -43,8 +45,10 @@ Page({
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
     };
     this.fromShare = options.from === 'share';
+    this.mode = options.mode === 'year' ? 'year' : 'place';
+    this.year = this.mode === 'year' && /^\d{4}$/.test(options.year || '') ? options.year : '';
     this.windowWidth = (wx.getWindowInfo ? wx.getWindowInfo().windowWidth : wx.getSystemInfoSync().windowWidth) || 375;
-    wx.setNavigationBarTitle({ title: '翻页手账' });
+    wx.setNavigationBarTitle({ title: this.mode === 'year' ? '年度手账' : '翻页手账' });
     this.load();
   },
 
@@ -54,13 +58,16 @@ Page({
 
   load() {
     const q = this.query;
-    const province = chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
+    const isYear = this.mode === 'year';
+    const province = isYear ? null : chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
     const provinceCode = q.provinceCode || (province ? province.code : '');
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     const prefecture = prefectures.find((p) => p.name === q.place) || null;
     const source = this.fromShare ? store.realVisits(store.all()) : store.all();
     let visits;
-    if (prefecture) {
+    if (isYear) {
+      visits = flipbookUtil.visitsInYear(source, this.year);
+    } else if (prefecture) {
       const aliases = prefecture.aliases || [];
       const aliasSet = {};
       for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
@@ -109,7 +116,7 @@ Page({
       }
     }
 
-    const place = q.place || '旅行手账';
+    const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (q.place || '旅行手账');
     const dates = [];
     for (let i = 0; i < visits.length; i++) if (visits[i].date) dates.push(visits[i].date);
     const range = flipbookUtil.dateRange(dates);
@@ -124,6 +131,8 @@ Page({
       flipPage: null,
       flipping: false,
       autoPlay: false,
+      mode: this.mode,
+      year: this.year,
       place: place,
       countryZh: q.countryZh || '中国',
       totalPhotos: built.photoCount,
@@ -264,10 +273,15 @@ Page({
 
   goAdd() {
     const q = this.query;
-    let url = '/pages/add/index?countryId=' + encodeURIComponent(q.countryId || '156') +
-      '&countryZh=' + encodeURIComponent(q.countryZh || '中国') +
-      '&place=' + encodeURIComponent(q.place);
-    if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
+    let url;
+    if (this.mode === 'year') {
+      url = '/pages/add/index';
+    } else {
+      url = '/pages/add/index?countryId=' + encodeURIComponent(q.countryId || '156') +
+        '&countryZh=' + encodeURIComponent(q.countryZh || '中国') +
+        '&place=' + encodeURIComponent(q.place);
+      if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
+    }
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
@@ -275,6 +289,10 @@ Page({
   },
 
   backToCity() {
+    if (this.mode === 'year') {
+      wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/insights/index' }) });
+      return;
+    }
     wx.navigateBack({
       fail: () => {
         const q = this.query;
@@ -300,11 +318,16 @@ Page({
 
   onShareAppMessage() {
     const q = this.query;
-    let path = '/pages/flipbook/index?from=share&countryId=' + encodeURIComponent(q.countryId || '156') +
-      '&place=' + encodeURIComponent(q.place) +
-      '&countryZh=' + encodeURIComponent(q.countryZh || '') +
-      '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
-    if (q.lon != null && q.lat != null) path += '&lon=' + q.lon + '&lat=' + q.lat;
+    let path;
+    if (this.mode === 'year') {
+      path = '/pages/flipbook/index?from=share&mode=year&year=' + encodeURIComponent(this.year);
+    } else {
+      path = '/pages/flipbook/index?from=share&countryId=' + encodeURIComponent(q.countryId || '156') +
+        '&place=' + encodeURIComponent(q.place) +
+        '&countryZh=' + encodeURIComponent(q.countryZh || '') +
+        '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+      if (q.lon != null && q.lat != null) path += '&lon=' + q.lon + '&lat=' + q.lat;
+    }
     return {
       title: (this.data.place || '旅行') + ' · 翻页手账',
       path: path

@@ -22,7 +22,8 @@
 
     <view class="section" wx:if="{{stats.years.length}}">
       <view class="section-title">年度节奏</view>
-      <view class="year-row" wx:for="{{stats.years}}" wx:for-item="year" wx:key="year">
+      <view class="year-row" wx:for="{{stats.years}}" wx:for-item="year" wx:key="year"
+        bindtap="openYearBook" data-year="{{year.year}}">
         <view class="year-head">
           <text class="year-num">{{year.year}}</text>
           <text class="year-meta">{{year.journeys}} 段 · {{year.countryCount}} 省 · {{year.photos}} 张照片</text>
@@ -31,6 +32,9 @@
         <view class="month-strip">
           <view class="month-tick" wx:for="{{year.monthBars}}" wx:for-item="m" wx:for-index="mi" wx:key="key"
             style="height: {{m.height}}%"></view>
+        </view>
+        <view class="year-link-row" wx:if="{{year.photos || year.videos}}">
+          <view class="year-link">翻看 {{year.year}} 年手账 ›</view>
         </view>
       </view>
     </view>

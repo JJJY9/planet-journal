@@ -37,6 +37,14 @@ const withVideo = flipbook.buildPages([
 check('video page built', withVideo.pages.length === 4 && withVideo.pages[2].type === 'video' && withVideo.pages[2].src === 'v.mp4' && withVideo.pages[2].durationText === '0:36', JSON.stringify(withVideo.pages.map((p) => p.type)));
 check('video counts', withVideo.photoCount === 1 && withVideo.videoCount === 1, withVideo.photoCount + '/' + withVideo.videoCount);
 check('duration format', flipbook.formatDuration(66) === '1:06');
+const yearVisits = flipbook.visitsInYear([
+  { date: '2024-12-31', photos: ['a'] },
+  { date: '2025-01-01', photos: ['b'] },
+  { date: '2025-08-12', photos: ['c'] },
+  { date: '', photos: ['d'] }
+], '2025');
+check('year filter keeps matching dates', yearVisits.length === 2 && yearVisits[0].date === '2025-01-01', JSON.stringify(yearVisits));
+check('year filter rejects bad year', flipbook.visitsInYear([{ date: '2025-01-01' }], '25').length === 0);
 const thumbs = flipbook.thumbnailList(book.pages);
 check('thumbnail strip excludes end page', thumbs.length === 3 && thumbs[0].type === 'cover' && thumbs[2].thumb === 'local://b.jpg', JSON.stringify(thumbs));
 

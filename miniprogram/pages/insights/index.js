@@ -26,6 +26,12 @@ Page({
     wx.navigateTo({ url: '/pages/calendar/index' });
   },
 
+  openYearBook(e) {
+    const year = Number(e.currentTarget.dataset.year);
+    if (!isFinite(year) || year < 1900 || year > 2100) return;
+    wx.navigateTo({ url: '/pages/flipbook/index?mode=year&year=' + year });
+  },
+
   onShareAppMessage() {
     return {
       title: '旅行统计 · 看看走过的地方',

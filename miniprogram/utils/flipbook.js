@@ -18,6 +18,12 @@ function formatDuration(seconds) {
   return m + ':' + String(s).padStart(2, '0');
 }
 
+function visitsInYear(visits, year) {
+  const target = String(year || '');
+  if (!/^\d{4}$/.test(target)) return [];
+  return (visits || []).filter((visit) => String((visit && visit.date) || '').slice(0, 4) === target);
+}
+
 function buildPages(media, place, range) {
   const list = media || [];
   const pages = [];
@@ -73,6 +79,7 @@ module.exports = {
   dateLabel,
   dateRange,
   formatDuration,
+  visitsInYear,
   buildPages,
   thumbnailList
 };
