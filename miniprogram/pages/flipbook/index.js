@@ -597,6 +597,8 @@ Page({
       '&place=' + encodeURIComponent(q.place) +
       '&countryZh=' + encodeURIComponent(q.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+    if (q.filterYear) url += '&filterYear=' + encodeURIComponent(q.filterYear);
+    if (q.district) url += '&district=' + encodeURIComponent(q.district);
     if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
     wx.navigateTo({
       url: url,
