@@ -31,8 +31,22 @@ page {
   color: #7D776C;
 }
 
+.province-progress {
+  height: 10rpx;
+  margin-top: 16rpx;
+  border-radius: 999rpx;
+  background: rgba(120, 105, 80, 0.12);
+  overflow: hidden;
+}
+
+.province-progress-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #FFD24A, #FF6B1A, #FF3D5E);
+}
+
 .sub {
-  margin-top: 8rpx;
+  margin-top: 10rpx;
   font-size: 19rpx;
   letter-spacing: 1rpx;
   color: #A39B8A;
