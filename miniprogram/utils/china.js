@@ -96,6 +96,18 @@ function provinceForVisit(visit) {
   return SPECIAL_BY_ALIAS[place] || null;
 }
 
+// 直辖市与特别行政区的展示名，避免“北京 · 北京”这类重复
+const MUNICIPALITY_CODES = { '22': true, '28': true, '23': true, '33': true };
+
+function regionLabel(province, place, fallback) {
+  if (!province) return fallback || '';
+  if (province.name !== place) return province.name;
+  if (province.code === 'HK') return '香港特别行政区';
+  if (province.code === 'MO') return '澳门特别行政区';
+  if (MUNICIPALITY_CODES[province.code]) return '中国 · 直辖市';
+  return province.name;
+}
+
 function stampList(visits) {
   const map = {};
   const list = visits || [];
@@ -135,6 +147,7 @@ module.exports = {
   SPECIALS,
   buildStats,
   provinceForVisit,
+  regionLabel,
   stampList,
   unvisitedProvinces
 };

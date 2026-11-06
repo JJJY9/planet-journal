@@ -10,7 +10,7 @@
       <view class="num">01</view>
       <view class="body">
         <view class="item-title">中国足迹</view>
-        <view class="text">首页按省份展示足迹和点亮进度；点省份展开城市列表，去过的城市会高亮，可以直接进入相册或去添加旅程。</view>
+        <view class="text">首页用中国地图和省份卡片展示足迹与点亮进度；点地图上的省份或下方卡片，会展开城市列表，去过的城市可以直接进入相册，没去过的城市可以去添加旅程。</view>
       </view>
     </view>
     <view class="item">
@@ -59,7 +59,7 @@
     </view>
     <view class="qa">
       <view class="q">城市列表里没有我要去的地方？</view>
-      <view class="a">添加旅程时可以直接输入城市或地点名称，地标会使用通用形态；省级页收录约 2000 座中国城市，也可以直接输入城市或地点名称。</view>
+      <view class="a">添加旅程时可以直接输入城市或地点名称，地标会使用通用形态；省级页收录约 2100 座中国城市，也可以直接输入城市或地点名称。</view>
     </view>
   </view>
 

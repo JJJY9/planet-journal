@@ -96,5 +96,18 @@ const district = util.buildStats([{ countryId: '156', place: '门头沟' }], opt
 check('municipality district lights main city', district.provinces[0].visited === 1 && district.provinces[0].cities[0].visited === true);
 check('municipality district counts one province', district.visitedProvinceCount === 1 && district.visitedCityCount === 1);
 
+const china = require('../miniprogram/utils/china.js');
+check('province total is 34', china.PROVINCE_TOTAL === 34, china.PROVINCE_TOTAL);
+const beijing = china.provinceForVisit({ countryId: '156', place: '北京' });
+check('municipality maps to province', beijing && beijing.name === '北京', JSON.stringify(beijing));
+check('municipality label avoids duplicate', china.regionLabel(beijing, '北京', '中国') === '中国 · 直辖市', china.regionLabel(beijing, '北京', '中国'));
+const zhejiang = china.provinceForVisit({ countryId: '156', place: '杭州' });
+check('normal province label', china.regionLabel(zhejiang, '杭州', '中国') === '浙江', china.regionLabel(zhejiang, '杭州', '中国'));
+const hk = china.provinceForVisit({ countryId: '156', place: '香港' });
+check('Hong Kong label', china.regionLabel(hk, '香港', '中国') === '香港特别行政区', china.regionLabel(hk, '香港', '中国'));
+const tw = china.provinceForVisit({ countryId: '158', place: '台北' });
+check('Taiwan province label', china.regionLabel(tw, '台北', '中国台湾省') === '台湾', china.regionLabel(tw, '台北', '中国台湾省'));
+check('unknown region falls back', china.regionLabel(null, '未知', '中国') === '中国');
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

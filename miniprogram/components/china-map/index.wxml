@@ -1,0 +1,23 @@
+<view class="map-card">
+  <view class="map-head">
+    <view>
+      <view class="map-eyebrow">CHINA · FOOTPRINT</view>
+      <view class="map-title">中国足迹地图</view>
+    </view>
+    <view class="map-badge">{{visitedCount}} / {{total}}</view>
+  </view>
+
+  <view class="map-body">
+    <canvas type="2d" id="china-map" class="map-canvas" bindtouchstart="onTouch"></canvas>
+    <view class="map-empty" wx:if="{{!visitedCount}}">点按省份，开始点亮</view>
+  </view>
+
+  <view class="map-foot">
+    <view class="map-legend">
+      <text class="map-dot lit"></text><text>已点亮</text>
+      <text class="map-dot"></text><text>未点亮</text>
+    </view>
+    <text class="map-tip">点按省份看城市</text>
+  </view>
+  <view class="map-source">{{reviewNumber ? '审图号 ' + reviewNumber : '省份示意图 · 非标准地图'}}</view>
+</view>

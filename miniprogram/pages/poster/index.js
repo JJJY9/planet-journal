@@ -183,7 +183,7 @@ Page({
     const countryId = options.countryId || '';
     const place = decode(options.place);
     const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place });
-    const countryZh = province ? province.name : decode(options.countryZh);
+    const countryZh = province ? (province.name === place ? '中国' : province.name) : decode(options.countryZh);
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
     const raw = store.byDateDesc(store.byPlace(this.fromShare ? store.realVisits(store.all()) : store.all(), countryId, place, lon, lat));

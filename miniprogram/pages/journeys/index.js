@@ -47,7 +47,8 @@ Page({
       const place = v.place || '旅行足迹';
       const countryZh = v.countryZh || '';
       const province = chinaUtil.provinceForVisit(v);
-      const region = province ? province.name : countryZh;
+      const region = province && province.name === place ? '' : (province ? province.name : countryZh);
+      const regionSearch = province ? province.name : countryZh;
       yearSet[year] = true;
       entries.push({
         id: v.id,
@@ -63,7 +64,7 @@ Page({
         lon: v.lon,
         lat: v.lat,
         year: year,
-        searchText: (place + ' ' + region + ' ' + (v.note || '') + ' ' + (v.date || '')).toLowerCase()
+        searchText: (place + ' ' + regionSearch + ' ' + (v.note || '') + ' ' + (v.date || '')).toLowerCase()
       });
     }
     this.entries = entries;

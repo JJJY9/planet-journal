@@ -1,0 +1,106 @@
+.map-card {
+  margin-top: 26rpx;
+  padding: 24rpx 24rpx 16rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 253, 247, 0.94);
+  border: 1rpx solid rgba(120, 105, 80, 0.16);
+  box-shadow: 0 14rpx 34rpx rgba(80, 60, 30, 0.08);
+  box-sizing: border-box;
+}
+
+.map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4rpx;
+}
+
+.map-eyebrow {
+  font-size: 17rpx;
+  letter-spacing: 4rpx;
+  color: #A39B8A;
+}
+
+.map-title {
+  margin-top: 6rpx;
+  font-size: 30rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+}
+
+.map-badge {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #AD3346;
+  background: rgba(255, 107, 26, 0.12);
+}
+
+.map-body {
+  position: relative;
+  margin-top: 10rpx;
+}
+
+.map-canvas {
+  display: block;
+  width: 100%;
+  height: 500rpx;
+}
+
+.map-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16rpx;
+  text-align: center;
+  font-size: 20rpx;
+  color: #A39B8A;
+}
+
+.map-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4rpx 4rpx 0;
+}
+
+.map-legend {
+  display: flex;
+  align-items: center;
+  font-size: 18rpx;
+  color: #8C887E;
+}
+
+.map-dot {
+  width: 12rpx;
+  height: 12rpx;
+  margin: 0 8rpx 0 0;
+  border-radius: 4rpx;
+  background: #EFE3D0;
+  border: 1rpx solid #D9C8AC;
+  box-sizing: border-box;
+}
+
+.map-dot.lit {
+  background: linear-gradient(135deg, #FFD24A, #FF6B1A);
+  border-color: #E85A12;
+  box-shadow: 0 0 8rpx rgba(255, 107, 26, 0.4);
+}
+
+.map-legend text + .map-dot {
+  margin-left: 18rpx;
+}
+
+.map-tip {
+  font-size: 18rpx;
+  color: #A39B8A;
+}
+
+.map-source {
+  margin-top: 8rpx;
+  font-size: 16rpx;
+  letter-spacing: 1rpx;
+  color: #B7AD9A;
+  text-align: right;
+}
