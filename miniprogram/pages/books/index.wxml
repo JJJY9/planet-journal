@@ -7,6 +7,16 @@
     <view class="summary" wx:else>把走过的城市，翻成一本本小书。</view>
   </view>
 
+  <view class="resume" wx:if="{{resume}}" bindtap="openResume">
+    <image class="resume-cover" wx:if="{{resume.cover}}" src="{{resume.cover}}" mode="aspectFill" />
+    <view class="resume-cover resume-fallback" wx:else>▤</view>
+    <view class="resume-copy">
+      <view class="resume-label">继续翻看</view>
+      <view class="resume-name">{{resume.name}}</view>
+    </view>
+    <text class="resume-chev">›</text>
+  </view>
+
   <scroll-view class="province-filter" scroll-x="{{true}}" wx:if="{{provinces.length > 1}}">
     <view class="province-chip {{filterProvince === 'all' ? 'active' : ''}}" data-code="all" bindtap="selectProvince">全部 {{allCount}}</view>
     <view class="province-chip {{filterProvince === item.code ? 'active' : ''}}" wx:for="{{provinces}}" wx:key="code"

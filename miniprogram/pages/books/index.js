@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const booksUtil = require('../../utils/books');
 const bookCover = require('../../utils/bookcover');
+const lastBook = require('../../utils/lastbook');
 
 function coverOf(visit) {
   const ordered = favoriteUtil.order(visit);
@@ -28,6 +29,7 @@ Page({
     filterProvince: 'all',
     sortMode: 'recent',
     filteredEmpty: false,
+    resume: null,
     totalPhotos: 0,
     totalVideos: 0,
     loaded: false
@@ -65,7 +67,8 @@ Page({
     this.setData({
       allCount: allBooks.length,
       provinces: provinces,
-      filterProvince: filterProvince
+      filterProvince: filterProvince,
+      resume: lastBook.get()
     }, () => this.applyView());
   },
 
@@ -103,8 +106,16 @@ Page({
     this.setData({ filterProvince: 'all' }, () => this.applyView());
   },
 
-  openBook(e) {
-    const index = Number(e.currentTarget.dataset.index);
+  openResume() {
+    const resume = this.data.resume;
+    if (!resume || !resume.path) return;
+    wx.navigateTo({
+      url: resume.path,
+      fail: () => wx.showToast({ title: '这本小书暂时打不开', icon: 'none' })
+    });
+  },
+
+  openBook(e) {    const index = Number(e.currentTarget.dataset.index);
     const book = this.data.books[index];
     if (!book) return;
     let url = '/pages/flipbook/index?countryId=' + encodeURIComponent(book.countryId) +

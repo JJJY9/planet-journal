@@ -75,10 +75,7 @@ Component({
   },
 
   observers: {
-    provinces() {
-      this.draw();
-    },
-    cities() {
+    'provinces, cities'() {
       this.draw();
     }
   },

@@ -8,6 +8,7 @@ const prefectureData = require('../../data/cn-prefectures');
 const flipbookUtil = require('../../utils/flipbook');
 const themeUtil = require('../../utils/flipbooktheme');
 const bookCover = require('../../utils/bookcover');
+const lastBook = require('../../utils/lastbook');
 const sound = require('../../utils/sound');
 
 function decode(value) {
@@ -213,6 +214,13 @@ Page({
     }
     const range = flipbookUtil.dateRange(dates);
     const built = flipbookUtil.buildPages(media, place, range, cover);
+    if (!this.fromShare && built.pages.length) {
+      lastBook.set({
+        path: this.bookPath(),
+        name: place,
+        cover: built.pages[0].cover
+      });
+    }
     const targetIndex = keepIndex && built.pages.length
       ? Math.min(previousIndex, built.pages.length - 1)
       : 0;
@@ -676,6 +684,24 @@ Page({
       url: url,
       fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
     });
+  },
+
+  bookPath() {
+    if (this.mode === 'year') {
+      return '/pages/flipbook/index?mode=year&year=' + encodeURIComponent(this.year);
+    }
+    if (this.mode === 'month') {
+      return '/pages/flipbook/index?mode=month&month=' + encodeURIComponent(this.month);
+    }
+    const q = this.query;
+    let path = '/pages/flipbook/index?countryId=' + encodeURIComponent(q.countryId || '156') +
+      '&place=' + encodeURIComponent(q.place) +
+      '&countryZh=' + encodeURIComponent(q.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+    if (q.filterYear) path += '&filterYear=' + encodeURIComponent(q.filterYear);
+    if (q.district) path += '&district=' + encodeURIComponent(q.district);
+    if (q.lon != null && q.lat != null) path += '&lon=' + q.lon + '&lat=' + q.lat;
+    return path;
   },
 
   openPoster() {
