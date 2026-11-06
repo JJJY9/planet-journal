@@ -64,7 +64,8 @@ for (const code of Object.keys(PREFECTURES)) {
 
 const PREFECTURE_NAME_PROVINCE = {};
 const PREFECTURE_ALIAS_PROVINCE = {};
-const PREFECTURE_ALIAS_SEEN = {};for (const code of Object.keys(PREFECTURE_INDEX)) {
+const PREFECTURE_ALIAS_SEEN = {};
+for (const code of Object.keys(PREFECTURE_INDEX)) {
   const index = PREFECTURE_INDEX[code];
   for (let i = 0; i < index.list.length; i++) {
     const pref = index.list[i];
