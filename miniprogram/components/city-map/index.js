@@ -251,6 +251,7 @@ Component({
       ctx.restore();
 
       const labels = [];
+      const hitAreas = [];
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       for (let i = 0; i < this.data.points.length; i++) {
@@ -267,6 +268,7 @@ Component({
         ctx.strokeStyle = selected ? '#FFFDF8' : 'rgba(255, 253, 247, 0.9)';
         ctx.lineWidth = selected ? 2 : 1.2;
         ctx.stroke();
+        hitAreas.push({ name: fullName, x: p[0], y: p[1], radius: 18 });
         labels.push({
           name: shortName(fullName),
           x: p[0] + 6,
@@ -302,6 +304,30 @@ Component({
         ctx.fillStyle = '#FFFDF8';
         ctx.fillText(label.name, labelX, labelY);
         ctx.restore();
+      }
+      this.hitAreas = hitAreas;
+    },
+
+    onTouch(e) {
+      const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      if (!touch || touch.x == null || touch.y == null) return;
+      const areas = this.hitAreas || [];
+      let best = null;
+      let bestDistance = Infinity;
+      for (let i = 0; i < areas.length; i++) {
+        const dx = touch.x - areas[i].x;
+        const dy = touch.y - areas[i].y;
+        const distance = dx * dx + dy * dy;
+        if (distance < areas[i].radius * areas[i].radius && distance < bestDistance) {
+          best = areas[i];
+          bestDistance = distance;
+        }
+      }
+      if (best) {
+        try {
+          wx.vibrateShort({ type: 'light', fail() {} });
+        } catch (err) {}
+        this.triggerEvent('select', { name: best.name });
       }
     },
 
