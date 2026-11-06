@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const books = require('../miniprogram/utils/books.js');
+const districtUtil = require('../miniprogram/utils/districts.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -30,6 +31,9 @@ const suzhou = list.find((b) => b.name === '苏州');
 check('Kunshan merges into Suzhou', suzhou && suzhou.photoCount === 2 && suzhou.provinceName === '江苏', JSON.stringify(suzhou));
 check('Taipei book', list.find((b) => b.name === '台北') && list.find((b) => b.name === '台北').provinceCode === 'TW');
 check('newest book first', list[0].name === '成都', list[0].name);
+check('district full name matches', districtUtil.matchesDistrict('锦江区', '锦江区'));
+check('district short name matches', districtUtil.matchesDistrict('锦江', '锦江区'));
+check('district unrelated does not match', !districtUtil.matchesDistrict('成都', '锦江区'));
 check('prefecture lookup', books.prefectureOf('04', '昆山').name === '苏州');
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

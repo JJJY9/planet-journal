@@ -4,6 +4,7 @@ const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const prefectureData = require('../../data/cn-prefectures');
+const districtUtil = require('../../utils/districts');
 
 const DEG = Math.PI / 180;
 
@@ -28,6 +29,7 @@ Page({
     region: '',
     districts: [],
     districtColor: '#FF6B1A',
+    activeDistrict: '',
     mapPoints: [],
     mapBoundary: [],
     place: '',
@@ -82,7 +84,7 @@ Page({
 
   load(force) {
     const d = this.data;
-    const loadKey = store.dataVersion() + '|' + d.activeYear + '|' + d.activeFilter;
+    const loadKey = store.dataVersion() + '|' + d.activeYear + '|' + d.activeFilter + '|' + d.activeDistrict;
     if (!force && this.loadedOnce && this.lastLoadKey === loadKey) {
       if (d.selectMode) this.setData({ selectMode: false, selectionCount: 0, allSelected: false });
       return;
@@ -124,16 +126,19 @@ Page({
       else wx.setNavigationBarTitle({ title: d.place || '旅程' });
       return;
     }
+    const scoped = d.activeDistrict
+      ? allRaw.filter((visit) => districtUtil.matchesDistrict(visit.place, d.activeDistrict))
+      : allRaw;
     const yearSet = {};
-    for (let i = 0; i < allRaw.length; i++) {
-      const year = String(allRaw[i].date || '').slice(0, 4);
+    for (let i = 0; i < scoped.length; i++) {
+      const year = String(scoped[i].date || '').slice(0, 4);
       if (year) yearSet[year] = true;
     }
     const years = Object.keys(yearSet).sort().reverse();
     const activeYear = d.activeYear === 'all' || yearSet[d.activeYear] ? d.activeYear : 'all';
     const yearRaw = activeYear === 'all'
-      ? allRaw
-      : allRaw.filter((v) => String(v.date || '').slice(0, 4) === activeYear);
+      ? scoped
+      : scoped.filter((v) => String(v.date || '').slice(0, 4) === activeYear);
     let favoriteCount = 0;
     let totalPhotos = 0;
     let totalVideos = 0;
@@ -883,6 +888,14 @@ Page({
       url: url,
       fail: () => wx.showToast({ title: '翻页手账暂时不可用', icon: 'none' })
     });
+  },
+
+  selectDistrict(e) {
+    const name = String((e.currentTarget.dataset && e.currentTarget.dataset.name) || '');
+    if (this.data.selectMode) return;
+    const next = this.data.activeDistrict === name ? '' : name;
+    this.setData({ activeDistrict: next, activeYear: 'all', activeFilter: 'all' });
+    this.load(true);
   },
 
   goAdd() {
