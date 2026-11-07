@@ -109,8 +109,7 @@ Page({
     if (this.prefecture) {
       allRaw = store.byDateDesc(source.filter((visit) => {
         if (store.countryKey(visit.countryId) !== store.countryKey(d.countryId)) return false;
-        const pref = chinaUtil.prefectureForVisit(visit);
-        return !!pref && pref.code === d.provinceCode && pref.name === this.prefecture.name;
+        return chinaUtil.visitInPrefecture(visit, d.provinceCode, this.prefecture.name);
       }));
     } else {
       let matches = store.byPlace(source, d.countryId, d.place, d.lon, d.lat);
