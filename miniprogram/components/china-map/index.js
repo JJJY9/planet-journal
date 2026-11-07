@@ -396,23 +396,42 @@ Component({
       const code = mapUtil.hitArea(this.hitAreas || [], x, y);
       if (!code) return;
       const points = this.cityPoints || [];
-      let nearest = null;
-      let best = 14 * 14;
+      let nearestAny = null;
+      let bestAny = 9 * 9;
+      let nearestCode = null;
+      let bestCode = 14 * 14;
       for (let i = 0; i < points.length; i++) {
-        if (points[i].code !== code) continue;
-        const dx = points[i].x - x;
-        const dy = points[i].y - y;
+        const point = points[i];
+        const dx = point.x - x;
+        const dy = point.y - y;
         const dist = dx * dx + dy * dy;
-        if (dist < best) {
-          best = dist;
-          nearest = points[i];
+        if (dist < bestAny) {
+          bestAny = dist;
+          nearestAny = point;
+        }
+        if (point.code === code && dist < bestCode) {
+          bestCode = dist;
+          nearestCode = point;
         }
       }
-      if (nearest) {
+      let city = nearestCode;
+      if ((code === 'HK' || code === 'MO') && nearestAny && nearestAny.code !== code) {
+        let tinyDist = null;
+        const areas = this.hitAreas || [];
+        for (let i = 0; i < areas.length; i++) {
+          if (areas[i].code !== code || !areas[i].center) continue;
+          const dx = areas[i].center[0] - x;
+          const dy = areas[i].center[1] - y;
+          tinyDist = dx * dx + dy * dy;
+          break;
+        }
+        if (tinyDist == null || bestAny < tinyDist - 1) city = nearestAny;
+      }
+      if (city) {
         try {
           wx.vibrateShort({ type: 'light', fail() {} });
         } catch (e) {}
-        this.triggerEvent('selectcity', nearest);
+        this.triggerEvent('selectcity', city);
         return;
       }
       this.pick(code);
