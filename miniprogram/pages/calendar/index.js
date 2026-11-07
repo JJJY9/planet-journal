@@ -85,7 +85,9 @@ Page({
     const open = (visit) => {
       let url = '/pages/city/index?countryId=' + encodeURIComponent(visit.countryId) +
         '&place=' + encodeURIComponent(visit.place || '') +
-        '&countryZh=' + encodeURIComponent(visit.countryZh || '');
+        '&countryZh=' + encodeURIComponent(visit.countryZh || '') +
+        '&provinceCode=' + encodeURIComponent(visit.provinceCode || '') +
+        '&prefecture=' + encodeURIComponent(visit.prefecture || '');
       if (visit.lon != null && visit.lat != null) url += '&lon=' + visit.lon + '&lat=' + visit.lat;
       wx.navigateTo({
         url: url,

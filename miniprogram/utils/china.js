@@ -115,6 +115,7 @@ for (const code of Object.keys(PREFECTURE_INDEX)) {
     const pref = index.list[i];
     // 地级市/州/盟全名优先于任何简称与区县别名，避免被同名区县覆盖。
     if (pref.name) PREFECTURE_NAME_PROVINCE[pref.name] = code;
+    if (code === 'TW' || code === 'HK' || code === 'MO') continue;
     const aliases = prefectureAliases(pref);
     for (let j = 0; j < aliases.length; j++) {
       const alias = aliases[j];
@@ -256,11 +257,17 @@ for (let i = 0; i < SPECIALS.length; i++) {
 function buildStats(visits) {
   const list = visits || [];
   const provinceByPlace = {};
+  const placeProvinces = {};
+  const provinceByVisit = [];
   for (let i = 0; i < list.length; i++) {
     const place = String((list[i] && list[i].place) || '').trim();
-    if (!place) continue;
     const province = provinceForVisit(list[i]);
-    if (province) provinceByPlace[place] = province.code;
+    const code = province ? province.code : '';
+    provinceByVisit.push(code);
+    if (!place || !code) continue;
+    provinceByPlace[place] = code;
+    if (!placeProvinces[place]) placeProvinces[place] = {};
+    placeProvinces[place][code] = true;
   }
   return provinceUtil.buildStats(list, {
     order: PROVINCES.order,
@@ -269,7 +276,9 @@ function buildStats(visits) {
     citiesByProvince: cityByProvince,
     municipalities: MUNICIPALITIES,
     specials: SPECIALS,
-    provinceByPlace: provinceByPlace
+    provinceByPlace: provinceByPlace,
+    placeProvinces: placeProvinces,
+    provinceByVisit: provinceByVisit
   });
 }
 
@@ -333,10 +342,6 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
-  const specialByAlias = SPECIAL_BY_ALIAS[place];
-  if (specialByAlias) return specialByAlias;
-  if (explicitProvince) return explicitProvince;
-  if (countryId !== '156') return null;
   const prefCode = PREFECTURE_ALIAS_PROVINCE[place];
   if (prefCode) {
     if (SPECIAL_BY_CODE[prefCode]) return SPECIAL_BY_CODE[prefCode];
@@ -347,6 +352,10 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
+  const specialByAlias = SPECIAL_BY_ALIAS[place];
+  if (specialByAlias) return specialByAlias;
+  if (explicitProvince) return explicitProvince;
+  if (countryId !== '156') return null;
   const code = PROVINCES.cityProvince[place];
   if (code) {
     return {

@@ -125,6 +125,7 @@ Page({
     const provinceCode = q.provinceCode || (province ? province.code : '');
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     const prefecture = prefectures.find((p) => p.name === q.place) || null;
+    this.prefectureName = prefecture ? prefecture.name : '';
     this.bookKey = isYear
       ? bookCover.keyForYear(this.year)
       : (isMonth ? bookCover.keyForMonth(this.month) : (prefecture ? bookCover.keyForPlace(provinceCode, prefecture.name) : ''));
@@ -135,13 +136,10 @@ Page({
     } else if (isMonth) {
       visits = flipbookUtil.visitsInMonth(source, this.month);
     } else if (prefecture) {
-      const aliases = prefecture.aliases || [];
-      const aliasSet = {};
-      for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
       visits = source.filter((visit) => {
         if (store.countryKey(visit.countryId) !== store.countryKey(q.countryId)) return false;
-        if (String(visit.prefecture || '').trim() === prefecture.name) return true;
-        return !!aliasSet[String(visit.place || '').trim()];
+        const pref = chinaUtil.prefectureForVisit(visit);
+        return !!pref && pref.code === provinceCode && pref.name === prefecture.name;
       });
     } else {
       visits = store.byPlace(source, q.countryId, q.place, q.lon, q.lat);
@@ -256,12 +254,17 @@ Page({
     const d = this.data;
     if (d.flipping || this.dragging || this.dragSettling || !d.pages.length || d.index >= d.pages.length - 1) return;
     sound.play();
+    if (this.prevTimer) {
+      clearTimeout(this.prevTimer);
+      this.prevTimer = null;
+    }
     const old = d.pages[d.index];
     this.setData({
       index: d.index + 1,
       thumbAnchor: 'thumb-' + (d.index + 1),
       flipPage: old,
-      flipping: true
+      flipping: true,
+      prevAnim: false
     });
     if (this.flipTimer) clearTimeout(this.flipTimer);
     this.flipTimer = setTimeout(() => {
@@ -300,6 +303,7 @@ Page({
   },
 
   onVideoTouchStart() {
+    if (this.dragging || this.dragSettling) return;
     this.stopAuto();
     this.touchStart = null;
     this.touchMoved = false;
@@ -389,6 +393,11 @@ Page({
 
   onTouchEnd(e) {
     if (this.dragSettling) return;
+    if (this.dragging && !this.touchStart) {
+      this.lastTouchAt = Date.now();
+      this.finishDrag(true);
+      return;
+    }
     if (!this.touchStart) return;
     const touch = this.touchFor(e.changedTouches) || this.touchFor(e.touches);
     if (!touch) return;
@@ -516,6 +525,12 @@ Page({
       wx.showToast({ title: '当前微信版本不支持保存视频', icon: 'none' });
       return;
     }
+    privacyUtil.ensureAuthorized().then((ok) => {
+      if (ok) this.doSaveVideo(page);
+    });
+  },
+
+  doSaveVideo(page) {
     wx.showLoading({ title: '保存到相册', mask: true });
     photoUtil.prepareForAlbum(page.src, 'video').then((file) => {
       wx.saveVideoToPhotosAlbum({
@@ -551,6 +566,13 @@ Page({
   },
 
   saveCurrentPhoto(page) {
+    if (!page || !page.src) return;
+    privacyUtil.ensureAuthorized().then((ok) => {
+      if (ok) this.doSavePhoto(page);
+    });
+  },
+
+  doSavePhoto(page) {
     wx.showLoading({ title: '保存到相册', mask: true });
     photoUtil.prepareForAlbum(page.src, 'image').then((file) => {
       if (!wx.saveImageToPhotosAlbum) {
@@ -683,9 +705,13 @@ Page({
     } else if (this.mode === 'month') {
       url = '/pages/add/index' + (this.month ? '?date=' + this.month + '-01' : '');
     } else {
+      const place = q.district || q.place;
       url = '/pages/add/index?countryId=' + encodeURIComponent(q.countryId || '156') +
         '&countryZh=' + encodeURIComponent(q.countryZh || '中国') +
-        '&place=' + encodeURIComponent(q.place);
+        '&place=' + encodeURIComponent(place) +
+        '&provinceCode=' + encodeURIComponent(q.provinceCode || '') +
+        '&prefecture=' + encodeURIComponent(this.prefectureName || '');
+      if (q.filterYear) url += '&date=' + q.filterYear + '-01-01';
       if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
     }
     wx.navigateTo({

@@ -36,7 +36,8 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
       }
     }
     const name = pref ? pref.name : (visit.place || '旅行');
-    const key = (provinceCode || '') + '|' + name;
+    const countryKey = String(visit.countryId || '') === '158' ? '156' : String(visit.countryId || '');
+    const key = (countryKey && countryKey !== '156' ? countryKey + '|' : '') + (provinceCode || '') + '|' + name;
     if (!map[key]) {
       map[key] = {
         key: key,

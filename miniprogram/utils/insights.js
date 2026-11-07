@@ -51,7 +51,6 @@ function topEntries(map, max, keyName) {
   }));
 }
 
-const store = require('./store');
 const chinaUtil = require('./china');
 
 function buildInsights(visits) {
@@ -74,10 +73,6 @@ function buildInsights(visits) {
     const videoCount = (visit.videos || []).length;
     const province = chinaUtil.provinceForVisit(visit);
     const prefecture = chinaUtil.prefectureForVisit(visit);
-    const countryKey = province ? province.code : store.countryKey(visit.countryId);
-    const cityKey = countryKey + '|' + (prefecture ? prefecture.name : (visit.place || ''));
-    const countryName = province ? province.name : (visit.countryZh || visit.countryEn || '未知省份');
-    const cityName = prefecture ? prefecture.name : (visit.place || '未知城市');
 
     photos += photoCount;
     videos += videoCount;
@@ -85,21 +80,46 @@ function buildInsights(visits) {
       if (!firstDate || date < firstDate) firstDate = date;
       if (!lastDate || date > lastDate) lastDate = date;
     }
-    if (!countries[countryKey]) {
-      countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
-    }
-    countries[countryKey].journeys++;
-    countries[countryKey].count++;
-    countries[countryKey].photos += photoCount;
-    countries[countryKey].videos += videoCount;
+    if (province) {
+      const countryKey = province.code;
+      const cityKey = countryKey + '|' + (prefecture ? prefecture.name : (visit.place || ''));
+      const countryName = province.name;
+      const cityName = prefecture ? prefecture.name : (visit.place || '未知城市');
+      if (!countries[countryKey]) {
+        countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
+      }
+      countries[countryKey].journeys++;
+      countries[countryKey].count++;
+      countries[countryKey].photos += photoCount;
+      countries[countryKey].videos += videoCount;
 
-    if (!cities[cityKey]) {
-      cities[cityKey] = { name: cityName, journeys: 0, photos: 0, videos: 0, count: 0 };
+      if (!cities[cityKey]) {
+        cities[cityKey] = { name: cityName, journeys: 0, photos: 0, videos: 0, count: 0 };
+      }
+      cities[cityKey].journeys++;
+      cities[cityKey].count++;
+      cities[cityKey].photos += photoCount;
+      cities[cityKey].videos += videoCount;
+    } else if (String(visit.countryId || '') !== '156' && String(visit.countryId || '') !== '158') {
+      const countryKey = String(visit.countryId || '');
+      const countryName = visit.countryZh || visit.countryEn || '未知国家';
+      const cityKey = countryKey + '|' + (visit.place || '');
+      const cityName = visit.place || '未知城市';
+      if (!countries[countryKey]) {
+        countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
+      }
+      countries[countryKey].journeys++;
+      countries[countryKey].count++;
+      countries[countryKey].photos += photoCount;
+      countries[countryKey].videos += videoCount;
+      if (!cities[cityKey]) {
+        cities[cityKey] = { name: cityName, journeys: 0, photos: 0, videos: 0, count: 0 };
+      }
+      cities[cityKey].journeys++;
+      cities[cityKey].count++;
+      cities[cityKey].photos += photoCount;
+      cities[cityKey].videos += videoCount;
     }
-    cities[cityKey].journeys++;
-    cities[cityKey].count++;
-    cities[cityKey].photos += photoCount;
-    cities[cityKey].videos += videoCount;
 
     if (year) {
       if (!yearMap[year]) {
@@ -116,7 +136,10 @@ function buildInsights(visits) {
       bucket.journeys++;
       bucket.photos += photoCount;
       bucket.videos += videoCount;
-      bucket.countries[countryKey] = true;
+      const yearCountryKey = province ? province.code : (
+        String(visit.countryId || '') !== '156' && String(visit.countryId || '') !== '158' ? String(visit.countryId || '') : ''
+      );
+      if (yearCountryKey) bucket.countries[yearCountryKey] = true;
       if (month) {
         bucket.months[month - 1]++;
         allMonths[month - 1]++;

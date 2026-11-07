@@ -76,6 +76,8 @@ Page({
         id: visits[i].id,
         countryId: visits[i].countryId,
         countryZh: visits[i].countryZh || '',
+        provinceCode: visits[i].provinceCode || '',
+        prefecture: visits[i].prefecture || '',
         place: visits[i].place || '旅行足迹',
         lon: visits[i].lon,
         lat: visits[i].lat,
@@ -188,7 +190,9 @@ Page({
     if (!item) return;
     let url = '/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
       '&place=' + encodeURIComponent(item.place) +
-      '&countryZh=' + encodeURIComponent(item.countryZh || '');
+      '&countryZh=' + encodeURIComponent(item.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(item.provinceCode || '') +
+      '&prefecture=' + encodeURIComponent(item.prefecture || '');
     if (item.lon != null && item.lat != null) url += '&lon=' + item.lon + '&lat=' + item.lat;
     wx.navigateTo({
       url: url,

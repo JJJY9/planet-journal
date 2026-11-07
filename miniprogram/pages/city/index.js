@@ -70,19 +70,24 @@ Page({
     const provinceCode = explicitProvince || (province ? province.code : '');
     const region = province ? chinaUtil.regionOf(province.code) : null;
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
-    const prefecture = prefectures.find((p) => p.name === place) || null;
+    const storedPref = decode(options.prefecture);
+    const prefecture = prefectures.find((p) => p.name === place) ||
+      (storedPref ? prefectures.find((p) => p.name === storedPref) : null) || null;
+    const cityPlace = prefecture ? prefecture.name : place;
+    const initialDistrict = prefecture && place && place !== prefecture.name ? place : '';
     this.prefecture = prefecture;
     const cityDistricts = prefecture ? prefecture.districts : [];
     this.setData({
       countryId: options.countryId || '',
       countryZh: countryZh,
       provinceCode: provinceCode,
-      region: chinaUtil.regionLabel(province, place, countryZh),
+      region: chinaUtil.regionLabel(province, cityPlace, countryZh),
       districts: cityDistricts,
       districtColor: region ? region.color : '#FF6B1A',
       mapPoints: prefecture ? prefecture.points || [] : [],
       mapBoundary: prefecture ? prefecture.boundary || [] : [],
-      place: place,
+      place: cityPlace,
+      activeDistrict: initialDistrict,
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
     });
@@ -102,16 +107,20 @@ Page({
     const source = this.fromShare ? store.realVisits(store.all()) : store.all();
     let allRaw;
     if (this.prefecture) {
-      const aliases = this.prefecture.aliases || [];
-      const aliasSet = {};
-      for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
       allRaw = store.byDateDesc(source.filter((visit) => {
         if (store.countryKey(visit.countryId) !== store.countryKey(d.countryId)) return false;
-        if (String(visit.prefecture || '').trim() === this.prefecture.name) return true;
-        return !!aliasSet[String(visit.place || '').trim()];
+        const pref = chinaUtil.prefectureForVisit(visit);
+        return !!pref && pref.code === d.provinceCode && pref.name === this.prefecture.name;
       }));
     } else {
-      allRaw = store.byDateDesc(store.byPlace(source, d.countryId, d.place, d.lon, d.lat));
+      let matches = store.byPlace(source, d.countryId, d.place, d.lon, d.lat);
+      if (d.provinceCode) {
+        matches = matches.filter((visit) => {
+          const province = chinaUtil.provinceForVisit(visit);
+          return !province || province.code === d.provinceCode;
+        });
+      }
+      allRaw = store.byDateDesc(matches);
     }
     if (this.fromShare && !allRaw.length) {
       this.loadedOnce = true;
@@ -945,6 +954,8 @@ Page({
       '&place=' + encodeURIComponent(d.place) +
       '&countryZh=' + encodeURIComponent(d.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
+    if (d.activeYear && d.activeYear !== 'all') url += '&filterYear=' + encodeURIComponent(d.activeYear);
+    if (d.activeDistrict) url += '&district=' + encodeURIComponent(d.activeDistrict);
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
     wx.navigateTo({ url: url });
   },
@@ -974,7 +985,8 @@ Page({
     const d = this.data;
     let query = 'countryId=' + encodeURIComponent(d.countryId) +
       '&place=' + encodeURIComponent(d.place) +
-      '&countryZh=' + encodeURIComponent(d.countryZh || '');
+      '&countryZh=' + encodeURIComponent(d.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
     if (d.lon != null && d.lat != null) query += '&lon=' + d.lon + '&lat=' + d.lat;
     query += '&from=share';
     return {

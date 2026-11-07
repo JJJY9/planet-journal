@@ -54,6 +54,8 @@ Page({
         id: v.id,
         countryId: v.countryId,
         countryZh: countryZh,
+        provinceCode: v.provinceCode || '',
+        prefecture: v.prefecture || '',
         region: region,
         place: place,
         date: monthText(v.date),
@@ -132,7 +134,9 @@ Page({
     const d = e.currentTarget.dataset;
     let url = '/pages/city/index?countryId=' + encodeURIComponent(d.country) +
       '&place=' + encodeURIComponent(d.place) +
-      '&countryZh=' + encodeURIComponent(d.countryZh || '');
+      '&countryZh=' + encodeURIComponent(d.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(d.provinceCode || '') +
+      '&prefecture=' + encodeURIComponent(d.prefecture || '');
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
     wx.navigateTo({
       url: url,

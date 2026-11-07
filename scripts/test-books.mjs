@@ -47,6 +47,11 @@ const duplicatePref = chinaUtil.prefectureForVisit(duplicateVisit);
 check('duplicate district agrees with china resolver', duplicateBook.name === duplicatePref.name, duplicateBook.name + '/' + (duplicatePref && duplicatePref.name));
 const shortBook = books.buildBooks([{ countryId: '156', place: '白沙', provinceCode: '31', date: '2025-01-01', photos: ['s'], videos: [] }], () => 'cover');
 check('short autonomous county groups into full prefecture', shortBook[0].name === '白沙黎族自治县', shortBook[0].name);
+const foreignBooks = books.buildBooks([
+  { countryId: '124', countryZh: '加拿大', place: '维多利亚', date: '2025-01-01', photos: ['a'], videos: [] },
+  { countryId: '690', countryZh: '塞舌尔', place: '维多利亚', date: '2025-02-01', photos: ['b'], videos: [] }
+], (visit) => visit.photos[0]);
+check('same-named foreign cities do not merge', foreignBooks.length === 2, JSON.stringify(foreignBooks.map((b) => b.key)));
 check('stored prefecture groups district visit', (() => {
   const list = books.buildBooks([
     { countryId: '156', place: '市中区', provinceCode: '32', prefecture: '内江', date: '2025-01-01', photos: ['x'], videos: [] }
@@ -87,11 +92,16 @@ check('last book set/get', lastBook.set({ path: '/pages/flipbook/index?mode=year
   lastBook.get().name === '2025 年' && lastBook.get().cover === 'c.jpg');
 check('last book rejects invalid', lastBook.set({}) === false);
 check('last book clear', lastBook.clear() && lastBook.get() === null);
-check('resume year validation', lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2025' }, [], [{ date: '2025-08-01' }]) &&
-  !lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2024' }, [], [{ date: '2025-08-01' }]));
-check('resume month validation', lastBook.isValid({ path: '/pages/flipbook/index?mode=month&month=2025-08' }, [], [{ date: '2025-08-01' }]));
-check('resume place validation', lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('北京') }, [{ name: '北京' }], []) &&
-  !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('南京') }, [{ name: '北京' }], []));
+const mediaVisit = { date: '2025-08-01', place: '成都', photos: ['x'], videos: [] };
+check('resume year validation', lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2025' }, [], [mediaVisit]) &&
+  !lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2024' }, [], [mediaVisit]));
+check('resume year requires media', !lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2025' }, [], [{ date: '2025-08-01', photos: [], videos: [] }]));
+check('resume month validation', lastBook.isValid({ path: '/pages/flipbook/index?mode=month&month=2025-08' }, [], [mediaVisit]) &&
+  !lastBook.isValid({ path: '/pages/flipbook/index?mode=month&month=2025-09' }, [], [mediaVisit]));
+check('resume place validation', lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') }, [{ name: '成都', mediaCount: 1 }], []) &&
+  !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('南京') }, [{ name: '成都', mediaCount: 1 }], []));
+check('resume filter year requires matching media', !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2023' }, [{ name: '成都', mediaCount: 1 }], [mediaVisit]) &&
+  lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2025' }, [{ name: '成都', mediaCount: 1 }], [mediaVisit]));
 delete globalThis.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
