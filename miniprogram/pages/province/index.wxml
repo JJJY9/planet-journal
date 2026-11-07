@@ -61,10 +61,10 @@
 
     <view class="unknown" wx:if="{{unknownCount}}">另有 {{unknownCount}} 段旅程未归入地级市</view>
 
-    <view class="direct-block" wx:if="{{directCities.length}}">
+    <view class="direct-block" wx:if="{{visibleDirectCities.length}}">
       <view class="direct-head">
         <view class="direct-title">省直辖县级单位</view>
-        <view class="direct-sub">{{directVisited}} / {{directCities.length}} 已点亮</view>
+        <view class="direct-sub">{{visibleDirectVisited}} / {{visibleDirectCities.length}} 已点亮</view>
       </view>
       <view class="direct-grid">
         <view class="direct-chip {{item.visited ? 'lit' : ''}}" wx:for="{{visibleDirectCities}}" wx:key="name"
