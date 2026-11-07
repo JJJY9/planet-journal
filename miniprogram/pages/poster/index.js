@@ -201,6 +201,12 @@ Page({
       });
     } else {
       raw = store.byPlace(source, countryId, place, lon, lat);
+      if (provinceCode) {
+        raw = raw.filter((visit) => {
+          const province = chinaUtil.provinceForVisit(visit);
+          return !province || province.code === provinceCode;
+        });
+      }
     }
     raw = store.byDateDesc(raw);
     const filterYear = /^\d{4}$/.test(options.filterYear || '') ? options.filterYear : '';
@@ -303,13 +309,18 @@ Page({
       const v = raw[i];
       const province = chinaUtil.provinceForVisit(v);
       const prefecture = chinaUtil.prefectureForVisit(v);
-      countries[province ? province.code : store.countryKey(v.countryId)] = true;
-      cities[(prefecture ? prefecture.code : store.countryKey(v.countryId)) + '|' + (prefecture ? prefecture.name : v.place)] = true;
+      const countryId = String(v.countryId || '');
+      const foreign = !province && countryId !== '156' && countryId !== '158';
       const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+      if (province || foreign) {
+        const countryKey = province ? province.code : countryId;
+        const cityName = prefecture ? prefecture.name : (v.place || '');
+        countries[countryKey] = true;
+        cities[countryKey + '|' + cityName] = true;
+        cityPhotos[cityName] = (cityPhotos[cityName] || 0) + list.length + (v.videos || []).length;
+      }
       photoCount += list.length;
       videoCount += (v.videos || []).length;
-      const key = (prefecture ? prefecture.name : v.place) || '';
-      cityPhotos[key] = (cityPhotos[key] || 0) + list.length + (v.videos || []).length;
     }
     const photos = pickPhotos(raw, 3);
     let topCity = '';
@@ -372,13 +383,18 @@ Page({
       const v = raw[i];
       const province = chinaUtil.provinceForVisit(v);
       const prefecture = chinaUtil.prefectureForVisit(v);
-      countries[province ? province.code : store.countryKey(v.countryId)] = true;
-      cities[(prefecture ? prefecture.code : store.countryKey(v.countryId)) + '|' + (prefecture ? prefecture.name : v.place)] = true;
+      const countryId = String(v.countryId || '');
+      const foreign = !province && countryId !== '156' && countryId !== '158';
       const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+      if (province || foreign) {
+        const countryKey = province ? province.code : countryId;
+        const cityName = prefecture ? prefecture.name : (v.place || '');
+        countries[countryKey] = true;
+        cities[countryKey + '|' + cityName] = true;
+        cityPhotos[cityName] = (cityPhotos[cityName] || 0) + list.length + (v.videos || []).length;
+      }
       photoCount += list.length;
       videoCount += (v.videos || []).length;
-      const key = (prefecture ? prefecture.name : v.place) || '';
-      cityPhotos[key] = (cityPhotos[key] || 0) + list.length + (v.videos || []).length;
     }
     const photos = pickPhotos(raw, 3);
     let topCity = '';
@@ -543,7 +559,14 @@ Page({
       titleSize -= 2;
       ctx.font = '800 ' + titleSize + 'px sans-serif';
     }
-    ctx.fillText(title, pad, 86);
+    let displayTitle = title;
+    if (ctx.measureText(displayTitle).width > maxTextWidth) {
+      while (displayTitle.length > 1 && ctx.measureText(displayTitle + '…').width > maxTextWidth) {
+        displayTitle = displayTitle.slice(0, -1);
+      }
+      displayTitle += '…';
+    }
+    ctx.fillText(displayTitle, pad, 86);
     ctx.fillStyle = theme.sub;
     ctx.font = '13px sans-serif';
     ctx.fillText((this.data.countryZh || '') + (this.data.dateText ? ' · ' + this.data.dateText : ''), pad, 108);
@@ -637,7 +660,7 @@ Page({
       }
     }
 
-    const noteY = extras.length ? smallY + smallH + 26 : photoY + photoH + 34;
+    const noteY = Math.min(extras.length ? smallY + smallH + 26 : photoY + photoH + 34, H - 72);
     if (this.data.note) {
       ctx.fillStyle = theme.note;
       ctx.font = '13px sans-serif';

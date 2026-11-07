@@ -67,7 +67,7 @@ Page({
       place: place,
       provinceCode: explicitProvince
     });
-    const provinceCode = explicitProvince || (province ? province.code : '');
+    const provinceCode = province ? province.code : explicitProvince;
     const region = province ? chinaUtil.regionOf(province.code) : null;
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     const storedPref = decode(options.prefecture);

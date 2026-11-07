@@ -142,6 +142,12 @@ Page({
       });
     } else {
       visits = store.byPlace(source, q.countryId, q.place, q.lon, q.lat);
+      if (provinceCode) {
+        visits = visits.filter((visit) => {
+          const province = chinaUtil.provinceForVisit(visit);
+          return !province || province.code === provinceCode;
+        });
+      }
     }
     if (q.filterYear) {
       visits = visits.filter((visit) => String((visit && visit.date) || '').slice(0, 4) === q.filterYear);

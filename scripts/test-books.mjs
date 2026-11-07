@@ -102,6 +102,11 @@ check('resume place validation', lastBook.isValid({ path: '/pages/flipbook/index
   !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('南京') }, [{ name: '成都', mediaCount: 1 }], []));
 check('resume filter year requires matching media', !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2023' }, [{ name: '成都', mediaCount: 1 }], [mediaVisit]) &&
   lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2025' }, [{ name: '成都', mediaCount: 1 }], [mediaVisit]));
+check('resume rejects another country same-name book', !lastBook.isValid(
+  { path: '/pages/flipbook/index?countryId=124&place=' + encodeURIComponent('维多利亚') },
+  [{ name: '维多利亚', mediaCount: 1, countryId: '690' }],
+  [{ countryId: '690', place: '维多利亚', date: '2025-01-01', photos: ['x'], videos: [] }]
+));
 delete globalThis.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
