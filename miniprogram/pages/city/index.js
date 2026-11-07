@@ -74,7 +74,11 @@ Page({
     const prefecture = prefectures.find((p) => p.name === place) ||
       (storedPref ? prefectures.find((p) => p.name === storedPref) : null) || null;
     const cityPlace = prefecture ? prefecture.name : place;
-    const initialDistrict = prefecture && place && place !== prefecture.name ? place : '';
+    let initialDistrict = '';
+    if (prefecture && place && place !== prefecture.name) {
+      const cityDistricts = prefecture.districts || [];
+      initialDistrict = cityDistricts.find((name) => districtUtil.matchesDistrict(place, name)) || place;
+    }
     this.prefecture = prefecture;
     const cityDistricts = prefecture ? prefecture.districts : [];
     this.setData({
