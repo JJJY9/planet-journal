@@ -157,6 +157,11 @@ function prefectureForVisit(visit) {
   return { code: province.code, name: name, province: province };
 }
 
+function visitInPrefecture(visit, provinceCode, prefName) {
+  const pref = prefectureForVisit(visit);
+  return !!pref && pref.code === provinceCode && pref.name === prefName;
+}
+
 // 首页地图城市光点：去过的地级市/州/盟中心点，按区域配色。
 function visitedPrefectures(visits) {
   const seen = {};
@@ -420,6 +425,7 @@ module.exports = {
   regionOf,
   prefectureStats,
   prefectureForVisit,
+  visitInPrefecture,
   visitedPrefectures,
   SPECIALS,
   buildStats,

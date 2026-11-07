@@ -206,6 +206,12 @@ for (const [place, provinceName, prefName] of mainlandAliases) {
   }
 }
 check('mainland district aliases beat Taiwan aliases', aliasConflicts.length === 0, JSON.stringify(aliasConflicts));
+const bjVisit = { countryId: '156', place: '北京', provinceCode: '22', prefecture: '北京' };
+const cyVisit = { countryId: '156', place: '朝阳', provinceCode: '19', prefecture: '朝阳' };
+const twVisit = { countryId: '158', place: '中山区', provinceCode: 'TW', prefecture: '台北' };
+check('prefecture scope rejects other province', !china.visitInPrefecture(cyVisit, '22', '北京') && china.visitInPrefecture(bjVisit, '22', '北京'));
+check('prefecture scope rejects Taiwan spillover', !china.visitInPrefecture(twVisit, '22', '北京'));
+check('prefecture scope accepts stored prefecture', china.visitInPrefecture({ countryId: '156', place: '朝阳', provinceCode: '22', prefecture: '北京' }, '22', '北京'));
 const twContext = china.provinceForVisit({ countryId: '156', place: '中山', provinceCode: 'TW', prefecture: '台北' });
 check('explicit Taiwan context wins for duplicate name', twContext && twContext.code === 'TW', JSON.stringify(twContext));
 const shortDistricts = [
