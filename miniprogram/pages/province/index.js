@@ -98,6 +98,7 @@ Page({
     directCities: [],
     visibleDirectCities: [],
     directVisited: 0,
+    visibleDirectVisited: 0,
     unknownCount: 0,
     progress: 0,
     directionOptions: [],
@@ -237,6 +238,7 @@ Page({
       progress: totalCityCount ? Math.round((visitedCityCount / totalCityCount) * 100) : 0,
       directCities: directCities,
       visibleDirectCities: visibleDirectCities,
+      visibleDirectVisited: visibleDirectCities.filter((c) => c.visited).length,
       directVisited: directCities.filter((c) => c.visited).length,
       unknownCount: unmapped,
       directionOptions: directionOptions,
@@ -317,6 +319,7 @@ Page({
       filteredCount: filtered.length,
       visibleCities: visibleCities,
       visibleDirectCities: filteredDirect,
+      visibleDirectVisited: filteredDirect.filter((c) => c.visited).length,
       remaining: active === 'all' ? filtered.length - visibleCities.length : 0,
       showAll: showAll
     });
