@@ -62,6 +62,8 @@ Page({
           visitId: v.id,
           countryId: v.countryId,
           countryZh: v.countryZh || '',
+          provinceCode: v.provinceCode || '',
+          prefecture: v.prefecture || '',
           place: v.place || '旅行足迹',
           lon: v.lon,
           lat: v.lat,
@@ -126,7 +128,9 @@ Page({
   openVisit(item) {
     let url = '/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
       '&place=' + encodeURIComponent(item.place) +
-      '&countryZh=' + encodeURIComponent(item.countryZh);
+      '&countryZh=' + encodeURIComponent(item.countryZh) +
+      '&provinceCode=' + encodeURIComponent(item.provinceCode || '') +
+      '&prefecture=' + encodeURIComponent(item.prefecture || '');
     if (item.lon != null && item.lat != null) url += '&lon=' + item.lon + '&lat=' + item.lat;
     wx.navigateTo({
       url: url,

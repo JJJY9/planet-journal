@@ -393,10 +393,13 @@ Component({
         }
       }
       if (x == null || y == null) return;
+      const code = mapUtil.hitArea(this.hitAreas || [], x, y);
+      if (!code) return;
       const points = this.cityPoints || [];
       let nearest = null;
-      let best = 18 * 18;
+      let best = 14 * 14;
       for (let i = 0; i < points.length; i++) {
+        if (points[i].code !== code) continue;
         const dx = points[i].x - x;
         const dy = points[i].y - y;
         const dist = dx * dx + dy * dy;
@@ -412,8 +415,7 @@ Component({
         this.triggerEvent('selectcity', nearest);
         return;
       }
-      const code = mapUtil.hitArea(this.hitAreas || [], x, y);
-      if (code) this.pick(code);
+      this.pick(code);
     },
 
     pick(code) {

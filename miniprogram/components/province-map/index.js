@@ -221,7 +221,7 @@ Component({
         const city = cities[i];
         if (city.lon == null || city.lat == null) continue;
         const p = mapUtil.project(city.lon, city.lat, view);
-        if (p[0] < rectX - 6 || p[0] > rectX + rectW + 6 || p[1] < rectY - 6 || p[1] > rectY + rectH + 6) continue;
+        if (p[0] < 4 || p[0] > w - 4 || p[1] < 4 || p[1] > h - 4) continue;
         const inFocus = focus === 'all' || city.direction === focus;
         const dim = focus !== 'all' && !inFocus;
         if (!dim && (city.visited || (focus !== 'all' && inFocus))) {

@@ -96,6 +96,7 @@ Page({
     cityTotal: 0,
     visitedCityCount: 0,
     directCities: [],
+    visibleDirectCities: [],
     directVisited: 0,
     unknownCount: 0,
     progress: 0,
@@ -192,8 +193,9 @@ Page({
       return a.name.localeCompare(b.name, 'zh');
     });
     const counts = {};
-    for (let i = 0; i < cities.length; i++) {
-      counts[cities[i].direction] = (counts[cities[i].direction] || 0) + 1;
+    const countedCities = cities.concat(directCities);
+    for (let i = 0; i < countedCities.length; i++) {
+      counts[countedCities[i].direction] = (counts[countedCities[i].direction] || 0) + 1;
     }
     const directionOptions = [{ id: 'all', name: '全部', short: '全', count: prefectures.length + directPrefs.length }];
     const allDirections = mapUtil.DIRECTIONS.concat([mapUtil.DIRECTION_CENTER]);
@@ -211,10 +213,13 @@ Page({
     const visibleCities = activeDirection === 'all'
       ? (showAll ? filtered : filtered.slice(0, PREVIEW_COUNT))
       : filtered;
+    const visibleDirectCities = activeDirection === 'all'
+      ? directCities
+      : directCities.filter((c) => c.direction === activeDirection);
     const visitedCityCount = cities.filter((c) => c.visited).length + directCities.filter((c) => c.visited).length;
     const totalCityCount = prefectures.length + directPrefs.length;
     this.allCities = cities;
-    this.directCities = directCities;
+    this.allDirectCities = directCities;
     this.setData({
       ready: true,
       code: province.code,
@@ -231,6 +236,7 @@ Page({
       visitedCityCount: visitedCityCount,
       progress: totalCityCount ? Math.round((visitedCityCount / totalCityCount) * 100) : 0,
       directCities: directCities,
+      visibleDirectCities: visibleDirectCities,
       directVisited: directCities.filter((c) => c.visited).length,
       unknownCount: unmapped,
       directionOptions: directionOptions,
@@ -268,7 +274,7 @@ Page({
 
   openDirectCity(e) {
     const index = Number(e.currentTarget.dataset.index);
-    const city = this.data.directCities[index];
+    const city = this.data.visibleDirectCities[index];
     if (!city) return;
     this.openCityFor(city);
   },
@@ -294,9 +300,11 @@ Page({
 
   applyCityFilter(activeOverride, showAllOverride) {
     const cities = this.allCities || [];
+    const directCities = this.allDirectCities || [];
     const active = activeOverride || this.data.activeDirection || 'all';
     const option = (this.data.directionOptions || []).find((d) => d.id === active) || { name: '全部' };
     const filtered = active === 'all' ? cities : cities.filter((c) => c.direction === active);
+    const filteredDirect = active === 'all' ? directCities : directCities.filter((c) => c.direction === active);
     const showAll = active === 'all'
       ? (typeof showAllOverride === 'boolean' ? showAllOverride : this.data.showAll)
       : false;
@@ -308,6 +316,7 @@ Page({
       activeDirectionName: option.name,
       filteredCount: filtered.length,
       visibleCities: visibleCities,
+      visibleDirectCities: filteredDirect,
       remaining: active === 'all' ? filtered.length - visibleCities.length : 0,
       showAll: showAll
     });
@@ -320,8 +329,12 @@ Page({
   },
 
   goAdd() {
+    const taiwan = this.code === 'TW';
+    const url = '/pages/add/index?countryId=' + (taiwan ? '158' : '156') +
+      '&countryZh=' + encodeURIComponent(taiwan ? '中国台湾省' : '中国') +
+      '&provinceCode=' + encodeURIComponent(this.code || '');
     wx.navigateTo({
-      url: '/pages/add/index?countryId=156&countryZh=' + encodeURIComponent('中国'),
+      url: url,
       fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
     });
   },

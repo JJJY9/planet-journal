@@ -1,6 +1,7 @@
 const store = require('../../utils/store');
 const chinaUtil = require('../../utils/china');
 const config = require('../../utils/config');
+const onboarding = require('../../utils/onboarding');
 
 Page({
   data: {
@@ -22,6 +23,14 @@ Page({
   },
 
   onShow() {
+    if (!this.welcomeChecked) {
+      this.welcomeChecked = true;
+      if (!onboarding.hasWelcomed()) {
+        setTimeout(() => {
+          wx.navigateTo({ url: '/pages/welcome/index', fail: () => {} });
+        }, 0);
+      }
+    }
     this.load();
   },
 

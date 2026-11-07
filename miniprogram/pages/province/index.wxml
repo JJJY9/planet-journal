@@ -67,7 +67,7 @@
         <view class="direct-sub">{{directVisited}} / {{directCities.length}} 已点亮</view>
       </view>
       <view class="direct-grid">
-        <view class="direct-chip {{item.visited ? 'lit' : ''}}" wx:for="{{directCities}}" wx:key="name"
+        <view class="direct-chip {{item.visited ? 'lit' : ''}}" wx:for="{{visibleDirectCities}}" wx:key="name"
           data-index="{{index}}" bindtap="openDirectCity"
           style="{{item.visited ? 'border-color: ' + region.color + '; box-shadow: 0 6rpx 16rpx ' + region.glow + ';' : ''}}">
           <text class="direct-name">{{item.name}}</text>

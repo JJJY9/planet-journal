@@ -27,6 +27,7 @@
     <view class="year">{{group.year}}</view>
     <view class="trip" wx:for="{{group.items}}" wx:for-item="trip" wx:key="id"
       data-country="{{trip.countryId}}" data-place="{{trip.place}}" data-country-zh="{{trip.countryZh}}"
+      data-province-code="{{trip.provinceCode}}" data-prefecture="{{trip.prefecture}}"
       data-lon="{{trip.lon}}" data-lat="{{trip.lat}}" bindtap="openVisit">
       <image class="cover" wx:if="{{trip.cover}}" src="{{trip.cover}}" mode="aspectFill" lazy-load="{{true}}" />
       <view class="cover cover-empty" wx:else>✺</view>

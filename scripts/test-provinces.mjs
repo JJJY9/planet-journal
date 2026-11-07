@@ -134,6 +134,11 @@ const hainanPref = china.provinceForVisit({ countryId: '156', place: '海南', p
 check('explicit province disambiguates Hainan prefecture', hainanPref && hainanPref.name === '青海', JSON.stringify(hainanPref));
 check('province name corrects stale code', china.provinceForVisit({ countryId: '156', place: '上海', provinceCode: '22' }).name === '上海');
 check('province name ignores wrong stale code', china.provinceForVisit({ countryId: '156', place: '海南', provinceCode: '22' }).name === '海南');
+const samePlace = china.buildStats([
+  { countryId: '156', place: '海南', provinceCode: '31' },
+  { countryId: '156', place: '海南', provinceCode: '06', prefecture: '海南' }
+]);
+check('same place can touch two provinces', samePlace.visitedProvinceCount === 2 && samePlace.provinces.filter((p) => p.touched).length === 2, JSON.stringify(samePlace.provinces.filter((p) => p.touched).map((p) => p.code)));
 const staleHuzhou = china.provinceForVisit({ countryId: '156', place: '湖州', provinceCode: '31' });
 check('prefecture name corrects stale province', staleHuzhou && staleHuzhou.name === '浙江', JSON.stringify(staleHuzhou));
 const tq = china.provinceForVisit({ countryId: '156', place: '台北' });
@@ -191,6 +196,16 @@ for (const name of ['彰化', '板桥', '台湾']) {
   check('legacy Taiwan alias ' + name, tw && tw.code === 'TW', JSON.stringify(tw));
 }
 check('mainland prefecture wins over Taiwan alias', china.provinceForVisit({ countryId: '156', place: '晋城' }).name === '山西');
+const mainlandAliases = [['永康', '浙江', '金华'], ['凤山', '广西', '河池'], ['溪湖', '辽宁', '本溪'], ['竹山', '湖北', '十堰'], ['永靖', '甘肃', '临夏']];
+const aliasConflicts = [];
+for (const [place, provinceName, prefName] of mainlandAliases) {
+  const province = china.provinceForVisit({ countryId: '156', place });
+  const pref = province ? china.prefectureForVisit({ countryId: '156', place, provinceCode: province.code }) : null;
+  if (!province || province.name !== provinceName || !pref || pref.name !== prefName) {
+    aliasConflicts.push([place, province && province.name, pref && pref.name]);
+  }
+}
+check('mainland district aliases beat Taiwan aliases', aliasConflicts.length === 0, JSON.stringify(aliasConflicts));
 const twContext = china.provinceForVisit({ countryId: '156', place: '中山', provinceCode: 'TW', prefecture: '台北' });
 check('explicit Taiwan context wins for duplicate name', twContext && twContext.code === 'TW', JSON.stringify(twContext));
 const shortDistricts = [

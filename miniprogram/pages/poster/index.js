@@ -195,13 +195,10 @@ Page({
     const prefecture = prefectures.find((p) => p.name === place) || null;
     let raw;
     if (prefecture) {
-      const aliasSet = {};
-      const aliases = prefecture.aliases || [];
-      for (let i = 0; i < aliases.length; i++) aliasSet[aliases[i]] = true;
       raw = source.filter((visit) => {
         if (store.countryKey(visit.countryId) !== store.countryKey(countryId)) return false;
-        if (String(visit.prefecture || '').trim() === prefecture.name) return true;
-        return !!aliasSet[String(visit.place || '').trim()];
+        const pref = chinaUtil.prefectureForVisit(visit);
+        return !!pref && pref.code === provinceCode && pref.name === prefecture.name;
       });
     } else {
       raw = store.byPlace(source, countryId, place, lon, lat);
@@ -251,7 +248,9 @@ Page({
     const photos = pickPhotos(raw, 3);
     dates.sort();
     const dateText = dates.length
-      ? (dates[0] === dates[dates.length - 1] ? yearMonth(dates[0]) : yearMonth(dates[0]) + ' — ' + yearMonth(dates[dates.length - 1]))
+      ? (yearMonth(dates[0]) === yearMonth(dates[dates.length - 1])
+        ? yearMonth(dates[0])
+        : yearMonth(dates[0]) + ' — ' + yearMonth(dates[dates.length - 1]))
       : '';
     this.query = {
       countryId: countryId,
@@ -537,8 +536,15 @@ Page({
     ctx.fillText('PLANET JOURNAL · ' + brand, pad, 42);
 
     ctx.fillStyle = theme.text;
-    ctx.font = '800 34px sans-serif';
-    ctx.fillText(this.data.place || '旅行手账', pad, 86);
+    let titleSize = 34;
+    const title = this.data.place || '旅行手账';
+    const maxTextWidth = W - pad * 2;
+    ctx.font = '800 ' + titleSize + 'px sans-serif';
+    while (titleSize > 20 && ctx.measureText(title).width > maxTextWidth) {
+      titleSize -= 2;
+      ctx.font = '800 ' + titleSize + 'px sans-serif';
+    }
+    ctx.fillText(title, pad, 86);
     ctx.fillStyle = theme.sub;
     ctx.font = '13px sans-serif';
     ctx.fillText((this.data.countryZh || '') + (this.data.dateText ? ' · ' + this.data.dateText : ''), pad, 108);
@@ -636,8 +642,13 @@ Page({
     if (this.data.note) {
       ctx.fillStyle = theme.note;
       ctx.font = '13px sans-serif';
-      const text = this.data.note.length > 26 ? this.data.note.slice(0, 26) + '…' : this.data.note;
-      ctx.fillText('“' + text + '”', pad, noteY);
+      let text = this.data.note;
+      let display = '“' + text + '”';
+      while (text.length > 1 && ctx.measureText(display).width > maxTextWidth) {
+        text = text.slice(0, -1);
+        display = '“' + text + '…”';
+      }
+      ctx.fillText(display, pad, noteY);
     }
 
     ctx.fillStyle = theme.footer;

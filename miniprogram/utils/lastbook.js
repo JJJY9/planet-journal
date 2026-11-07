@@ -1,4 +1,7 @@
 // 最近翻看的书：只保存路径与封面，方便书架继续阅读。
+const chinaUtil = require('./china');
+const districtUtil = require('./districts');
+
 const KEY = 'pj_last_book_v1';
 
 function get() {
@@ -27,17 +30,39 @@ function parseQuery(path) {
   return out;
 }
 
+function hasMedia(visit) {
+  return !!visit && (((visit.photos || []).length > 0) || ((visit.videos || []).length > 0));
+}
+
+function belongsToBook(visit, place) {
+  if (!visit) return false;
+  const pref = chinaUtil.prefectureForVisit(visit);
+  if (pref) return pref.name === place;
+  return String(visit.place || '').trim() === place;
+}
+
 function isValid(resume, books, visits) {
   if (!resume || !resume.path) return false;
   const query = parseQuery(resume.path);
+  const list = visits || [];
   if (query.mode === 'year') {
-    return (visits || []).some((visit) => String((visit && visit.date) || '').slice(0, 4) === query.year);
+    const year = String(query.year || '');
+    return list.some((visit) => String((visit && visit.date) || '').slice(0, 4) === year && hasMedia(visit));
   }
   if (query.mode === 'month') {
-    return (visits || []).some((visit) => String((visit && visit.date) || '').slice(0, 7) === query.month);
+    const month = String(query.month || '');
+    return list.some((visit) => String((visit && visit.date) || '').slice(0, 7) === month && hasMedia(visit));
   }
   const place = query.place || '';
-  return (books || []).some((book) => book.name === place);
+  const book = (books || []).find((item) => item.name === place);
+  if (!book) return false;
+  if (!query.filterYear && !query.district) return book.mediaCount > 0;
+  return list.some((visit) => {
+    if (!hasMedia(visit) || !belongsToBook(visit, place)) return false;
+    if (query.filterYear && String((visit && visit.date) || '').slice(0, 4) !== query.filterYear) return false;
+    if (query.district && !districtUtil.matchesDistrict(visit.place, query.district)) return false;
+    return true;
+  });
 }
 
 function set(book) {
