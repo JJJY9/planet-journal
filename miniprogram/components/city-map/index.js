@@ -89,6 +89,7 @@ Component({
     pointCount: { type: Number, value: 0 },
     boundary: { type: Array, value: [] },
     districtBounds: { type: Array, value: [] },
+    visitedDistricts: { type: Array, value: [] },
     context: { type: Object, value: null },
     place: { type: String, value: '' },
     activeDistrict: { type: String, value: '' },
@@ -339,11 +340,16 @@ Component({
         }
         ctx.clip();
         const activeName = shortName(this.data.activeDistrict);
+        const visitedSet = {};
+        for (let i = 0; i < (this.data.visitedDistricts || []).length; i++) {
+          visitedSet[shortName(this.data.visitedDistricts[i])] = true;
+        }
         for (let d = 0; d < districtBounds.length; d++) {
           const region = districtBounds[d];
           const paths = districtRegions[d];
           if (!region || !paths || !paths.length) continue;
           const active = activeName && shortName(region.name) === activeName;
+          const visited = !active && visitedSet[shortName(region.name)];
           ctx.beginPath();
           for (let r = 0; r < paths.length; r++) {
             const path = paths[r];
@@ -355,9 +361,12 @@ Component({
           if (active) {
             ctx.fillStyle = this.hexToRgba(this.data.color, 0.22);
             ctx.fill();
+          } else if (visited) {
+            ctx.fillStyle = this.hexToRgba(this.data.color, 0.13);
+            ctx.fill();
           }
-          ctx.strokeStyle = active ? this.data.color : 'rgba(255, 253, 247, 0.52)';
-          ctx.lineWidth = active ? 2 : 0.9;
+          ctx.strokeStyle = active ? this.data.color : (visited ? 'rgba(255, 253, 247, 0.78)' : 'rgba(255, 253, 247, 0.52)');
+          ctx.lineWidth = active ? 2 : (visited ? 1.1 : 0.9);
           ctx.stroke();
         }
         ctx.restore();

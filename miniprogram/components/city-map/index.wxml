@@ -4,5 +4,5 @@
     <text class="cm-title">{{(districtBounds.length || pointCount > 2) ? '区县位置' : '城市位置'}}</text>
     <text class="cm-count">{{(districtBounds.length || pointCount > 2) ? districts.length + ' 个区县' : place}}</text>
   </view>
-  <view class="cm-hint">{{context ? '位置示意 · 城市边界待补充' : ((districtBounds.length || pointCount > 2) ? '区县简称 · 下方看全称' : '城市边界 · 仅作示意')}}</view>
+  <view class="cm-hint">{{context ? '位置示意 · 城市边界待补充' : ((districtBounds.length || pointCount > 2) ? (visitedDistricts.length ? '浅色区县为去过 · 点选筛选' : '区县简称 · 下方看全称') : '城市边界 · 仅作示意')}}</view>
 </view>

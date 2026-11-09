@@ -35,6 +35,7 @@ Page({
     districtColor: '#FF6B1A',
     activeDistrict: '',
     districtBounds: [],
+    visitedDistricts: [],
     mapPoints: [],
     mapPointCount: 0,
     mapBoundary: [],
@@ -211,6 +212,18 @@ Page({
       if (d.countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + d.countryZh });
       else wx.setNavigationBarTitle({ title: d.place || '旅程' });
       return;
+    }
+    const visitedDistricts = [];
+    const visitedSeen = {};
+    for (let i = 0; i < allRaw.length; i++) {
+      for (let j = 0; j < (d.districts || []).length; j++) {
+        const districtName = d.districts[j];
+        if (visitedSeen[districtName]) continue;
+        if (districtUtil.matchesDistrict(allRaw[i].place, districtName)) {
+          visitedSeen[districtName] = true;
+          visitedDistricts.push(districtName);
+        }
+      }
     }
     const scoped = d.activeDistrict
       ? allRaw.filter((visit) => districtUtil.matchesDistrict(visit.place, d.activeDistrict))
