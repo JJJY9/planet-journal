@@ -159,6 +159,14 @@ const cityDots = china.visitedPrefectures([
 ]);
 check('visited city dots dedupe and resolve prefectures', cityDots.length === 3 && cityDots.some((c) => c.name === '苏州') && cityDots.every((c) => c.color), JSON.stringify(cityDots.map((c) => c.name)));
 check('Taiwan city dot carries country', cityDots.find((c) => c.name === '台北').countryId === '158');
+const route = china.visitedRoute([
+  { countryId: '156', place: '北京', date: '2024-01-01' },
+  { countryId: '156', place: '杭州', date: '2024-03-01' },
+  { countryId: '156', place: '杭州', date: '2024-04-01' },
+  { countryId: '156', place: '成都', date: '2024-02-01' }
+]);
+check('visitedRoute sorts by date and drops consecutive repeats', route.map((item) => item.name).join(',') === '北京,成都,杭州', JSON.stringify(route.map((item) => item.name)));
+check('visitedRoute carries coordinates and color', route.every((item) => item.lon != null && item.lat != null && item.color));
 const statsNew = china.buildStats([
   { countryId: '156', place: '湖州' },
   { countryId: '156', place: '台北' }

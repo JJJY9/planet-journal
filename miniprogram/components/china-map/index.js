@@ -59,6 +59,7 @@ Component({
   properties: {
     provinces: { type: Array, value: [] },
     cities: { type: Array, value: [] },
+    route: { type: Array, value: [] },
     visitedCount: { type: Number, value: 0 },
     total: { type: Number, value: 34 },
     reviewNumber: { type: String, value: '' },
@@ -76,7 +77,7 @@ Component({
   },
 
   observers: {
-    'provinces, cities'() {
+    'provinces, cities, route'() {
       this.draw();
     }
   },
@@ -203,6 +204,7 @@ Component({
       }
 
       this.drawBoundaryLines(ctx, view);
+      this.drawRoute(ctx, view);
       this.drawCities(ctx, view);
       this.drawLabels(ctx, items, view);
       this.drawInset(ctx, w, h);
@@ -220,6 +222,41 @@ Component({
         });
       }
       this.hitAreas = areas;
+    },
+
+    drawRoute(ctx, view) {
+      const route = this.data.route || [];
+      if (route.length < 2) return;
+      const points = [];
+      for (let i = 0; i < route.length; i++) {
+        const item = route[i];
+        if (!item || item.lon == null || item.lat == null) continue;
+        const point = mapUtil.project(item.lon, item.lat, view);
+        if (point) points.push(point);
+      }
+      if (points.length < 2) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (ctx.setLineDash) ctx.setLineDash([3, 4]);
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1];
+        const b = points[i];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const bend = Math.min(26, len * 0.18);
+        const cx = (a[0] + b[0]) / 2 - dy / len * bend;
+        const cy = (a[1] + b[1]) / 2 + dx / len * bend;
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.quadraticCurveTo(cx, cy, b[0], b[1]);
+        ctx.strokeStyle = 'rgba(255, 210, 74, 0.42)';
+        ctx.lineWidth = 1.35;
+        ctx.stroke();
+      }
+      if (ctx.setLineDash) ctx.setLineDash([]);
+      ctx.restore();
     },
 
     drawCities(ctx, view) {
