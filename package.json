@@ -10,8 +10,9 @@
     "check:app": "node scripts/check-app.mjs",
     "check:map": "node scripts/check-map-compliance.mjs",
     "check:e2e": "node scripts/e2e-smoke.mjs",
-    "check": "npm test && npm run check:map && npm run check:size && npm run check:app",
-    "test": "node scripts/test-store.mjs && node scripts/test-provinces.mjs && node scripts/test-map.mjs && node scripts/test-flipbook.mjs && node scripts/test-books.mjs && node scripts/test-sound.mjs && node scripts/test-photo.mjs && node scripts/test-favorites.mjs && node scripts/test-backup.mjs && node scripts/test-insights.mjs && node scripts/test-memory.mjs && node scripts/test-calendar.mjs && node scripts/test-profile.mjs && node scripts/test-privacy.mjs && node scripts/test-level.mjs && node scripts/test-achievements.mjs && node scripts/test-onboarding.mjs"
+    "check": "npm test && npm run check:map && npm run check:privacy && npm run check:size && npm run check:app",
+    "test": "node scripts/test-store.mjs && node scripts/test-provinces.mjs && node scripts/test-map.mjs && node scripts/test-flipbook.mjs && node scripts/test-books.mjs && node scripts/test-sound.mjs && node scripts/test-photo.mjs && node scripts/test-favorites.mjs && node scripts/test-backup.mjs && node scripts/test-insights.mjs && node scripts/test-memory.mjs && node scripts/test-calendar.mjs && node scripts/test-profile.mjs && node scripts/test-privacy.mjs && node scripts/test-level.mjs && node scripts/test-achievements.mjs && node scripts/test-onboarding.mjs",
+    "check:privacy": "node scripts/check-privacy.mjs"
   },
   "devDependencies": {
     "miniprogram-automator": "^0.13.0",
