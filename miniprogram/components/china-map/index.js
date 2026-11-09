@@ -222,6 +222,34 @@ Component({
         });
       }
       this.hitAreas = areas;
+      this.scheduleExport();
+    },
+
+    scheduleExport() {
+      if (!this.canvas || typeof wx.canvasToTempFilePath !== 'function') return;
+      if (this.exportTimer) clearTimeout(this.exportTimer);
+      this.exportTimer = setTimeout(() => this.exportMapImage(), 500);
+    },
+
+    exportMapImage() {
+      if (!this.canvas || this.exporting) return;
+      this.exporting = true;
+      try {
+        wx.canvasToTempFilePath({
+          canvas: this.canvas,
+          fileType: 'jpg',
+          quality: 0.9,
+          success: (res) => {
+            this.mapImage = res.tempFilePath;
+            this.exporting = false;
+          },
+          fail: () => {
+            this.exporting = false;
+          }
+        });
+      } catch (e) {
+        this.exporting = false;
+      }
     },
 
     drawRoute(ctx, view) {

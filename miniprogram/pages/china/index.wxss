@@ -340,3 +340,21 @@ page {
   border-radius: 50%;
   background: linear-gradient(120deg, #FFD24A, #E83E8C);
 }
+
+.map-share {
+  margin-top: 18rpx;
+  width: 100%;
+  padding: 20rpx 0;
+  border-radius: 999rpx;
+  border: none;
+  font-size: 24rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  color: #FFFDF7;
+  background: linear-gradient(120deg, #F0523D, #E83E8C);
+  box-shadow: 0 12rpx 24rpx rgba(232, 62, 140, 0.18);
+}
+
+.map-share::after {
+  border: none;
+}
