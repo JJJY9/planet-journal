@@ -12,6 +12,8 @@ const OUT = path.join(ROOT, 'miniprogram', 'packageCity', 'data', 'district-boun
 const prefData = require(path.join(ROOT, 'miniprogram', 'data', 'cn-prefectures.js'));
 const MUNI = { '22': '110000', '28': '120000', '23': '310000', '33': '500000' };
 const SPECIAL_ADCODE = { HK: '810000', MO: '820000' };
+// DataV 个别区县用的是旧称/汇总名，与 cn-prefectures 的区县名对齐。
+const FEATURE_NAME_ALIAS = { '海西蒙古族藏族自治州直辖': '大柴旦行政委员会' };
 // 只重建指定省份（如 node scripts/build-district-bounds.mjs HK MO），其余保留现有数据。
 const only = process.argv.slice(2).filter(Boolean);
 const TOLERANCE = 0.012;
@@ -81,11 +83,13 @@ async function build(task) {
   const data = await fetchJson('https://geo.datav.aliyun.com/areas_v3/bound/' + task.adcode + '_full.json');
   if (!data || !data.features) {
     failed++;
+    console.log('missing district geometry', task.provinceCode, task.pref.name, task.adcode);
     return;
   }
   const list = [];
   for (const feature of data.features) {
-    const name = feature.properties && feature.properties.name;
+    const rawName = feature.properties && feature.properties.name;
+    const name = rawName && (FEATURE_NAME_ALIAS[rawName] || rawName);
     const geometry = feature.geometry;
     if (!name || !geometry) continue;
     const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
@@ -108,6 +112,8 @@ async function build(task) {
   if (list.length) {
     if (!out[task.provinceCode]) out[task.provinceCode] = {};
     out[task.provinceCode][task.pref.name] = list;
+  } else {
+    console.log('empty district geometry', task.provinceCode, task.pref.name, task.adcode);
   }
   done++;
 }

@@ -303,6 +303,11 @@ check('full place names resolve to prefectures', fullNameBad.length === 0, JSON.
 // 同名区县（朝阳区）不能被前缀匹配误判成朝阳市。
 const chaoyang = china.provinceForVisit({ countryId: '156', place: '朝阳区' });
 check('ambiguous district stays unresolved', chaoyang === null, chaoyang && chaoyang.code);
+check('prefectureForPlace rejects ambiguous districts',
+  china.prefectureForPlace('朝阳区') === null && china.prefectureForPlace('西安区') === null);
+check('prefectureForPlace keeps full city names', (china.prefectureForPlace('杭州市') || {}).code === '02');
+const taiwanDistrict = china.provinceForVisit({ countryId: '156', place: '文山区' });
+check('Taiwan district names are not misattributed', taiwanDistrict === null, taiwanDistrict && taiwanDistrict.code);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

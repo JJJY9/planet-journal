@@ -321,6 +321,26 @@ for (const province of pca) {
   out[pcode] = entries;
 }
 
+// 三沙市 2020 年起设西沙区、南沙区：先改区划名再取中心点，避免 points 与 districts 错位。
+const DISTRICT_OVERRIDE = {
+  '31|三沙': {
+    districts: ['西沙区', '南沙区'],
+    aliases: ['西沙群岛', '南沙群岛', '中沙群岛的岛礁及其海域', '中沙群岛']
+  }
+};
+for (const key of Object.keys(DISTRICT_OVERRIDE)) {
+  const split = key.split('|');
+  const entry = (out[split[0]] || []).find((item) => item.name === split[1]);
+  if (!entry) continue;
+  const override = DISTRICT_OVERRIDE[key];
+  entry.districts = override.districts.slice();
+  const aliases = aliasesFor(entry.name, entry.seat, entry.districts);
+  for (let i = 0; i < (override.aliases || []).length; i++) {
+    if (aliases.indexOf(override.aliases[i]) < 0) aliases.push(override.aliases[i]);
+  }
+  entry.aliases = aliases;
+}
+
 const pointTasks = [];
 for (const code of Object.keys(out)) {
   for (const entry of out[code]) {
@@ -370,18 +390,11 @@ for (const key of Object.keys(BOUNDARY_FALLBACK)) {
   }
 }
 
-// 三沙市 2020 年起设西沙区、南沙区，与 DataV 区界的名字对齐。
-const DISTRICT_OVERRIDE = { '31|三沙': ['西沙区', '南沙区'] };
-for (const key of Object.keys(DISTRICT_OVERRIDE)) {
-  const split = key.split('|');
-  const entry = (out[split[0]] || []).find((item) => item.name === split[1]);
-  if (entry) {
-    entry.districts = DISTRICT_OVERRIDE[key].slice();
-    entry.aliases = aliasesFor(entry.name, entry.seat, entry.districts);
-  }
-}
+// 港澳与内地一样有区级中心点：省份图与城市图都要区名标签。
+const SPECIAL_CITY_ADCODE = { HK: '810000', MO: '820000' };
 
 for (const code of Object.keys(SPECIAL)) {
+  const centerMap = SPECIAL_CITY_ADCODE[code] ? await cityDistrictCenters(SPECIAL_CITY_ADCODE[code]) : null;
   out[code] = SPECIAL[code].map((entry) => {
     const seat = cityByCode[entry.seat] || { lon: provinceCenter[code][0], lat: provinceCenter[code][1] };
     return {
@@ -391,7 +404,7 @@ for (const code of Object.keys(SPECIAL)) {
       lat: Number(seat.lat.toFixed(3)),
       districts: entry.districts,
       direct: false,
-      points: [],
+      points: centerMap ? entry.districts.map((name) => (centerMap[name] ? [Number(centerMap[name][0].toFixed(2)), Number(centerMap[name][1].toFixed(2))] : null)) : [],
       boundary: code === 'TW' ? [] : ((mapData.features.find((f) => f.code === code) || {}).rings || []),
       aliases: aliasesFor(entry.name, entry.seat, entry.districts)
     };

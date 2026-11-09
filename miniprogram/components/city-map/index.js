@@ -42,12 +42,14 @@ function boundsOf(points) {
     if (point[1] > maxLat) maxLat = point[1];
   }
   if (minLon > maxLon) return null;
-  const pad = 0.12;
+  // 小城市（澳门、香港）用固定 0.5° 取景会缩成一个点，按自身跨度自适应。
+  const rawMinSpan = Math.min(maxLon - minLon, maxLat - minLat);
+  const pad = Math.min(0.12, Math.max(0.006, rawMinSpan * 0.06 + 0.006));
   minLon -= pad;
   maxLon += pad;
   minLat -= pad;
   maxLat += pad;
-  const minSpan = 0.5;
+  const minSpan = Math.min(0.5, Math.max(0.12, rawMinSpan * 1.8));
   const cx = (minLon + maxLon) / 2;
   const cy = (minLat + maxLat) / 2;
   if (maxLon - minLon < minSpan) {
@@ -84,6 +86,7 @@ Component({
   properties: {
     districts: { type: Array, value: [] },
     points: { type: Array, value: [] },
+    pointCount: { type: Number, value: 0 },
     boundary: { type: Array, value: [] },
     districtBounds: { type: Array, value: [] },
     context: { type: Object, value: null },
@@ -171,7 +174,31 @@ Component({
       const points = (this.data.points || []).filter((p) => p && p.length >= 2);
       const boundary = this.data.boundary || [];
       const context = this.data.context;
-      if (points.length < 2 && !boundary.length) {
+      const districtBounds = this.data.districtBounds || [];
+
+      // 区县边界通常比城市轮廓更细，港澳等粗轮廓城市要用它取景和裁剪。
+      const districtRegions = [];
+      const districtRings = [];
+      const districtPoints = [];
+      for (let d = 0; d < districtBounds.length; d++) {
+        const region = districtBounds[d];
+        const rings = region && region.rings ? region.rings : [];
+        const raw = [];
+        for (let r = 0; r < rings.length; r++) {
+          const ring = rings[r];
+          if (!ring || ring.length < 6) continue;
+          const path = [];
+          for (let j = 0; j < ring.length; j += 2) {
+            path.push([ring[j], ring[j + 1]]);
+            districtPoints.push([ring[j], ring[j + 1]]);
+          }
+          districtRings.push(ring);
+          raw.push(path);
+        }
+        districtRegions.push(raw);
+      }
+
+      if (points.length < 2 && !boundary.length && !districtRings.length) {
         if (context) this.drawContextMap(ctx, w, h, context);
         return;
       }
@@ -180,7 +207,9 @@ Component({
         const ring = boundary[i];
         for (let j = 0; j < ring.length; j += 2) boundaryPoints.push([ring[j], ring[j + 1]]);
       }
-      const bounds = boundsOf(boundaryPoints.length ? boundaryPoints.concat(points) : points);
+      const boundsInput = boundaryPoints.length ? boundaryPoints.concat(points) : points.slice();
+      for (let i = 0; i < districtPoints.length; i++) boundsInput.push(districtPoints[i]);
+      const bounds = boundsOf(boundsInput);
       if (!bounds) return;
       const view = mapUtil.makeView(bounds, w, h, 14);
       const boundaryPaths = boundary.map((ring) => {
@@ -191,6 +220,26 @@ Component({
       const hull = hullOf(points);
       const hullPath = hull.map((p) => mapUtil.project(p[0], p[1], view));
       const shapePaths = boundaryPaths.length ? boundaryPaths : [hullPath];
+      const districtPaths = [];
+      for (let d = 0; d < districtRegions.length; d++) {
+        const projected = districtRegions[d].map((path) => path.map((p) => mapUtil.project(p[0], p[1], view)));
+        districtRegions[d] = projected;
+        for (let r = 0; r < projected.length; r++) districtPaths.push(projected[r]);
+      }
+      const clipPaths = districtPaths.length ? districtPaths : shapePaths;
+      // 区县多边形明显超出城市轮廓时（港澳等粗轮廓），改用区界拼图作为地图外形。
+      let districtInside = 0;
+      let districtTotal = 0;
+      if (districtPaths.length && shapePaths.length) {
+        for (let i = 0; i < districtPaths.length; i++) {
+          const path = districtPaths[i];
+          for (let j = 0; j < path.length; j++) {
+            districtTotal++;
+            if (mapUtil.pointInPaths(path[j][0], path[j][1], shapePaths)) districtInside++;
+          }
+        }
+      }
+      const mosaicShape = districtTotal > 0 && districtInside / districtTotal < 0.6;
       const mapW = (bounds.lonMax - bounds.lonMin) * view.cosLat * view.scale;
       const mapH = (bounds.latMax - bounds.latMin) * view.scale;
       const rectX = view.offsetX;
@@ -212,9 +261,9 @@ Component({
 
       ctx.save();
       ctx.beginPath();
-      if (shapePaths.length) {
-        for (let r = 0; r < shapePaths.length; r++) {
-          const path = shapePaths[r];
+      if (clipPaths.length) {
+        for (let r = 0; r < clipPaths.length; r++) {
+          const path = clipPaths[r];
           if (path.length < 3) continue;
           ctx.moveTo(path[0][0], path[0][1]);
           for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
@@ -250,7 +299,15 @@ Component({
 
       ctx.save();
       ctx.beginPath();
-      if (shapePaths.length) {
+      if (mosaicShape) {
+        for (let r = 0; r < districtPaths.length; r++) {
+          const path = districtPaths[r];
+          if (path.length < 3) continue;
+          ctx.moveTo(path[0][0], path[0][1]);
+          for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
+          ctx.closePath();
+        }
+      } else if (shapePaths.length) {
         for (let r = 0; r < shapePaths.length; r++) {
           const path = shapePaths[r];
           if (path.length < 3) continue;
@@ -262,43 +319,35 @@ Component({
         roundRect(ctx, rectX, rectY, mapW, mapH, 10);
       }
       ctx.strokeStyle = this.data.color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = mosaicShape ? 1.4 : 2;
       ctx.shadowColor = this.data.color;
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = mosaicShape ? 7 : 10;
       ctx.stroke();
       ctx.restore();
 
-      const districtBounds = this.data.districtBounds || [];
       if (districtBounds.length) {
         ctx.save();
         ctx.beginPath();
-        if (shapePaths.length) {
-          for (let r = 0; r < shapePaths.length; r++) {
-            const path = shapePaths[r];
-            if (path.length < 3) continue;
-            ctx.moveTo(path[0][0], path[0][1]);
-            for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
-            ctx.closePath();
-          }
-        } else {
-          roundRect(ctx, rectX, rectY, mapW, mapH, 10);
+        for (let r = 0; r < clipPaths.length; r++) {
+          const path = clipPaths[r];
+          if (path.length < 3) continue;
+          ctx.moveTo(path[0][0], path[0][1]);
+          for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
+          ctx.closePath();
         }
         ctx.clip();
         const activeName = shortName(this.data.activeDistrict);
         for (let d = 0; d < districtBounds.length; d++) {
           const region = districtBounds[d];
-          if (!region || !region.rings) continue;
+          const paths = districtRegions[d];
+          if (!region || !paths || !paths.length) continue;
           const active = activeName && shortName(region.name) === activeName;
           ctx.beginPath();
-          for (let r = 0; r < region.rings.length; r++) {
-            const ring = region.rings[r];
-            if (!ring || ring.length < 6) continue;
-            const first = mapUtil.project(ring[0], ring[1], view);
-            ctx.moveTo(first[0], first[1]);
-            for (let i = 2; i < ring.length; i += 2) {
-              const point = mapUtil.project(ring[i], ring[i + 1], view);
-              ctx.lineTo(point[0], point[1]);
-            }
+          for (let r = 0; r < paths.length; r++) {
+            const path = paths[r];
+            if (path.length < 3) continue;
+            ctx.moveTo(path[0][0], path[0][1]);
+            for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
             ctx.closePath();
           }
           if (active) {
@@ -314,10 +363,44 @@ Component({
 
       const labels = [];
       const hitAreas = [];
+      // DataV 个别区县没有中心点：用区县多边形的包围盒中心补一个，保证地图上有简称可点。
+      const labelPoints = (this.data.points || []).slice();
+      for (let i = 0; i < labelPoints.length; i++) {
+        const point = labelPoints[i];
+        if (point && point.length >= 2) continue;
+        const name = shortName((this.data.districts || [])[i] || '');
+        if (!name) continue;
+        let best = null;
+        let bestArea = -1;
+        for (let d = 0; d < districtBounds.length; d++) {
+          const region = districtBounds[d];
+          if (!region || shortName(region.name) !== name) continue;
+          for (let r = 0; r < region.rings.length; r++) {
+            const ring = region.rings[r];
+            if (!ring || ring.length < 6) continue;
+            let mnx = 999;
+            let mxx = -999;
+            let mny = 999;
+            let mxy = -999;
+            for (let j = 0; j < ring.length; j += 2) {
+              if (ring[j] < mnx) mnx = ring[j];
+              if (ring[j] > mxx) mxx = ring[j];
+              if (ring[j + 1] < mny) mny = ring[j + 1];
+              if (ring[j + 1] > mxy) mxy = ring[j + 1];
+            }
+            const area = (mxx - mnx) * (mxy - mny);
+            if (area > bestArea) {
+              bestArea = area;
+              best = [(mnx + mxx) / 2, (mny + mxy) / 2];
+            }
+          }
+        }
+        if (best) labelPoints[i] = best;
+      }
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      for (let i = 0; i < this.data.points.length; i++) {
-        const point = this.data.points[i];
+      for (let i = 0; i < labelPoints.length; i++) {
+        const point = labelPoints[i];
         if (!point || point.length < 2) continue;
         const p = mapUtil.project(point[0], point[1], view);
         const fullName = this.data.districts[i] || '';

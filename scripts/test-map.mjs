@@ -123,7 +123,21 @@ check('Aba has counties', (prefectures['32'] || []).find((p) => p.name === '阿�
 check('Hong Kong has districts', (prefectures.HK || []).find((p) => p.name === '香港').districts.length === 18);
 check('Macau has districts', (prefectures.MO || []).find((p) => p.name === '澳门').districts.length === 8);
 check('Taipei has districts', (prefectures.TW || []).find((p) => p.name === '台北').districts.length === 12);
-check('district points align with districts', ['22', '32', '04'].every((code) => (prefectures[code] || []).every((p) => Array.isArray(p.points) && p.points.length === p.districts.length)));
+let misalignedPoints = [];
+for (const code of Object.keys(prefectures)) {
+  if (code === 'TW') continue;
+  for (const pref of prefectures[code]) {
+    if (pref.direct) continue;
+    if (!Array.isArray(pref.points) || pref.points.length !== pref.districts.length) {
+      misalignedPoints.push(code + '|' + pref.name + ':' + (pref.points || []).length + '/' + pref.districts.length);
+    }
+  }
+}
+check('district points align with districts', misalignedPoints.length === 0, JSON.stringify(misalignedPoints.slice(0, 8)));
+check('Hong Kong and Macau have district centers', ['HK', 'MO'].every((code) => {
+  const entry = (prefectures[code] || [])[0];
+  return entry && entry.points.length === entry.districts.length && entry.points.every(Boolean);
+}));
 const chengduPref = (prefectures['32'] || []).find((p) => p.name === '成都');
 check('Chengdu has district centers', chengduPref && chengduPref.points.filter(Boolean).length >= 15, chengduPref && chengduPref.points.filter(Boolean).length);
 const suzhouPref = (prefectures['04'] || []).find((p) => p.name === '苏州');
