@@ -126,7 +126,7 @@ Page({
   },
 
   openVisit(item) {
-    let url = '/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
+    let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
       '&place=' + encodeURIComponent(item.place) +
       '&countryZh=' + encodeURIComponent(item.countryZh) +
       '&provinceCode=' + encodeURIComponent(item.provinceCode || '') +

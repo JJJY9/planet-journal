@@ -6,7 +6,6 @@
     "pages/passport/index",
     "pages/me/index",
     "pages/add/index",
-    "pages/city/index",
     "pages/flipbook/index",
     "pages/books/index",
     "pages/edit/index",
@@ -49,5 +48,13 @@
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",
-  "lazyCodeLoading": "requiredComponents"
+  "lazyCodeLoading": "requiredComponents",
+  "subpackages": [
+    {
+      "root": "packageCity",
+      "pages": [
+        "pages/city/index"
+      ]
+    }
+  ]
 }

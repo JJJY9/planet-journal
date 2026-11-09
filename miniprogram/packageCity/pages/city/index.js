@@ -1,11 +1,12 @@
-const store = require('../../utils/store');
-const photoUtil = require('../../utils/photo');
-const favoriteUtil = require('../../utils/favorites');
-const privacyUtil = require('../../utils/privacy');
-const chinaUtil = require('../../utils/china');
-const prefectureData = require('../../data/cn-prefectures');
-const districtUtil = require('../../utils/districts');
-const config = require('../../utils/config');
+const store = require('../../../utils/store');
+const photoUtil = require('../../../utils/photo');
+const favoriteUtil = require('../../../utils/favorites');
+const privacyUtil = require('../../../utils/privacy');
+const chinaUtil = require('../../../utils/china');
+const prefectureData = require('../../../data/cn-prefectures');
+const districtUtil = require('../../../utils/districts');
+const config = require('../../../utils/config');
+const districtBoundsData = require('../../data/district-bounds');
 
 const DEG = Math.PI / 180;
 
@@ -31,6 +32,7 @@ Page({
     districts: [],
     districtColor: '#FF6B1A',
     activeDistrict: '',
+    districtBounds: [],
     mapPoints: [],
     mapBoundary: [],
     place: '',
@@ -81,6 +83,9 @@ Page({
     }
     this.prefecture = prefecture;
     const cityDistricts = prefecture ? prefecture.districts : [];
+    const districtBounds = prefecture && districtBoundsData[provinceCode]
+      ? (districtBoundsData[provinceCode][prefecture.name] || [])
+      : [];
     this.setData({
       countryId: options.countryId || '',
       countryZh: countryZh,
@@ -90,6 +95,7 @@ Page({
       districtColor: region ? region.color : '#FF6B1A',
       mapPoints: prefecture ? prefecture.points || [] : [],
       mapBoundary: prefecture ? prefecture.boundary || [] : [],
+      districtBounds: districtBounds,
       place: cityPlace,
       activeDistrict: initialDistrict,
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
@@ -971,7 +977,7 @@ Page({
 
   onShareAppMessage() {
     const d = this.data;
-    let path = '/pages/city/index?countryId=' + encodeURIComponent(d.countryId) +
+    let path = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(d.countryId) +
       '&place=' + encodeURIComponent(d.place) +
       '&countryZh=' + encodeURIComponent(d.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '');

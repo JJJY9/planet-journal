@@ -1,6 +1,7 @@
 const mapUtil = require('../../utils/map');
 
 const MAP = mapUtil.MAP;
+const PREFECTURES = require('../../data/cn-prefectures');
 const SEA_CODE = 'JD';
 const IMG_W = 1080;
 const IMG_H = 777;
@@ -201,6 +202,45 @@ Component({
       }
       ctx.restore();
 
+      const cities = this.data.cities || [];
+      const cityEntries = {};
+      const prefectureList = PREFECTURES[code] || [];
+      for (let i = 0; i < prefectureList.length; i++) {
+        cityEntries[prefectureList[i].name] = prefectureList[i];
+      }
+      const focus = this.data.focusDirection || 'all';
+      ctx.save();
+      ctx.beginPath();
+      tracePaths(ctx, paths);
+      ctx.clip();
+      for (let i = 0; i < cities.length; i++) {
+        const city = cities[i];
+        const entry = cityEntries[city.name];
+        const rings = entry && entry.boundary;
+        if (!rings || !rings.length) continue;
+        const dim = focus !== 'all' && city.direction !== focus;
+        ctx.beginPath();
+        for (let r = 0; r < rings.length; r++) {
+          const ring = rings[r];
+          if (!ring || ring.length < 6) continue;
+          const first = mapUtil.project(ring[0], ring[1], view);
+          ctx.moveTo(first[0], first[1]);
+          for (let j = 2; j < ring.length; j += 2) {
+            const point = mapUtil.project(ring[j], ring[j + 1], view);
+            ctx.lineTo(point[0], point[1]);
+          }
+          ctx.closePath();
+        }
+        if (city.visited && !dim) {
+          ctx.fillStyle = hexToRgba(this.data.color, 0.11);
+          ctx.fill();
+        }
+        ctx.strokeStyle = dim ? 'rgba(255, 253, 247, 0.12)' : (city.visited ? 'rgba(255, 253, 247, 0.58)' : 'rgba(255, 253, 247, 0.28)');
+        ctx.lineWidth = dim ? 0.6 : (city.visited ? 1.1 : 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+
       ctx.save();
       ctx.beginPath();
       tracePaths(ctx, paths);
@@ -211,8 +251,7 @@ Component({
       ctx.stroke();
       ctx.restore();
 
-      const cities = this.data.cities || [];
-      const focus = this.data.focusDirection || 'all';
+      const cityFocus = focus;
       const hitAreas = [];
       const labels = [];
       ctx.textAlign = 'left';
@@ -222,8 +261,8 @@ Component({
         if (city.lon == null || city.lat == null) continue;
         const p = mapUtil.project(city.lon, city.lat, view);
         if (p[0] < 4 || p[0] > w - 4 || p[1] < 4 || p[1] > h - 4) continue;
-        const inFocus = focus === 'all' || city.direction === focus;
-        const dim = focus !== 'all' && !inFocus;
+        const inFocus = cityFocus === 'all' || city.direction === cityFocus;
+        const dim = cityFocus !== 'all' && !inFocus;
         if (!dim && (city.visited || (focus !== 'all' && inFocus))) {
           ctx.beginPath();
           ctx.arc(p[0], p[1], city.visited ? 4 : 3.4, 0, Math.PI * 2);
