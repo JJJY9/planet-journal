@@ -138,7 +138,7 @@ Component({
           this.width = info.width;
           this.height = info.height;
           this.setData({ ready: true });
-          this.loadRelief(canvas, '/images/cn-relief-low.jpg', true);
+          this.loadTexture(canvas, '/images/cn-texture-low.jpg', true);
           this.draw();
           setTimeout(() => {
             if (this.ctx) this.draw();
@@ -146,23 +146,23 @@ Component({
         });
     },
 
-    loadRelief(canvas, src, isLow) {
+    loadTexture(canvas, src, isLow) {
       const img = canvas.createImage();
       img.onload = () => {
         if (isLow) {
-          this.lowRelief = img;
+          this.lowTexture = img;
           this.draw();
-          setTimeout(() => this.loadRelief(canvas, '/images/cn-relief.jpg', false), 220);
+          setTimeout(() => this.loadTexture(canvas, '/images/cn-texture.jpg', false), 220);
         } else {
-          this.highRelief = img;
+          this.highTexture = img;
           this.draw();
         }
       };
       img.onerror = () => {
-        if (isLow) this.lowRelief = null;
-        else this.highRelief = null;
+        if (isLow) this.lowTexture = null;
+        else this.highTexture = null;
         this.draw();
-        if (isLow) setTimeout(() => this.loadRelief(canvas, '/images/cn-relief.jpg', false), 220);
+        if (isLow) setTimeout(() => this.loadTexture(canvas, '/images/cn-texture.jpg', false), 220);
       };
       img.src = src;
     },
@@ -211,15 +211,15 @@ Component({
       ctx.beginPath();
       tracePaths(ctx, paths);
       ctx.clip();
-      const relief = this.highRelief || this.lowRelief;
-      if (relief) {
-        const imageW = relief.width || IMG_W;
-        const imageH = relief.height || IMG_H;
+      const texture = this.highTexture || this.lowTexture;
+      if (texture) {
+        const imageW = texture.width || IMG_W;
+        const imageH = texture.height || IMG_H;
         const sx = (bounds.lonMin - NATIONAL.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
         const sy = (NATIONAL.latMax - bounds.latMax) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
         const sw = (bounds.lonMax - bounds.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
         const sh = (bounds.latMax - bounds.latMin) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
-        ctx.drawImage(relief, sx, sy, sw, sh, rectX, rectY, rectW, rectH);
+        ctx.drawImage(texture, sx, sy, sw, sh, rectX, rectY, rectW, rectH);
         const shade = ctx.createLinearGradient(0, rectY, 0, rectY + rectH);
         shade.addColorStop(0, 'rgba(7, 12, 30, 0.18)');
         shade.addColorStop(0.5, 'rgba(7, 12, 30, 0)');
