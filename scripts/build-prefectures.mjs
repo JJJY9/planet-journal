@@ -223,6 +223,7 @@ async function runLimited(tasks, limit) {
 const pca = await load();
 const centers = {};
 const provinceDistrictCenters = {};
+const provinceFeatureBoundary = {};
 for (const province of pca) {
   let ourCode = null;
   for (const code of provinces.order) {
@@ -257,6 +258,7 @@ for (const province of pca) {
     if (!props.name || !props.center) continue;
     districtMap[props.name] = props.center;
     centers[ourCode + '|' + normalizePrefecture(props.name)] = props.center;
+    if (feature.geometry) provinceFeatureBoundary[ourCode + '|' + normalizePrefecture(props.name)] = compactBoundary(feature.geometry);
   }
   provinceDistrictCenters[ourCode] = districtMap;
 }
@@ -321,7 +323,7 @@ for (const code of Object.keys(out)) {
   for (const entry of out[code]) {
     if (entry.direct) {
       entry.points = [];
-      entry.boundary = [];
+      entry.boundary = provinceFeatureBoundary[code + '|' + entry.name] || [];
       continue;
     }
     if (entry.municipality) {
@@ -358,7 +360,7 @@ for (const code of Object.keys(SPECIAL)) {
       districts: entry.districts,
       direct: false,
       points: [],
-      boundary: [],
+      boundary: code === 'TW' ? [] : ((mapData.features.find((f) => f.code === code) || {}).rings || []),
       aliases: aliasesFor(entry.name, entry.seat, entry.districts)
     };
   });

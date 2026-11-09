@@ -86,6 +86,7 @@ Component({
     points: { type: Array, value: [] },
     boundary: { type: Array, value: [] },
     districtBounds: { type: Array, value: [] },
+    place: { type: String, value: '' },
     activeDistrict: { type: String, value: '' },
     color: { type: String, value: '#FF7A18' }
   },
