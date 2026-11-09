@@ -2,8 +2,8 @@ const mapUtil = require('../../utils/map');
 
 const MAP = mapUtil.MAP;
 const MAP_FEATURES = MAP.features;
+const MAP_LINES = MAP.lines || [];
 const TINY_HIT = { HK: 8, MO: 7 };
-const SEA_CODE = 'JD';
 
 function tracePaths(ctx, paths) {
   for (let i = 0; i < paths.length; i++) {
@@ -61,7 +61,8 @@ Component({
     cities: { type: Array, value: [] },
     visitedCount: { type: Number, value: 0 },
     total: { type: Number, value: 34 },
-    reviewNumber: { type: String, value: '' }
+    reviewNumber: { type: String, value: '' },
+    source: { type: String, value: '天地图' }
   },
 
   data: {
@@ -163,7 +164,6 @@ Component({
       const items = [];
       for (let i = 0; i < MAP_FEATURES.length; i++) {
         const feature = MAP_FEATURES[i];
-        if (feature.code === SEA_CODE) continue;
         const paths = mapUtil.pathsFor(feature, view);
         if (!paths.length) continue;
         items.push({
@@ -202,9 +202,11 @@ Component({
         ctx.stroke();
       }
 
+      this.drawBoundaryLines(ctx, view);
       this.drawCities(ctx, view);
       this.drawLabels(ctx, items, view);
       this.drawInset(ctx, w, h);
+      this.drawReview(ctx, w, h);
 
       const areas = [];
       for (let i = 0; i < items.length; i++) {
@@ -326,13 +328,43 @@ Component({
       }
     },
 
+    drawBoundaryLines(ctx, view) {
+      if (!MAP_LINES.length) return;
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < MAP_LINES.length; i++) {
+        const feature = MAP_LINES[i];
+        const dash = String(feature.code) === '990000';
+        const lines = feature.lines || [];
+        ctx.beginPath();
+        for (let l = 0; l < lines.length; l++) {
+          const line = lines[l];
+          if (!line || line.length < 2) continue;
+          const first = mapUtil.project(line[0][0], line[0][1], view);
+          ctx.moveTo(first[0], first[1]);
+          for (let j = 1; j < line.length; j++) {
+            const point = mapUtil.project(line[j][0], line[j][1], view);
+            ctx.lineTo(point[0], point[1]);
+          }
+        }
+        if (ctx.setLineDash) ctx.setLineDash(dash ? [2, 3] : []);
+        ctx.strokeStyle = dash ? 'rgba(255, 253, 247, 0.42)' : 'rgba(255, 253, 247, 0.16)';
+        ctx.lineWidth = dash ? 0.9 : 0.55;
+        ctx.stroke();
+      }
+      if (ctx.setLineDash) ctx.setLineDash([]);
+      ctx.restore();
+    },
+
     drawInset(ctx, w, h) {
-      const inset = MAP_FEATURES.find((f) => f.code === SEA_CODE);
-      if (!inset) return;
+      const sea = MAP.sea;
+      if (!sea || !sea.rings || !sea.rings.length) return;
       const boxW = 58;
       const boxH = 68;
       const boxX = 12;
       const boxY = h - boxH - 8;
+      const insetView = mapUtil.makeView(mapUtil.INSET_BOUNDS, boxW, boxH, 4);
       ctx.save();
       roundRect(ctx, boxX, boxY, boxW, boxH, 7);
       ctx.fillStyle = '#0A1A2B';
@@ -343,25 +375,44 @@ Component({
       ctx.clip();
       ctx.save();
       ctx.translate(boxX, boxY);
-      const insetView = mapUtil.makeView(mapUtil.INSET_BOUNDS, boxW, boxH, 4);
-      const paths = mapUtil.pathsFor(inset, insetView);
-      ctx.beginPath();
-      tracePaths(ctx, paths);
-      ctx.fillStyle = '#C9A36A';
-      ctx.fill();
-      ctx.strokeStyle = '#9C7A4A';
-      ctx.lineWidth = 0.5;
-      ctx.stroke();
-      for (let i = 0; i < paths.length; i++) {
-        const ring = paths[i];
+
+      // 官方十段线
+      const dashFeature = MAP_LINES.find((f) => String(f.code) === '990000');
+      if (dashFeature) {
+        ctx.beginPath();
+        for (let l = 0; l < dashFeature.lines.length; l++) {
+          const line = dashFeature.lines[l];
+          if (!line || line.length < 2) continue;
+          const first = mapUtil.project(line[0][0], line[0][1], insetView);
+          ctx.moveTo(first[0], first[1]);
+          for (let j = 1; j < line.length; j++) {
+            const point = mapUtil.project(line[j][0], line[j][1], insetView);
+            ctx.lineTo(point[0], point[1]);
+          }
+        }
+        if (ctx.setLineDash) ctx.setLineDash([1.5, 1.5]);
+        ctx.strokeStyle = '#C9A36A';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        if (ctx.setLineDash) ctx.setLineDash([]);
+      }
+
+      // 南海诸岛礁点
+      for (let i = 0; i < sea.rings.length; i++) {
+        const ring = sea.rings[i];
         let cx = 0;
         let cy = 0;
-        for (let j = 0; j < ring.length; j++) {
-          cx += ring[j][0];
-          cy += ring[j][1];
+        let count = 0;
+        for (let j = 0; j < ring.length; j += 2) {
+          const point = mapUtil.project(ring[j], ring[j + 1], insetView);
+          cx += point[0];
+          cy += point[1];
+          count++;
         }
-        cx /= ring.length;
-        cy /= ring.length;
+        if (!count) continue;
+        cx /= count;
+        cy /= count;
+        if (cx < 0 || cy < 0 || cx > boxW || cy > boxH) continue;
         ctx.beginPath();
         ctx.arc(cx, cy, 1.1, 0, Math.PI * 2);
         ctx.fillStyle = '#E7C58C';
@@ -376,6 +427,18 @@ Component({
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText('南海诸岛', boxX + boxW / 2, boxY + boxH - 4);
+      ctx.restore();
+    },
+
+    drawReview(ctx, w, h) {
+      const review = this.data.reviewNumber;
+      if (!review) return;
+      ctx.save();
+      ctx.font = '400 7px sans-serif';
+      ctx.fillStyle = 'rgba(230, 236, 255, 0.55)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('审图号 ' + review + ' · ' + (this.data.source || '天地图'), w - 8, h - 6);
       ctx.restore();
     },
 

@@ -1,5 +1,6 @@
 // 生成地级市下辖区县边界，供城市页绘制区县分界。
-// 来源：DataV GeoAtlas（阿里云公开数据），仅为开发预览，不是标准地图。
+// 已弃用：正式地图数据请用 scripts/build-tianditu-map.mjs（天地图官方数据，GS(2024)0650号）。
+// 重跑本脚本会用 DataV 边界覆盖 district-bounds.js。
 // 用法：node scripts/build-district-bounds.mjs
 import fs from 'node:fs';
 import path from 'node:path';

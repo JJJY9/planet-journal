@@ -1,4 +1,5 @@
-// 生成“省级 → 地级市/自治州/盟/地区 → 区县/县级市”层级数据。
+// 生成“省级 → 地级市/自治州/盟/地区 → 区县/县级市”层级数据（名称/统计来源）。
+// 地图边界已改用 scripts/build-tianditu-map.mjs 的天地图官方数据；重跑本脚本会用 DataV 边界覆盖它。
 // 来源：modood/Administrative-divisions-of-China（WTFPL）；港澳台主要城市手工补充。
 // 用法：node scripts/build-prefectures.mjs
 import fs from 'node:fs';

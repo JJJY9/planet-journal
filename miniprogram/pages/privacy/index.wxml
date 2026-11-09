@@ -40,7 +40,7 @@
     </view>
     <view class="section">
       <view class="section-title">{{mapEnabled ? '地图与城市数据' : '城市数据'}}</view>
-      <view class="paragraph" wx:if="{{mapEnabled}}">首页与省份页的足迹地图、地形浮雕仅用于旅行记录展示，不作为导航、测绘或行政区划依据；地图来源与审图号（如有）以页面标注为准。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示。</view>
+      <view class="paragraph" wx:if="{{mapEnabled}}">首页与省份页的足迹地图、城市边界仅用于旅行记录展示，不作为导航、测绘或行政区划依据；行政边界数据来源于国家地理信息公共服务平台（天地图），审图号 GS(2024)0650号；地形阴影来自公开高程数据，仅作装饰，不承载行政边界。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示。</view>
       <view class="paragraph" wx:else>首页的省份卡片与省份页的城市列表仅用于旅行记录展示，不作为导航、测绘或行政区划依据。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示。</view>
     </view>
     <view class="section">

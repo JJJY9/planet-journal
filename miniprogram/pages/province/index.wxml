@@ -8,7 +8,7 @@
       <view class="hero-badge" style="background: {{region.color}}; color: {{region.textColor}}">{{visitedCityCount}} / {{cityTotal}}</view>
     </view>
 
-    <province-map wx:if="{{mapEnabled}}" code="{{code}}" cities="{{mapCities}}" color="{{region.color}}" focus-direction="{{activeDirection}}" bindselect="onCitySelect" />
+    <province-map wx:if="{{mapEnabled}}" code="{{code}}" cities="{{mapCities}}" color="{{region.color}}" focus-direction="{{activeDirection}}" review-number="{{mapReviewNumber}}" source="{{mapSource}}" bindselect="onCitySelect" />
     <view class="map-off" wx:else>地图已关闭 · 下方查看城市与地貌信息</view>
 
     <view class="terrain-info">
@@ -16,7 +16,7 @@
         <text class="terrain-tag" wx:for="{{terrain.tags}}" wx:key="*this" style="background: {{region.soft}}; color: #171A2E">{{item}}</text>
       </view>
       <view class="terrain-desc">{{terrain.desc}}</view>
-      <view class="terrain-source" wx:if="{{mapEnabled}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber : '地形浮雕 · 非标准地图'}}</view>
+      <view class="terrain-source" wx:if="{{mapEnabled}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber + ' · ' + mapSource : '地形浮雕 · 非标准地图'}}</view>
     </view>
   </view>
 

@@ -59,7 +59,8 @@ Page({
     loaded: false,
     guest: false,
     mapEnabled: config.MAP_ENABLED,
-    mapReviewNumber: config.MAP_REVIEW_NUMBER
+    mapReviewNumber: config.MAP_REVIEW_NUMBER,
+    mapSource: config.MAP_SOURCE
   },
 
   onLoad(options) {
@@ -109,8 +110,13 @@ Page({
       if (boundNames[districtUtil.baseDistrict(cityDistricts[i])]) matchedDistricts++;
     }
     let districtNote = '';
+    let townCount = 0;
+    for (let i = 0; i < cityDistricts.length; i++) {
+      if (/(街道|镇)$/.test(String(cityDistricts[i]))) townCount++;
+    }
+    const townLike = cityDistricts.length > 0 && townCount / cityDistricts.length >= 0.6;
     if (cityDistricts.length && !matchedDistricts) {
-      districtNote = '该市区划为镇/街道，暂无区县边界';
+      districtNote = townLike ? '该市区划为镇/街道，暂无区县边界' : '区县边界待补充 · 仍可筛选';
     } else if (cityDistricts.length && matchedDistricts < cityDistricts.length) {
       districtNote = '部分区划暂无边界 · 仍可筛选';
     }
