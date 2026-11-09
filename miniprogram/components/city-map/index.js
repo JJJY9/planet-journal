@@ -92,7 +92,9 @@ Component({
     context: { type: Object, value: null },
     place: { type: String, value: '' },
     activeDistrict: { type: String, value: '' },
-    color: { type: String, value: '#FF7A18' }
+    color: { type: String, value: '#FF7A18' },
+    reviewNumber: { type: String, value: '' },
+    source: { type: String, value: '天地图' }
   },
 
   data: {
@@ -450,6 +452,7 @@ Component({
         ctx.fillText(label.name, labelX, labelY);
         ctx.restore();
       }
+      this.drawReview(ctx, w, h);
       this.hitAreas = hitAreas;
     },
 
@@ -594,7 +597,19 @@ Component({
         ctx.textBaseline = 'middle';
         ctx.fillText(name, pillX + pillW / 2, pillY + 10);
       }
+      this.drawReview(ctx, w, h);
       this.hitAreas = [];
+    },
+
+    drawReview(ctx, w, h) {
+      if (!this.data.reviewNumber) return;
+      ctx.save();
+      ctx.font = '400 8px sans-serif';
+      ctx.fillStyle = 'rgba(230, 236, 255, 0.6)';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('审图号 ' + this.data.reviewNumber + ' · ' + (this.data.source || '天地图'), 8, h - 6);
+      ctx.restore();
     },
 
     onTouch(e) {

@@ -5,6 +5,7 @@
   "description": "星球手账 — 中国省级足迹、旅行照片与手账微信小程序",
   "scripts": {
     "preview": "node scripts/static-server.mjs 5180",
+    "data:tianditu": "node scripts/fetch-tianditu.mjs && node scripts/build-tianditu-map.mjs && node scripts/build-special-districts.mjs",
     "check:size": "node scripts/check-size.mjs",
     "check:app": "node scripts/check-app.mjs",
     "check:e2e": "node scripts/e2e-smoke.mjs",

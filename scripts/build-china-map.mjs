@@ -1,4 +1,6 @@
 // 生成中国省级足迹地图的紧凑边界数据。
+// 已弃用：正式地图数据请用 scripts/build-tianditu-map.mjs（天地图官方数据，GS(2024)0650号）。
+// 重跑本脚本会用 DataV 数据覆盖 cn-map.js。
 // 用法：node scripts/build-china-map.mjs [本地 GeoJSON 路径]
 // 默认从 DataV GeoAtlas 下载；生成结果提交到 miniprogram/data/cn-map.js。
 import fs from 'node:fs';

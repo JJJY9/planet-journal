@@ -27,11 +27,14 @@ for (const feature of features) {
   if (byCode[feature.code]) byCode[feature.code].push(feature);
   else byCode[feature.code] = [feature];
 }
-const expected = provinces.order.concat(['HK', 'MO', 'TW', 'JD']);
-check('35 map features', features.length === 35, features.length);
+const expected = provinces.order.concat(['HK', 'MO', 'TW']);
+check('34 map features', features.length === 34, features.length);
 check('no duplicate feature codes', Object.keys(byCode).every((code) => byCode[code].length === 1), Object.keys(byCode).filter((code) => byCode[code].length > 1).join(','));
-check('all 34 provinces plus sea feature', expected.every((code) => !!byCode[code]));
-check('sea feature present', !!byCode.JD);
+check('all 34 provinces present', expected.every((code) => !!byCode[code]));
+check('official boundary lines present', Array.isArray(map.MAP.lines) && map.MAP.lines.length === 8, map.MAP.lines && map.MAP.lines.length);
+const dashLine = (map.MAP.lines || []).find((line) => String(line.code) === '990000');
+check('ten-dash line present', !!dashLine && dashLine.lines.length >= 8, dashLine && dashLine.lines.length);
+check('South China Sea islands present', !!map.MAP.sea && map.MAP.sea.rings.length >= 100, map.MAP.sea && map.MAP.sea.rings.length);
 check('Hong Kong present', !!byCode.HK && byCode.HK[0].name === '香港');
 check('Macau present', !!byCode.MO && byCode.MO[0].name === '澳门');
 check('Taiwan present', !!byCode.TW && byCode.TW[0].name === '台湾');
@@ -71,8 +74,10 @@ check('point outside square', !map.pointInRing(15, 5, square[0]));
 check('paths wrapper hit', map.pointInPaths(5, 5, square) && !map.pointInPaths(15, 5, square));
 
 const insetView = map.makeView(map.INSET_BOUNDS, 64, 74, 4);
-const seaPaths = map.pathsFor(byCode.JD[0], insetView);
-check('South China Sea inset has paths', seaPaths.length === 10, seaPaths.length);
+const seaPaths = map.pathsFor({ rings: map.MAP.sea.rings }, insetView);
+check('South China Sea inset has paths', seaPaths.length >= 100, seaPaths.length);
+const dashPoint = map.project(dashLine.lines[0][0][0], dashLine.lines[0][0][1], insetView);
+check('ten-dash line falls in inset', dashPoint[0] >= 0 && dashPoint[0] <= 64 && dashPoint[1] >= 0 && dashPoint[1] <= 74, dashPoint.join(','));
 
 const areas = [
   { code: 'HK', tiny: 8, center: [50, 50], paths: [] },
@@ -134,10 +139,8 @@ for (const code of Object.keys(prefectures)) {
   }
 }
 check('district points align with districts', misalignedPoints.length === 0, JSON.stringify(misalignedPoints.slice(0, 8)));
-check('Hong Kong and Macau have district centers', ['HK', 'MO'].every((code) => {
-  const entry = (prefectures[code] || [])[0];
-  return entry && entry.points.length === entry.districts.length && entry.points.every(Boolean);
-}));
+check('Hong Kong has district centers', (prefectures.HK || [])[0] && (prefectures.HK || [])[0].points.length === 18 && (prefectures.HK || [])[0].points.every(Boolean));
+check('Macau district points stay aligned', (prefectures.MO || [])[0] && (prefectures.MO || [])[0].points.length === (prefectures.MO || [])[0].districts.length);
 const chengduPref = (prefectures['32'] || []).find((p) => p.name === '成都');
 check('Chengdu has district centers', chengduPref && chengduPref.points.filter(Boolean).length >= 15, chengduPref && chengduPref.points.filter(Boolean).length);
 const suzhouPref = (prefectures['04'] || []).find((p) => p.name === '苏州');

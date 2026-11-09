@@ -86,7 +86,9 @@ Component({
     code: { type: String, value: '' },
     cities: { type: Array, value: [] },
     color: { type: String, value: '#FF7A18' },
-    focusDirection: { type: String, value: 'all' }
+    focusDirection: { type: String, value: 'all' },
+    reviewNumber: { type: String, value: '' },
+    source: { type: String, value: '天地图' }
   },
 
   data: {
@@ -401,6 +403,16 @@ Component({
       }
 
       this.hitAreas = hitAreas;
+
+      if (this.data.reviewNumber) {
+        ctx.save();
+        ctx.font = '400 8px sans-serif';
+        ctx.fillStyle = 'rgba(230, 236, 255, 0.6)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('审图号 ' + this.data.reviewNumber + ' · ' + (this.data.source || '天地图'), 8, h - 6);
+        ctx.restore();
+      }
     },
 
     onTouch(e) {

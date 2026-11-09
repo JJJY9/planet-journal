@@ -89,6 +89,7 @@ Page({
     ready: false,
     mapEnabled: config.MAP_ENABLED,
     mapReviewNumber: config.MAP_REVIEW_NUMBER,
+    mapSource: config.MAP_SOURCE,
     code: '',
     province: { name: '', code: '' },
     region: { name: '', color: '#F0523D', soft: '#FFE5DF', wash: 'rgba(240,82,61,.16)', textColor: '#FFFDF8' },

@@ -24,7 +24,7 @@
   </view>
 
   <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" cities="{{visitedCities}}" visited-count="{{visitedProvinceCount}}"
-    total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" bindselect="onMapSelect" bindselectcity="onCityDotSelect" />
+    total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" source="{{mapSource}}" bindselect="onMapSelect" bindselectcity="onCityDotSelect" />
 
   <view class="demo-note" wx:if="{{demoCount}}">
     <text class="demo-text">{{demoOnly ? '当前是 ' + demoCount + ' 段示例旅程' : '还包含 ' + demoCount + ' 段示例旅程'}}</text>

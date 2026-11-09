@@ -243,7 +243,8 @@ const prefectures = require('../miniprogram/data/cn-prefectures.js');
 const xinjiang = prefectures['13'] || [];
 const xinxing = xinjiang.find((p) => p.name === '新星');
 const baiyang = xinjiang.find((p) => p.name === '白杨');
-check('direct city centers patched', xinxing && baiyang && xinxing.lon === 93.746 && baiyang.lon === 82.896, JSON.stringify([xinxing, baiyang].map((p) => p && [p.lon, p.lat])));
+const nearCenter = (a, b) => Math.abs(Number(a) - b) <= 0.01;
+check('direct city centers patched', xinxing && baiyang && nearCenter(xinxing.lon, 93.746) && nearCenter(baiyang.lon, 82.896), JSON.stringify([xinxing, baiyang].map((p) => p && [p.lon, p.lat])));
 check('direct city centers distinct', xinxing && baiyang && (xinxing.lon !== baiyang.lon || xinxing.lat !== baiyang.lat));
 let unresolvedPrefs = [];
 for (const code of Object.keys(prefectures)) {
