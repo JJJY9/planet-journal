@@ -42,6 +42,8 @@ function featureBounds(feature) {
       if (lat > maxLat) maxLat = lat;
     }
   }
+  // 海南三沙群岛远离本岛，单独展示会把本岛压缩成小图；本岛视图不纳入三沙。
+  if (feature.code === '31') minLat = Math.max(minLat, 18.0);
   const pad = 0.35;
   minLon -= pad;
   maxLon += pad;

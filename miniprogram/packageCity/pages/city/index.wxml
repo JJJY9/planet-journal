@@ -16,8 +16,14 @@
     <button class="share-btn" open-type="share">分享</button>
   </view>
 
-  <city-map id="city-map" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length) && !selectMode}}" districts="{{districts}}" points="{{mapPoints}}" boundary="{{mapBoundary}}" district-bounds="{{districtBounds}}" active-district="{{activeDistrict}}" color="{{districtColor}}" bindselect="onMapDistrict" />
+  <city-map id="city-map" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length) && !selectMode}}" districts="{{districts}}" points="{{mapPoints}}" boundary="{{mapBoundary}}" district-bounds="{{districtBounds}}" place="{{place}}" active-district="{{activeDistrict}}" color="{{districtColor}}" bindselect="onMapDistrict" />
   <view class="city-map-source" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length) && !selectMode}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber : '城市/区县边界 · 非标准地图'}}</view>
+  <view class="city-map-empty" wx:elif="{{mapEnabled && !selectMode}}">
+    <view class="map-empty-contour"></view>
+    <view class="map-empty-mark">◈</view>
+    <view class="map-empty-name">{{place}}</view>
+    <view class="map-empty-note">{{districts.length ? '城市边界数据待补充 · 可查看下方区划' : '城市边界数据待补充 · 仍可查看旅程'}}</view>
+  </view>
 
   <view class="district-block" wx:if="{{districts.length && !selectMode}}">
     <view class="district-head">
