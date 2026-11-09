@@ -26,6 +26,8 @@
   <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" cities="{{visitedCities}}" route="{{route}}" visited-count="{{visitedProvinceCount}}"
     total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" source="{{mapSource}}" bindselect="onMapSelect" bindselectcity="onCityDotSelect" />
 
+  <button class="map-share" open-type="share" wx:if="{{mapEnabled && loaded}}">分享我的足迹地图</button>
+
   <view class="demo-note" wx:if="{{demoCount}}">
     <text class="demo-text">{{demoOnly ? '当前是 ' + demoCount + ' 段示例旅程' : '还包含 ' + demoCount + ' 段示例旅程'}}</text>
     <text class="demo-action" bindtap="clearDemo">{{demoOnly ? '开始我的星球' : '清除示例'}}</text>

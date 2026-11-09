@@ -27,6 +27,24 @@ Page({
     wx.setNavigationBarTitle({ title: '中国足迹' });
   },
 
+  onShareAppMessage() {
+    const map = this.selectComponent ? this.selectComponent('#china-map-card') : null;
+    return {
+      title: '我的中国足迹 · 已点亮 ' + this.data.visitedProvinceCount + ' / ' + this.data.totalProvinces,
+      path: '/pages/china/index?from=share',
+      imageUrl: map && map.mapImage ? map.mapImage : undefined
+    };
+  },
+
+  onShareTimeline() {
+    const map = this.selectComponent ? this.selectComponent('#china-map-card') : null;
+    return {
+      title: '我的中国足迹 · 已点亮 ' + this.data.visitedProvinceCount + ' / ' + this.data.totalProvinces,
+      query: 'from=share',
+      imageUrl: map && map.mapImage ? map.mapImage : undefined
+    };
+  },
+
   onShow() {
     if (!this.welcomeChecked) {
       this.welcomeChecked = true;
