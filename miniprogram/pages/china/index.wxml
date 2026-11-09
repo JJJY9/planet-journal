@@ -19,11 +19,11 @@
         <text class="legend-name">{{item.name}}</text>
       </view>
     </view>
-    <view class="sub" wx:if="{{mapEnabled}}">颜色按地理区域 · 光点是去过的城市 · 点地图看城市</view>
+    <view class="sub" wx:if="{{mapEnabled}}">颜色按地理区域 · 光点是去过的城市 · 虚线是足迹航线</view>
     <view class="sub" wx:else>按地理区域收集你的省份足迹</view>
   </view>
 
-  <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" cities="{{visitedCities}}" visited-count="{{visitedProvinceCount}}"
+  <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" cities="{{visitedCities}}" route="{{route}}" visited-count="{{visitedProvinceCount}}"
     total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" source="{{mapSource}}" bindselect="onMapSelect" bindselectcity="onCityDotSelect" />
 
   <view class="demo-note" wx:if="{{demoCount}}">

@@ -256,6 +256,43 @@ function visitedPrefectures(visits) {
   return out;
 }
 
+// 首页足迹航线：按旅行日期连接去过的地级市中心点，连续同城只保留一次。
+function visitedRoute(visits) {
+  const list = (visits || []).slice().sort((a, b) => {
+    const dateCompare = String((a && a.date) || '').localeCompare(String((b && b.date) || ''));
+    if (dateCompare) return dateCompare;
+    return (Number(a && a.createdAt) || 0) - (Number(b && b.createdAt) || 0);
+  });
+  const out = [];
+  let lastKey = '';
+  for (let i = 0; i < list.length; i++) {
+    const pref = prefectureForVisit(list[i]);
+    if (!pref) continue;
+    const key = pref.code + '|' + pref.name;
+    if (key === lastKey) continue;
+    const index = PREFECTURE_INDEX[pref.code];
+    if (!index) continue;
+    let entry = null;
+    for (let j = 0; j < index.list.length; j++) {
+      if (index.list[j].name === pref.name) {
+        entry = index.list[j];
+        break;
+      }
+    }
+    if (!entry || entry.lon == null || entry.lat == null) continue;
+    lastKey = key;
+    out.push({
+      name: entry.name,
+      lon: entry.lon,
+      lat: entry.lat,
+      code: pref.code,
+      color: regionOf(pref.code).color,
+      date: String((list[i] && list[i].date) || '')
+    });
+  }
+  return out;
+}
+
 function prefectureStats(visits) {
   const visited = {};
   const list = visits || [];
@@ -501,6 +538,7 @@ module.exports = {
   prefectureForPlace,
   visitInPrefecture,
   visitedPrefectures,
+  visitedRoute,
   SPECIALS,
   buildStats,
   provinceForVisit,
