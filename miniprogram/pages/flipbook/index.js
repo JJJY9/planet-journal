@@ -780,7 +780,7 @@ Page({
     wx.navigateBack({
       fail: () => {
         const q = this.query;
-        let url = '/pages/city/index?countryId=' + encodeURIComponent(q.countryId || '156') +
+        let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(q.countryId || '156') +
           '&place=' + encodeURIComponent(q.place) +
           '&countryZh=' + encodeURIComponent(q.countryZh || '') +
           '&provinceCode=' + encodeURIComponent(q.provinceCode || '');

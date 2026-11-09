@@ -11,7 +11,7 @@ const pageJsons = {};
 for (const page of app.pages || []) pages.push(page);
 const subs = app.subpackages || app.subPackages || [];
 for (const sub of subs) {
-  for (const page of sub.pages || []) pages.push(path.join(sub.root, page));
+  for (const page of sub.pages || []) pages.push(path.join(sub.root, page).split(path.sep).join('/'));
 }
 
 for (const page of pages) {
@@ -52,7 +52,7 @@ for (const ref of componentRefs) {
 const PRIVACY_PAGES = [
   'pages/add/index',
   'pages/backup/index',
-  'pages/city/index',
+  'packageCity/pages/city/index',
   'pages/flipbook/index',
   'pages/highlights/index',
   'pages/me/index',

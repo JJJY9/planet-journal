@@ -282,7 +282,7 @@ Page({
   },
 
   openCityFor(city) {
-    const url = '/pages/city/index?countryId=' + encodeURIComponent(city.countryId || '156') +
+    const url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(city.countryId || '156') +
       '&place=' + encodeURIComponent(city.name) +
       '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
       '&provinceCode=' + encodeURIComponent(this.code) +

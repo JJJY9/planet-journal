@@ -4,7 +4,7 @@
   "navigationBarTitleText": "旅程",
   "backgroundColor": "#F6EDDC",
   "usingComponents": {
-    "city-map": "../../components/city-map/index",
+    "city-map": "/components/city-map/index",
     "privacy-gate": "/components/privacy-gate/index"
   }
 }

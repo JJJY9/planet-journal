@@ -132,7 +132,7 @@ Page({
 
   openVisit(e) {
     const d = e.currentTarget.dataset;
-    let url = '/pages/city/index?countryId=' + encodeURIComponent(d.country) +
+    let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(d.country) +
       '&place=' + encodeURIComponent(d.place) +
       '&countryZh=' + encodeURIComponent(d.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '') +

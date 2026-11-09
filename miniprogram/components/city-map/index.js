@@ -85,6 +85,7 @@ Component({
     districts: { type: Array, value: [] },
     points: { type: Array, value: [] },
     boundary: { type: Array, value: [] },
+    districtBounds: { type: Array, value: [] },
     activeDistrict: { type: String, value: '' },
     color: { type: String, value: '#FF7A18' }
   },
@@ -100,7 +101,7 @@ Component({
   },
 
   observers: {
-    'districts, points, boundary, activeDistrict, color'() {
+    'districts, points, boundary, districtBounds, activeDistrict, color'() {
       this.draw();
     }
   },
@@ -249,6 +250,50 @@ Component({
       ctx.shadowBlur = 10;
       ctx.stroke();
       ctx.restore();
+
+      const districtBounds = this.data.districtBounds || [];
+      if (districtBounds.length) {
+        ctx.save();
+        ctx.beginPath();
+        if (shapePaths.length) {
+          for (let r = 0; r < shapePaths.length; r++) {
+            const path = shapePaths[r];
+            if (path.length < 3) continue;
+            ctx.moveTo(path[0][0], path[0][1]);
+            for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
+            ctx.closePath();
+          }
+        } else {
+          roundRect(ctx, rectX, rectY, mapW, mapH, 10);
+        }
+        ctx.clip();
+        const activeName = shortName(this.data.activeDistrict);
+        for (let d = 0; d < districtBounds.length; d++) {
+          const region = districtBounds[d];
+          if (!region || !region.rings) continue;
+          const active = activeName && shortName(region.name) === activeName;
+          ctx.beginPath();
+          for (let r = 0; r < region.rings.length; r++) {
+            const ring = region.rings[r];
+            if (!ring || ring.length < 6) continue;
+            const first = mapUtil.project(ring[0], ring[1], view);
+            ctx.moveTo(first[0], first[1]);
+            for (let i = 2; i < ring.length; i += 2) {
+              const point = mapUtil.project(ring[i], ring[i + 1], view);
+              ctx.lineTo(point[0], point[1]);
+            }
+            ctx.closePath();
+          }
+          if (active) {
+            ctx.fillStyle = this.hexToRgba(this.data.color, 0.22);
+            ctx.fill();
+          }
+          ctx.strokeStyle = active ? this.data.color : 'rgba(255, 253, 247, 0.52)';
+          ctx.lineWidth = active ? 2 : 0.9;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       const labels = [];
       const hitAreas = [];

@@ -83,7 +83,7 @@ Page({
       return;
     }
     const open = (visit) => {
-      let url = '/pages/city/index?countryId=' + encodeURIComponent(visit.countryId) +
+      let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(visit.countryId) +
         '&place=' + encodeURIComponent(visit.place || '') +
         '&countryZh=' + encodeURIComponent(visit.countryZh || '') +
         '&provinceCode=' + encodeURIComponent(visit.provinceCode || '') +

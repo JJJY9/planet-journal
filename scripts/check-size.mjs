@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve('miniprogram');
-const SUB = path.join(ROOT, 'packageScene');
+const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+const SUBPACKAGES = app.subpackages || app.subPackages || [];
 const MAIN_LIMIT = 1.8 * 1024 * 1024;
 const SUB_LIMIT = 1.9 * 1024 * 1024;
 
@@ -19,21 +20,30 @@ function dirSize(dir) {
   return total;
 }
 
-const subBytes = dirSize(SUB);
-const mainBytes = dirSize(ROOT) - subBytes;
 const kb = (bytes) => (bytes / 1024).toFixed(0) + 'KB';
+const totalBytes = dirSize(ROOT);
+let subBytes = 0;
+const subSizes = [];
+for (const sub of SUBPACKAGES) {
+  const size = dirSize(path.join(ROOT, sub.root));
+  subBytes += size;
+  subSizes.push({ root: sub.root, size });
+}
+const mainBytes = totalBytes - subBytes;
 
 console.log('main package:      ' + kb(mainBytes));
-console.log('packageScene:      ' + kb(subBytes));
-console.log('total:             ' + kb(mainBytes + subBytes));
+for (const sub of subSizes) console.log(sub.root + ': ' + kb(sub.size));
+console.log('total:             ' + kb(totalBytes));
 
 let failed = false;
 if (mainBytes > MAIN_LIMIT) {
   console.error('main package exceeds 1.8MB guard: ' + kb(mainBytes));
   failed = true;
 }
-if (subBytes > SUB_LIMIT) {
-  console.error('packageScene exceeds 1.9MB guard: ' + kb(subBytes));
-  failed = true;
+for (const sub of subSizes) {
+  if (sub.size > SUB_LIMIT) {
+    console.error(sub.root + ' exceeds 1.9MB guard: ' + kb(sub.size));
+    failed = true;
+  }
 }
 if (failed) process.exit(1);
