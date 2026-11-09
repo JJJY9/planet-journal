@@ -1,4 +1,5 @@
 const store = require('./utils/store');
+const photoUtil = require('./utils/photo');
 const privacyUtil = require('./utils/privacy');
 
 const privacyState = {
@@ -40,7 +41,7 @@ function handlePrivacyNeed(resolve, eventInfo) {
   if (typeof resolve !== 'function') return;
   const entry = {
     resolve: resolve,
-    referrer: (eventInfo && eventInfo.referrer) || '',
+    referrer: (eventInfo && eventInfo.referrer) || privacyUtil.consumePendingHint() || '',
     gate: null,
     exposed: false,
     settled: false
@@ -124,7 +125,10 @@ App({
     if (privacyUtil.customGateSupported() && typeof wx.onNeedPrivacyAuthorization === 'function') {
       wx.onNeedPrivacyAuthorization(handlePrivacyNeed);
     }
-    store.ensureSeed();
+    const droppedSeeds = store.ensureSeed();
+    if (store.lastWriteOk() && Array.isArray(droppedSeeds)) {
+      for (let i = 0; i < droppedSeeds.length; i++) photoUtil.cleanupVisitMedia(droppedSeeds[i]);
+    }
   },
 
   onError(error) {

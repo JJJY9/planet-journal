@@ -40,8 +40,15 @@ Page({
     reportYear: String(new Date().getFullYear()),
     reportYears: [],
     tripCount: 0,
+    demoCount: 0,
     highlightCount: 0,
     bookCount: 0
+  },
+
+  onHide() {
+    // 切换 tab 时取消本页挂起的隐私授权，避免在别的页面被一并结算。
+    const gate = this.selectComponent ? this.selectComponent('#privacy-gate') : null;
+    if (gate) getApp().cancelPrivacyForGate(gate);
   },
 
   onShow() {
@@ -68,6 +75,10 @@ Page({
     const savedBytes = photoUtil.compressionSavedBytes();
     const hint = backupHint(wx.getStorageSync(backupUtil.LAST_BACKUP_KEY));
     const books = booksUtil.buildBooks(visits, () => '');
+    let demoCount = 0;
+    for (let i = 0; i < visits.length; i++) {
+      if (store.isSeed(visits[i])) demoCount++;
+    }
     const storageRank = [];
     for (let i = 0; i < visits.length; i++) {
       const bytes = photoUtil.visitBytes(visits[i]);
@@ -114,6 +125,7 @@ Page({
       reportYear: latestYear || String(new Date().getFullYear()),
       reportYears: reportYears,
       tripCount: visits.length,
+      demoCount: demoCount,
       highlightCount: favoriteUtil.count(visits),
       bookCount: books.length
     });
@@ -221,6 +233,33 @@ Page({
     });
   },
 
+  clearDemo() {
+    if (this.clearingDemo || !this.data.demoCount) return;
+    wx.showModal({
+      title: '清除示例旅程',
+      content: '只会删除 ' + this.data.demoCount + ' 段示例旅程；你自己添加的旅程、备注和媒体都会保留。',
+      confirmText: '清除示例',
+      success: (res) => {
+        if (!res.confirm) return;
+        this.clearingDemo = true;
+        const removed = store.removeSeeds();
+        if (!store.lastWriteOk()) {
+          this.clearingDemo = false;
+          wx.showModal({
+            title: '操作未保存',
+            content: '本地存储写入失败，示例数据未清除。请清理微信存储空间后重试。',
+            showCancel: false
+          });
+          return;
+        }
+        for (let i = 0; i < removed.length; i++) photoUtil.cleanupVisitMedia(removed[i]);
+        this.clearingDemo = false;
+        this.onShow();
+        wx.showToast({ title: '示例已清除', icon: 'success' });
+      }
+    });
+  },
+
   resetDemo() {
     const real = store.realVisits(store.all());
     let photos = 0;
@@ -277,7 +316,8 @@ Page({
   },
 
   exportAllMedia() {
-    const visits = store.all();
+    // 示例旅程的图片是包内占位图，不导出到用户相册。
+    const visits = store.realVisits(store.all());
     const jobs = [];
     let photoCount = 0;
     let videoCount = 0;
@@ -298,7 +338,7 @@ Page({
       wx.showToast({ title: '还没有可导出的媒体', icon: 'none' });
       return;
     }
-    privacyUtil.ensureAuthorized().then((ok) => {
+    privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
       if (!ok) return;
       wx.showModal({
         title: '导出到手机相册',

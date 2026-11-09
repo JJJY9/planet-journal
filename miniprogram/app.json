@@ -49,6 +49,16 @@
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
+  "preloadRule": {
+    "pages/province/index": {
+      "network": "all",
+      "packages": ["packageCity"]
+    },
+    "pages/china/index": {
+      "network": "wifi",
+      "packages": ["packageCity"]
+    }
+  },
   "subpackages": [
     {
       "root": "packageCity",

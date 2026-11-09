@@ -1,4 +1,5 @@
 const store = require('../../utils/store');
+const photoUtil = require('../../utils/photo');
 const chinaUtil = require('../../utils/china');
 const config = require('../../utils/config');
 const onboarding = require('../../utils/onboarding');
@@ -13,6 +14,8 @@ Page({
     totalProvinces: chinaUtil.PROVINCE_TOTAL,
     regions: chinaUtil.REGIONS,
     unknownCount: 0,
+    demoCount: 0,
+    demoOnly: false,
     mapEnabled: config.MAP_ENABLED,
     mapReviewNumber: config.MAP_REVIEW_NUMBER,
     loaded: false
@@ -65,6 +68,10 @@ Page({
         barFill: 'linear-gradient(90deg, ' + region.soft + ', ' + region.color + ')'
       };
     });
+    let demoCount = 0;
+    for (let i = 0; i < allVisits.length; i++) {
+      if (store.isSeed(allVisits[i])) demoCount++;
+    }
     this.setData({
       provinces: provinces,
       visitedProvinceCount: stats.visitedProvinceCount,
@@ -72,7 +79,41 @@ Page({
       provincePercent: Math.round((stats.visitedProvinceCount / chinaUtil.PROVINCE_TOTAL) * 100),
       unknownCount: stats.unknownCities.length,
       visitedCities: visitedCities,
+      demoCount: demoCount,
+      demoOnly: demoCount > 0 && demoCount === allVisits.length,
       loaded: true
+    });
+  },
+
+  clearDemo() {
+    if (this.clearingDemo) return;
+    const demoCount = this.data.demoCount;
+    if (!demoCount) return;
+    const demoOnly = this.data.demoOnly;
+    wx.showModal({
+      title: demoOnly ? '开始我的星球' : '清除示例旅程',
+      content: demoOnly
+        ? '会清除 ' + demoCount + ' 段示例旅程；之后可以在「我的」里恢复示例。'
+        : '只会清除 ' + demoCount + ' 段示例旅程；你自己添加的旅程、备注和媒体都会保留。',
+      confirmText: demoOnly ? '开始' : '清除示例',
+      success: (res) => {
+        if (!res.confirm) return;
+        this.clearingDemo = true;
+        const removed = store.removeSeeds();
+        if (!store.lastWriteOk()) {
+          this.clearingDemo = false;
+          wx.showModal({
+            title: '操作未保存',
+            content: '本地存储写入失败，示例未清除。请清理微信存储空间后重试。',
+            showCancel: false
+          });
+          return;
+        }
+        for (let i = 0; i < removed.length; i++) photoUtil.cleanupVisitMedia(removed[i]);
+        this.clearingDemo = false;
+        this.load();
+        wx.showToast({ title: demoOnly ? '开始记录吧' : '示例已清除', icon: 'success' });
+      }
     });
   },
 

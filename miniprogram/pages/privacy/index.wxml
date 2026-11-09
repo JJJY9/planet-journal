@@ -39,8 +39,9 @@
       <view class="paragraph">导出备份时，如果文件分享不可用，本小程序会在你确认后把备份 JSON 复制到剪贴板，方便粘贴保存；剪贴板内容只在本机生成，不会上传云端。备份只包含旅程记录、备注、媒体路径和个人资料，不包含照片/视频本体。</view>
     </view>
     <view class="section">
-      <view class="section-title">地图与城市数据</view>
-      <view class="paragraph">首页与省份页的足迹地图、地形浮雕仅用于旅行记录展示，不作为导航、测绘或行政区划依据；地图来源与审图号（如有）以页面标注为准。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示。</view>
+      <view class="section-title">{{mapEnabled ? '地图与城市数据' : '城市数据'}}</view>
+      <view class="paragraph" wx:if="{{mapEnabled}}">首页与省份页的足迹地图、地形浮雕仅用于旅行记录展示，不作为导航、测绘或行政区划依据；地图来源与审图号（如有）以页面标注为准。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示。</view>
+      <view class="paragraph" wx:else>首页的省份卡片与省份页的城市列表仅用于旅行记录展示，不作为导航、测绘或行政区划依据。省份与城市名称来自 GeoNames 公开数据，仅用于旅行足迹记录和展示。</view>
     </view>
     <view class="section">
       <view class="section-title">位置信息</view>

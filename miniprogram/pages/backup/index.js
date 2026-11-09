@@ -101,11 +101,14 @@ Page({
           if (!res.confirm) return;
           wx.setClipboardData({
             data: json,
-            success: () => wx.showModal({
-              title: '已复制备份',
-              content: '备份内容已复制到剪贴板，可以粘贴保存到备忘录或电脑。',
-              showCancel: false
-            }),
+            success: () => {
+              remember();
+              wx.showModal({
+                title: '已复制备份',
+                content: '备份内容已复制到剪贴板，可以粘贴保存到备忘录或电脑。',
+                showCancel: false
+              });
+            },
             fail: (err) => {
               if (privacyUtil.explain(err)) return;
               wx.showModal({
@@ -122,7 +125,6 @@ Page({
     this.setData({ exporting: true });
     if (!wx.shareFileMessage) {
       this.setData({ exporting: false });
-      remember();
       fallback();
       return;
     }
@@ -138,7 +140,6 @@ Page({
         this.setData({ exporting: false });
         const msg = (err && err.errMsg) || '';
         if (msg.indexOf('cancel') >= 0) return;
-        remember();
         fallback();
       }
     });

@@ -166,6 +166,18 @@ page {
   font-weight: 600;
 }
 
+.demo-badge {
+  display: inline-block;
+  margin-left: 8rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  font-size: 17rpx;
+  font-weight: 600;
+  color: #B06A2A;
+  background: rgba(232, 155, 0, 0.14);
+  vertical-align: 2rpx;
+}
+
 .trip-sub {
   margin-top: 4rpx;
   font-size: 20rpx;

@@ -19,11 +19,17 @@
         <text class="legend-name">{{item.name}}</text>
       </view>
     </view>
-    <view class="sub">颜色按地理区域 · 光点是去过的城市 · 点地图看城市</view>
+    <view class="sub" wx:if="{{mapEnabled}}">颜色按地理区域 · 光点是去过的城市 · 点地图看城市</view>
+    <view class="sub" wx:else>按地理区域收集你的省份足迹</view>
   </view>
 
   <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" cities="{{visitedCities}}" visited-count="{{visitedProvinceCount}}"
     total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" bindselect="onMapSelect" bindselectcity="onCityDotSelect" />
+
+  <view class="demo-note" wx:if="{{demoCount}}">
+    <text class="demo-text">{{demoOnly ? '当前是 ' + demoCount + ' 段示例旅程' : '还包含 ' + demoCount + ' 段示例旅程'}}</text>
+    <text class="demo-action" bindtap="clearDemo">{{demoOnly ? '开始我的星球' : '清除示例'}}</text>
+  </view>
 
   <view class="banner" wx:if="{{!visitedProvinceCount}}">
     <view class="banner-title">从第一座城市开始</view>

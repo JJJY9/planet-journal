@@ -173,14 +173,16 @@ function ensureSeed() {
   const current = readRaw();
   if (!current) {
     persist(SEED);
-    return;
+    return [];
   }
   // 世界版示例的 id 不是 seed-cn-*；升级到中国限定版时清掉旧示例，保留用户自己的旅程
   const hasWorldSeed = current.some((v) => isSeed(v) && !isChinaSeed(v));
-  if (!hasWorldSeed) return;
+  if (!hasWorldSeed) return [];
+  const dropped = current.filter((v) => isSeed(v) && !isChinaSeed(v));
   const next = current.filter((v) => !isSeed(v)).concat(SEED);
   next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
   persist(next);
+  return dropped;
 }
 
 function all() {
@@ -279,11 +281,52 @@ function realVisits(list) {
   return (list || []).filter((visit) => visit && !isSeed(visit));
 }
 
+// 用户在示例旅程里补过照片/视频或改过备注：清除示例时应转成自己的旅程保留。
+function seedTouched(visit) {
+  const photos = visit.photos || [];
+  for (let i = 0; i < photos.length; i++) {
+    if (String(photos[i] || '').indexOf('local://') === 0) return true;
+  }
+  const thumbs = visit.photoThumbs || {};
+  const keys = Object.keys(thumbs);
+  for (let i = 0; i < keys.length; i++) {
+    if (String(keys[i]).indexOf('local://') === 0) return true;
+    if (String(thumbs[keys[i]] || '').indexOf('local://') === 0) return true;
+  }
+  const videos = visit.videos || [];
+  for (let i = 0; i < videos.length; i++) {
+    const video = videos[i] || {};
+    if (String(video.src || '').indexOf('local://') === 0) return true;
+    if (String(video.thumb || '').indexOf('local://') === 0) return true;
+  }
+  const base = SEED.find((item) => item.id === visit.id);
+  if (!base) return true;
+  return String(visit.note || '') !== String(base.note || '') ||
+    String(visit.date || '') !== String(base.date || '') ||
+    String(visit.place || '') !== String(base.place || '');
+}
+
 function removeSeeds() {
   const list = all();
-  const removed = list.filter(isSeed);
-  if (!removed.length) return [];
-  persist(list.filter((visit) => !isSeed(visit)));
+  const removed = [];
+  const next = [];
+  let changed = false;
+  for (let i = 0; i < list.length; i++) {
+    const visit = list[i];
+    if (!isSeed(visit)) {
+      next.push(visit);
+      continue;
+    }
+    changed = true;
+    if (seedTouched(visit)) {
+      const id = 'visit-' + Date.now().toString(36) + '-' + i + '-' + Math.floor(Math.random() * 1e6).toString(36);
+      next.push(Object.assign({}, visit, { id: id, convertedFromSeed: true }));
+    } else {
+      removed.push(visit);
+    }
+  }
+  if (!changed) return [];
+  persist(next);
   return removed;
 }
 

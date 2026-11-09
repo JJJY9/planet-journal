@@ -530,7 +530,7 @@ Page({
       wx.showToast({ title: '当前微信版本不支持保存视频', icon: 'none' });
       return;
     }
-    privacyUtil.ensureAuthorized().then((ok) => {
+    privacyUtil.ensureAuthorized('saveVideoToPhotosAlbum').then((ok) => {
       if (ok) this.doSaveVideo(page);
     });
   },
@@ -572,7 +572,7 @@ Page({
 
   saveCurrentPhoto(page) {
     if (!page || !page.src) return;
-    privacyUtil.ensureAuthorized().then((ok) => {
+    privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
       if (ok) this.doSavePhoto(page);
     });
   },

@@ -66,6 +66,7 @@ Page({
         lon: v.lon,
         lat: v.lat,
         year: year,
+        isDemo: store.isSeed(v),
         searchText: (place + ' ' + regionSearch + ' ' + (v.note || '') + ' ' + (v.date || '')).toLowerCase()
       });
     }

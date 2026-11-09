@@ -70,9 +70,14 @@
       <text class="row-sub">{{reportYear}} · 查看</text>
       <text class="chev">›</text>
     </view>
+    <view class="row" bindtap="clearDemo" wx:if="{{demoCount}}">
+      <text class="row-title">清除示例旅程</text>
+      <text class="row-sub">保留你的数据 · {{demoCount}} 段</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="resetDemo">
-      <text class="row-title">重置演示数据</text>
-      <text class="row-sub">恢复示例并清理本地媒体</text>
+      <text class="row-title">清空全部并恢复示例</text>
+      <text class="row-sub">会删除你的旅程与媒体</text>
       <text class="chev">›</text>
     </view>
     <view class="row" bindtap="openHelp">

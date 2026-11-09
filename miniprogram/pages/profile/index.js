@@ -46,14 +46,14 @@ Page({
 
   onNameFocus() {
     if (this.nameAuthorized) return;
-    privacyUtil.ensureAuthorized().then((ok) => {
+    privacyUtil.ensureAuthorized('nickname').then((ok) => {
       this.nameAuthorized = ok;
     });
   },
 
   save() {
     if (this.data.saving) return;
-    privacyUtil.ensureAuthorized().then((ok) => {
+    privacyUtil.ensureAuthorized('nickname').then((ok) => {
       if (!ok) return;
       this.doSave();
     });
@@ -63,9 +63,20 @@ Page({
     if (this.data.saving) return;
     const name = String(this.data.name || '').trim() || profileUtil.DEFAULT_NAME;
     this.setData({ saving: true });
-    const finish = (avatar) => {
-      profileUtil.saveProfile({ name: name, avatar: avatar });
+    const finish = (avatar, oldAvatar) => {
+      const saved = profileUtil.saveProfile({ name: name, avatar: avatar });
       this.setData({ saving: false });
+      if (!saved.saved) {
+        // 资料没写成功时不要留下新头像文件或删掉旧头像。
+        if (oldAvatar && avatar && avatar !== oldAvatar) photoUtil.removePhoto(avatar);
+        wx.showModal({
+          title: '保存失败',
+          content: '本地存储写入失败，资料未保存。请清理微信存储空间后重试。',
+          showCancel: false
+        });
+        return;
+      }
+      if (oldAvatar && oldAvatar !== avatar) photoUtil.removePhoto(oldAvatar);
       wx.showToast({ title: '资料已保存', icon: 'success', duration: 600 });
       setTimeout(() => {
         wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/me/index' }) });
@@ -74,10 +85,7 @@ Page({
     if (this.data.avatarTemp) {
       photoUtil.saveAvatar(this.data.avatarTemp)
         .then((rel) => {
-          if (this.data.avatarRaw && this.data.avatarRaw !== rel) {
-            photoUtil.removePhoto(this.data.avatarRaw);
-          }
-          finish(rel);
+          finish(rel, this.data.avatarRaw);
         })
         .catch(() => {
           this.setData({ saving: false });
@@ -86,10 +94,9 @@ Page({
       return;
     }
     if (this.data.avatarRemoved && this.data.avatarRaw) {
-      photoUtil.removePhoto(this.data.avatarRaw);
-      finish('');
+      finish('', this.data.avatarRaw);
       return;
     }
-    finish(this.data.avatarRaw || '');
+    finish(this.data.avatarRaw || '', '');
   }
 });
