@@ -16,7 +16,7 @@
         <text class="terrain-tag" wx:for="{{terrain.tags}}" wx:key="*this" style="background: {{region.soft}}; color: #171A2E">{{item}}</text>
       </view>
       <view class="terrain-desc">{{terrain.desc}}</view>
-      <view class="terrain-source" wx:if="{{mapEnabled}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber + ' · ' + mapSource : '地形浮雕 · 非标准地图'}}</view>
+      <view class="terrain-source" wx:if="{{mapEnabled}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber + ' · ' + mapSource : '地图边界 · 审图号待填'}}</view>
     </view>
   </view>
 

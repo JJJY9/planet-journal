@@ -1,3 +1,4 @@
+// 已弃用：地图背景已改为 scripts/build-texture.mjs 的本地装饰底纹，不再使用 Mapzen 地形。
 // 生成中国地形浮雕图：Mapzen Terrarium 高程瓦片 → 暖色山体阴影 JPEG。
 // 用法：node scripts/build-terrain.mjs
 import fs from 'node:fs';
