@@ -1,5 +1,5 @@
 <view class="province-map">
   <canvas type="2d" id="province-canvas" class="province-canvas" bindtouchstart="onTouch"></canvas>
   <view class="pm-compass"><text class="pm-n">N</text><text class="pm-e">E</text><text class="pm-s">S</text><text class="pm-w">W</text><view class="pm-cross"></view></view>
-  <view class="pm-hint">{{code === '31' ? '本岛视图 · 三沙群岛单独列出' : '点城市光点 · 城市名已标注'}}</view>
+  <view class="pm-hint">{{code === '31' ? '本岛视图 · 三沙群岛单独列出' : (code === 'HK' ? '18 区边界 · 仅作示意' : (code === 'MO' ? '堂区边界 · 仅作示意' : '点城市光点 · 城市名已标注'))}}</view>
 </view>

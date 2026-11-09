@@ -3,6 +3,7 @@ const photoUtil = require('../../../utils/photo');
 const favoriteUtil = require('../../../utils/favorites');
 const privacyUtil = require('../../../utils/privacy');
 const chinaUtil = require('../../../utils/china');
+const mapUtil = require('../../../utils/map');
 const prefectureData = require('../../../data/cn-prefectures');
 const districtUtil = require('../../../utils/districts');
 const config = require('../../../utils/config');
@@ -35,6 +36,7 @@ Page({
     districtBounds: [],
     mapPoints: [],
     mapBoundary: [],
+    mapContext: null,
     place: '',
     lon: null,
     lat: null,
@@ -69,23 +71,47 @@ Page({
       place: place,
       provinceCode: explicitProvince
     });
-    const provinceCode = province ? province.code : explicitProvince;
-    const region = province ? chinaUtil.regionOf(province.code) : null;
-    const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
+    let provinceCode = province ? province.code : explicitProvince;
     const storedPref = decode(options.prefecture);
-    const prefecture = prefectures.find((p) => p.name === place) ||
-      (storedPref ? prefectures.find((p) => p.name === storedPref) : null) || null;
+    if (!provinceCode) {
+      const fallback = chinaUtil.prefectureForPlace(place) ||
+        (storedPref ? chinaUtil.prefectureForPlace(storedPref) : null);
+      if (fallback) provinceCode = fallback.code;
+    }
+    const region = province ? chinaUtil.regionOf(province.code) : (provinceCode ? chinaUtil.regionOf(provinceCode) : null);
+    const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
+    // 数据里存“杭州”，旅程里常是“杭州市”或区县全名，统一按全称归一。
+    const prefecture = (storedPref ? chinaUtil.prefectureByName(provinceCode, storedPref) : null) ||
+      chinaUtil.prefectureByName(provinceCode, place) || null;
     const cityPlace = prefecture ? prefecture.name : place;
     let initialDistrict = '';
     if (prefecture && place && place !== prefecture.name) {
       const cityDistricts = prefecture.districts || [];
-      initialDistrict = cityDistricts.find((name) => districtUtil.matchesDistrict(place, name)) || place;
+      const tail = place.slice(prefecture.name.length).replace(/^.*?(市|地区|盟|自治州)/, '');
+      initialDistrict = cityDistricts.find((name) =>
+        districtUtil.matchesDistrict(place, name) || districtUtil.matchesDistrict(tail, name)) || '';
     }
     this.prefecture = prefecture;
     const cityDistricts = prefecture ? prefecture.districts : [];
     const districtBounds = prefecture && districtBoundsData[provinceCode]
       ? (districtBoundsData[provinceCode][prefecture.name] || [])
       : [];
+    const prefPoints = prefecture ? (prefecture.points || []).filter((p) => p && p.length >= 2) : [];
+    const hasShape = !!(prefecture && ((prefecture.boundary || []).length || prefPoints.length >= 2));
+    // 台湾城市与新疆新星/白杨没有单独边界数据：用省域轮廓 + 城市点做位置示意。
+    let mapContext = null;
+    if (prefecture && !hasShape && prefecture.lon != null && prefecture.lat != null && provinceCode) {
+      const feature = mapUtil.MAP.features.find((f) => f.code === provinceCode);
+      if (feature) {
+        mapContext = {
+          rings: feature.rings,
+          lon: prefecture.lon,
+          lat: prefecture.lat,
+          name: cityPlace,
+          span: provinceCode === 'TW' ? 1.2 : 1.6
+        };
+      }
+    }
     this.setData({
       countryId: options.countryId || '',
       countryZh: countryZh,
@@ -95,6 +121,7 @@ Page({
       districtColor: region ? region.color : '#FF6B1A',
       mapPoints: prefecture ? prefecture.points || [] : [],
       mapBoundary: prefecture ? prefecture.boundary || [] : [],
+      mapContext: mapContext,
       districtBounds: districtBounds,
       place: cityPlace,
       activeDistrict: initialDistrict,

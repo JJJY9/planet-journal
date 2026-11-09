@@ -120,7 +120,7 @@ check('Chongqing prefecture has districts', (prefectures['33'] || []).find((p) =
 check('Suzhou has county-level cities', (prefectures['04'] || []).find((p) => p.name === '苏州').districts.some((d) => d.indexOf('昆山') === 0));
 check('Chengdu has districts', (prefectures['32'] || []).find((p) => p.name === '成都').districts.length >= 10);
 check('Aba has counties', (prefectures['32'] || []).find((p) => p.name === '阿坝').districts.length >= 10);
-check('Hong Kong has districts', (prefectures.HK || []).find((p) => p.name === '香港').districts.length === 17);
+check('Hong Kong has districts', (prefectures.HK || []).find((p) => p.name === '香港').districts.length === 18);
 check('Macau has districts', (prefectures.MO || []).find((p) => p.name === '澳门').districts.length === 8);
 check('Taipei has districts', (prefectures.TW || []).find((p) => p.name === '台北').districts.length === 12);
 check('district points align with districts', ['22', '32', '04'].every((code) => (prefectures[code] || []).every((p) => Array.isArray(p.points) && p.points.length === p.districts.length)));

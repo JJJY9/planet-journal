@@ -86,6 +86,7 @@ Component({
     points: { type: Array, value: [] },
     boundary: { type: Array, value: [] },
     districtBounds: { type: Array, value: [] },
+    context: { type: Object, value: null },
     place: { type: String, value: '' },
     activeDistrict: { type: String, value: '' },
     color: { type: String, value: '#FF7A18' }
@@ -102,7 +103,7 @@ Component({
   },
 
   observers: {
-    'districts, points, boundary, districtBounds, activeDistrict, color'() {
+    'districts, points, boundary, districtBounds, context, activeDistrict, color'() {
       this.draw();
     }
   },
@@ -138,16 +139,26 @@ Component({
           this.width = info.width;
           this.height = info.height;
           this.setData({ ready: true });
-          const img = canvas.createImage();
-          img.onload = () => {
-            this.relief = img;
-            this.draw();
+          const loadRelief = (src, isHigh) => {
+            const img = canvas.createImage();
+            img.onload = () => {
+              if (isHigh) {
+                this.reliefHigh = img;
+                this.draw();
+              } else {
+                this.relief = img;
+                this.draw();
+                setTimeout(() => loadRelief('/images/cn-relief.jpg', true), 180);
+              }
+            };
+            img.onerror = () => {
+              if (isHigh) this.reliefHigh = null;
+              else this.relief = null;
+              this.draw();
+            };
+            img.src = src;
           };
-          img.onerror = () => {
-            this.relief = null;
-            this.draw();
-          };
-          img.src = '/images/cn-relief-low.jpg';
+          loadRelief('/images/cn-relief-low.jpg', false);
           this.draw();
         });
     },
@@ -159,7 +170,11 @@ Component({
       const h = this.height;
       const points = (this.data.points || []).filter((p) => p && p.length >= 2);
       const boundary = this.data.boundary || [];
-      if (points.length < 2 && !boundary.length) return;
+      const context = this.data.context;
+      if (points.length < 2 && !boundary.length) {
+        if (context) this.drawContextMap(ctx, w, h, context);
+        return;
+      }
       const boundaryPoints = [];
       for (let i = 0; i < boundary.length; i++) {
         const ring = boundary[i];
@@ -209,14 +224,15 @@ Component({
         roundRect(ctx, rectX, rectY, mapW, mapH, 10);
       }
       ctx.clip();
-      if (this.relief) {
-        const imageW = this.relief.width;
-        const imageH = this.relief.height;
+      const relief = this.reliefHigh || this.relief;
+      if (relief) {
+        const imageW = relief.width;
+        const imageH = relief.height;
         const sx = (bounds.lonMin - NATIONAL.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
         const sy = (NATIONAL.latMax - bounds.latMax) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
         const sw = (bounds.lonMax - bounds.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
         const sh = (bounds.latMax - bounds.latMin) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
-        ctx.drawImage(this.relief, sx, sy, sw, sh, rectX, rectY, mapW, mapH);
+        ctx.drawImage(relief, sx, sy, sw, sh, rectX, rectY, mapW, mapH);
         const shade = ctx.createLinearGradient(0, rectY, 0, rectY + mapH);
         shade.addColorStop(0, 'rgba(7, 12, 30, 0.18)');
         shade.addColorStop(0.55, 'rgba(7, 12, 30, 0)');
@@ -352,6 +368,150 @@ Component({
         ctx.restore();
       }
       this.hitAreas = hitAreas;
+    },
+
+    // 没有城市边界数据的城市：以城市点为中心，叠加省域海岸线做位置示意。
+    drawContextMap(ctx, w, h, context) {
+      const lon = Number(context.lon);
+      const lat = Number(context.lat);
+      if (!isFinite(lon) || !isFinite(lat)) return;
+      const latSpan = Math.max(0.4, Number(context.span) || 1.5);
+      const midLat = lat * Math.PI / 180;
+      const cosLat = Math.max(0.3, Math.cos(midLat));
+      const lonSpan = (w / h) * latSpan / cosLat;
+      const bounds = {
+        lonMin: Math.max(NATIONAL.lonMin, lon - lonSpan / 2),
+        lonMax: Math.min(NATIONAL.lonMax, lon + lonSpan / 2),
+        latMin: Math.max(NATIONAL.latMin, lat - latSpan / 2),
+        latMax: Math.min(NATIONAL.latMax, lat + latSpan / 2)
+      };
+      const view = mapUtil.makeView(bounds, w, h, 0);
+      const rectX = view.offsetX;
+      const rectY = view.offsetY;
+      const rectW = (bounds.lonMax - bounds.lonMin) * view.cosLat * view.scale;
+      const rectH = (bounds.latMax - bounds.latMin) * view.scale;
+
+      ctx.clearRect(0, 0, w, h);
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#0B1230');
+      bg.addColorStop(0.55, '#141D46');
+      bg.addColorStop(1, '#0C2036');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.65);
+      glow.addColorStop(0, this.hexToRgba(this.data.color, 0.18));
+      glow.addColorStop(1, this.hexToRgba(this.data.color, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      if (this.reliefHigh || this.relief) {
+        const relief = this.reliefHigh || this.relief;
+        const imageW = relief.width;
+        const imageH = relief.height;
+        const sx = (bounds.lonMin - NATIONAL.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
+        const sy = (NATIONAL.latMax - bounds.latMax) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
+        const sw = (bounds.lonMax - bounds.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
+        const sh = (bounds.latMax - bounds.latMin) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
+        ctx.drawImage(relief, sx, sy, sw, sh, rectX, rectY, rectW, rectH);
+        const shade = ctx.createLinearGradient(0, rectY, 0, rectY + rectH);
+        shade.addColorStop(0, 'rgba(7, 12, 30, 0.22)');
+        shade.addColorStop(0.55, 'rgba(7, 12, 30, 0.05)');
+        shade.addColorStop(1, 'rgba(7, 12, 30, 0.5)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(rectX, rectY, rectW, rectH);
+      } else {
+        const fallback = ctx.createLinearGradient(rectX, rectY, rectX + rectW, rectY + rectH);
+        fallback.addColorStop(0, this.hexToRgba(this.data.color, 0.45));
+        fallback.addColorStop(1, 'rgba(34, 48, 90, 0.95)');
+        ctx.fillStyle = fallback;
+        ctx.fillRect(rectX, rectY, rectW, rectH);
+      }
+
+      const rings = (context.rings || []).filter((ring) => ring && ring.length >= 6);
+      if (rings.length) {
+        ctx.save();
+        ctx.beginPath();
+        for (let r = 0; r < rings.length; r++) {
+          const ring = rings[r];
+          const first = mapUtil.project(ring[0], ring[1], view);
+          ctx.moveTo(first[0], first[1]);
+          for (let i = 2; i < ring.length; i += 2) {
+            const point = mapUtil.project(ring[i], ring[i + 1], view);
+            ctx.lineTo(point[0], point[1]);
+          }
+          ctx.closePath();
+        }
+        ctx.fillStyle = 'rgba(255, 253, 247, 0.05)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 253, 247, 0.42)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 经纬网与坐标角标：内陆城市没有海岸线时，位置示意依然清楚。
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 253, 247, 0.08)';
+      ctx.lineWidth = 0.6;
+      const step = latSpan > 2 ? 1 : (latSpan > 0.8 ? 0.5 : 0.1);
+      for (let lonLine = Math.ceil(bounds.lonMin / step) * step; lonLine < bounds.lonMax; lonLine += step) {
+        const a = mapUtil.project(lonLine, bounds.latMin, view);
+        const b = mapUtil.project(lonLine, bounds.latMax, view);
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.stroke();
+      }
+      for (let latLine = Math.ceil(bounds.latMin / step) * step; latLine < bounds.latMax; latLine += step) {
+        const a = mapUtil.project(bounds.lonMin, latLine, view);
+        const b = mapUtil.project(bounds.lonMax, latLine, view);
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.stroke();
+      }
+      ctx.font = '600 8px sans-serif';
+      ctx.fillStyle = 'rgba(230, 236, 255, 0.5)';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      const coordText = Math.abs(lat).toFixed(1) + '°' + (lat >= 0 ? 'N' : 'S') + ' · ' +
+        Math.abs(lon).toFixed(1) + '°' + (lon >= 0 ? 'E' : 'W');
+      ctx.fillText(coordText, 8, h - 8);
+      ctx.restore();
+
+      const p = mapUtil.project(lon, lat, view);
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 15, 0, Math.PI * 2);
+      ctx.strokeStyle = this.hexToRgba(this.data.color, 0.5);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = this.data.color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 253, 247, 0.95)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const name = String(context.name || '');
+      if (name) {
+        ctx.font = '700 11px sans-serif';
+        const textWidth = ctx.measureText(name).width;
+        const pillW = textWidth + 18;
+        const pillX = Math.max(4, Math.min(w - pillW - 4, p[0] - pillW / 2));
+        const pillY = Math.min(h - 26, p[1] + 14);
+        roundRect(ctx, pillX, pillY, pillW, 20, 10);
+        ctx.fillStyle = 'rgba(7, 12, 30, 0.74)';
+        ctx.fill();
+        ctx.strokeStyle = this.hexToRgba(this.data.color, 0.45);
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+        ctx.fillStyle = '#FFFDF8';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(name, pillX + pillW / 2, pillY + 10);
+      }
+      this.hitAreas = [];
     },
 
     onTouch(e) {

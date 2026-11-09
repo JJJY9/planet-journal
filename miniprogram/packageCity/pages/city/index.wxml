@@ -16,8 +16,8 @@
     <button class="share-btn" open-type="share">分享</button>
   </view>
 
-  <city-map id="city-map" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length) && !selectMode}}" districts="{{districts}}" points="{{mapPoints}}" boundary="{{mapBoundary}}" district-bounds="{{districtBounds}}" place="{{place}}" active-district="{{activeDistrict}}" color="{{districtColor}}" bindselect="onMapDistrict" />
-  <view class="city-map-source" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length) && !selectMode}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber : '城市/区县边界 · 非标准地图'}}</view>
+  <city-map id="city-map" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length || mapContext) && !selectMode}}" districts="{{districts}}" points="{{mapPoints}}" boundary="{{mapBoundary}}" district-bounds="{{districtBounds}}" place="{{place}}" context="{{mapContext}}" active-district="{{activeDistrict}}" color="{{districtColor}}" bindselect="onMapDistrict" />
+  <view class="city-map-source" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length || mapContext) && !selectMode}}">{{mapReviewNumber ? '审图号 ' + mapReviewNumber : '城市/区县边界 · 非标准地图'}}</view>
   <view class="city-map-empty" wx:elif="{{mapEnabled && !selectMode}}">
     <view class="map-empty-contour"></view>
     <view class="map-empty-mark">◈</view>

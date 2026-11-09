@@ -137,6 +137,59 @@ for (let i = 0; i < PROVINCES.order.length; i++) {
   if (PROVINCES.names[code]) PROVINCE_CODE_BY_NAME[PROVINCES.names[code]] = code;
 }
 
+// 数据里地级市存简称（杭州、阿坝、阿拉善），旅程里常是“杭州市”“湘西土家族苗族自治州”这类全名。
+const ADMIN_SUFFIX_RE = /(自治州|自治县|自治旗|地区|林区|盟|市|县|区|旗)$/;
+
+function matchesPrefectureFullName(value, name) {
+  if (!value || !name || value === name) return false;
+  if (value.slice(0, name.length) !== name) return false;
+  return ADMIN_SUFFIX_RE.test(value.slice(name.length));
+}
+
+const PREFECTURE_ENTRY_LIST = [];
+for (const code of Object.keys(PREFECTURE_INDEX)) {
+  const list = PREFECTURE_INDEX[code].list;
+  for (let i = 0; i < list.length; i++) {
+    PREFECTURE_ENTRY_LIST.push({ code: code, name: list[i].name, entry: list[i] });
+  }
+}
+
+function prefectureByName(provinceCode, place) {
+  const index = PREFECTURE_INDEX[provinceCode];
+  if (!index) return null;
+  const value = String(place || '').trim();
+  if (!value) return null;
+  for (let i = 0; i < index.list.length; i++) {
+    if (index.list[i].name === value) return index.list[i];
+  }
+  const aliasName = index.alias[value];
+  if (aliasName) {
+    for (let i = 0; i < index.list.length; i++) {
+      if (index.list[i].name === aliasName) return index.list[i];
+    }
+  }
+  let best = null;
+  for (let i = 0; i < index.list.length; i++) {
+    const name = index.list[i].name;
+    if (!name || !matchesPrefectureFullName(value, name)) continue;
+    if (!best || name.length > best.name.length) best = index.list[i];
+  }
+  return best;
+}
+
+// 只有地名、没有省份信息时，按全名在所有地级单位里找唯一归属。
+function prefectureForPlace(place) {
+  const value = String(place || '').trim();
+  if (!value) return null;
+  let best = null;
+  for (let i = 0; i < PREFECTURE_ENTRY_LIST.length; i++) {
+    const item = PREFECTURE_ENTRY_LIST[i];
+    if (!matchesPrefectureFullName(value, item.name)) continue;
+    if (!best || item.name.length > best.name.length) best = item;
+  }
+  return best;
+}
+
 function prefectureForVisit(visit) {
   const province = provinceForVisit(visit);
   if (!province) return null;
@@ -152,7 +205,10 @@ function prefectureForVisit(visit) {
       }
     }
   }
-  if (!name) name = index.alias[String((visit && visit.place) || '').trim()];
+  if (!name) {
+    const matched = prefectureByName(province.code, visit && visit.place);
+    if (matched) name = matched.name;
+  }
   if (!name) return null;
   return { code: province.code, name: name, province: province };
 }
@@ -357,6 +413,18 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
+  const prefMatch = Object.prototype.hasOwnProperty.call(PREFECTURE_ALIAS_PROVINCE, place)
+    ? null
+    : prefectureForPlace(place);
+  if (prefMatch) {
+    if (SPECIAL_BY_CODE[prefMatch.code]) return SPECIAL_BY_CODE[prefMatch.code];
+    return {
+      code: prefMatch.code,
+      name: PROVINCES.names[prefMatch.code] || place,
+      countryId: '156',
+      countryZh: '中国'
+    };
+  }
   const specialByAlias = SPECIAL_BY_ALIAS[place];
   if (specialByAlias) return specialByAlias;
   if (explicitProvince) return explicitProvince;
@@ -425,6 +493,8 @@ module.exports = {
   regionOf,
   prefectureStats,
   prefectureForVisit,
+  prefectureByName,
+  prefectureForPlace,
   visitInPrefecture,
   visitedPrefectures,
   SPECIALS,
