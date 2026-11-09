@@ -138,7 +138,8 @@ for (let i = 0; i < PROVINCES.order.length; i++) {
 }
 
 // 数据里地级市存简称（杭州、阿坝、阿拉善），旅程里常是“杭州市”“湘西土家族苗族自治州”这类全名。
-const ADMIN_SUFFIX_RE = /(自治州|自治县|自治旗|地区|林区|盟|市|县|区|旗)$/;
+// 注意不要接受裸“区”后缀：朝阳区属于北京、文山区属于台北，不能被朝阳/文山两个地级市抢走。
+const ADMIN_SUFFIX_RE = /(自治州|自治县|自治旗|地区|林区|盟|市|县|旗)$/;
 
 function matchesPrefectureFullName(value, name) {
   if (!value || !name || value === name) return false;
@@ -181,6 +182,9 @@ function prefectureByName(provinceCode, place) {
 function prefectureForPlace(place) {
   const value = String(place || '').trim();
   if (!value) return null;
+  // 与 provinceForVisit 的 guard 一致：同名区县（朝阳区、西安区）不跨省猜成同名地级市。
+  if (Object.prototype.hasOwnProperty.call(PREFECTURE_ALIAS_PROVINCE, value) &&
+      !PREFECTURE_ALIAS_PROVINCE[value]) return null;
   let best = null;
   for (let i = 0; i < PREFECTURE_ENTRY_LIST.length; i++) {
     const item = PREFECTURE_ENTRY_LIST[i];
