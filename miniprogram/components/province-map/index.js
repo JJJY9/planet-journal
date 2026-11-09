@@ -2,6 +2,7 @@ const mapUtil = require('../../utils/map');
 
 const MAP = mapUtil.MAP;
 const PREFECTURES = require('../../data/cn-prefectures');
+const SPECIAL_DISTRICTS = require('../../data/special-districts');
 const SEA_CODE = 'JD';
 const IMG_W = 1080;
 const IMG_H = 777;
@@ -26,7 +27,11 @@ function hexToRgba(hex, alpha) {
   return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
 }
 
-function featureBounds(feature) {
+function isHainanMainland(point) {
+  return point[0] < 112 && point[1] > 17.6;
+}
+
+function featureBounds(feature, code) {
   let minLon = 999;
   let maxLon = -999;
   let minLat = 999;
@@ -36,20 +41,28 @@ function featureBounds(feature) {
     for (let j = 0; j < ring.length; j += 2) {
       const lon = ring[j];
       const lat = ring[j + 1];
+      // 海南三沙群岛远离本岛，纳入取景会把本岛压缩成小图；本岛视图只按本岛范围取景。
+      if (code === '31' && !isHainanMainland([lon, lat])) continue;
       if (lon < minLon) minLon = lon;
       if (lon > maxLon) maxLon = lon;
       if (lat < minLat) minLat = lat;
       if (lat > maxLat) maxLat = lat;
     }
   }
-  // 海南三沙群岛远离本岛，单独展示会把本岛压缩成小图；本岛视图不纳入三沙。
-  if (feature.code === '31') minLat = Math.max(minLat, 18.0);
-  const pad = 0.35;
+  // 港澳面积很小，按大陆省份的取景会缩成一个点，单独放大。
+  let pad = 0.35;
+  let minSpan = 2.4;
+  if (code === 'HK') {
+    pad = 0.05;
+    minSpan = 0.85;
+  } else if (code === 'MO') {
+    pad = 0.02;
+    minSpan = 0.2;
+  }
   minLon -= pad;
   maxLon += pad;
   minLat -= pad;
   maxLat += pad;
-  const minSpan = 2.4;
   const cx = (minLon + maxLon) / 2;
   const cy = (minLat + maxLat) / 2;
   if (maxLon - minLon < minSpan) {
@@ -168,13 +181,29 @@ Component({
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
-      const bounds = featureBounds(feature);
+      const specialDistricts = SPECIAL_DISTRICTS[code] && SPECIAL_DISTRICTS[code][feature.name];
+      const hasSpecial = !!(specialDistricts && specialDistricts.length);
+      // 港澳的省级轮廓过于概括，用区界拼出海岸线；直辖市仍用省界，只叠一层区界。
+      const cellShape = hasSpecial && (code === 'HK' || code === 'MO');
+      let drawFeature = feature;
+      if (cellShape) {
+        const mergedRings = [];
+        for (let i = 0; i < specialDistricts.length; i++) {
+          const rings = specialDistricts[i].rings || [];
+          for (let r = 0; r < rings.length; r++) {
+            if (rings[r] && rings[r].length >= 6) mergedRings.push(rings[r]);
+          }
+        }
+        if (mergedRings.length) drawFeature = { rings: mergedRings, center: feature.center };
+      }
+
+      const bounds = featureBounds(drawFeature, code);
       const view = mapUtil.makeView(bounds, w, h, 16);
       const rectX = view.offsetX;
       const rectY = view.offsetY;
       const rectW = (bounds.lonMax - bounds.lonMin) * view.cosLat * view.scale;
       const rectH = (bounds.latMax - bounds.latMin) * view.scale;
-      const paths = mapUtil.pathsFor(feature, view);
+      const paths = mapUtil.pathsFor(drawFeature, view);
 
       ctx.save();
       ctx.beginPath();
@@ -211,45 +240,91 @@ Component({
         cityEntries[prefectureList[i].name] = prefectureList[i];
       }
       const focus = this.data.focusDirection || 'all';
-      ctx.save();
-      ctx.beginPath();
-      tracePaths(ctx, paths);
-      ctx.clip();
-      for (let i = 0; i < cities.length; i++) {
-        const city = cities[i];
-        const entry = cityEntries[city.name];
-        const rings = entry && entry.boundary;
-        if (!rings || !rings.length) continue;
-        const dim = focus !== 'all' && city.direction !== focus;
+      if (!cellShape) {
+        ctx.save();
         ctx.beginPath();
-        for (let r = 0; r < rings.length; r++) {
-          const ring = rings[r];
-          if (!ring || ring.length < 6) continue;
-          const first = mapUtil.project(ring[0], ring[1], view);
-          ctx.moveTo(first[0], first[1]);
-          for (let j = 2; j < ring.length; j += 2) {
-            const point = mapUtil.project(ring[j], ring[j + 1], view);
-            ctx.lineTo(point[0], point[1]);
+        tracePaths(ctx, paths);
+        ctx.clip();
+        for (let i = 0; i < cities.length; i++) {
+          const city = cities[i];
+          const entry = cityEntries[city.name];
+          const rings = entry && entry.boundary;
+          if (!rings || !rings.length) continue;
+          const dim = focus !== 'all' && city.direction !== focus;
+          ctx.beginPath();
+          for (let r = 0; r < rings.length; r++) {
+            const ring = rings[r];
+            if (!ring || ring.length < 6) continue;
+            const first = mapUtil.project(ring[0], ring[1], view);
+            ctx.moveTo(first[0], first[1]);
+            for (let j = 2; j < ring.length; j += 2) {
+              const point = mapUtil.project(ring[j], ring[j + 1], view);
+              ctx.lineTo(point[0], point[1]);
+            }
+            ctx.closePath();
           }
-          ctx.closePath();
+          if (city.visited && !dim) {
+            ctx.fillStyle = hexToRgba(this.data.color, 0.11);
+            ctx.fill();
+          }
+          ctx.strokeStyle = dim ? 'rgba(255, 253, 247, 0.12)' : (city.visited ? 'rgba(255, 253, 247, 0.58)' : 'rgba(255, 253, 247, 0.28)');
+          ctx.lineWidth = dim ? 0.6 : (city.visited ? 1.1 : 0.8);
+          ctx.stroke();
         }
-        if (city.visited && !dim) {
-          ctx.fillStyle = hexToRgba(this.data.color, 0.11);
-          ctx.fill();
-        }
-        ctx.strokeStyle = dim ? 'rgba(255, 253, 247, 0.12)' : (city.visited ? 'rgba(255, 253, 247, 0.58)' : 'rgba(255, 253, 247, 0.28)');
-        ctx.lineWidth = dim ? 0.6 : (city.visited ? 1.1 : 0.8);
-        ctx.stroke();
+        ctx.restore();
       }
-      ctx.restore();
+      if (hasSpecial) {
+        // 港澳：区界拼图；直辖市：省界内叠区界。奇偶格微差填色，边境与岛屿更清楚。
+        const visited = !!(cities[0] && cities[0].visited);
+        const cells = [];
+        for (let i = 0; i < specialDistricts.length; i++) {
+          const rings = specialDistricts[i].rings || [];
+          const path = [];
+          for (let r = 0; r < rings.length; r++) {
+            const ring = rings[r];
+            if (!ring || ring.length < 6) continue;
+            const projected = [];
+            for (let j = 0; j < ring.length; j += 2) projected.push(mapUtil.project(ring[j], ring[j + 1], view));
+            path.push(projected);
+          }
+          if (path.length) cells.push(path);
+        }
+        if (cellShape) {
+          for (let i = 0; i < cells.length; i++) {
+            ctx.beginPath();
+            tracePaths(ctx, cells[i]);
+            ctx.fillStyle = i % 2 ? 'rgba(255, 253, 247, 0.04)' : hexToRgba(this.data.color, visited ? 0.15 : 0.07);
+            ctx.fill();
+          }
+        } else {
+          ctx.save();
+          ctx.beginPath();
+          tracePaths(ctx, paths);
+          ctx.clip();
+          for (let i = 0; i < cells.length; i++) {
+            ctx.beginPath();
+            tracePaths(ctx, cells[i]);
+            ctx.fillStyle = i % 2 ? 'rgba(255, 253, 247, 0.02)' : hexToRgba(this.data.color, 0.045);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        ctx.strokeStyle = 'rgba(255, 253, 247, 0.32)';
+        ctx.lineWidth = 0.8;
+        for (let i = 0; i < cells.length; i++) {
+          ctx.beginPath();
+          tracePaths(ctx, cells[i]);
+          ctx.stroke();
+        }
+      }
 
       ctx.save();
       ctx.beginPath();
       tracePaths(ctx, paths);
       ctx.strokeStyle = this.data.color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = cellShape ? 1.1 : 2;
       ctx.shadowColor = this.data.color;
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = cellShape ? 5 : 12;
       ctx.stroke();
       ctx.restore();
 

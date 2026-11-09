@@ -279,5 +279,30 @@ for (const code of data.order) {
 }
 check('all province names resolve', badProvinceNames.length === 0, JSON.stringify(badProvinceNames));
 
+// 旅程里存的是全称（杭州市、湘西土家族苗族自治州、阿拉善盟），也要归到地级市。
+const fullNameCases = [
+  ['02', '杭州市', '杭州'],
+  ['11', '湘西土家族苗族自治州', '湘西'],
+  ['20', '阿拉善盟', '阿拉善'],
+  ['05', '延边朝鲜族自治州', '延边'],
+  ['08', '大兴安岭地区', '大兴安岭'],
+  ['31', '白沙黎族自治县', '白沙黎族自治县'],
+  ['TW', '台北市', '台北']
+];
+const fullNameBad = [];
+for (const [code, place, expected] of fullNameCases) {
+  const visit = { countryId: code === 'TW' ? '158' : '156', place, date: '2025-01-01' };
+  const province = china.provinceForVisit(visit);
+  const pref = china.prefectureForVisit(visit);
+  if (!province || province.code !== code || !pref || pref.name !== expected) {
+    fullNameBad.push([code, place, province && province.code, pref && pref.name]);
+  }
+}
+check('full place names resolve to prefectures', fullNameBad.length === 0, JSON.stringify(fullNameBad));
+
+// 同名区县（朝阳区）不能被前缀匹配误判成朝阳市。
+const chaoyang = china.provinceForVisit({ countryId: '156', place: '朝阳区' });
+check('ambiguous district stays unresolved', chaoyang === null, chaoyang && chaoyang.code);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

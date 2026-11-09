@@ -112,10 +112,10 @@ function aliasesFor(name, seat, districts) {
 
 const SPECIAL = {
   HK: [
-    { name: '香港', seat: '香港', districts: ['中西区', '湾仔区', '东区', '南区', '油尖旺区', '深水埗区', '九龙城区', '黄大仙区', '观塘区', '荃湾区', '屯门区', '元朗区', '北区', '大埔区', '沙田区', '西贡区', '离岛区'] }
+    { name: '香港', seat: '香港', districts: ['中西区', '湾仔区', '东区', '南区', '油尖旺区', '深水埗区', '九龙城区', '黄大仙区', '观塘区', '荃湾区', '屯门区', '元朗区', '北区', '大埔区', '沙田区', '西贡区', '葵青区', '离岛区'] }
   ],
   MO: [
-    { name: '澳门', seat: '澳门', districts: ['花地玛堂区', '圣安多尼堂区', '大堂区', '望德堂区', '风顺堂区', '嘉模堂区', '圣方济各堂区', '路氹城'] }
+    { name: '澳门', seat: '澳门', districts: ['花地玛堂区', '花王堂区', '望德堂区', '大堂区', '风顺堂区', '嘉模堂区', '路凼填海区', '圣方济各堂区'] }
   ],
   TW: [
     { name: '台北', seat: '台北', districts: ['中正区', '大同区', '中山区', '松山区', '大安区', '万华区', '信义区', '士林区', '北投区', '内湖区', '南港区', '文山区'] },
@@ -190,11 +190,12 @@ function simplifyRing(points, tolerance) {
   return left.slice(0, -1).concat(right);
 }
 
-function compactBoundary(geometry) {
+function compactBoundary(geometry, tolerance) {
+  const tol = tolerance == null ? 0.06 : tolerance;
   const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
   const rings = [];
   for (const polygon of polygons) {
-    const simplified = simplifyRing(polygon[0], 0.06);
+    const simplified = simplifyRing(polygon[0], tol);
     if (simplified.length < 3) continue;
     const flat = [];
     for (const point of simplified) flat.push(Number(point[0].toFixed(2)), Number(point[1].toFixed(2)));
@@ -203,10 +204,10 @@ function compactBoundary(geometry) {
   return rings;
 }
 
-async function cityBoundary(adcode) {
+async function cityBoundary(adcode, tolerance) {
   const data = await fetchJson('https://geo.datav.aliyun.com/areas_v3/bound/' + adcode + '.json');
   const feature = data && data.features && data.features[0];
-  return feature && feature.geometry ? compactBoundary(feature.geometry) : [];
+  return feature && feature.geometry ? compactBoundary(feature.geometry, tolerance) : [];
 }
 
 async function runLimited(tasks, limit) {
@@ -296,7 +297,9 @@ for (const province of pca) {
       for (const child of city.children || []) {
         const name = normalizePrefecture(child.name);
         if (!name) continue;
-        entries.push({ name: name, seat: findSeat(name, [], pcode), districts: [], direct: true });
+        const rawCode = String(child.code || '');
+        const adcode = /^\d{6}$/.test(rawCode) ? rawCode : '';
+        entries.push({ name: name, seat: findSeat(name, [], pcode), districts: [], direct: true, adcode: adcode });
       }
       continue;
     }
@@ -324,6 +327,13 @@ for (const code of Object.keys(out)) {
     if (entry.direct) {
       entry.points = [];
       entry.boundary = provinceFeatureBoundary[code + '|' + entry.name] || [];
+      // 省直辖县级市在省级数据里只是粗略轮廓，用自身 adcode 取更细的边界。
+      if (entry.adcode) {
+        pointTasks.push(async () => {
+          const boundary = await cityBoundary(entry.adcode, 0.02);
+          if (boundary && boundary.length) entry.boundary = boundary;
+        });
+      }
       continue;
     }
     if (entry.municipality) {
@@ -348,6 +358,28 @@ for (const code of Object.keys(out)) {
 }
 console.log('fetching city district centers…', pointTasks.length);
 await runLimited(pointTasks, 8);
+
+// DataV 偶尔漏抓的州：用明确的 adcode 补一次，避免城市页只剩没有边界的卡片。
+const BOUNDARY_FALLBACK = { '06|玉树': '632700', '06|海南': '632500' };
+for (const key of Object.keys(BOUNDARY_FALLBACK)) {
+  const split = key.split('|');
+  const entry = (out[split[0]] || []).find((item) => item.name === split[1]);
+  if (entry && (!entry.boundary || !entry.boundary.length)) {
+    entry.boundary = await cityBoundary(BOUNDARY_FALLBACK[key]);
+    console.log('boundary fallback', key, entry.boundary.length);
+  }
+}
+
+// 三沙市 2020 年起设西沙区、南沙区，与 DataV 区界的名字对齐。
+const DISTRICT_OVERRIDE = { '31|三沙': ['西沙区', '南沙区'] };
+for (const key of Object.keys(DISTRICT_OVERRIDE)) {
+  const split = key.split('|');
+  const entry = (out[split[0]] || []).find((item) => item.name === split[1]);
+  if (entry) {
+    entry.districts = DISTRICT_OVERRIDE[key].slice();
+    entry.aliases = aliasesFor(entry.name, entry.seat, entry.districts);
+  }
+}
 
 for (const code of Object.keys(SPECIAL)) {
   out[code] = SPECIAL[code].map((entry) => {

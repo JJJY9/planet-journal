@@ -11,6 +11,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'miniprogram', 'packageCity', 'data', 'district-bounds.js');
 const prefData = require(path.join(ROOT, 'miniprogram', 'data', 'cn-prefectures.js'));
 const MUNI = { '22': '110000', '28': '120000', '23': '310000', '33': '500000' };
+const SPECIAL_ADCODE = { HK: '810000', MO: '820000' };
+// 只重建指定省份（如 node scripts/build-district-bounds.mjs HK MO），其余保留现有数据。
+const only = process.argv.slice(2).filter(Boolean);
 const TOLERANCE = 0.012;
 const MAX_POINTS = 30;
 
@@ -57,15 +60,21 @@ async function fetchJson(url) {
 
 const tasks = [];
 for (const provinceCode of Object.keys(prefData)) {
+  if (provinceCode === 'TW') continue;
+  if (only.length && only.indexOf(provinceCode) < 0) continue;
+  const specialAdcode = SPECIAL_ADCODE[provinceCode];
   for (const pref of prefData[provinceCode]) {
-    if (pref.direct || provinceCode === 'HK' || provinceCode === 'MO' || provinceCode === 'TW') continue;
-    if (!pref.districts || !pref.districts.length) continue;
-    const adcode = MUNI[provinceCode] || pref.adcode;
+    if (pref.direct) continue;
+    if (!specialAdcode && (!pref.districts || !pref.districts.length)) continue;
+    const adcode = specialAdcode || MUNI[provinceCode] || pref.adcode;
     if (adcode) tasks.push({ provinceCode, pref, adcode });
   }
 }
 
-const out = {};
+let out = {};
+if (only.length && fs.existsSync(OUT)) {
+  out = JSON.parse(JSON.stringify(require(OUT)));
+}
 let done = 0;
 let failed = 0;
 async function build(task) {
@@ -86,6 +95,7 @@ async function build(task) {
       for (const ring of polygon) {
         if (!ring || ring.length < 4) continue;
         let simplified = simplify(ring, TOLERANCE);
+        if (simplified.length < 4) simplified = simplify(ring, TOLERANCE / 6);
         if (simplified.length > MAX_POINTS) simplified = simplify(ring, TOLERANCE * 2.5);
         if (simplified.length < 4) continue;
         const flat = [];
