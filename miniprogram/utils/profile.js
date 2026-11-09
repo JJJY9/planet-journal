@@ -27,10 +27,13 @@ function saveProfile(profile) {
     name: normalizeName(profile && profile.name),
     avatar: profile && typeof profile.avatar === 'string' ? profile.avatar : ''
   };
+  let saved = false;
   try {
     wx.setStorageSync(KEY, next);
+    const check = wx.getStorageSync(KEY);
+    saved = !!check && check.name === next.name && check.avatar === next.avatar;
   } catch (e) {}
-  return { name: next.name, avatar: next.avatar, saved: true };
+  return { name: next.name, avatar: next.avatar, saved: saved };
 }
 
 function initialOf(name) {

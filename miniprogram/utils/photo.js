@@ -501,6 +501,18 @@ function removeVideo(video) {
   removeFile(video.thumb);
 }
 
+// 删除整段旅程的本地媒体（示例旅程被用户补充过照片/视频时使用）。
+function cleanupVisitMedia(visit) {
+  if (!visit) return;
+  const photos = visit.photos || [];
+  for (let i = 0; i < photos.length; i++) removePhoto(photos[i]);
+  const thumbs = visit.photoThumbs || {};
+  const keys = Object.keys(thumbs);
+  for (let i = 0; i < keys.length; i++) removePhoto(thumbs[keys[i]]);
+  const videos = visit.videos || [];
+  for (let i = 0; i < videos.length; i++) removeVideo(videos[i]);
+}
+
 function dirBytes(fs, dir) {
   let entries = [];
   try {
@@ -663,5 +675,6 @@ module.exports = {
   saveAvatar,
   saveVideo,
   removePhoto,
-  removeVideo
+  removeVideo,
+  cleanupVisitMedia
 };

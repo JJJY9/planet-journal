@@ -140,7 +140,7 @@ Page({
 
   saveAll() {
     if (this.data.saving || !this.items || !this.items.length) return;
-    privacyUtil.ensureAuthorized().then((ok) => {
+    privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
       if (!ok) return;
       wx.showModal({
         title: '保存全部精选',

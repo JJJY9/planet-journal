@@ -158,21 +158,35 @@ function explain(err) {
   return true;
 }
 
-// 批量保存前先完成隐私授权，避免 showLoading 的原生蒙层挡住自定义弹窗
-function ensureAuthorized() {
+// 批量保存前先完成隐私授权，避免 showLoading 的原生蒙层挡住自定义弹窗。
+// wx.requirePrivacyAuthorize 不会带回触发动作，用 hint 把页面语义传给弹窗文案。
+let pendingHint = '';
+
+function ensureAuthorized(hint) {
   return new Promise((resolve) => {
     if (typeof wx.requirePrivacyAuthorize !== 'function') {
       resolve(true);
       return;
     }
+    pendingHint = String(hint || '');
     wx.requirePrivacyAuthorize({
-      success: () => resolve(true),
+      success: () => {
+        pendingHint = '';
+        resolve(true);
+      },
       fail: (err) => {
+        pendingHint = '';
         if (!explain(err)) wx.showToast({ title: '暂时无法使用该功能', icon: 'none' });
         resolve(false);
       }
     });
   });
+}
+
+function consumePendingHint() {
+  const hint = pendingHint;
+  pendingHint = '';
+  return hint;
 }
 
 module.exports = {
@@ -185,6 +199,7 @@ module.exports = {
   isPrivacyMissing,
   isPrivacyDenied,
   ensureAuthorized,
+  consumePendingHint,
   openContract,
   explain
 };

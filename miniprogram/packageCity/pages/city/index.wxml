@@ -30,6 +30,7 @@
       <view class="district-title">城市区划</view>
       <view class="district-sub">点区县筛选 · {{districts.length}} 个</view>
     </view>
+    <view class="district-note" wx:if="{{districtNote && mapEnabled}}">{{districtNote}}</view>
     <view class="district-grid">
       <view class="district-chip {{!activeDistrict ? 'active' : ''}}" bindtap="selectDistrict" data-name=""
         style="{{!activeDistrict ? 'background: ' + districtColor + '; border-color: ' + districtColor + '; color: #1A1208' : ''}}">全部</view>

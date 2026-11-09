@@ -39,7 +39,7 @@ Page({
         cancelText: '取消',
         success: (res) => {
           if (!res.confirm) return;
-          store.removeSeeds();
+          const removed = store.removeSeeds();
           if (!store.lastWriteOk()) {
             wx.showModal({
               title: '操作未保存',
@@ -48,6 +48,7 @@ Page({
             });
             return;
           }
+          for (let i = 0; i < removed.length; i++) photoUtil.cleanupVisitMedia(removed[i]);
           onboarding.markWelcomed();
           wx.switchTab({ url: '/pages/china/index' });
           wx.showToast({ title: '已只保留你的旅程', icon: 'success' });
@@ -57,7 +58,7 @@ Page({
     }
     wx.showModal({
       title: '从空白开始',
-      content: '会清空 10 段示例旅程，之后可以在「我的 → 重置演示数据」恢复。',
+      content: '会清空 10 段示例旅程（含你在示例里补充的照片、视频和备注），之后可以在「我的」里恢复示例。',
       confirmText: '开始',
       confirmColor: '#D9482E',
       success: (res) => {

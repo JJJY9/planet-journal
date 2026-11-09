@@ -31,6 +31,7 @@ Page({
     provinceCode: '',
     region: '',
     districts: [],
+    districtNote: '',
     districtColor: '#FF6B1A',
     activeDistrict: '',
     districtBounds: [],
@@ -97,6 +98,22 @@ Page({
     const districtBounds = prefecture && districtBoundsData[provinceCode]
       ? (districtBoundsData[provinceCode][prefecture.name] || [])
       : [];
+    // 不设区市（东莞、中山等）下辖镇/街道，DataV 没有区县边界；部分城市也有个别功能区缺边界。
+    const boundNames = {};
+    for (let i = 0; i < districtBounds.length; i++) {
+      const region = districtBounds[i];
+      if (region && region.name) boundNames[districtUtil.baseDistrict(region.name)] = true;
+    }
+    let matchedDistricts = 0;
+    for (let i = 0; i < cityDistricts.length; i++) {
+      if (boundNames[districtUtil.baseDistrict(cityDistricts[i])]) matchedDistricts++;
+    }
+    let districtNote = '';
+    if (cityDistricts.length && !matchedDistricts) {
+      districtNote = '该市区划为镇/街道，暂无区县边界';
+    } else if (cityDistricts.length && matchedDistricts < cityDistricts.length) {
+      districtNote = '部分区划暂无边界 · 仍可筛选';
+    }
     const prefPoints = prefecture ? (prefecture.points || []).filter((p) => p && p.length >= 2) : [];
     const hasShape = !!(prefecture && ((prefecture.boundary || []).length || prefPoints.length >= 2));
     // 台湾城市与新疆新星/白杨没有单独边界数据：用省域轮廓 + 城市点做位置示意。
@@ -119,6 +136,7 @@ Page({
       provinceCode: provinceCode,
       region: chinaUtil.regionLabel(province, cityPlace, countryZh),
       districts: cityDistricts,
+      districtNote: districtNote,
       districtColor: region ? region.color : '#FF6B1A',
       mapPoints: prefecture ? prefecture.points || [] : [],
       mapPointCount: prefPoints.length,
@@ -126,7 +144,9 @@ Page({
       mapContext: mapContext,
       districtBounds: districtBounds,
       place: cityPlace,
-      activeDistrict: initialDistrict,
+      activeDistrict: decode(options.district) || initialDistrict,
+      activeYear: /^\d{4}$/.test(decode(options.filterYear)) ? decode(options.filterYear) : 'all',
+      activeFilter: decode(options.filter) === 'favorites' ? 'favorites' : 'all',
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
     });
@@ -400,7 +420,7 @@ Page({
       wx.showToast({ title: '先选择要保存的照片', icon: 'none' });
       return;
     }
-    privacyUtil.ensureAuthorized().then((ok) => {
+    privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
       if (!ok) return;
       wx.showModal({
         title: '保存到手机相册',
@@ -868,7 +888,7 @@ Page({
       wx.showToast({ title: '这段旅程没有媒体', icon: 'none' });
       return;
     }
-    privacyUtil.ensureAuthorized().then((ok) => {
+    privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
       if (!ok) return;
       wx.showModal({
         title: '保存到手机相册',
@@ -977,6 +997,11 @@ Page({
 
   goAdd() {
     const d = this.data;
+    const cid = String(d.countryId || '');
+    if (cid && cid !== '156' && cid !== '158') {
+      wx.showToast({ title: '当前版本只记录中国旅程', icon: 'none' });
+      return;
+    }
     const place = d.activeDistrict || d.place;
     let url = '/pages/add/index?countryId=' + encodeURIComponent(d.countryId) +
       '&place=' + encodeURIComponent(place) +
@@ -1011,6 +1036,9 @@ Page({
       '&countryZh=' + encodeURIComponent(d.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
     if (d.lon != null && d.lat != null) path += '&lon=' + d.lon + '&lat=' + d.lat;
+    if (d.activeYear && d.activeYear !== 'all') path += '&filterYear=' + encodeURIComponent(d.activeYear);
+    if (d.activeDistrict) path += '&district=' + encodeURIComponent(d.activeDistrict);
+    if (d.activeFilter === 'favorites') path += '&filter=favorites';
     path += '&from=share';
     return {
       title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
@@ -1026,6 +1054,9 @@ Page({
       '&countryZh=' + encodeURIComponent(d.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '');
     if (d.lon != null && d.lat != null) query += '&lon=' + d.lon + '&lat=' + d.lat;
+    if (d.activeYear && d.activeYear !== 'all') query += '&filterYear=' + encodeURIComponent(d.activeYear);
+    if (d.activeDistrict) query += '&district=' + encodeURIComponent(d.activeDistrict);
+    if (d.activeFilter === 'favorites') query += '&filter=favorites';
     query += '&from=share';
     return {
       title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',

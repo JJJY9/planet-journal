@@ -180,7 +180,8 @@ Page({
       count,
       mediaType: ['image'],
       sourceType: ['album', 'camera'],
-      sizeType: ['compressed'],
+      // 始终拿原图：关闭「照片原图」时由保存流程统一压缩到长边 1600，避免选择器先压一次导致开关失效。
+      sizeType: ['original'],
       success: (res) => {
         const added = (res.tempFiles || []).map((f) => f.tempFilePath);
         const photos = this.data.photos.concat(added).slice(0, this.data.photoLimit);

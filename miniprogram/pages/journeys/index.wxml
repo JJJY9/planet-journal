@@ -32,7 +32,7 @@
       <image class="cover" wx:if="{{trip.cover}}" src="{{trip.cover}}" mode="aspectFill" lazy-load="{{true}}" />
       <view class="cover cover-empty" wx:else>✺</view>
       <view class="meta">
-        <view class="trip-title">{{trip.place}}{{trip.region ? ' · ' + trip.region : ''}}</view>
+        <view class="trip-title">{{trip.place}}{{trip.region ? ' · ' + trip.region : ''}}<text class="demo-badge" wx:if="{{trip.isDemo}}">示例</text></view>
         <view class="trip-sub">{{trip.date}}{{trip.photoCount ? ' · ' + trip.photoCount + ' 张照片' : ''}}{{trip.videoCount ? ' · ' + trip.videoCount + ' 段视频' : ''}}</view>
         <view class="trip-note" wx:if="{{trip.note}}">{{trip.note}}</view>
       </view>

@@ -166,8 +166,7 @@ Page({
   },
 
   onLoad(options) {
-    options = options || {};
-    this.fromShare = options.from === 'share';
+    options = options || {};    this.fromShare = options.from === 'share';
     let theme = 'night';
     try {
       const savedTheme = wx.getStorageSync(THEME_KEY);
@@ -439,6 +438,10 @@ Page({
     }
   },
 
+  onUnload() {
+    this.unloaded = true;
+  },
+
   onReady() {
     if (this.data.guest) return;
     this.initCanvas();
@@ -701,10 +704,20 @@ Page({
   },
 
   exportPoster(callback) {
-    if (this.imagesPending > 0) {
-      setTimeout(() => this.exportPoster(callback), 120);
+    if (this.unloaded) {
+      if (callback) callback('');
       return;
     }
+    if (this.imagesPending > 0) {
+      this.exportTries = (this.exportTries || 0) + 1;
+      if (this.exportTries < 50) {
+        setTimeout(() => this.exportPoster(callback), 120);
+        return;
+      }
+      // 图片事件长时间不返回时不再无限轮询，按当前画面导出。
+      this.imagesPending = 0;
+    }
+    this.exportTries = 0;
     if (!this.canvas) {
       if (callback) callback('');
       return;
@@ -769,6 +782,7 @@ Page({
   previewPoster() {
     this.exportPoster((path) => {
       if (path) wx.previewImage({ urls: [path] });
+      else wx.showToast({ title: '海报生成失败，请稍后重试', icon: 'none' });
     });
   },
 
