@@ -26,7 +26,7 @@
   <china-map id="china-map-card" wx:if="{{mapEnabled && loaded}}" provinces="{{provinces}}" cities="{{visitedCities}}" route="{{route}}" visited-count="{{visitedProvinceCount}}"
     total="{{totalProvinces}}" review-number="{{mapReviewNumber}}" source="{{mapSource}}" bindselect="onMapSelect" bindselectcity="onCityDotSelect" />
 
-  <button class="map-share" open-type="share" wx:if="{{mapEnabled && loaded}}">分享我的足迹地图</button>
+  <button class="map-share" open-type="share" wx:if="{{mapEnabled && loaded && !guestMap}}">分享我的足迹地图</button>
 
   <view class="demo-note" wx:if="{{demoCount}}">
     <text class="demo-text">{{demoOnly ? '当前是 ' + demoCount + ' 段示例旅程' : '还包含 ' + demoCount + ' 段示例旅程'}}</text>
@@ -34,8 +34,8 @@
   </view>
 
   <view class="banner" wx:if="{{!visitedProvinceCount}}">
-    <view class="banner-title">从第一座城市开始</view>
-    <view class="banner-sub">点亮省份后，这里会出现你的中国足迹。</view>
+    <view class="banner-title">{{guestMap ? '朋友分享了 TA 的足迹地图' : '从第一座城市开始'}}</view>
+    <view class="banner-sub">{{guestMap ? '记录你自己的旅程，点亮属于你的星球。' : '点亮省份后，这里会出现你的中国足迹。'}}</view>
     <view class="banner-btn" bindtap="goAdd">＋ 记录第一段旅程</view>
   </view>
 

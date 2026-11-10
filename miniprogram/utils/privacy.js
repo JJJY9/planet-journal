@@ -159,8 +159,8 @@ function explain(err) {
 }
 
 // 批量保存前先完成隐私授权，避免 showLoading 的原生蒙层挡住自定义弹窗。
-// wx.requirePrivacyAuthorize 不会带回触发动作，用 hint 把页面语义传给弹窗文案。
-let pendingHint = '';
+// wx.requirePrivacyAuthorize 不会带回触发动作，用队列把页面语义传给弹窗文案。
+let pendingHints = [];
 
 function ensureAuthorized(hint) {
   return new Promise((resolve) => {
@@ -168,14 +168,19 @@ function ensureAuthorized(hint) {
       resolve(true);
       return;
     }
-    pendingHint = String(hint || '');
+    const token = { hint: String(hint || '') };
+    pendingHints.push(token);
+    const drop = () => {
+      const index = pendingHints.indexOf(token);
+      if (index >= 0) pendingHints.splice(index, 1);
+    };
     wx.requirePrivacyAuthorize({
       success: () => {
-        pendingHint = '';
+        drop();
         resolve(true);
       },
       fail: (err) => {
-        pendingHint = '';
+        drop();
         if (!explain(err)) wx.showToast({ title: '暂时无法使用该功能', icon: 'none' });
         resolve(false);
       }
@@ -184,9 +189,12 @@ function ensureAuthorized(hint) {
 }
 
 function consumePendingHint() {
-  const hint = pendingHint;
-  pendingHint = '';
-  return hint;
+  const token = pendingHints.shift();
+  return token ? token.hint : '';
+}
+
+function clearPendingHints() {
+  pendingHints = [];
 }
 
 module.exports = {
@@ -200,6 +208,7 @@ module.exports = {
   isPrivacyDenied,
   ensureAuthorized,
   consumePendingHint,
+  clearPendingHints,
   openContract,
   explain
 };

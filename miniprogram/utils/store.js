@@ -190,6 +190,11 @@ function all() {
   return readRaw() || SEED.slice();
 }
 
+// 只读本机已保存的旅程，不触发示例播种（分享/访客模式使用）。
+function storedVisits() {
+  return readRaw() || [];
+}
+
 function add(visit) {
   const list = all();
   list.unshift(visit);
@@ -385,6 +390,7 @@ function stats(list) {
 module.exports = {
   KEY,
   all,
+  storedVisits,
   add,
   get,
   remove,

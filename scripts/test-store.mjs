@@ -169,6 +169,11 @@ storage[store.KEY] = [
 ];
 check('china demo is left alone', store.all().length === 1 && store.all()[0].id === 'seed-cn-beijing');
 
+delete storage[store.KEY];
+check('storedVisits does not seed demo data', store.storedVisits().length === 0 && storage[store.KEY] === undefined);
+storage[store.KEY] = [{ id: 'only-mine', countryId: '156', place: '杭州', date: '2025-01-01', photos: [], createdAt: 1 }];
+check('storedVisits reads local visits', store.storedVisits().length === 1 && store.storedVisits()[0].id === 'only-mine');
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

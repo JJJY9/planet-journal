@@ -109,7 +109,7 @@ Component({
   },
 
   observers: {
-    'districts, points, boundary, districtBounds, context, activeDistrict, color'() {
+    'districts, points, boundary, districtBounds, context, visitedDistricts, activeDistrict, color'() {
       this.draw();
     }
   },
@@ -158,9 +158,14 @@ Component({
               }
             };
             img.onerror = () => {
-              if (isHigh) this.textureHigh = null;
-              else this.texture = null;
-              this.draw();
+              if (isHigh) {
+                this.textureHigh = null;
+                this.draw();
+              } else {
+                this.texture = null;
+                this.draw();
+                setTimeout(() => loadTexture('/images/cn-texture.jpg', true), 300);
+              }
             };
             img.src = src;
           };
@@ -339,17 +344,16 @@ Component({
           ctx.closePath();
         }
         ctx.clip();
-        const activeName = shortName(this.data.activeDistrict);
         const visitedSet = {};
         for (let i = 0; i < (this.data.visitedDistricts || []).length; i++) {
-          visitedSet[shortName(this.data.visitedDistricts[i])] = true;
+          visitedSet[this.data.visitedDistricts[i]] = true;
         }
         for (let d = 0; d < districtBounds.length; d++) {
           const region = districtBounds[d];
           const paths = districtRegions[d];
           if (!region || !paths || !paths.length) continue;
-          const active = activeName && shortName(region.name) === activeName;
-          const visited = !active && visitedSet[shortName(region.name)];
+          const active = !!this.data.activeDistrict && region.name === this.data.activeDistrict;
+          const visited = !active && visitedSet[region.name];
           ctx.beginPath();
           for (let r = 0; r < paths.length; r++) {
             const path = paths[r];

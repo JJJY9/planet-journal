@@ -83,6 +83,7 @@ function routeEntry(entry, retry) {
 function settlePrivacy(event, buttonId) {
   const list = privacyState.pending.slice();
   privacyState.pending = [];
+  privacyUtil.clearPendingHints();
   const gates = [];
   const active = privacyState.activeGate;
   privacyState.activeGate = null;
@@ -112,6 +113,12 @@ function cancelPrivacyForGate(gate) {
   }
   privacyState.pending = keep;
   if (privacyState.activeGate === gate) privacyState.activeGate = null;
+  // tab 页不会卸载，取消挂起请求时必须同时收起遮罩。
+  if (typeof gate.hidePrivacy === 'function') {
+    try {
+      gate.hidePrivacy();
+    } catch (e) {}
+  }
   for (let i = 0; i < cancel.length; i++) settleEntry(cancel[i], 'disagree');
   return cancel.length;
 }

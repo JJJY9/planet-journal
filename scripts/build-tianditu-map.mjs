@@ -256,7 +256,7 @@ for (const feature of national.features) {
 const seaFeature = (() => {
   const hainan = provinceFeatures['31'];
   if (!hainan) return null;
-  const rings = hainan.rings.filter((ring) => flatSpan(ring) < 0.4);
+  const rings = hainan.rings.filter((ring) => flatSpan(ring) < 1.0);
   return { rings: rings };
 })();
 
@@ -326,7 +326,9 @@ for (const code of Object.keys(prefectures)) {
       const officialName = f.properties && f.properties.name;
       if (!officialName || officialName === '境界线') continue;
       const aliasName = FEATURE_NAME_ALIAS[officialName] || officialName;
-      byName[normalizeName(aliasName)] = { feature: f, name: aliasName };
+      const key = normalizeName(aliasName);
+      if (!byName[key]) byName[key] = [];
+      byName[key].push({ feature: f, name: aliasName });
     }
 
     const points = [];
@@ -334,7 +336,12 @@ for (const code of Object.keys(prefectures)) {
     for (let i = 0; i < (pref.districts || []).length; i++) {
       const district = pref.districts[i];
       stats.districts++;
-      const matched = byName[normalizeName(district)];
+      const candidates = byName[normalizeName(district)] || [];
+      let matched = null;
+      for (let c = 0; c < candidates.length; c++) {
+        if (candidates[c].name === district) { matched = candidates[c]; break; }
+      }
+      if (!matched && candidates.length === 1) matched = candidates[0];
       if (!matched) {
         points.push(null);
         stats.unmatchedDistricts.push(code + '|' + pref.name + '|' + district);

@@ -49,18 +49,18 @@
         <view class="text">中国护照收集 34 枚省份印章和旅行成就；城市、年度、月度都可以生成旅行海报并保存到相册或分享。旅行统计汇总去过的省份、城市、照片和视频，旅行日历按天回看旅程。分享链接只读取收件人本机的照片，不会上传或传输你的媒体。</view>
       </view>
     </view>
-    <view class="item">
+    <view class="item {{mapEnabled ? '' : 'last'}}">
       <view class="num">07</view>
       <view class="body">
         <view class="item-title">数据与备份</view>
         <view class="text">照片和视频只保存在本机小程序用户目录（上限约 200MB），不会上传服务器。在「我的 → 备份与恢复」可以把旅程记录和个人资料导出成 JSON；备份会保留省份与地级市归属。换设备前，先用「导出全部媒体到手机相册」保存照片和视频。在「我的」里还可以设置只保存在本机的昵称和头像。</view>
       </view>
     </view>
-    <view class="item last">
+    <view class="item last" wx:if="{{mapEnabled}}">
       <view class="num">08</view>
       <view class="body">
         <view class="item-title">地图与数据来源</view>
-        <view class="text">行政边界与十段线来自国家地理信息公共服务平台（天地图）官方行政区划数据，审图号 GS(2024)0650号；地图背景是本地生成的装饰底纹，不含地理数据。地图只用于旅行足迹展示，不作为导航、测绘或行政区划依据。部分区划（如澳门堂区、台湾区县、大兴安岭部分区划）官方数据未提供独立边界，页面会显示上级边界或仅保留筛选标签。</view>
+        <view class="text">行政边界与十段线来自国家地理信息公共服务平台（天地图）官方行政区划数据，审图号 {{mapReviewNumber}}；地图背景是本地生成的装饰底纹，不含地理数据。地图只用于旅行足迹展示，不作为导航、测绘或行政区划依据。部分区划（如澳门堂区、台湾区县、大兴安岭部分区划）官方数据未提供独立边界，页面会显示上级边界或仅保留筛选标签。</view>
       </view>
     </view>
   </view>

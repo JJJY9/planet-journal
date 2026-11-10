@@ -154,5 +154,22 @@ for (const code of Object.keys(prefectures)) for (const p of prefectures[code]) 
 check('district center coverage', pointTotal >= 2700, pointTotal);
 check('prefecture district arrays are strings', allPrefs.every((p) => Array.isArray(p.districts) && p.districts.every((name) => typeof name === 'string' && name.length > 0)))
 
+const districtBounds = require('../miniprogram/packageCity/data/district-bounds.js');
+const sameNamePairs = [
+  ['13', '和田', '和田市', '和田县'],
+  ['13', '伊犁', '伊宁市', '伊宁县'],
+  ['15', '临夏', '临夏市', '临夏县']
+];
+const badPairs = [];
+for (const [code, prefName, cityName, countyName] of sameNamePairs) {
+  const list = districtBounds[code] && districtBounds[code][prefName];
+  const city = list && list.find((region) => region.name === cityName);
+  const county = list && list.find((region) => region.name === countyName);
+  if (!city || !county || JSON.stringify(city) === JSON.stringify(county)) {
+    badPairs.push(code + '|' + prefName + '|' + cityName + '/' + countyName);
+  }
+}
+check('same-name city/county boundaries stay distinct', badPairs.length === 0, badPairs.join(','));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

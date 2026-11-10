@@ -83,7 +83,7 @@ npm run check:e2e
 ## 数据来源
 
 - 城市数据：GeoNames cities15000（CC BY 4.0），经脚本提取中国大陆、香港、澳门、台湾的城市并映射到省级行政区；生成结果已提交在 `miniprogram/data/cn-cities.js` 与 `miniprogram/data/cn-provinces.js`。
-- 地级市区划：modood/Administrative-divisions-of-China（WTFPL），经 `scripts/build-prefectures.mjs` 生成 `miniprogram/data/cn-prefectures.js`，覆盖 348 个地级市/自治州/盟/地区、32 个省直辖县级市/县，以及 3219 个下辖区县/县级市（合计含港澳台主要城市的手工补充）。
+- 地级市区划：名称与统计来自 modood/Administrative-divisions-of-China（WTFPL），已固化在 `miniprogram/data/cn-prefectures.js`，覆盖 348 个地级市/自治州/盟/地区、32 个省直辖县级市/县，以及 3219 个下辖区县/县级市（合计含港澳台主要城市的手工补充）；边界统一由天地图管线生成。
 - 数据来源与授权：见 [docs/data-sources.md](docs/data-sources.md)。
 - 地图边界：国家地理信息公共服务平台（天地图）官方省/市/县行政区划 GeoJSON，审图号 GS(2024)0650号。`scripts/fetch-tianditu.mjs` 通过天地图服务中心公开接口拉取原始数据到 `data-src/tianditu/raw`（不提交），`scripts/build-tianditu-map.mjs` 生成 `miniprogram/data/cn-map.js`（含官方十段线）、`miniprogram/data/cn-prefectures.js` 的市界与区县中心点、`packageCity/data/district-bounds.js` 的区县边界；`scripts/build-special-districts.mjs` 再把直辖市与港澳区界抽到主包供省份地图使用。**使用时保留「审图号 GS(2024)0650号 · 天地图」标注，不要自行改动行政区域界线。**
 - 装饰底纹：`scripts/build-texture.mjs` 生成 `miniprogram/images/cn-texture.jpg` 与低清版，程序化噪点与等高线纹理，不含任何地理/高程数据；旧的 Mapzen 地形浮雕已移除。
