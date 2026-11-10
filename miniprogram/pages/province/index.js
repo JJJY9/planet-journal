@@ -262,6 +262,15 @@ Page({
     wx.setNavigationBarTitle({ title: province.name + ' · 足迹' });
   },
 
+  showMapInfo() {
+    wx.showModal({
+      title: '地图数据说明',
+      content: '行政边界与十段线来自国家地理信息公共服务平台（天地图）官方行政区划数据，审图号 ' + config.MAP_REVIEW_NUMBER + '；背景为本地生成的装饰底纹，不含地理数据。地图仅用于旅行足迹展示，不作为导航、测绘或行政区划依据。部分区划官方数据未提供独立边界。',
+      showCancel: false,
+      confirmText: '知道了'
+    });
+  },
+
   onCitySelect(e) {
     const city = e && e.detail && e.detail.city;
     if (!city) return;
