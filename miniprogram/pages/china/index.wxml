@@ -40,7 +40,8 @@
   </view>
 
   <view class="grid">
-    <view class="province {{item.lit ? 'lit' : ''}}" wx:for="{{provinces}}" wx:key="code"
+    <view class="province {{item.lit ? 'lit' : ''}}" wx:for="{{provinces}}" wx:key="code" aria-role="button"
+      aria-label="{{item.name}}，{{item.lit ? (item.visited ? '已点亮' : '已到访') : '未点亮'}}，{{item.visited}} / {{item.total}} 座城市，查看详情"
       data-index="{{index}}" bindtap="openProvince" style="{{item.cardStyle}}">
       <view class="province-top">
         <view class="province-name-wrap">
