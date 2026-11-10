@@ -32,9 +32,10 @@
     </view>
     <view class="district-note" wx:if="{{districtNote && mapEnabled}}">{{districtNote}}</view>
     <view class="district-grid">
-      <view class="district-chip {{!activeDistrict ? 'active' : ''}}" bindtap="selectDistrict" data-name=""
+      <view class="district-chip {{!activeDistrict ? 'active' : ''}}" bindtap="selectDistrict" data-name="" aria-role="button" aria-label="显示全部区县"
         style="{{!activeDistrict ? 'background: ' + districtColor + '; border-color: ' + districtColor + '; color: #1A1208' : ''}}">全部</view>
-      <view class="district-chip {{activeDistrict === item ? 'active' : ''}}" wx:for="{{districts}}" wx:key="*this"
+      <view class="district-chip {{activeDistrict === item ? 'active' : ''}}" wx:for="{{districts}}" wx:key="*this" aria-role="button"
+        aria-label="筛选区县 {{item}}"
         bindtap="selectDistrict" data-name="{{item}}"
         style="{{activeDistrict === item ? 'background: ' + districtColor + '; border-color: ' + districtColor + '; color: #1A1208' : ''}}">
         <text class="district-dot" style="background: {{districtColor}}"></text>

@@ -30,7 +30,8 @@
     </view>
 
     <scroll-view class="direction-bar" scroll-x="{{true}}" show-scrollbar="{{false}}">
-      <view class="direction-chip {{activeDirection === item.id ? 'active' : ''}}" wx:for="{{directionOptions}}" wx:key="id"
+      <view class="direction-chip {{activeDirection === item.id ? 'active' : ''}}" wx:for="{{directionOptions}}" wx:key="id" aria-role="button"
+        aria-label="筛选{{item.name}}，{{item.count}} 个城市"
         data-id="{{item.id}}" bindtap="selectDirection"
         style="{{activeDirection === item.id ? 'background: ' + region.color + '; color: ' + region.textColor : ''}}">
         <text>{{item.name}}</text><text class="direction-count">{{item.count}}</text>
@@ -38,7 +39,7 @@
     </scroll-view>
 
     <view class="city-grid">
-      <view class="city-card" wx:for="{{visibleCities}}" wx:key="name" data-index="{{index}}" bindtap="openCity">
+      <view class="city-card" wx:for="{{visibleCities}}" wx:key="name" data-index="{{index}}" bindtap="openCity" aria-role="button" aria-label="{{item.name}}，{{item.visited ? '去过' : '未去过'}}，{{item.districtCount}} 个区县">
         <view class="city-visual" style="background: linear-gradient(160deg, {{region.soft}}, #FFFDF8)">
           <image wx:if="{{item.cover}}" class="city-cover" src="{{item.cover}}" mode="aspectFill" lazy-load="{{true}}" />
           <block wx:else>
