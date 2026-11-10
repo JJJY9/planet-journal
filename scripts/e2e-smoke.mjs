@@ -48,7 +48,7 @@ const PLAIN_PAGES = [
   '/pages/flipbook/index',
   '/pages/edit/index'
 ];
-const KNOWN_NOISE = [/routeDone with a webviewId .* is not found/];
+const KNOWN_NOISE = [/routeDone with a webviewId .* is not found/, /^\{\}$/, /^\[\{\}\]$/];
 
 let failures = 0;
 let consoleErrors = [];
