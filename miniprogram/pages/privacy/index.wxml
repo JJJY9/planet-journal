@@ -12,7 +12,7 @@
     </view>
     <view class="section">
       <view class="section-title">权限用途</view>
-      <view class="paragraph">相机 / 相册权限只在你主动添加照片或视频时使用；保存到相册权限只在你点击“保存到相册”时使用。</view>
+      <view class="paragraph">相机 / 麦克风 / 相册权限只在你主动添加照片或视频时使用（拍摄视频时麦克风采集声音）；保存到相册权限只在你点击“保存到相册”时使用。</view>
     </view>
     <view class="section">
       <view class="section-title">授权方式</view>

@@ -98,7 +98,7 @@ const appJs = fs.readFileSync(path.join(MINI, 'app.js'), 'utf8');
 check('app registers privacy handler', /onNeedPrivacyAuthorization/.test(appJs) && /handlePrivacyNeed/.test(appJs));
 
 const privacyWxml = fs.readFileSync(path.join(MINI, 'pages', 'privacy', 'index.wxml'), 'utf8');
-const required = ['相册', '相机', '视频', '保存', '文件', '剪贴板', '昵称', '头像', '本机'];
+const required = ['相册', '相机', '麦克风', '视频', '保存', '文件', '剪贴板', '昵称', '头像', '本机'];
 const missingCopy = required.filter((word) => privacyWxml.indexOf(word) < 0);
 check('privacy page covers sensitive capabilities', missingCopy.length === 0, missingCopy.join(','));
 
