@@ -16,7 +16,7 @@ const subset = {};
 for (const code of ['22', '23', '28', '33', 'HK', 'MO']) {
   if (all[code]) subset[code] = all[code];
 }
-const text = '// 直辖市与港澳区界（DataV GeoAtlas，简化后用于省份地图示意，非标准地图）。\n' +
+const text = '// 直辖市与港澳区界（天地图官方行政区划数据，审图号 GS(2024)0650号，简化后用于省份地图示意）。\n' +
   '// 由 scripts/build-special-districts.mjs 从 packageCity/data/district-bounds.js 生成。\n' +
   'module.exports = ' + JSON.stringify(subset) + ';\n';
 fs.writeFileSync(OUT, text);

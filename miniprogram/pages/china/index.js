@@ -20,10 +20,12 @@ Page({
     mapEnabled: config.MAP_ENABLED,
     mapReviewNumber: config.MAP_REVIEW_NUMBER,
     mapSource: config.MAP_SOURCE,
+    guestMap: false,
     loaded: false
   },
 
-  onLoad() {
+  onLoad(options) {
+    this.fromShare = !!(options && options.from === 'share');
     wx.setNavigationBarTitle({ title: '中国足迹' });
   },
 
@@ -48,7 +50,7 @@ Page({
   onShow() {
     if (!this.welcomeChecked) {
       this.welcomeChecked = true;
-      if (!onboarding.hasWelcomed()) {
+      if (!this.fromShare && !onboarding.hasWelcomed()) {
         setTimeout(() => {
           wx.navigateTo({ url: '/pages/welcome/index', fail: () => {} });
         }, 0);
@@ -58,7 +60,7 @@ Page({
   },
 
   load() {
-    const allVisits = store.all();
+    const allVisits = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
     const stats = chinaUtil.buildStats(allVisits);
     const prefStats = chinaUtil.prefectureStats(allVisits);
     const visitedCities = chinaUtil.visitedPrefectures(allVisits);
@@ -102,6 +104,7 @@ Page({
       visitedCities: visitedCities,
       route: route,
       demoCount: demoCount,
+      guestMap: !!this.fromShare && allVisits.length === 0,
       demoOnly: demoCount > 0 && demoCount === allVisits.length,
       loaded: true
     });

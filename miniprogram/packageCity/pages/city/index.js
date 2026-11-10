@@ -213,18 +213,10 @@ Page({
       else wx.setNavigationBarTitle({ title: d.place || '旅程' });
       return;
     }
-    const visitedDistricts = [];
-    const visitedSeen = {};
-    for (let i = 0; i < allRaw.length; i++) {
-      for (let j = 0; j < (d.districts || []).length; j++) {
-        const districtName = d.districts[j];
-        if (visitedSeen[districtName]) continue;
-        if (districtUtil.matchesDistrict(allRaw[i].place, districtName)) {
-          visitedSeen[districtName] = true;
-          visitedDistricts.push(districtName);
-        }
-      }
-    }
+    const visitedDistricts = districtUtil.visitedDistrictsFor(
+      allRaw.map((visit) => visit && visit.place),
+      d.districts || []
+    );
     const scoped = d.activeDistrict
       ? allRaw.filter((visit) => districtUtil.matchesDistrict(visit.place, d.activeDistrict))
       : allRaw;
@@ -322,6 +314,7 @@ Page({
     this.lastLoadKey = store.dataVersion() + '|' + activeYear + '|' + activeFilter + '|' + d.activeDistrict;
     this.setData({
       visits: visits,
+      visitedDistricts: visitedDistricts,
       years: years,
       activeYear: activeYear,
       activeFilter: activeFilter,

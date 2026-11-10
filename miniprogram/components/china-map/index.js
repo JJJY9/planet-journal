@@ -227,12 +227,19 @@ Component({
 
     scheduleExport() {
       if (!this.canvas || typeof wx.canvasToTempFilePath !== 'function') return;
+      // 地图内容已经变化，旧分享图立即失效，避免分享到上一版。
+      this.mapImage = '';
+      this.exportTries = 0;
       if (this.exportTimer) clearTimeout(this.exportTimer);
-      this.exportTimer = setTimeout(() => this.exportMapImage(), 500);
+      this.exportTimer = setTimeout(() => this.exportMapImage(), 300);
     },
 
     exportMapImage() {
-      if (!this.canvas || this.exporting) return;
+      if (!this.canvas) return;
+      if (this.exporting) {
+        this.exportPending = true;
+        return;
+      }
       this.exporting = true;
       try {
         wx.canvasToTempFilePath({
@@ -242,9 +249,17 @@ Component({
           success: (res) => {
             this.mapImage = res.tempFilePath;
             this.exporting = false;
+            if (this.exportPending) {
+              this.exportPending = false;
+              setTimeout(() => this.exportMapImage(), 0);
+            }
           },
           fail: () => {
             this.exporting = false;
+            this.exportTries = (this.exportTries || 0) + 1;
+            if (this.exportTries <= 2) {
+              setTimeout(() => this.exportMapImage(), 600);
+            }
           }
         });
       } catch (e) {

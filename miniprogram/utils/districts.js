@@ -11,4 +11,31 @@ function matchesDistrict(place, district) {
   return value === baseDistrict(target);
 }
 
-module.exports = { baseDistrict, matchesDistrict };
+// 从旅程地点里找出对应区县；同名市/县只按全名匹配，裸地名不猜。
+function visitedDistrictsFor(places, districts) {
+  const out = [];
+  const seen = {};
+  const list = Array.isArray(places) ? places : [];
+  const names = Array.isArray(districts) ? districts : [];
+  for (let i = 0; i < list.length; i++) {
+    const value = String(list[i] || '').trim();
+    if (!value) continue;
+    let exact = '';
+    const loose = [];
+    for (let j = 0; j < names.length; j++) {
+      const target = String(names[j] || '').trim();
+      if (!target || seen[target]) continue;
+      if (value === target) exact = target;
+      else if (matchesDistrict(value, target)) loose.push(target);
+    }
+    const targets = exact ? [exact] : (loose.length === 1 ? loose : []);
+    for (let k = 0; k < targets.length; k++) {
+      if (seen[targets[k]]) continue;
+      seen[targets[k]] = true;
+      out.push(targets[k]);
+    }
+  }
+  return out;
+}
+
+module.exports = { baseDistrict, matchesDistrict, visitedDistrictsFor };
