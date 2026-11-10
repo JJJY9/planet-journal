@@ -4,6 +4,7 @@
 
 ## v0.13
 
+- 地图 canvas、省份卡、城市卡、方向与区县筛选 chip 增加读屏标签；审图号标注可点开「地图数据说明」弹窗。
 - 地图背景从 Mapzen 地形浮雕改为 `scripts/build-texture.mjs` 本地生成的装饰底纹（程序化噪点与等高线，不含任何地理/高程数据），进一步收紧数据合规；主包因此减小约 300KB。
 - 示例旅程的 5 张占位照片替换为 `scripts/build-seed-art.mjs` 生成的原创抽象插画，避免第三方素材版权风险。
 - 新增 `npm run check:map` 与 `npm run check:privacy` 合规守卫：校验审图号/来源、34 省、十段线、南海诸岛、无 DataV/Mapzen/Mapbox 等第三方地图源，且无网络上传、敏感能力均有隐私门；两者都纳入 `npm run check`。
