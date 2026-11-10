@@ -1,5 +1,5 @@
 <view class="province-map">
-  <canvas type="2d" id="province-canvas" class="province-canvas" bindtouchstart="onTouch"></canvas>
+  <canvas type="2d" id="province-canvas" class="province-canvas" aria-role="img" aria-label="省份地图，共 {{cities.length}} 个城市，点城市查看详情" bindtouchstart="onTouch"></canvas>
   <view class="pm-compass"><text class="pm-n">N</text><text class="pm-e">E</text><text class="pm-s">S</text><text class="pm-w">W</text><view class="pm-cross"></view></view>
   <view class="pm-hint">{{code === '31' ? '本岛视图 · 三沙群岛单独列出' : (code === 'HK' ? '18 区边界 · 官方数据' : (code === 'MO' ? '澳门特别行政区 · 官方边界' : '点城市光点 · 城市名已标注'))}}</view>
 </view>

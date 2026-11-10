@@ -9,7 +9,7 @@
   </view>
 
   <view class="map-body">
-    <canvas type="2d" id="china-map" class="map-canvas" bindtouchstart="onTouch"></canvas>
+    <canvas type="2d" id="china-map" class="map-canvas" aria-role="img" aria-label="中国足迹地图，已点亮 {{visitedCount}} / {{total}} 个省级行政区，点省份查看详情" bindtouchstart="onTouch"></canvas>
     <view class="map-empty" wx:if="{{!visitedCount}}">点按省份，开始点亮</view>
   </view>
 
