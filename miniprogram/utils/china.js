@@ -132,9 +132,23 @@ for (const code of Object.keys(PREFECTURE_INDEX)) {
 }
 
 const PROVINCE_CODE_BY_NAME = {};
+const PROVINCE_FULL_NAMES = {
+  '22': '北京市',
+  '28': '天津市',
+  '23': '上海市',
+  '33': '重庆市',
+  '20': '内蒙古自治区',
+  '16': '广西壮族自治区',
+  '14': '西藏自治区',
+  '21': '宁夏回族自治区',
+  '13': '新疆维吾尔自治区'
+};
 for (let i = 0; i < PROVINCES.order.length; i++) {
   const code = PROVINCES.order[i];
-  if (PROVINCES.names[code]) PROVINCE_CODE_BY_NAME[PROVINCES.names[code]] = code;
+  const name = PROVINCES.names[code];
+  if (!name) continue;
+  PROVINCE_CODE_BY_NAME[name] = code;
+  PROVINCE_CODE_BY_NAME[PROVINCE_FULL_NAMES[code] || (name + '省')] = code;
 }
 
 // 数据里地级市存简称（杭州、阿坝、阿拉善），旅程里常是“杭州市”“湘西土家族苗族自治州”这类全名。
@@ -220,6 +234,82 @@ function prefectureForVisit(visit) {
 function visitInPrefecture(visit, provinceCode, prefName) {
   const pref = prefectureForVisit(visit);
   return !!pref && pref.code === provinceCode && pref.name === prefName;
+}
+
+function findPrefectureEntry(provinceCode, prefName) {
+  const index = PREFECTURE_INDEX[provinceCode];
+  if (!index || !prefName) return null;
+  for (let i = 0; i < index.list.length; i++) {
+    if (index.list[i].name === prefName) return index.list[i];
+  }
+  return null;
+}
+
+// 只按地级市/州/盟的全名匹配（如“宁波”“宁波市”“延边朝鲜族自治州”），不查区县别名。
+function prefectureNamed(provinceCode, place) {
+  const index = PREFECTURE_INDEX[provinceCode];
+  const value = String(place || '').trim();
+  if (!index || !value) return null;
+  let best = null;
+  for (let i = 0; i < index.list.length; i++) {
+    const item = index.list[i];
+    if (item.name === value) return item;
+    if (matchesPrefectureFullName(value, item.name)) {
+      if (!best || item.name.length > best.name.length) best = item;
+    }
+  }
+  return best;
+}
+
+// 按最终地点文字重新校准省份/地级市归属：地名明确指向别处时更新，同名区县沿用已有上下文，
+// 城市变化后丢弃旧坐标，避免把苏州的旅程记成南京、或把西湖区记成未归类。
+function resolveVisitAttribution(visit) {
+  const source = visit || {};
+  const countryId = String(source.countryId || '');
+  const place = String(source.place || '').trim();
+  const contextProvince = String(source.provinceCode || '');
+  const contextPref = String(source.prefecture || '').trim();
+  const province = provinceForVisit({
+    countryId: countryId,
+    place: place,
+    provinceCode: contextProvince,
+    prefecture: contextPref
+  });
+  const provinceCode = province ? province.code : contextProvince;
+  let prefecture = '';
+  if (provinceCode) {
+    const named = prefectureNamed(provinceCode, place);
+    const contextEntry = contextPref ? findPrefectureEntry(provinceCode, contextPref) : null;
+    let inContext = false;
+    if (contextEntry) {
+      const aliases = prefectureAliases(contextEntry);
+      inContext = aliases.indexOf(place) >= 0;
+    }
+    const provinceOnly = PROVINCE_CODE_BY_NAME[place] === provinceCode;
+    const matched = prefectureByName(provinceCode, place);
+    if (named) prefecture = named.name;
+    else if (!provinceOnly && inContext) prefecture = contextPref;
+    else if (matched) prefecture = matched.name;
+    else if (!provinceOnly && provinceCode === contextProvince && contextEntry) prefecture = contextPref;
+  } else if (!contextProvince && contextPref) {
+    prefecture = contextPref;
+  }
+  const hasLon = source.lon !== null && source.lon !== undefined && source.lon !== '';
+  const hasLat = source.lat !== null && source.lat !== undefined && source.lat !== '';
+  const lon = hasLon ? Number(source.lon) : NaN;
+  const lat = hasLat ? Number(source.lat) : NaN;
+  let keepCoords = isFinite(lon) && isFinite(lat);
+  if (keepCoords) {
+    if (contextProvince && provinceCode !== contextProvince) keepCoords = false;
+    if (contextPref && prefecture !== contextPref) keepCoords = false;
+    if (!provinceCode) keepCoords = false;
+  }
+  return {
+    provinceCode: provinceCode || '',
+    prefecture: prefecture || '',
+    lon: keepCoords ? lon : null,
+    lat: keepCoords ? lat : null
+  };
 }
 
 // 首页地图城市光点：去过的地级市/州/盟中心点，按区域配色。
@@ -430,7 +520,7 @@ function provinceForVisit(visit) {
   if (provinceNameCode) {
     return {
       code: provinceNameCode,
-      name: place,
+      name: PROVINCES.names[provinceNameCode] || place,
       countryId: '156',
       countryZh: '中国'
     };
@@ -537,6 +627,8 @@ module.exports = {
   prefectureByName,
   prefectureForPlace,
   visitInPrefecture,
+  resolveVisitAttribution,
+  ETHNIC_SUFFIXES,
   visitedPrefectures,
   visitedRoute,
   SPECIALS,

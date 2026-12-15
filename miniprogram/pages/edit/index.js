@@ -72,9 +72,18 @@ Page({
       note: this.data.note.trim()
     };
     if (place !== String(current.place || '').trim()) {
-      const province = chinaUtil.provinceForVisit({ countryId: current.countryId, place: place });
-      patch.provinceCode = province ? province.code : '';
-      patch.prefecture = '';
+      const attribution = chinaUtil.resolveVisitAttribution({
+        countryId: current.countryId,
+        place: place,
+        provinceCode: current.provinceCode || '',
+        prefecture: current.prefecture || '',
+        lon: current.lon,
+        lat: current.lat
+      });
+      patch.provinceCode = attribution.provinceCode;
+      patch.prefecture = attribution.prefecture;
+      patch.lon = attribution.lon;
+      patch.lat = attribution.lat;
     }
     store.update(this.visitId, patch);
     if (!store.lastWriteOk()) {

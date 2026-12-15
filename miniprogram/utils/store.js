@@ -286,29 +286,43 @@ function realVisits(list) {
   return (list || []).filter((visit) => visit && !isSeed(visit));
 }
 
-// 用户在示例旅程里补过照片/视频或改过备注：清除示例时应转成自己的旅程保留。
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const aArray = Array.isArray(a);
+  if (aArray !== Array.isArray(b)) return false;
+  if (aArray) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!sameValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const aKeys = Object.keys(a).filter((key) => a[key] !== undefined);
+  const bKeys = Object.keys(b).filter((key) => b[key] !== undefined);
+  if (aKeys.length !== bKeys.length) return false;
+  for (let i = 0; i < aKeys.length; i++) {
+    const key = aKeys[i];
+    if (!Object.prototype.hasOwnProperty.call(b, key) || !sameValue(a[key], b[key])) return false;
+  }
+  return true;
+}
+
+// 用户在示例旅程里补过照片/视频、写备注/封面/精选或改过地点日期：
+// 与 SEED 基线逐字段比对，任一可编辑字段变化都视为已修改，清除示例时要保留。
 function seedTouched(visit) {
-  const photos = visit.photos || [];
-  for (let i = 0; i < photos.length; i++) {
-    if (String(photos[i] || '').indexOf('local://') === 0) return true;
-  }
-  const thumbs = visit.photoThumbs || {};
-  const keys = Object.keys(thumbs);
-  for (let i = 0; i < keys.length; i++) {
-    if (String(keys[i]).indexOf('local://') === 0) return true;
-    if (String(thumbs[keys[i]] || '').indexOf('local://') === 0) return true;
-  }
-  const videos = visit.videos || [];
-  for (let i = 0; i < videos.length; i++) {
-    const video = videos[i] || {};
-    if (String(video.src || '').indexOf('local://') === 0) return true;
-    if (String(video.thumb || '').indexOf('local://') === 0) return true;
-  }
   const base = SEED.find((item) => item.id === visit.id);
   if (!base) return true;
-  return String(visit.note || '') !== String(base.note || '') ||
-    String(visit.date || '') !== String(base.date || '') ||
-    String(visit.place || '') !== String(base.place || '');
+  const keys = {};
+  Object.keys(base).forEach((key) => { keys[key] = true; });
+  Object.keys(visit).forEach((key) => { keys[key] = true; });
+  const list = Object.keys(keys);
+  for (let i = 0; i < list.length; i++) {
+    const key = list[i];
+    if (key === 'id') continue;
+    if (!sameValue(visit[key], base[key])) return true;
+  }
+  return false;
 }
 
 function removeSeeds() {

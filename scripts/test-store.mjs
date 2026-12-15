@@ -142,6 +142,30 @@ check('clear empties list', store.all().length === 0, store.all().length);
 store.reset();
 check('reset', store.all().length === 10);
 
+// 示例旅程被用户改过照片备注/精选/封面/排序/删图后，清除示例要保留为真实旅程
+store.update('seed-cn-hangzhou', { photoNotes: { '/images/seed/fields.jpg': '西湖边的桂花' } });
+store.update('seed-cn-beijing', { favorites: ['/images/seed/leaf.jpg'] });
+store.update('seed-cn-shanghai', {
+  cover: '/images/seed/coast.jpg',
+  photos: ['/images/seed/coast.jpg', '/images/seed/leaf.jpg']
+});
+store.update('seed-cn-xian', { photos: [] });
+const touchedRemoved = store.removeSeeds();
+const keptTouched = store.all();
+check(
+  'removeSeeds keeps touched seeds (photo notes/favorites/cover/order/delete)',
+  touchedRemoved.length === 6 &&
+    keptTouched.length === 4 &&
+    keptTouched.every((v) => v.convertedFromSeed && String(v.id).indexOf('visit-') === 0) &&
+    keptTouched.some((v) => v.photoNotes && v.photoNotes['/images/seed/fields.jpg'] === '西湖边的桂花') &&
+    keptTouched.some((v) => Array.isArray(v.favorites) && v.favorites.length === 1) &&
+    keptTouched.some((v) => v.cover === '/images/seed/coast.jpg' && v.photos[0] === '/images/seed/coast.jpg') &&
+    keptTouched.some((v) => Array.isArray(v.photos) && v.photos.length === 0),
+  JSON.stringify({ removed: touchedRemoved.length, kept: keptTouched.map((v) => v.id) })
+);
+store.clear();
+store.reset();
+
 // 世界版老示例升级：旧示例移除，真实旅程保留，中国示例补齐
 storage[store.KEY] = [
   { id: 'seed-kyoto', countryId: '392', place: '京都', date: '2024-04-01', photos: [], createdAt: 2 },
