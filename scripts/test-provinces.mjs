@@ -238,6 +238,26 @@ for (const [place, code, pref, provinceName, prefName] of shortDistricts) {
   }
 }
 check('autonomous county short names with context', shortBad.length === 0, JSON.stringify(shortBad));
+// 龙胜、隆林、东乡、鄂温克：去掉「各族」/民族称谓后的规范简称也能归到原地级市。
+const ethnicShortCases = [
+  ['龙胜', '16', '桂林'],
+  ['隆林', '16', '百色'],
+  ['东乡', '15', '临夏'],
+  ['鄂温克', '20', '呼伦贝尔']
+];
+const ethnicShortBad = [];
+for (const [place, code, pref] of ethnicShortCases) {
+  const visit = { countryId: '156', place, provinceCode: code, prefecture: pref, date: '2025-01-01' };
+  const province = china.provinceForVisit(visit);
+  const prefecture = china.prefectureForVisit(visit);
+  if (!province || province.code !== code || !prefecture || prefecture.name !== pref) {
+    ethnicShortBad.push([place, province && province.code, prefecture && prefecture.name]);
+  }
+}
+check('ethnic autonomous district short names resolve with context', ethnicShortBad.length === 0, JSON.stringify(ethnicShortBad));
+check('ethnic district short name resolves from home add without context',
+  (china.provinceForVisit({ countryId: '156', place: '龙胜' }) || {}).code === '16' &&
+  (china.prefectureForVisit({ countryId: '156', place: '龙胜' }) || {}).name === '桂林');
 const directPref = china.prefectureStats([{ countryId: '156', place: '仙桃', provinceCode: '12' }]);
 check('direct-admin county counted in province totals', directPref.visitedCityCount === 1 && directPref.byProvince['12'].visited === 1 && directPref.byProvince['12'].total > 13, JSON.stringify(directPref.byProvince['12']));
 const directStats = china.buildStats([{ countryId: '156', place: '仙桃', provinceCode: '12' }]);
@@ -357,6 +377,23 @@ for (const [place, code] of fullProvinceCases) {
   if (!p || p.code !== code || p.name !== data.names[code]) badFullProvinces.push([place, p && p.code, p && p.name]);
 }
 check('province full names resolve to short names', badFullProvinces.length === 0, JSON.stringify(badFullProvinces));
+// 编辑旅程把地点改成省份名/全称时，地名要压过编辑前的旧省份编码。
+const staleProvinceCases = [
+  ['上海市', '04', '23'],
+  ['浙江省', '04', '02'],
+  ['河北', '22', '10'],
+  ['吉林', '22', '05']
+];
+const staleProvinceBad = [];
+for (const [place, stale, expected] of staleProvinceCases) {
+  const p = china.provinceForVisit({ countryId: '156', place, provinceCode: stale });
+  if (!p || p.code !== expected) staleProvinceBad.push([place, stale, p && p.code]);
+}
+check('province place name overrides stale province code', staleProvinceBad.length === 0, JSON.stringify(staleProvinceBad));
+let staleAttr = china.resolveVisitAttribution({ countryId: '156', place: '上海市', provinceCode: '04', prefecture: '南京', lon: 118.79, lat: 32.06 });
+check('attribution: province full name clears stale city and coords',
+  staleAttr.provinceCode === '23' && staleAttr.prefecture === '上海' && staleAttr.lon === null && staleAttr.lat === null,
+  JSON.stringify(staleAttr));
 
 // 按最终地点校准归属：换城市更新地级市并丢弃旧坐标，同名区县沿用已有上下文。
 const attr = (input) => china.resolveVisitAttribution(input);

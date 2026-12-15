@@ -65,20 +65,37 @@ function own(map, key) {
   return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
 }
 
-function shortDistrict(name) {
-  let value = String(name || '').replace(/(自治县|自治旗|林区|县|区|市|旗)$/, '');
+function stripEthnic(value) {
+  let v = String(value || '');
   let changed = true;
   while (changed) {
     changed = false;
+    // 龙胜各族自治县：先去掉「各族」。
+    if (v.endsWith('各族') && v.length > 2) {
+      v = v.slice(0, -2);
+      changed = true;
+      continue;
+    }
+    // 东乡族自治县、鄂温克族自治旗：去掉自治县/自治旗后短名本身就是民族称谓，再去掉「族」。
+    if (v.endsWith('族') && v.length > 2 && ETHNIC_SUFFIXES.indexOf(v) >= 0) {
+      v = v.slice(0, -1);
+      changed = true;
+      continue;
+    }
     for (let i = 0; i < ETHNIC_SUFFIXES.length; i++) {
       const suffix = ETHNIC_SUFFIXES[i];
-      if (value.endsWith(suffix) && value.length > suffix.length) {
-        value = value.slice(0, -suffix.length);
+      if (v.endsWith(suffix) && v.length > suffix.length) {
+        v = v.slice(0, -suffix.length);
         changed = true;
         break;
       }
     }
   }
+  return v;
+}
+
+function shortDistrict(name) {
+  const value = stripEthnic(String(name || '').replace(/(自治县|自治旗|林区|县|区|市|旗)$/, ''));
   return value.length >= 2 ? value : '';
 }
 
@@ -523,9 +540,10 @@ function provinceForVisit(visit) {
   // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
   const prefNameCode = PREFECTURE_NAME_PROVINCE[place];
   // 海南州与海南省同名：无明确省份时按省名理解；从海南州城市页添加时按已记录省份。
+  // 地名本身是省份名/全称（海南、上海、浙江省）时以地名为准，不被编辑前的旧省份编码绑住。
   if (explicitProvince && prefNameCode && provinceNameCode) {
     if (prefNameCode === explicitProvince.code) return explicitProvince;
-  } else if (explicitProvince && !prefNameCode) {
+  } else if (explicitProvince && !prefNameCode && !provinceNameCode) {
     return explicitProvince;
   }
   if (provinceNameCode) {
@@ -679,6 +697,7 @@ module.exports = {
   visitInPrefecture,
   resolveVisitAttribution,
   ETHNIC_SUFFIXES,
+  stripEthnic,
   visitedPrefectures,
   visitedRoute,
   SPECIALS,
