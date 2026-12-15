@@ -145,6 +145,12 @@ Component({
           this.ctx = ctx;
           this.width = info.width;
           this.height = info.height;
+          this.createSelectorQuery()
+            .select('#city-canvas')
+            .boundingClientRect((rect) => {
+              this.rect = rect;
+            })
+            .exec();
           this.setData({ ready: true });
           const loadTexture = (src, isHigh) => {
             const img = canvas.createImage();

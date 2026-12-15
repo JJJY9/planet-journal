@@ -70,7 +70,11 @@ function coverOf(visits) {
     const ordered = favoriteUtil.order(v);
     const thumbs = v.photoThumbs || {};
     for (let j = 0; j < ordered.length; j++) {
-      const src = photoUtil.resolvePhotoPath(thumbs[ordered[j]] || ordered[j]);
+      // 照片路径可能是 constructor / __proto__ 等原型键，缩略图只认自有属性
+      const thumb = Object.prototype.hasOwnProperty.call(thumbs, ordered[j]) && typeof thumbs[ordered[j]] === 'string'
+        ? thumbs[ordered[j]]
+        : '';
+      const src = photoUtil.resolvePhotoPath(thumb || ordered[j]);
       if (src) return src;
     }
     const videos = v.videos || [];

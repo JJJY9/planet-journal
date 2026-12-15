@@ -16,6 +16,17 @@ function dateText(date) {
   return valid ? valid.replace(/-/g, '.') : '';
 }
 
+// 照片路径可能是 constructor / __proto__ 等原型键（恢复备份带来），读备注与缩略图只认自有属性。
+function own(map, key) {
+  if (!map || typeof map !== 'object' || key === null || key === undefined) return undefined;
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+}
+
+function ownText(map, key) {
+  const value = own(map, key);
+  return typeof value === 'string' ? value : '';
+}
+
 function decode(value) {
   if (value == null) return '';
   try {
@@ -250,12 +261,13 @@ Page({
         .map((path, rawIndex) => {
           const src = photoUtil.resolvePhotoPath(path);
           if (!src) return null;
+          const thumbPath = ownText(photoThumbs, path);
           return {
             src: src,
-            thumb: photoThumbs[path] ? photoUtil.resolvePhotoPath(photoThumbs[path]) : '',
+            thumb: thumbPath ? photoUtil.resolvePhotoPath(thumbPath) : '',
             path: path,
             rawIndex: rawIndex,
-            note: notes[path] || '',
+            note: ownText(notes, path),
             favorite: !!favoriteSet[path],
             selected: false
           };
@@ -552,8 +564,9 @@ Page({
           const removedThumbs = [];
           for (let j = 0; j < paths.length; j++) {
             delete notes[paths[j]];
-            if (thumbs[paths[j]]) {
-              removedThumbs.push(thumbs[paths[j]]);
+            const thumbPath = ownText(thumbs, paths[j]);
+            if (thumbPath) {
+              removedThumbs.push(thumbPath);
               delete thumbs[paths[j]];
             }
           }
@@ -733,7 +746,7 @@ Page({
     wx.showModal({
       title: '照片备注',
       editable: true,
-      content: notes[path] || '',
+      content: ownText(notes, path),
       placeholderText: '这一张，想记住什么？',
       confirmText: '保存',
       success: (res) => {
@@ -814,7 +827,7 @@ Page({
           const thumbs = Object.assign({}, raw.photoThumbs || {});
           const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
           const cover = raw.cover && photos.indexOf(raw.cover) >= 0 ? raw.cover : '';
-          const removedThumb = thumbs[removed];
+          const removedThumb = ownText(thumbs, removed);
           delete notes[removed];
           delete thumbs[removed];
           store.update(raw.id, { photos: photos, photoNotes: notes, photoThumbs: thumbs, favorites: favorites, cover: cover });

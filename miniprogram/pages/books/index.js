@@ -9,7 +9,11 @@ function coverOf(visit) {
   const ordered = favoriteUtil.order(visit);
   const thumbs = visit.photoThumbs || {};
   for (let i = 0; i < ordered.length; i++) {
-    const src = photoUtil.resolvePhotoPath(thumbs[ordered[i]] || ordered[i]);
+    // 照片路径可能是 constructor / __proto__ 等原型键，缩略图只认自有属性
+    const thumb = Object.prototype.hasOwnProperty.call(thumbs, ordered[i]) && typeof thumbs[ordered[i]] === 'string'
+      ? thumbs[ordered[i]]
+      : '';
+    const src = photoUtil.resolvePhotoPath(thumb || ordered[i]);
     if (src) return src;
   }
   const videos = visit.videos || [];
