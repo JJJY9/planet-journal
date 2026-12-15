@@ -13,6 +13,12 @@ function keyForPlace(provinceCode, name) {
   return String(provinceCode || '') + '|' + String(name || '');
 }
 
+// 与「我的小书」书架的小书 key 保持一致：境外小书带国家编码前缀，中国及港澳台只带省份编码
+function keyForBook(countryId, provinceCode, name) {
+  const country = String(countryId || '') === '158' ? '156' : String(countryId || '');
+  return (country && country !== '156' ? country + '|' : '') + String(provinceCode || '') + '|' + String(name || '');
+}
+
 function all() {
   try {
     const value = wx.getStorageSync(KEY);
@@ -45,6 +51,7 @@ module.exports = {
   keyForYear,
   keyForMonth,
   keyForPlace,
+  keyForBook,
   get,
   set
 };

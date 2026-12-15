@@ -56,6 +56,7 @@ global.wx = {
     mkdirSync() {},
     copyFile(opts) {
       fakeFiles[opts.destPath] = opts.srcPath;
+      if (Object.prototype.hasOwnProperty.call(fakeSizes, opts.srcPath)) fakeSizes[opts.destPath] = fakeSizes[opts.srcPath];
       if (opts.success) opts.success({});
     },
     saveFile(opts) {
@@ -254,6 +255,11 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
     photoUtil.compressionSavedBytes()
   );
   check('saved video thumb uses local marker', /^local:\/\/videos\/392-123\/0_thumb_[a-z0-9]+\.jpg$/.test(video.thumb), video.thumb);
+  check(
+    'saved video reports compressed size instead of source size',
+    video.size === compressedVideoSize,
+    video.size
+  );
   photoUtil.removeVideo(video);
   check('remove local video does not throw', true);
 
@@ -261,6 +267,11 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   fakeSizes['http://tmp/original.mp4'] = 20 * 1024 * 1024;
   const originalVideo = await photoUtil.saveVideo('http://tmp/original.mp4', 'http://tmp/original.jpg', '392-123', 1, false);
   check('original video bypasses compression', videoCompressCalls === videoCallsBefore, videoCompressCalls);
+  check(
+    'original video reports its saved size',
+    originalVideo.size === 20 * 1024 * 1024,
+    originalVideo.size
+  );
   check(
     'original video is what gets saved',
     Object.keys(fakeFiles).some(

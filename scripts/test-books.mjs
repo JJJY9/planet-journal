@@ -74,6 +74,15 @@ check('stored prefecture groups district visit', (() => {
   return list.length === 1 && list[0].name === '内江';
 })(), 'expected 内江');
 check('place cover key', bookCover.keyForPlace('32', '苏州') === '32|苏州');
+check('book cover key matches place key for China', bookCover.keyForBook('156', '32', '苏州') === '32|苏州' && bookCover.keyForBook('158', 'TW', '台北') === 'TW|台北');
+check('book cover key keeps foreign country prefix', bookCover.keyForBook('392', '', '东京') === '392||东京');
+check('book keys agree with cover key helper',
+  list.every((b) => b.key === bookCover.keyForBook(b.countryId, b.provinceCode, b.name)) &&
+  foreignBooks.every((b) => b.key === bookCover.keyForBook(b.countryId, b.provinceCode, b.name)),
+  list.concat(foreignBooks).map((b) => b.key).join(','));
+check('foreign book cover key',
+  foreignBooks.some((b) => b.key === '124||维多利亚') && foreignBooks.some((b) => b.key === '690||维多利亚'),
+  foreignBooks.map((b) => b.key).join(','));
 check('year cover key', bookCover.keyForYear(2025) === 'year|2025');
 check('month cover key', bookCover.keyForMonth('2025-08') === 'month|2025-08');
 const custom = books.buildBooks(visits, (visit) => 'cover-' + visit.place, (book) => {

@@ -491,7 +491,7 @@ Page({
             src: savedVideo.src,
             thumb: savedVideo.thumb,
             duration: video.duration,
-            size: video.size
+            size: Number(savedVideo.size) || Number(video.size) || 0
           });
           stepVideos(vi + 1);
         })

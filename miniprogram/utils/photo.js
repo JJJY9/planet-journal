@@ -462,14 +462,15 @@ function saveVideo(tempFilePath, thumbFilePath, visitId, index, compress) {
   return prepared.then((preparedVideo) =>
     saveToDir(preparedVideo.path, visitId, index, 'videos', videoExt, '')
       .then((src) => {
+        const size = mediaBytes(src);
         if (preparedVideo.temp) cleanupTemp(preparedVideo.path);
         if (preparedVideo.compressed && preparedVideo.after > 0 && preparedVideo.after < preparedVideo.before) {
           recordCompressionSaving(preparedVideo.before - preparedVideo.after);
         }
-        if (!thumbFilePath) return { src: src, thumb: '' };
+        if (!thumbFilePath) return { src: src, thumb: '', size: size };
         return saveToDir(thumbFilePath, visitId, index, 'videos', photoExt, '_thumb')
-          .then((thumb) => ({ src: src, thumb: thumb }))
-          .catch(() => ({ src: src, thumb: '' }));
+          .then((thumb) => ({ src: src, thumb: thumb, size: size }))
+          .catch(() => ({ src: src, thumb: '', size: size }));
       })
       .catch((err) => {
         if (preparedVideo.temp) cleanupTemp(preparedVideo.path);
