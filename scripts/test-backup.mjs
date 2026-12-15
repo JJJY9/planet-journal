@@ -60,6 +60,10 @@ check('thumbs kept only for existing photos', payload.visits[0].photoThumbs['loc
 
 const fromDate = backup.buildBackup([{ id: 'v2', countryId: '250', place: '巴黎', date: '2024-10-03' }], 0);
 check('createdAt falls back to date', fromDate.visits[0].createdAt > 0, fromDate.visits[0].createdAt);
+const badDateStamp = backup.buildBackup([{ id: 'v3', countryId: '156', place: '杭州', date: '2025-02-30' }], 0);
+check('impossible date does not fill createdAt', badDateStamp.visits[0].createdAt === 0, badDateStamp.visits[0].createdAt);
+const textDateStamp = backup.buildBackup([{ id: 'v4', countryId: '156', place: '杭州', date: 'abcd' }], 0);
+check('malformed date text does not fill createdAt', textDateStamp.visits[0].createdAt === 0, textDateStamp.visits[0].createdAt);
 
 const badJson = backup.parseBackup('not json');
 check('invalid json rejected', !badJson.ok && badJson.error);

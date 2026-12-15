@@ -167,6 +167,19 @@ const route = china.visitedRoute([
 ]);
 check('visitedRoute sorts by date and drops consecutive repeats', route.map((item) => item.name).join(',') === '北京,成都,杭州', JSON.stringify(route.map((item) => item.name)));
 check('visitedRoute carries coordinates and color', route.every((item) => item.lon != null && item.lat != null && item.color));
+const routeBad = china.visitedRoute([
+  { countryId: '156', place: '杭州', date: '2024-03-01', createdAt: 1 },
+  { countryId: '156', place: '北京', date: 'abcd', createdAt: 20 },
+  { countryId: '156', place: '成都', date: '2024-02-01', createdAt: 2 },
+  { countryId: '156', place: '西安', date: '', createdAt: 10 },
+  { countryId: '156', place: '厦门', date: '2025-02-30', createdAt: 30 }
+]);
+check('visitedRoute puts malformed or missing dates last',
+  routeBad.map((item) => item.name).join(',') === '成都,杭州,西安,北京,厦门',
+  JSON.stringify(routeBad.map((item) => item.name)));
+check('visitedRoute drops malformed date text',
+  routeBad[0].date === '2024-02-01' && routeBad.filter((item) => !item.date).length === 3,
+  JSON.stringify(routeBad.map((item) => item.date)));
 const statsNew = china.buildStats([
   { countryId: '156', place: '湖州' },
   { countryId: '156', place: '台北' }

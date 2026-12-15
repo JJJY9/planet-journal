@@ -1,4 +1,5 @@
 // 旅程记录备份：只包含元数据与媒体路径；照片/视频本体请用「导出全部媒体」
+const chinaUtil = require('./china');
 const APP_ID = 'planet-journal';
 const BACKUP_VERSION = 1;
 const LAST_BACKUP_KEY = 'pj_last_backup';
@@ -43,8 +44,9 @@ function normalizeVisit(visit) {
     });
   }
   let dateStamp = 0;
-  if (visit.date) {
-    const parsed = new Date(visit.date + 'T00:00:00').getTime();
+  const valid = chinaUtil.validDate(visit.date);
+  if (valid) {
+    const parsed = new Date(valid + 'T00:00:00').getTime();
     if (isFinite(parsed)) dateStamp = parsed;
   }
   const createdAt = Number(visit.createdAt) || dateStamp;

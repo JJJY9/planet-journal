@@ -375,10 +375,16 @@ function visitedPrefectures(visits) {
 }
 
 // 首页足迹航线：按旅行日期连接去过的地级市中心点，连续同城只保留一次。
+// 异常日期（abcd、2025-02-30）与未标日期的旅程不按字符串字典序插到航线中间，固定排在最后。
 function visitedRoute(visits) {
   const list = (visits || []).slice().sort((a, b) => {
-    const dateCompare = String((a && a.date) || '').localeCompare(String((b && b.date) || ''));
-    if (dateCompare) return dateCompare;
+    const da = validDate(a && a.date);
+    const db = validDate(b && b.date);
+    if (da !== db) {
+      if (!da) return 1;
+      if (!db) return -1;
+      return da < db ? -1 : 1;
+    }
     return (Number(a && a.createdAt) || 0) - (Number(b && b.createdAt) || 0);
   });
   const out = [];
@@ -405,7 +411,7 @@ function visitedRoute(visits) {
       lat: entry.lat,
       code: pref.code,
       color: regionOf(pref.code).color,
-      date: String((list[i] && list[i].date) || '')
+      date: validDate(list[i] && list[i].date)
     });
   }
   return out;
