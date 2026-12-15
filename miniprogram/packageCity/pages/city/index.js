@@ -182,7 +182,8 @@ Page({
       if (d.selectMode) this.setData({ selectMode: false, selectionCount: 0, allSelected: false });
       return;
     }
-    const source = this.fromShare ? store.realVisits(store.all()) : store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
+    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
     let allRaw;
     if (this.prefecture) {
       allRaw = store.byDateDesc(source.filter((visit) => {

@@ -342,6 +342,35 @@ check('poster date range ignores malformed dates',
   posterPage.data.dateText === '2025.08' && posterPage.data.tripCount === 3,
   JSON.stringify({ dateText: posterPage.data.dateText, tripCount: posterPage.data.tripCount }));
 
+// —— 访客从分享打开城市页/翻页手账/海报：只读本机已存数据，不在对方设备播种示例 ——
+delete storage[store.KEY];
+const guestCity = instantiate(cityConfig);
+guestCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', from: 'share' });
+guestCity.onShow();
+check('guest city page does not seed local storage',
+  storage[store.KEY] === undefined && guestCity.data.guest === true,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestCity.data.guest }));
+const guestFlip = instantiate(flipbookConfig);
+guestFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', from: 'share' });
+check('guest flipbook does not seed local storage',
+  storage[store.KEY] === undefined && guestFlip.data.pages.length === 0 && guestFlip.data.fromShare === true,
+  JSON.stringify({ stored: storage[store.KEY], pages: guestFlip.data.pages.length, fromShare: guestFlip.data.fromShare }));
+const guestPosterCity = instantiate(posterConfig);
+guestPosterCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', from: 'share' });
+check('guest city poster does not seed local storage',
+  storage[store.KEY] === undefined && guestPosterCity.data.guest === true && guestPosterCity.data.guestFromShare === true,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestPosterCity.data.guest }));
+const guestPosterYear = instantiate(posterConfig);
+guestPosterYear.onLoad({ year: '2025', from: 'share' });
+check('guest year poster does not seed local storage',
+  storage[store.KEY] === undefined && guestPosterYear.data.guest === true && guestPosterYear.data.guestFromShare === true,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestPosterYear.data.guest }));
+const guestPosterMonth = instantiate(posterConfig);
+guestPosterMonth.onLoad({ month: '2025-08', from: 'share' });
+check('guest month poster does not seed local storage',
+  storage[store.KEY] === undefined && guestPosterMonth.data.guest === true && guestPosterMonth.data.guestFromShare === true,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestPosterMonth.data.guest }));
+
 require('../miniprogram/pages/edit/index.js');
 const editConfig = capturedPages.pop();
 storage[store.KEY] = JSON.parse(JSON.stringify(datedVisits));
