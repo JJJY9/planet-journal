@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { scanWxAccess, intersectApis } from './lib/privacy-scan.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,48 +37,65 @@ walk(MINI, files);
 const jsFiles = files.filter((file) => file.endsWith('.js'));
 const wxmlFiles = files.filter((file) => file.endsWith('.wxml'));
 
-const networkPatterns = [
-  /wx\.request\s*\(/,
-  /wx\.uploadFile\s*\(/,
-  /wx\.downloadFile\s*\(/,
-  /wx\.connectSocket\s*\(/,
-  /wx\.cloud\s*\./,
-  /wx\.getLocation\s*\(/,
-  /wx\.getFuzzyLocation\s*\(/,
-  /wx\.onLocationChange\s*\(/,
-  /wx\.startLocationUpdate\s*\(/,
-  /wx\.getClipboardData\s*\(/
+// 按 API 名而不是调用写法匹配：wx.request(...)、wx?.request、wx['request']、
+// const { request } = wx、const w = wx; w.request 以及动态 wx[expr] 都会被识别。
+const networkApis = [
+  'request',
+  'uploadFile',
+  'downloadFile',
+  'connectSocket',
+  'cloud',
+  'getLocation',
+  'getFuzzyLocation',
+  'onLocationChange',
+  'startLocationUpdate',
+  'getClipboardData'
 ];
 const networkHits = [];
 for (const file of jsFiles) {
   const text = fs.readFileSync(file, 'utf8');
-  for (const pattern of networkPatterns) {
-    if (pattern.test(text)) networkHits.push(path.relative(ROOT, file) + ' :: ' + pattern.source);
+  const access = scanWxAccess(text);
+  for (const hit of intersectApis(access, networkApis)) {
+    networkHits.push(path.relative(ROOT, file) + ' :: wx.' + hit);
+  }
+  for (const dyn of access.dynamic) {
+    networkHits.push(path.relative(ROOT, file) + ' :: dynamic access ' + dyn);
   }
 }
 check('no network or location APIs', networkHits.length === 0, networkHits.slice(0, 6).join(' | '));
 
-const sensitivePatterns = [
-  /wx\.saveImageToPhotosAlbum\s*\(/,
-  /wx\.saveVideoToPhotosAlbum\s*\(/,
-  /wx\.chooseMedia\s*\(/,
-  /wx\.chooseImage\s*\(/,
-  /wx\.chooseVideo\s*\(/,
-  /wx\.chooseMessageFile\s*\(/,
-  /wx\.getUserProfile\s*\(/,
-  /wx\.getUserInfo\s*\(/,
-  /wx\.setClipboardData\s*\(/
+const sensitiveApis = [
+  'saveImageToPhotosAlbum',
+  'saveVideoToPhotosAlbum',
+  'chooseMedia',
+  'chooseImage',
+  'chooseVideo',
+  'chooseMessageFile',
+  'getUserProfile',
+  'getUserInfo',
+  'setClipboardData',
+  'getRecorderManager',
+  'startRecord',
+  'createCameraContext'
 ];
 const sensitiveWxml = [
   /open-type\s*=\s*["']chooseAvatar["']/,
-  /type\s*=\s*["']nickname["']/
+  /type\s*=\s*["']nickname["']/,
+  /<camera[\s/>]/,
+  /<live-pusher[\s/>]/
 ];
 const gateMissing = [];
 for (const file of files) {
   const text = fs.readFileSync(file, 'utf8');
-  const sensitive = file.endsWith('.wxml')
-    ? sensitiveWxml.some((pattern) => pattern.test(text))
-    : sensitivePatterns.some((pattern) => pattern.test(text));
+  let sensitive = false;
+  let usedApis = [];
+  if (file.endsWith('.wxml')) {
+    sensitive = sensitiveWxml.some((pattern) => pattern.test(text));
+  } else {
+    const access = scanWxAccess(text);
+    usedApis = intersectApis(access, sensitiveApis);
+    sensitive = usedApis.length > 0 || access.dynamic.length > 0;
+  }
   if (!sensitive) continue;
   const rel = path.relative(MINI, file);
   // 只检查页面目录；工具与组件由使用它们的页面负责隐私门。
@@ -90,7 +108,10 @@ for (const file of files) {
   const hasGate = (fs.existsSync(json) && /privacy-gate/.test(fs.readFileSync(json, 'utf8'))) ||
     (fs.existsSync(wxml) && /privacy-gate/.test(fs.readFileSync(wxml, 'utf8')));
   const usesEnsure = fs.existsSync(js) && /ensureAuthorized|privacyUtil/.test(fs.readFileSync(js, 'utf8'));
-  if (!hasGate || !usesEnsure) gateMissing.push(rel + ' (gate=' + hasGate + ', util=' + usesEnsure + ')');
+  if (!hasGate || !usesEnsure) {
+    const apis = usedApis.length ? usedApis.join(',') : 'wxml';
+    gateMissing.push(rel + ' [' + apis + '] (gate=' + hasGate + ', util=' + usesEnsure + ')');
+  }
 }
 check('sensitive pages have privacy gate', gateMissing.length === 0, gateMissing.join(' | '));
 
