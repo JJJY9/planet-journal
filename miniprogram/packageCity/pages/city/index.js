@@ -12,7 +12,8 @@ const districtBoundsData = require('../../data/district-bounds');
 const DEG = Math.PI / 180;
 
 function dateText(date) {
-  return date ? date.replace(/-/g, '.') : '';
+  const valid = chinaUtil.validDate(date);
+  return valid ? valid.replace(/-/g, '.') : '';
 }
 
 function decode(value) {

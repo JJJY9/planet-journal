@@ -65,6 +65,9 @@ check('empty year safe', empty.months.length === 12 && empty.daysTraveled === 0 
 const onDate = calendar.visitsOnDate(visits, '2024-10-03');
 check('visits on date', onDate.length === 1 && onDate[0].id === 'b');
 check('visits on empty date', calendar.visitsOnDate(visits, '2024-10-04').length === 0);
+check('visitsOnDate ignores malformed dates',
+  calendar.visitsOnDate([{ id: 'bad', date: '2024-10-03xyz' }, { id: 'iso', date: '2024-10-03T10:00:00' }], '2024-10-03').map((v) => v.id).join(',') === 'iso');
+check('visitsOnDate rejects malformed target', calendar.visitsOnDate(visits, 'not-a-date').length === 0);
 
 check('malformed dates ignored in years', calendar.availableYears([
   { date: '2025-08-12' },

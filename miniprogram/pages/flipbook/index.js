@@ -156,18 +156,29 @@ Page({
       }
     }
     if (q.filterYear) {
-      visits = visits.filter((visit) => String((visit && visit.date) || '').slice(0, 4) === q.filterYear);
+      visits = visits.filter((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 4) === q.filterYear);
     }
     if (q.district) {
       visits = visits.filter((visit) => districtUtil.matchesDistrict(visit.place, q.district));
     }
-    visits = store.byDateDesc(visits).reverse();
+    // 按旅行日期从早到晚排；异常日期排到最后，不被字符串字典序混进书页中间
+    visits = visits.slice().sort((a, b) => {
+      const da = chinaUtil.validDate(a && a.date);
+      const db = chinaUtil.validDate(b && b.date);
+      if (da !== db) {
+        if (!da) return 1;
+        if (!db) return -1;
+        return da < db ? -1 : 1;
+      }
+      return (Number(a && a.createdAt) || 0) - (Number(b && b.createdAt) || 0);
+    });
 
     const media = [];
     const dates = [];
     let latestCover = '';
     for (let i = 0; i < visits.length; i++) {
       const visit = visits[i];
+      const validDate = chinaUtil.validDate(visit.date);
       const before = media.length;
       let visitCover = '';
       const ordered = favoriteUtil.order(visit);
@@ -181,7 +192,7 @@ Page({
           src: src,
           thumb: photoUtil.resolvePhotoPath(rawThumb) || src,
           raw: ordered[j],
-          date: visit.date || '',
+          date: validDate || '',
           place: visit.place || q.place,
           note: visit.note || '',
           visitId: visit.id || ''
@@ -200,13 +211,13 @@ Page({
           src: src,
           thumb: thumb || '',
           durationText: flipbookUtil.formatDuration(video.duration),
-          date: visit.date || '',
+          date: validDate || '',
           place: visit.place || q.place,
           note: visit.note || '',
           visitId: visit.id || ''
         });
       }
-      if (media.length > before && visit.date) dates.push(visit.date);
+      if (media.length > before && validDate) dates.push(validDate);
       if (media.length > before && visitCover) latestCover = visitCover;
     }
 

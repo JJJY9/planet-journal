@@ -54,11 +54,13 @@ function isValid(resume, books, visits) {
   const country = query.countryId ? countryKey(query.countryId) : '';
   if (query.mode === 'year') {
     const year = String(query.year || '');
-    return list.some((visit) => String((visit && visit.date) || '').slice(0, 4) === year && hasMedia(visit));
+    if (!/^\d{4}$/.test(year)) return false;
+    return list.some((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 4) === year && hasMedia(visit));
   }
   if (query.mode === 'month') {
     const month = String(query.month || '');
-    return list.some((visit) => String((visit && visit.date) || '').slice(0, 7) === month && hasMedia(visit));
+    if (!/^\d{4}-\d{2}$/.test(month)) return false;
+    return list.some((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 7) === month && hasMedia(visit));
   }
   const place = query.place || '';
   const book = (books || []).find((item) => item.name === place &&
@@ -67,7 +69,7 @@ function isValid(resume, books, visits) {
   if (!query.filterYear && !query.district) return book.mediaCount > 0;
   return list.some((visit) => {
     if (!hasMedia(visit) || !belongsToBook(visit, place, country)) return false;
-    if (query.filterYear && String((visit && visit.date) || '').slice(0, 4) !== query.filterYear) return false;
+    if (query.filterYear && chinaUtil.validDate(visit && visit.date).slice(0, 4) !== query.filterYear) return false;
     if (query.district && !districtUtil.matchesDistrict(visit.place, query.district)) return false;
     return true;
   });

@@ -1,4 +1,5 @@
 // 本地数据层：v0.1 先用本地存储，后续换成云开发只需替换本文件
+const chinaUtil = require('./china');
 const KEY = 'pj_visits_v1';
 let lastOk = true;
 let dataVersion = 0;
@@ -371,12 +372,17 @@ function recent(list) {
   return byDateDesc(list)[0];
 }
 
-// 旅行日期优先；同一天再按创建时间倒序
+// 旅行日期优先；同一天再按创建时间倒序。异常日期（abcd、2025x-01-01）不参与日期排序，固定排在最后。
 function byDateDesc(list) {
   return (list || []).slice().sort((a, b) => {
-    const dateCompare = String(b.date || '').localeCompare(String(a.date || ''));
-    if (dateCompare) return dateCompare;
-    return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+    const da = chinaUtil.validDate(a && a.date);
+    const db = chinaUtil.validDate(b && b.date);
+    if (da !== db) {
+      if (!da) return 1;
+      if (!db) return -1;
+      return db < da ? -1 : 1;
+    }
+    return (Number(b && b.createdAt) || 0) - (Number(a && a.createdAt) || 0);
   });
 }
 

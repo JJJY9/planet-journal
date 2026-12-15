@@ -5,10 +5,6 @@ function pad(n) {
   return String(n).padStart(2, '0');
 }
 
-function dateText(value) {
-  return typeof value === 'string' ? value.slice(0, 10) : '';
-}
-
 // 只认严格完整的日期；"2025x-01-01" 这类异常日期不能被收进年份选项却对不上日历格
 function datedText(value) {
   return chinaUtil.validDate(value);
@@ -134,8 +130,10 @@ function availableYears(visits) {
 }
 
 function visitsOnDate(visits, date) {
+  const target = datedText(date);
   const list = Array.isArray(visits) ? visits : [];
-  return list.filter((visit) => dateText(visit && visit.date) === date);
+  if (!target) return [];
+  return list.filter((visit) => datedText(visit && visit.date) === target);
 }
 
 module.exports = {

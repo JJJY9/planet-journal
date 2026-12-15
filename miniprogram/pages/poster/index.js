@@ -249,7 +249,8 @@ Page({
       const v = raw[i];
       if (!note && v.note) note = v.note;
       videoCount += (v.videos || []).length;
-      if (v.date) dates.push(v.date);
+      const validDate = chinaUtil.validDate(v.date);
+      if (validDate) dates.push(validDate);
     }
     const photos = pickPhotos(raw, 3);
     dates.sort();

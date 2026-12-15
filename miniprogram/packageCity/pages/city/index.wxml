@@ -75,7 +75,7 @@
 
   <view class="visit" wx:for="{{visits}}" wx:for-item="visit" wx:for-index="vi" wx:key="id">
     <view class="visit-head">
-      <text class="date">{{visit.date}}</text>
+      <text class="date" wx:if="{{visit.date}}">{{visit.date}}</text>
       <view class="visit-actions" wx:if="{{!selectMode}}">
         <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisitInfo">编辑</text>
         <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisit">补充</text>

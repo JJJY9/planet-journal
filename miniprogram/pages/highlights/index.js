@@ -9,7 +9,8 @@ function yearOf(date) {
 }
 
 function dateText(date) {
-  return date ? date.replace(/-/g, '.') : '';
+  const valid = chinaUtil.validDate(date);
+  return valid ? valid.replace(/-/g, '.') : '';
 }
 
 Page({

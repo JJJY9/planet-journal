@@ -117,6 +117,15 @@ const ordered = store.byDateDesc([
   { id: 'tie', date: '2024-01-01', createdAt: 100 }
 ]);
 check('byDateDesc sorts by date then createdAt', ordered[0].id === 'new' && ordered[1].id === 'tie', JSON.stringify(ordered.map((v) => v.id)));
+const malformedOrder = store.byDateDesc([
+  { id: 'bad', date: 'abcd', createdAt: 999 },
+  { id: 'old', date: '2020-01-01', createdAt: 1 },
+  { id: 'bad2', date: '2025x-01-01', createdAt: 500 },
+  { id: 'feb30', date: '2025-02-30', createdAt: 600 },
+  { id: 'good', date: '2024-05-01', createdAt: 2 }
+]);
+check('byDateDesc puts malformed dates after valid ones', malformedOrder.map((v) => v.id).join(',') === 'good,old,bad,feb30,bad2', malformedOrder.map((v) => v.id + ':' + v.date).join(','));
+check('recent skips malformed date masquerading as newest', store.recent([{ id: 'bad', date: 'abcd', createdAt: 5 }, { id: 'ok', date: '2024-05-01', createdAt: 1 }]).id === 'ok');
 
 const removedSeeds = store.removeSeeds();
 check(

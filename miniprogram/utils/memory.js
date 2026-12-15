@@ -1,10 +1,8 @@
 // 首页「那年今日」：找出与今天同月同日、往年的旅程
+const chinaUtil = require('./china');
+
 function pad(n) {
   return String(n).padStart(2, '0');
-}
-
-function dateText(value) {
-  return typeof value === 'string' ? value.slice(0, 10) : '';
 }
 
 function mediaCount(visit) {
@@ -19,8 +17,8 @@ function findOnThisDay(visits, now) {
   let best = null;
   for (let i = 0; i < list.length; i++) {
     const visit = list[i] || {};
-    const text = dateText(visit.date);
-    if (!text || text.slice(5, 10) !== monthDay) continue;
+    const text = chinaUtil.validDate(visit.date);
+    if (!text || text.slice(5) !== monthDay) continue;
     const visitYear = parseInt(text.slice(0, 4), 10);
     if (!visitYear || visitYear >= year) continue;
     const media = mediaCount(visit);
@@ -32,7 +30,7 @@ function findOnThisDay(visits, now) {
   return {
     visit: best.visit,
     yearsAgo: year - best.year,
-    dateText: dateText(best.visit.date).replace(/-/g, '.'),
+    dateText: chinaUtil.validDate(best.visit.date).replace(/-/g, '.'),
     mediaCount: best.media
   };
 }

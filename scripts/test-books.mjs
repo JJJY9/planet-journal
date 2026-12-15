@@ -126,6 +126,13 @@ check('resume place validation', lastBook.isValid({ path: '/pages/flipbook/index
   !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('南京') }, [{ name: '成都', mediaCount: 1 }], []));
 check('resume filter year requires matching media', !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2023' }, [{ name: '成都', mediaCount: 1 }], [mediaVisit]) &&
   lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2025' }, [{ name: '成都', mediaCount: 1 }], [mediaVisit]));
+const badDateVisit = { date: '2025x-08-01', place: '成都', photos: ['x'], videos: [] };
+check('resume ignores malformed dates', !lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2025' }, [], [badDateVisit]) &&
+  !lastBook.isValid({ path: '/pages/flipbook/index?mode=month&month=2025-08' }, [], [badDateVisit]) &&
+  !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2025' }, [{ name: '成都', mediaCount: 1 }], [badDateVisit]));
+check('resume rejects malformed year/month path',
+  !lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=' }, [], [mediaVisit]) &&
+  !lastBook.isValid({ path: '/pages/flipbook/index?mode=month&month=2025-8' }, [], [mediaVisit]));
 check('resume rejects another country same-name book', !lastBook.isValid(
   { path: '/pages/flipbook/index?countryId=124&place=' + encodeURIComponent('维多利亚') },
   [{ name: '维多利亚', mediaCount: 1, countryId: '690' }],
