@@ -93,6 +93,8 @@ function prefectureAliases(pref) {
   const base = pref.aliases || [pref.name, pref.seat].concat(pref.districts || []);
   for (let i = 0; i < base.length; i++) add(base[i]);
   add(shortDistrict(pref.name));
+  // 恩施州、延边州、伊犁州：自治州常见简称是短名加「州」，数据里存的是去掉「州」的短名。
+  if (!/州$/.test(pref.name)) add(pref.name + '州');
   const districts = pref.districts || [];
   for (let i = 0; i < districts.length; i++) add(shortDistrict(districts[i]));
   return out;
@@ -120,7 +122,10 @@ for (const code of Object.keys(PREFECTURE_INDEX)) {
   for (let i = 0; i < index.list.length; i++) {
     const pref = index.list[i];
     // 地级市/州/盟全名优先于任何简称与区县别名，避免被同名区县覆盖。
-    if (pref.name) PREFECTURE_NAME_PROVINCE[pref.name] = code;
+    if (pref.name) {
+      PREFECTURE_NAME_PROVINCE[pref.name] = code;
+      if (!/州$/.test(pref.name)) PREFECTURE_NAME_PROVINCE[pref.name + '州'] = code;
+    }
     if (code === 'TW' || code === 'HK' || code === 'MO') continue;
     const aliases = prefectureAliases(pref);
     for (let j = 0; j < aliases.length; j++) {
@@ -159,7 +164,7 @@ for (let i = 0; i < PROVINCES.order.length; i++) {
 
 // 数据里地级市存简称（杭州、阿坝、阿拉善），旅程里常是“杭州市”“湘西土家族苗族自治州”这类全名。
 // 注意不要接受裸“区”后缀：朝阳区属于北京、文山区属于台北，不能被朝阳/文山两个地级市抢走。
-const ADMIN_SUFFIX_RE = /(自治州|自治县|自治旗|地区|林区|盟|市|县|旗)$/;
+const ADMIN_SUFFIX_RE = /(自治州|自治县|自治旗|地区|林区|盟|州|市|县|旗)$/;
 
 function matchesPrefectureFullName(value, name) {
   if (!value || !name || value === name) return false;

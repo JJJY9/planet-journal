@@ -309,6 +309,33 @@ for (const [code, place, expected] of fullNameCases) {
 }
 check('full place names resolve to prefectures', fullNameBad.length === 0, JSON.stringify(fullNameBad));
 
+// 自治州常见简称「恩施州」「延边州」「海南州」也要归位到对应省份与地级市。
+const stateShortCases = [
+  ['12', '恩施州', '恩施'],
+  ['05', '延边州', '延边'],
+  ['32', '凉山州', '凉山'],
+  ['32', '甘孜州', '甘孜'],
+  ['29', '大理州', '大理'],
+  ['13', '伊犁州', '伊犁'],
+  ['06', '海南州', '海南'],
+  ['06', '海西州', '海西'],
+  ['11', '湘西州', '湘西']
+];
+const stateShortBad = [];
+for (const [code, place, expected] of stateShortCases) {
+  const visit = { countryId: '156', place, date: '2025-01-01' };
+  const province = china.provinceForVisit(visit);
+  const pref = china.prefectureForVisit(visit);
+  if (!province || province.code !== code || !pref || pref.name !== expected) {
+    stateShortBad.push([code, place, province && province.code, pref && pref.name]);
+  }
+}
+check('autonomous prefecture short names resolve', stateShortBad.length === 0, JSON.stringify(stateShortBad));
+check('prefectureForPlace resolves 恩施州', (china.prefectureForPlace('恩施州') || {}).code === '12');
+check('海南州 resolves to Qinghai while 海南 stays Hainan',
+  (china.provinceForVisit({ countryId: '156', place: '海南' }) || {}).code === '31' &&
+  (china.provinceForVisit({ countryId: '156', place: '海南州' }) || {}).name === data.names['06']);
+
 // 同名区县（朝阳区）不能被前缀匹配误判成朝阳市。
 const chaoyang = china.provinceForVisit({ countryId: '156', place: '朝阳区' });
 check('ambiguous district stays unresolved', chaoyang === null, chaoyang && chaoyang.code);
@@ -363,6 +390,9 @@ check('attribution: home add resolves province and prefecture',
 a = attr({ countryId: '156', place: '灵隐寺', provinceCode: '02', prefecture: '杭州', lon: 120.15, lat: 30.27 });
 check('attribution: custom place in same city keeps context',
   a.provinceCode === '02' && a.prefecture === '杭州' && a.lon === 120.15, JSON.stringify(a));
+a = attr({ countryId: '156', place: '延边州', provinceCode: '22', prefecture: '北京', lon: 116.4, lat: 39.9 });
+check('attribution: autonomous prefecture short name overrides stale context',
+  a.provinceCode === '05' && a.prefecture === '延边' && a.lon === null && a.lat === null, JSON.stringify(a));
 a = attr({ countryId: '158', place: '台北市', provinceCode: 'TW', prefecture: '台北', lon: 121.5, lat: 25.0 });
 check('attribution: Taiwan city keeps TW context',
   a.provinceCode === 'TW' && a.prefecture === '台北' && a.lon === 121.5, JSON.stringify(a));
