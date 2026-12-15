@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- 海报画布布局改为按画布高度等比适配：抽出 `utils/poster.js` 计算纵向布局，小屏手机上三张配图与备注、页脚不再互相重叠；主图在空间不足时自动让出备注位置，375pt 基准屏观感保持不变。新增 `scripts/test-poster.mjs` 覆盖 400–700px 高度 × 配图数 × 有无备注的布局不变式与等比缩放，测试文件增至 18 个。
 - 本地数据层、统计与查表改用无原型对象 / 自有属性查找：恢复备份与合并旅程时 id 为 `constructor`、`toString`、`__proto__` 等原型键的旅程不再被误判为重复而丢弃；统计国家/省份数不再漏计同名国家编码；精选排序/挑选、隐私弹窗文案查表、成就备注统计也不再受 Object 原型属性影响，空记录不再触发报错；补充对应回归测试。
 - 中国地图、省份地图、城市地图改为松手（`touchend`）再判定点按：新增 `map.touchPoint` / `map.isTap`，起止位移超过 10px、多指触摸或后续被 `touchcancel` 取消都不再触发跳转，页面上滑动滚动时不会再误触点亮省份或选区县；补充工具函数与三个地图组件的回归测试。
 - 隐私合规守卫 `check:privacy` 不再只看 `wx.xxx(` 直接调用写法：改为按 API 名扫描 JS 源码，可选调用（`wx.chooseMedia?.(`）、三元/变量引用（`const api = ... ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum`）、方括号字面量（`wx['chooseMedia']`）、解构赋值（`const { chooseMedia } = wx`）、整个 `wx` 对象别名都能被识别，动态 `wx[变量]` 访问直接报警；敏感 API 列表补齐录音与相机上下文，WXML 补上 `<camera>`/`<live-pusher>`。扫描器拆为 `scripts/lib/privacy-scan.mjs` 并补充 14 条单元测试（修复「我的」页此前因只在三元表达式中引用保存相册 API 而被守卫漏判为敏感页的盲区）。

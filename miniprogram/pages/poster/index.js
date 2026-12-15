@@ -4,6 +4,7 @@ const profileUtil = require('../../utils/profile');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
+const posterUtil = require('../../utils/poster');
 const prefectureData = require('../../data/cn-prefectures');
 const districtUtil = require('../../utils/districts');
 
@@ -512,7 +513,12 @@ Page({
     if (!ctx) return;
     const W = this.width;
     const H = this.height;
-    const pad = 34;
+    let extraCount = 0;
+    for (let i = 1; i < 3; i++) {
+      if (this.images && this.images[i] && this.images[i].width) extraCount++;
+    }
+    const L = posterUtil.layout(W, H, { extras: extraCount, hasNote: !!this.data.note });
+    const pad = L.pad;
     const theme = THEMES[this.data.theme] || THEMES.night;
     ctx.clearRect(0, 0, W, H);
 
@@ -545,21 +551,21 @@ Page({
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = theme.brand;
-    ctx.font = '600 10px sans-serif';
+    ctx.font = '600 ' + L.brandSize + 'px sans-serif';
     const brand = this.data.mode === 'year'
       ? '年度报告'
       : this.data.mode === 'month'
         ? '月度回忆'
         : '星球手账';
-    ctx.fillText('PLANET JOURNAL · ' + brand, pad, 42);
+    ctx.fillText('PLANET JOURNAL · ' + brand, pad, L.brandY);
 
     ctx.fillStyle = theme.text;
-    let titleSize = 34;
+    let titleSize = L.titleSize;
     const title = this.data.place || '旅行手账';
-    const maxTextWidth = W - pad * 2;
+    const maxTextWidth = L.maxTextWidth;
     ctx.font = '800 ' + titleSize + 'px sans-serif';
-    while (titleSize > 20 && ctx.measureText(title).width > maxTextWidth) {
-      titleSize -= 2;
+    while (titleSize > L.titleSize * 0.58 && ctx.measureText(title).width > maxTextWidth) {
+      titleSize -= 2 * L.scale;
       ctx.font = '800 ' + titleSize + 'px sans-serif';
     }
     let displayTitle = title;
@@ -569,70 +575,70 @@ Page({
       }
       displayTitle += '…';
     }
-    ctx.fillText(displayTitle, pad, 86);
+    ctx.fillText(displayTitle, pad, L.titleY);
     ctx.fillStyle = theme.sub;
-    ctx.font = '13px sans-serif';
-    ctx.fillText((this.data.countryZh || '') + (this.data.dateText ? ' · ' + this.data.dateText : ''), pad, 108);
+    ctx.font = L.subSize + 'px sans-serif';
+    ctx.fillText((this.data.countryZh || '') + (this.data.dateText ? ' · ' + this.data.dateText : ''), pad, L.subY);
 
     ctx.fillStyle = theme.accent;
-    ctx.fillRect(pad, 126, 36, 3);
+    ctx.fillRect(pad, L.accentY, L.accentW, L.accentH);
 
-    const statsY = 158;
+    const statsY = L.statsY;
     ctx.fillStyle = theme.text;
-    ctx.font = '700 18px sans-serif';
+    ctx.font = '700 ' + L.statsSize + 'px sans-serif';
     ctx.fillText(String(this.data.photoCount), pad, statsY);
     ctx.fillStyle = theme.sub2;
-    ctx.font = '11px sans-serif';
-    ctx.fillText('张照片', pad + (this.data.photoCount > 99 ? 42 : 30), statsY);
+    ctx.font = L.statsSubSize + 'px sans-serif';
+    ctx.fillText('张照片', pad + (this.data.photoCount > 99 ? L.statOffsets.photoLabelWide : L.statOffsets.photoLabel), statsY);
 
     ctx.fillStyle = theme.text;
-    ctx.font = '700 18px sans-serif';
-    ctx.fillText(String(this.data.videoCount), pad + 92, statsY);
+    ctx.font = '700 ' + L.statsSize + 'px sans-serif';
+    ctx.fillText(String(this.data.videoCount), pad + L.statOffsets.videoValue, statsY);
     ctx.fillStyle = theme.sub2;
-    ctx.font = '11px sans-serif';
-    ctx.fillText('段视频', pad + 112, statsY);
+    ctx.font = L.statsSubSize + 'px sans-serif';
+    ctx.fillText('段视频', pad + L.statOffsets.videoLabel, statsY);
 
     ctx.fillStyle = theme.text;
-    ctx.font = '700 18px sans-serif';
-    ctx.fillText(String(this.data.tripCount), pad + 186, statsY);
+    ctx.font = '700 ' + L.statsSize + 'px sans-serif';
+    ctx.fillText(String(this.data.tripCount), pad + L.statOffsets.tripValue, statsY);
     ctx.fillStyle = theme.sub2;
-    ctx.font = '11px sans-serif';
-    ctx.fillText('次旅程', pad + 206, statsY);
+    ctx.font = L.statsSubSize + 'px sans-serif';
+    ctx.fillText('次旅程', pad + L.statOffsets.tripLabel, statsY);
 
-    const photoX = pad;
-    const photoY = 196;
-    const photoW = W - pad * 2;
-    const photoH = H * 0.34;
+    const photoX = L.photoX;
+    const photoY = L.photoY;
+    const photoW = L.photoW;
+    const photoH = L.photoH;
 
     ctx.save();
     ctx.translate(photoX + photoW / 2, photoY + photoH / 2);
     ctx.rotate(-0.022);
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
-    ctx.shadowBlur = 22;
-    ctx.shadowOffsetY = 12;
-    roundRect(ctx, -photoW / 2, -photoH / 2, photoW, photoH, 12);
+    ctx.shadowBlur = L.frameShadowBlur;
+    ctx.shadowOffsetY = L.frameShadowY;
+    roundRect(ctx, -photoW / 2, -photoH / 2, photoW, photoH, L.frameRadius);
     ctx.fillStyle = theme.frame;
     ctx.fill();
     ctx.restore();
 
-    const inset = 9;
+    const inset = L.frameInset;
     const ix = photoX + inset;
     const iy = photoY + inset;
     const iw = photoW - inset * 2;
     const ih = photoH - inset * 2;
     const main = this.images && this.images[0];
     if (main && main.width) {
-      this.drawCover(main, ix, iy, iw, ih, 7);
+      this.drawCover(main, ix, iy, iw, ih, L.innerRadius);
     } else {
       const g = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
       g.addColorStop(0, theme.placeholder[0]);
       g.addColorStop(0.6, theme.placeholder[1]);
       g.addColorStop(1, theme.placeholder[2]);
-      roundRect(ctx, ix, iy, iw, ih, 7);
+      roundRect(ctx, ix, iy, iw, ih, L.innerRadius);
       ctx.fillStyle = g;
       ctx.fill();
       ctx.fillStyle = theme.placeholderMark;
-      ctx.font = '42px sans-serif';
+      ctx.font = L.placeholderMarkSize + 'px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('✺', ix + iw / 2, iy + ih / 2);
@@ -640,33 +646,33 @@ Page({
       ctx.textBaseline = 'alphabetic';
     }
 
-    const smallY = photoY + photoH + 20;
-    const smallW = (W - pad * 2 - 18) / 3;
-    const smallH = 70;
+    const smallY = L.smallY;
+    const smallW = L.smallW;
+    const smallH = L.smallH;
     const extras = [];
     for (let i = 1; i < 3; i++) {
       if (this.images && this.images[i] && this.images[i].width) extras.push(this.images[i]);
     }
     if (extras.length) {
-      const totalW = extras.length * smallW + (extras.length - 1) * 9;
+      const totalW = extras.length * smallW + (extras.length - 1) * L.smallGap;
       const startX = (W - totalW) / 2;
       for (let i = 0; i < extras.length; i++) {
-        const x = startX + i * (smallW + 9);
+        const x = startX + i * (smallW + L.smallGap);
         ctx.save();
         ctx.translate(x + smallW / 2, smallY + smallH / 2);
         ctx.rotate((i % 2 === 0 ? 1 : -1) * 0.02);
-        roundRect(ctx, -smallW / 2, -smallH / 2, smallW, smallH, 7);
+        roundRect(ctx, -smallW / 2, -smallH / 2, smallW, smallH, L.smallRadius);
         ctx.fillStyle = theme.frame;
         ctx.fill();
-        this.drawCover(extras[i], -smallW / 2 + 5, -smallH / 2 + 5, smallW - 10, smallH - 10, 4);
+        this.drawCover(extras[i], -smallW / 2 + L.smallInset, -smallH / 2 + L.smallInset, smallW - L.smallInset * 2, smallH - L.smallInset * 2, L.smallImgRadius);
         ctx.restore();
       }
     }
 
-    const noteY = Math.min(extras.length ? smallY + smallH + 26 : photoY + photoH + 34, H - 72);
+    const noteY = L.noteY;
     if (this.data.note) {
       ctx.fillStyle = theme.note;
-      ctx.font = '13px sans-serif';
+      ctx.font = L.noteSize + 'px sans-serif';
       let text = this.data.note;
       let display = '“' + text + '”';
       while (text.length > 1 && ctx.measureText(display).width > maxTextWidth) {
@@ -677,15 +683,15 @@ Page({
     }
 
     ctx.fillStyle = theme.footer;
-    ctx.font = '600 12px sans-serif';
-    ctx.fillText('去过的地方，都会发光。', pad, H - 48);
+    ctx.font = '600 ' + L.footerSize + 'px sans-serif';
+    ctx.fillText('去过的地方，都会发光。', pad, L.footerY);
     ctx.fillStyle = theme.footerSub;
-    ctx.font = '9px sans-serif';
+    ctx.font = L.footerSubSize + 'px sans-serif';
     ctx.fillText('PLANET JOURNAL · ' + (this.data.place || '') +
-      (this.data.author ? ' · by ' + this.data.author : ''), pad, H - 26);
+      (this.data.author ? ' · by ' + this.data.author : ''), pad, L.footerSubY);
     ctx.textAlign = 'right';
     ctx.fillStyle = theme.mark;
-    ctx.fillText('✦', W - pad, H - 28);
+    ctx.fillText('✦', W - pad, L.footerMarkY);
     ctx.textAlign = 'left';
   },
 
