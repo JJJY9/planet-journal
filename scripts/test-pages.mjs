@@ -533,5 +533,190 @@ check('exportAllMedia ignores double tap',
   exportModals.length === 1 && exportPage.exporting === false,
   JSON.stringify({ modals: exportModals.length, exporting: exportPage.exporting }));
 
+// —— 海报分享链接年份/月份不合法：显示失效提示页，不渲染空白海报画布 ——
+delete storage[store.KEY];
+const badYearPoster = instantiate(posterConfig);
+badYearPoster.onLoad({ year: 'abcd', from: 'share' });
+check('invalid year poster shows invalid link view',
+  badYearPoster.data.guest === true && badYearPoster.data.invalidLink === true &&
+  badYearPoster.data.guestFromShare === true && badYearPoster.data.ready === true,
+  JSON.stringify({ guest: badYearPoster.data.guest, invalid: badYearPoster.data.invalidLink }));
+const badMonthPoster = instantiate(posterConfig);
+badMonthPoster.onLoad({ month: '2025-13' });
+check('invalid month poster shows invalid link view',
+  badMonthPoster.data.guest === true && badMonthPoster.data.invalidLink === true,
+  JSON.stringify({ guest: badMonthPoster.data.guest, invalid: badMonthPoster.data.invalidLink }));
+const validYearPoster = instantiate(posterConfig);
+validYearPoster.onLoad({ year: '2025', from: 'share' });
+check('valid guest year poster is not marked invalid',
+  validYearPoster.data.guest === true && validYearPoster.data.invalidLink === false,
+  JSON.stringify({ guest: validYearPoster.data.guest, invalid: validYearPoster.data.invalidLink }));
+
+// —— 海报聚合与选图不再命中 Object 原型：原型键国家/城市/照片路径照常统计和出图 ——
+storage[store.KEY] = [
+  { id: 'pp1', countryId: '__proto__', countryZh: '原型国', place: 'constructor', date: '2025-03-01',
+    photos: ['constructor', '__proto__'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const protoYearPoster = instantiate(posterConfig);
+protoYearPoster.onLoad({ year: '2025' });
+check('year poster aggregates prototype-key country and city',
+  protoYearPoster.data.tripCount === 1 && protoYearPoster.data.photoCount === 2 &&
+  protoYearPoster.data.dateText === '1 个省份 · 1 座城市' &&
+  protoYearPoster.data.note === '最常出现：constructor',
+  JSON.stringify({ dateText: protoYearPoster.data.dateText, note: protoYearPoster.data.note, photoCount: protoYearPoster.data.photoCount }));
+check('poster pickPhotos keeps prototype-key photo paths',
+  Array.isArray(protoYearPoster.photoUrls) && protoYearPoster.photoUrls.length === 2 &&
+  protoYearPoster.photoUrls.indexOf('constructor') >= 0 && protoYearPoster.photoUrls.indexOf('__proto__') >= 0,
+  JSON.stringify(protoYearPoster.photoUrls));
+const protoMonthPoster = instantiate(posterConfig);
+protoMonthPoster.onLoad({ month: '2025-03' });
+check('month poster aggregates prototype-key country and city',
+  protoMonthPoster.data.tripCount === 1 && protoMonthPoster.data.photoCount === 2 &&
+  protoMonthPoster.data.note === '最常出现：constructor',
+  JSON.stringify({ note: protoMonthPoster.data.note, photoCount: protoMonthPoster.data.photoCount }));
+
+// —— 海报切换主题后清掉旧主题的缓存图，避免分享仍带旧图 ——
+const themePoster = instantiate(posterConfig);
+themePoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+themePoster.setData({ posterPath: 'old-theme.jpg' });
+themePoster.posterPath = 'old-theme.jpg';
+themePoster.setTheme({ currentTarget: { dataset: { theme: 'paper' } } });
+check('switching poster theme clears cached poster image',
+  themePoster.data.posterPath === '' && themePoster.posterPath === '',
+  JSON.stringify({ data: themePoster.data.posterPath, inst: themePoster.posterPath }));
+
+// —— 海报保存到相册：命中缓存同步回调时锁仍保持到相册写入结束 ——
+const albumCalls = [];
+wx.saveImageToPhotosAlbum = (opts) => { albumCalls.push(opts); };
+const lockPoster = instantiate(posterConfig);
+lockPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+lockPoster.canvas = {};
+lockPoster.posterPath = 'cached.jpg';
+lockPoster.saveToAlbum();
+lockPoster.saveToAlbum();
+check('poster saveToAlbum keeps lock while album write is pending',
+  albumCalls.length === 1 && lockPoster.data.saving === true,
+  JSON.stringify({ calls: albumCalls.length, saving: lockPoster.data.saving }));
+albumCalls[0].success();
+check('poster saveToAlbum releases lock after save', lockPoster.data.saving === false);
+delete wx.saveImageToPhotosAlbum;
+
+// —— 统计页年度行：这一年已有无媒体旅程时，弹窗说明真实原因并去全部旅程 ——
+require('../miniprogram/pages/insights/index.js');
+const insightsConfig = capturedPages.pop();
+storage[store.KEY] = [
+  { id: 'ins1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
+];
+const insightsPage = instantiate(insightsConfig);
+insightsPage.onShow();
+const insModalsBefore = modals.length;
+const insNavBefore = navUrls.length;
+insightsPage.openYearBook({ currentTarget: { dataset: { year: 2025 } } });
+const yearModal = modals[modals.length - 1];
+check('year report without media explains existing journeys',
+  modals.length === insModalsBefore + 1 && yearModal.title === '2025 年还没有照片' &&
+  yearModal.content.indexOf('已有 1 段旅程') >= 0 && yearModal.confirmText === '去全部旅程' &&
+  navUrls.length === insNavBefore + 1 && navUrls[navUrls.length - 1] === '/pages/journeys/index',
+  JSON.stringify({ content: yearModal.content, confirm: yearModal.confirmText, nav: navUrls[navUrls.length - 1] }));
+
+// —— 翻页手账：访客身份沿海报/返回传递，访客不能改本书封面 ——
+storage[store.KEY] = [
+  { id: 'g1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/g1/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const guestFlipOpen = instantiate(flipbookConfig);
+guestFlipOpen.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', from: 'share' });
+const flipNavBefore = navUrls.length;
+guestFlipOpen.openPoster();
+check('guest flipbook opens poster in visitor mode',
+  guestFlipOpen.fromShare === true && guestFlipOpen.bookKey === '02|杭州' &&
+  navUrls.length === flipNavBefore + 1 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  JSON.stringify({ key: guestFlipOpen.bookKey, url: navUrls[navUrls.length - 1] }));
+guestFlipOpen.setBookCover('local://photos/g1/a.jpg');
+check('guest flipbook cannot write book cover to local storage',
+  !!guestFlipOpen.bookKey && !storage['pj_book_covers_v1'],
+  JSON.stringify(storage['pj_book_covers_v1']));
+
+// —— 翻页手账：分享/深链里的「杭州市」等全称也能归位到地级市 ——
+const fullNameFlip = instantiate(flipbookConfig);
+fullNameFlip.onLoad({ countryId: '156', place: '杭州市', countryZh: '中国', provinceCode: '02' });
+check('flipbook resolves full prefecture name in shared link',
+  fullNameFlip.prefectureName === '杭州' && fullNameFlip.data.place === '杭州' &&
+  fullNameFlip.data.totalPhotos === 1 && fullNameFlip.data.pages.length === 3,
+  JSON.stringify({ pref: fullNameFlip.prefectureName, place: fullNameFlip.data.place, pages: fullNameFlip.data.pages.length }));
+
+// —— 翻页手账：没有时长的视频不再显示误导性的 0:00 ——
+storage[store.KEY] = [
+  { id: 'gv', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: [], videos: [{ src: 'local://videos/gv/a.mp4', thumb: '', duration: 0 }], createdAt: 1 }
+];
+const zeroDurationFlip = instantiate(flipbookConfig);
+zeroDurationFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const zeroVideoPage = zeroDurationFlip.data.pages.find((p) => p.type === 'video');
+check('flipbook hides 0:00 duration for videos without duration',
+  zeroVideoPage && zeroVideoPage.durationText === '', JSON.stringify(zeroVideoPage && zeroVideoPage.durationText));
+
+// —— 翻页手账：自动翻阅时手动点下一页会停掉自动定时器；多指 touchend 不误翻页 ——
+const autoFlip = instantiate(flipbookConfig);
+autoFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+autoFlip.setData({ autoPlay: true });
+autoFlip.autoTimer = setInterval(() => {}, 100000);
+autoFlip.nextTap();
+check('manual next stops auto play timer',
+  autoFlip.data.autoPlay === false && autoFlip.autoTimer === null,
+  JSON.stringify({ autoPlay: autoFlip.data.autoPlay, timer: autoFlip.autoTimer }));
+if (autoFlip.flipTimer) clearTimeout(autoFlip.flipTimer);
+const multiFlip = instantiate(flipbookConfig);
+multiFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const multiIndexBefore = multiFlip.data.index;
+multiFlip.touchStart = { x: 100, y: 100 };
+multiFlip.touchId = 1;
+multiFlip.touchMoved = false;
+multiFlip.onTouchEnd({
+  changedTouches: [{ identifier: 2, clientX: 100, clientY: 100 }],
+  touches: [{ identifier: 1, clientX: 100, clientY: 100 }]
+});
+check('second finger touchend does not flip page while first finger stays down',
+  multiFlip.data.index === multiIndexBefore && multiFlip.touchStart !== null,
+  JSON.stringify({ index: multiFlip.data.index, touchStart: multiFlip.touchStart }));
+
+// —— 翻页手账：访客结束时返回不跳进会播种示例数据的页面 ——
+const origNavigateBack = wx.navigateBack;
+const origSwitchTab = wx.switchTab;
+const switchedTabs = [];
+wx.navigateBack = (opts) => { if (opts && opts.fail) opts.fail(); };
+wx.switchTab = (opts) => { if (opts && opts.url) switchedTabs.push(opts.url); };
+wx.redirectTo = (opts) => { if (opts && opts.url) navUrls.push(opts.url); };
+const guestYearBack = instantiate(flipbookConfig);
+guestYearBack.onLoad({ mode: 'year', year: '2025', from: 'share' });
+guestYearBack.backToCity();
+check('guest year flipbook back falls back to home tab',
+  switchedTabs[0] === '/pages/china/index', JSON.stringify(switchedTabs));
+const guestPlaceBack = instantiate(flipbookConfig);
+guestPlaceBack.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', from: 'share', filterYear: '2025', district: '西湖区' });
+const backNavBefore = navUrls.length;
+guestPlaceBack.backToCity();
+const backUrl = navUrls[navUrls.length - 1];
+check('guest place flipbook back fallback keeps visitor mode and filters',
+  navUrls.length === backNavBefore + 1 && backUrl.indexOf('from=share') >= 0 &&
+  backUrl.indexOf('filterYear=2025') >= 0 && backUrl.indexOf('district=') >= 0,
+  backUrl);
+wx.redirectTo = undefined;
+wx.navigateBack = origNavigateBack;
+wx.switchTab = origSwitchTab;
+
+// —— 城市页：地点写成「杭州市西湖区」时自动选中区县，且这条旅程不会被区县筛选筛掉 ——
+storage[store.KEY] = [
+  { id: 'hz-dist', countryId: '156', countryZh: '中国', place: '杭州市西湖区', date: '2025-08-12',
+    photos: [], videos: [], favorites: [], createdAt: 1 }
+];
+const cityCompound = instantiate(cityConfig);
+cityCompound.onLoad({ countryId: '156', place: '杭州市西湖区', countryZh: '中国', provinceCode: '02' });
+cityCompound.onShow();
+check('city page keeps compound city+district visit under auto-selected district',
+  cityCompound.data.activeDistrict === '西湖区' && cityCompound.data.visits.length === 1 &&
+  cityCompound.data.place === '杭州',
+  JSON.stringify({ district: cityCompound.data.activeDistrict, visits: cityCompound.data.visits.length, place: cityCompound.data.place }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

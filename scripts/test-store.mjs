@@ -82,6 +82,17 @@ check('adjacent Guangzhou/Foshan do not merge', gz.length === 1 && gz[0].id === 
 const hk = store.byPlace(metro, '156', '香港', 114.17, 22.32);
 check('adjacent Hong Kong/Shenzhen do not merge', hk.length === 1 && hk[0].id === 'hk', hk.length);
 
+// 台湾 158 与旧数据 156 按同一国家口径合并（书架小书 countryId 取最新旅程）
+const taiwanPlaces = [
+  { id: 'tw-old', countryId: '156', place: '花莲', photos: ['a.jpg'] },
+  { id: 'tw-new', countryId: '158', place: '花莲', photos: ['b.jpg'] }
+];
+const twFrom158 = store.byPlace(taiwanPlaces, '158', '花莲', null, null);
+const twFrom156 = store.byPlace(taiwanPlaces, '156', '花莲', null, null);
+check('byPlace merges Taiwan 156 and 158 country codes',
+  twFrom158.length === 2 && twFrom156.length === 2,
+  JSON.stringify([twFrom158.map((v) => v.id), twFrom156.map((v) => v.id)]));
+
 const removed = store.remove('test-nz');
 check('remove visit', removed && removed.id === 'test-nz' && store.get('test-nz') === null);
 list = store.all();

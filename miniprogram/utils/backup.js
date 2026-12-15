@@ -75,7 +75,8 @@ function normalizeVisit(visit) {
 function normalizeProfile(profile) {
   if (!profile || typeof profile !== 'object') return null;
   if (profile.saved === false) return null;
-  const name = String(profile.name || '').trim().slice(0, 12);
+  // 与 profile.normalizeName 一致按字符截断，避免把 emoji 截成半个代理对
+  const name = Array.from(String(profile.name || '').trim()).slice(0, 12).join('');
   const avatar = typeof profile.avatar === 'string' ? profile.avatar : '';
   if (!name && !avatar) return null;
   return { name: name, avatar: avatar };

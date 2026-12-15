@@ -13,7 +13,14 @@ function matchesDistrict(place, district) {
   const target = String(district || '').trim();
   if (!value || !target) return false;
   if (value === target) return true;
-  return value === baseDistrict(target);
+  if (value === baseDistrict(target)) return true;
+  // 地点写成「杭州市西湖区」「北京市朝阳区」这类带地市前缀的全称时按区县全称后缀匹配；
+  // 前缀必须以市/州/地区/盟结尾，避免「海城区」被当成「城区」。
+  if (value.length > target.length && value.endsWith(target) &&
+      /(市|州|地区|盟)$/.test(value.slice(0, value.length - target.length))) {
+    return true;
+  }
+  return false;
 }
 
 // 从旅程地点里找出对应区县；同名市/县只按全名匹配，裸地名不猜。

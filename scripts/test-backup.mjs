@@ -183,5 +183,17 @@ check('prototype-key photo path kept without inherited notes',
   !Object.prototype.hasOwnProperty.call(protoClean.visits[0].photoThumbs, 'constructor'),
   JSON.stringify(protoClean.visits[0]));
 
+// 昵称截断按字符而不是 UTF-16 码元，不能把 emoji 截成半个代理对
+const emojiName = 'a' + '😀'.repeat(6);
+const emojiBackup = backup.buildBackup([], 0, { name: emojiName, avatar: '' });
+check('profile name keeps emoji intact in backup',
+  emojiBackup.profile && emojiBackup.profile.name === emojiName,
+  JSON.stringify(emojiBackup.profile && emojiBackup.profile.name));
+const longEmojiBackup = backup.buildBackup([], 0, { name: '😀'.repeat(14), avatar: '' });
+check('profile name truncates to 12 characters without splitting pairs',
+  longEmojiBackup.profile && Array.from(longEmojiBackup.profile.name).length === 12 &&
+  !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(longEmojiBackup.profile.name),
+  JSON.stringify(longEmojiBackup.profile && longEmojiBackup.profile.name));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

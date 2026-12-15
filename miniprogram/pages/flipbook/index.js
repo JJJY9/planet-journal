@@ -4,7 +4,6 @@ const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const districtUtil = require('../../utils/districts');
-const prefectureData = require('../../data/cn-prefectures');
 const flipbookUtil = require('../../utils/flipbook');
 const themeUtil = require('../../utils/flipbooktheme');
 const bookCover = require('../../utils/bookcover');
@@ -125,11 +124,8 @@ Page({
     const isMonth = this.mode === 'month';
     const province = (isYear || isMonth) ? null : chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
     const provinceCode = q.provinceCode || (province ? province.code : '');
-    const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
-    let prefecture = prefectures.find((p) => p.name === q.place) || null;
-    if (!prefecture) {
-      prefecture = prefectures.find((p) => (p.aliases || []).indexOf(q.place) >= 0) || null;
-    }
+    // 与地名解析共用一套匹配：分享/深链里的「杭州市」「恩施州」等全称与简称也能归位到地级市
+    const prefecture = provinceCode ? chinaUtil.prefectureByName(provinceCode, q.place) : null;
     this.prefectureName = prefecture ? prefecture.name : '';
     const bookName = prefecture ? prefecture.name : String(q.place || '').trim();
     this.bookKey = isYear
@@ -214,7 +210,9 @@ Page({
           type: 'video',
           src: src,
           thumb: thumb || '',
-          durationText: flipbookUtil.formatDuration(video.duration),
+          durationText: Math.round(Number(video.duration) || 0) > 0
+            ? flipbookUtil.formatDuration(video.duration)
+            : '',
           date: validDate || '',
           place: visit.place || q.place,
           note: visit.note || '',
@@ -225,7 +223,7 @@ Page({
       if (media.length > before && visitCover) latestCover = visitCover;
     }
 
-    const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (isMonth ? monthTitle(this.month) : (q.place || '旅行手账'));
+    const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (isMonth ? monthTitle(this.month) : (this.prefectureName || q.place || '旅行手账'));
     const override = this.bookKey ? bookCover.get(this.bookKey) : '';
     let cover = latestCover;
     if (override) {
@@ -425,8 +423,18 @@ Page({
       return;
     }
     if (!this.touchStart) return;
-    const touch = this.touchFor(e.changedTouches) || this.touchFor(e.touches);
-    if (!touch) return;
+    // 只处理按下的那根手指抬起；其他手指的 touchend 不能当成本次触碰结束，否则多指时会误翻页
+    const touch = this.touchFor(e.changedTouches);
+    if (!touch) {
+      const remaining = (e && e.touches) || [];
+      if (!remaining.length) {
+        this.touchStart = null;
+        this.touchId = null;
+        this.touchMoved = false;
+        if (this.dragging) this.finishDrag(true);
+      }
+      return;
+    }
     const dx = touch.clientX - this.touchStart.x;
     const dy = touch.clientY - this.touchStart.y;
     const moved = this.touchMoved || Math.abs(dx) > 45;
@@ -462,9 +470,16 @@ Page({
   onTap(e) {
     if (this.data.flipping || this.dragging || this.dragSettling) return;
     if (Date.now() - (this.lastTouchAt || 0) < 500) return;
+    this.stopAuto();
     const x = e && e.detail && e.detail.x != null ? e.detail.x : this.windowWidth / 2;
     if (x < this.windowWidth * 0.26 && this.data.index > 0) this.prev();
     else this.next();
+  },
+
+  // 手动点 HUD 的下一页时停掉自动翻阅，避免自动定时器随后又翻一页
+  nextTap() {
+    this.stopAuto();
+    this.next();
   },
 
   playVideo() {
@@ -496,8 +511,8 @@ Page({
     if (page.type !== 'photo' || !page.src) return;
     const actions = ['查看大图', '保存到相册'];
     if (wx.showShareImageMenu) actions.push('分享给朋友');
-    if (this.bookKey && page.raw) actions.push('设为本书封面');
-    if (this.bookKey && bookCover.get(this.bookKey)) actions.push('恢复默认封面');
+    if (!this.fromShare && this.bookKey && page.raw) actions.push('设为本书封面');
+    if (!this.fromShare && this.bookKey && bookCover.get(this.bookKey)) actions.push('恢复默认封面');
     wx.showActionSheet({
       itemList: actions,
       success: (res) => {
@@ -649,7 +664,7 @@ Page({
   },
 
   setBookCover(raw) {
-    if (!this.bookKey || !raw) return;
+    if (this.fromShare || !this.bookKey || !raw) return;
     if (!bookCover.set(this.bookKey, raw)) {
       wx.showToast({ title: '封面保存失败', icon: 'none' });
       return;
@@ -659,7 +674,7 @@ Page({
   },
 
   restoreBookCover() {
-    if (!this.bookKey) return;
+    if (this.fromShare || !this.bookKey) return;
     bookCover.set(this.bookKey, '');
     this.load({ keepIndex: true });
     wx.showToast({ title: '已恢复默认封面', icon: 'none' });
@@ -755,7 +770,7 @@ Page({
     }
     const q = this.query;
     let path = '/pages/flipbook/index?countryId=' + encodeURIComponent(q.countryId || '156') +
-      '&place=' + encodeURIComponent(q.place) +
+      '&place=' + encodeURIComponent(this.prefectureName || q.place) +
       '&countryZh=' + encodeURIComponent(q.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
     if (q.filterYear) path += '&filterYear=' + encodeURIComponent(q.filterYear);
@@ -765,14 +780,15 @@ Page({
   },
 
   openPoster() {
+    const guest = this.fromShare ? '&from=share' : '';
     if (this.mode === 'year') {
       if (!this.year) return;
-      wx.navigateTo({ url: '/pages/poster/index?year=' + this.year });
+      wx.navigateTo({ url: '/pages/poster/index?year=' + this.year + guest });
       return;
     }
     if (this.mode === 'month') {
       if (!this.month) return;
-      wx.navigateTo({ url: '/pages/poster/index?month=' + encodeURIComponent(this.month) });
+      wx.navigateTo({ url: '/pages/poster/index?month=' + encodeURIComponent(this.month) + guest });
       return;
     }
     const q = this.query;
@@ -783,6 +799,7 @@ Page({
     if (q.filterYear) url += '&filterYear=' + encodeURIComponent(q.filterYear);
     if (q.district) url += '&district=' + encodeURIComponent(q.district);
     if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
+    url += guest;
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '海报暂时不可用', icon: 'none' })
@@ -791,11 +808,22 @@ Page({
 
   backToCity() {
     if (this.mode === 'year') {
-      wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/insights/index' }) });
+      wx.navigateBack({
+        fail: () => {
+          // 访客从分享直接打开时没有上一页，回首页而不是跳进会播种示例数据的统计页
+          if (this.fromShare) wx.switchTab({ url: '/pages/china/index', fail: () => wx.reLaunch({ url: '/pages/china/index' }) });
+          else wx.redirectTo({ url: '/pages/insights/index' });
+        }
+      });
       return;
     }
     if (this.mode === 'month') {
-      wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/calendar/index' }) });
+      wx.navigateBack({
+        fail: () => {
+          if (this.fromShare) wx.switchTab({ url: '/pages/china/index', fail: () => wx.reLaunch({ url: '/pages/china/index' }) });
+          else wx.redirectTo({ url: '/pages/calendar/index' });
+        }
+      });
       return;
     }
     wx.navigateBack({
@@ -805,7 +833,10 @@ Page({
           '&place=' + encodeURIComponent(q.place) +
           '&countryZh=' + encodeURIComponent(q.countryZh || '') +
           '&provinceCode=' + encodeURIComponent(q.provinceCode || '');
+        if (q.filterYear) url += '&filterYear=' + encodeURIComponent(q.filterYear);
+        if (q.district) url += '&district=' + encodeURIComponent(q.district);
         if (q.lon != null && q.lat != null) url += '&lon=' + q.lon + '&lat=' + q.lat;
+        if (this.fromShare) url += '&from=share';
         wx.redirectTo({ url: url });
       }
     });

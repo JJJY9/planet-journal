@@ -2,9 +2,10 @@
   <block wx:if="{{guest}}">
     <view class="guest">
       <view class="guest-brand">PLANET JOURNAL · 星球手账</view>
-      <view class="guest-title">{{mode === 'year' ? year : place}}</view>
-      <view class="guest-kicker">{{mode === 'year' ? '年度旅行报告' : (countryZh || '旅行海报')}} · {{guestFromShare ? '来自朋友的分享' : '还没有旅程'}}</view>
-      <view class="guest-card">
+      <view class="guest-title">{{invalidLink ? '海报链接已失效' : (mode === 'year' ? year : place)}}</view>
+      <view class="guest-kicker" wx:if="{{invalidLink}}">链接里的年份或月份不正确，请让对方重新生成海报分享。</view>
+      <view class="guest-kicker" wx:else>{{mode === 'year' ? '年度旅行报告' : (countryZh || '旅行海报')}} · {{guestFromShare ? '来自朋友的分享' : '还没有旅程'}}</view>
+      <view class="guest-card" wx:if="{{!invalidLink}}">
         <view class="guest-mark">✦</view>
         <view class="guest-card-title">去过的地方，都会发光。</view>
         <view class="guest-card-sub">这张海报由朋友的本地照片生成，照片不会上传云端。你也可以把走过的城市收进自己的星球。</view>
