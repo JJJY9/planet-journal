@@ -1,7 +1,8 @@
 <view class="page">
   <view class="intro">
     <view class="intro-title">旅行统计</view>
-    <view class="intro-sub" wx:if="{{hasData}}">{{stats.firstDate}} — {{stats.lastDate}} · 跨越 {{stats.spanDays}} 天</view>
+    <view class="intro-sub" wx:if="{{hasData && stats.firstDate}}">{{stats.firstDate}} — {{stats.lastDate}} · 跨越 {{stats.spanDays}} 天</view>
+    <view class="intro-sub" wx:elif="{{hasData}}">共 {{stats.journeys}} 段旅程 · 点亮 {{stats.countries}} 个省份</view>
     <view class="intro-sub" wx:else>还没有旅程数据，先去点亮一个地方。</view>
   </view>
 
@@ -15,9 +16,13 @@
       <view class="summary-item"><text class="summary-num">{{stats.averagePhotos}}</text><text class="summary-lbl">平均每程照片</text></view>
     </view>
 
-    <view class="highlight">
+    <view class="highlight" wx:if="{{stats.activeYears}}">
       <view class="highlight-main">连续 {{stats.streak}} 年出发</view>
       <view class="highlight-sub">最忙的 {{stats.busiestYear}} 年有 {{stats.busiestYearJourneys}} 段旅程 · 出行最多的月份是 {{peakText}}</view>
+    </view>
+    <view class="highlight" wx:else>
+      <view class="highlight-main">还没有带日期的旅程</view>
+      <view class="highlight-sub">给旅程填上日期后，这里会出现年度节奏与出行月份。</view>
     </view>
 
     <view class="section" wx:if="{{stats.years.length}}">

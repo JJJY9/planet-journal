@@ -96,7 +96,8 @@ function yearMonth(date) {
 // 海报优先用精选照片，不够再按旅程时间补足，最后才用视频封面
 function pickPhotos(visits, limit) {
   const out = [];
-  const seen = {};
+  // 照片路径可能是 constructor / __proto__ 等原型键（恢复备份带来），去重集合不能命中 Object 原型
+  const seen = Object.create(null);
   const push = (path) => {
     if (out.length >= limit) return;
     const src = photoUtil.resolvePhotoPath(path);
@@ -163,6 +164,7 @@ Page({
     saving: false,
     guest: false,
     guestFromShare: false,
+    invalidLink: false,
     privacyOpen: false
   },
 
@@ -287,9 +289,25 @@ Page({
     });
   },
 
+  // 分享链接里的年份/月份不合法时不再渲染空白海报（否则空画布还会自动导出、分享出空链接）
+  showInvalidLink() {
+    this.query = null;
+    this.photoUrls = [];
+    this.setData({
+      guest: true,
+      guestFromShare: !!this.fromShare,
+      invalidLink: true,
+      place: '',
+      countryZh: '',
+      hint: '',
+      author: '',
+      ready: true
+    });
+  },
+
   loadYear(year) {
     if (String(year) !== chinaUtil.validYear(year)) {
-      wx.showToast({ title: '年份格式不正确', icon: 'none' });
+      this.showInvalidLink();
       return;
     }
     const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
@@ -309,9 +327,9 @@ Page({
       });
       return;
     }
-    const countries = {};
-    const cities = {};
-    const cityPhotos = {};
+    const countries = Object.create(null);
+    const cities = Object.create(null);
+    const cityPhotos = Object.create(null);
     let photoCount = 0;
     let videoCount = 0;
     for (let i = 0; i < raw.length; i++) {
@@ -363,7 +381,7 @@ Page({
     const parts = /^(\d{4})-(\d{2})$/.exec(prefix);
     const monthNum = parts ? parseInt(parts[2], 10) : 0;
     if (!parts || chinaUtil.validYear(parts[1]) !== parts[1] || monthNum < 1 || monthNum > 12) {
-      wx.showToast({ title: '月份格式不正确', icon: 'none' });
+      this.showInvalidLink();
       return;
     }
     const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
@@ -386,9 +404,9 @@ Page({
       });
       return;
     }
-    const countries = {};
-    const cities = {};
-    const cityPhotos = {};
+    const countries = Object.create(null);
+    const cities = Object.create(null);
+    const cityPhotos = Object.create(null);
     let photoCount = 0;
     let videoCount = 0;
     for (let i = 0; i < raw.length; i++) {
@@ -440,7 +458,7 @@ Page({
     if (this.data.guest) return;
     const theme = e.currentTarget.dataset.theme;
     if (!THEMES[theme] || theme === this.data.theme) return;
-    this.setData({ theme: theme });
+    this.setData({ theme: theme, posterPath: '' });
     try {
       wx.setStorageSync(THEME_KEY, theme);
     } catch (e) {}
@@ -465,8 +483,10 @@ Page({
   },
 
   initCanvas() {
+    if (this.unloaded) return;
     const query = wx.createSelectorQuery().in(this);
     query.select('#poster').fields({ node: true, size: true }).exec((res) => {
+      if (this.unloaded) return;
       const item = res && res[0];
       if (!item || !item.node || !item.width) {
         setTimeout(() => this.initCanvas(), 120);
@@ -767,16 +787,22 @@ Page({
   saveToAlbum() {
     if (this.data.saving) return;
     this.setData({ saving: true });
+    const release = () => this.setData({ saving: false });
     this.exportPoster((path) => {
-      this.setData({ saving: false });
       if (!path) {
+        release();
         wx.showToast({ title: '海报生成失败', icon: 'none' });
         return;
       }
+      // 缓存命中时 exportPoster 会同步回调，锁定状态要一直保持到相册写入完成，连点不会保存两次
       wx.saveImageToPhotosAlbum({
         filePath: path,
-        success: () => wx.showToast({ title: '已保存到相册', icon: 'success' }),
+        success: () => {
+          release();
+          wx.showToast({ title: '已保存到相册', icon: 'success' });
+        },
         fail: (err) => {
+          release();
           if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
           if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {

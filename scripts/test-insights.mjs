@@ -63,6 +63,14 @@ check('top city', stats.topCities[0].name === '京都' && stats.topCities[0].jou
 
 const empty = insights.buildInsights([]);
 check('empty insights safe', empty.journeys === 0 && empty.years.length === 0 && empty.months.length === 12 && empty.streak === 0);
+const undated = insights.buildInsights([
+  { countryId: '156', place: '杭州', date: 'abcd', photos: ['x'] },
+  { countryId: '156', place: '苏州', date: '2025-02-30', photos: [] }
+]);
+check('undated visits keep stats but no year buckets or date range',
+  undated.journeys === 2 && undated.photos === 1 && undated.activeYears === 0 &&
+  undated.years.length === 0 && undated.firstDate === '' && undated.busiestYear === 0,
+  JSON.stringify({ journeys: undated.journeys, activeYears: undated.activeYears, firstDate: undated.firstDate }));
 check('empty date range', empty.firstDate === '' && empty.spanDays === 0);
 
 const protoCountry = insights.buildInsights([

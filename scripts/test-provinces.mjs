@@ -533,5 +533,51 @@ check('validProvinceCode accepts only real code shapes', [
   ['constructor', ''], ['__proto__', ''], ['toString', ''], ['3', ''], ['310', ''], ['31a', ''], [null, '']
 ].every(([input, expected]) => china.validProvinceCode(input) === expected));
 
+// 编辑旅程把地点改成地级市全称/区县/自治州全称/台北市：以新地名为准，旧城市与旧坐标丢弃
+const crossProvinceCases = [
+  ['苏州市', '04', '苏州', '02', '杭州'],
+  ['天河区', '30', '广州', '02', '杭州'],
+  ['湘西土家族苗族自治州', '11', '湘西', '02', '杭州'],
+  ['台北市', 'TW', '台北', '02', '杭州']
+];
+const crossProvinceBad = [];
+for (const [place, code, pref, staleCode, stalePref] of crossProvinceCases) {
+  const a = attr({ countryId: '156', place, provinceCode: staleCode, prefecture: stalePref, lon: 120.15, lat: 30.27 });
+  if (a.provinceCode !== code || a.prefecture !== pref || a.lon !== null || a.lat !== null) {
+    crossProvinceBad.push([place, a]);
+  }
+}
+check('cross-province full place names override stale context and drop coords',
+  crossProvinceBad.length === 0, JSON.stringify(crossProvinceBad));
+
+// 手填「地级市全称 + 区县全称」也能归属到省份与地级市
+const compoundPlaces = [
+  ['杭州市西湖区', '02', '杭州'],
+  ['北京市朝阳区', '22', '北京'],
+  ['上海市浦东新区', '23', '上海'],
+  ['湘西土家族苗族自治州吉首市', '11', '湘西'],
+  ['恩施土家族苗族自治州恩施市', '12', '恩施']
+];
+const compoundBad = [];
+for (const [place, code, pref] of compoundPlaces) {
+  const p = china.provinceForVisit({ countryId: '156', place });
+  const f = china.prefectureForVisit({ countryId: '156', place });
+  if (!p || p.code !== code || !f || f.name !== pref) compoundBad.push([place, p && p.code, f && f.name]);
+}
+check('city-plus-district full names resolve to province and prefecture',
+  compoundBad.length === 0, JSON.stringify(compoundBad));
+check('bare district names still do not match prefecture names',
+  china.provinceForVisit({ countryId: '156', place: '朝阳区' }) === null &&
+  china.provinceForVisit({ countryId: '156', place: '文山区' }) === null);
+
+// 区县筛选识别「地市前缀 + 区县全称」，但不会把海城区当成城区
+const districtUtil = require('../miniprogram/utils/districts.js');
+check('district match accepts city-prefixed full district names',
+  districtUtil.matchesDistrict('杭州市西湖区', '西湖区') &&
+  districtUtil.matchesDistrict('北京市朝阳区', '朝阳区') &&
+  districtUtil.matchesDistrict('湘西土家族苗族自治州吉首市', '吉首市') &&
+  !districtUtil.matchesDistrict('海城区', '城区') &&
+  !districtUtil.matchesDistrict('杭州市西湖', '西湖区'));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

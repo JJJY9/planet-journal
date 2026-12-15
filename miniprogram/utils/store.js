@@ -356,8 +356,10 @@ function byCountry(list, countryId) {
 
 function byPlace(list, countryId, place, lon, lat) {
   const DEG = Math.PI / 180;
+  // 国家编码与统计口径一致（台湾 158 并入中国 156），书架合并的书在小书/城市页里不会漏掉旧编码的旅程
+  const targetCountry = countryKey(countryId);
   return list.filter((v) => {
-    if (v.countryId !== countryId) return false;
+    if (countryKey(v.countryId) !== targetCountry) return false;
     if (v.place === place) return true;
     if (lon == null || lat == null || v.lon == null || v.lat == null) return false;
     const dLat = Math.abs(v.lat - lat);

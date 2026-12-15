@@ -39,15 +39,21 @@ Page({
     const stats = this.data.stats || {};
     const bucket = (stats.years || []).find((item) => item.year === year);
     if (!bucket || (!bucket.photos && !bucket.videos)) {
+      // 这一年已有无媒体旅程时，「去添加」会误导成再添加一段，改为引导去补照片或翻看旅程
+      const hasTrips = !!(bucket && bucket.journeys > 0);
+      const content = hasTrips
+        ? '这一年已有 ' + bucket.journeys + ' 段旅程，但还没有照片或视频。给旅程补充照片或视频后，就能翻看年度手账。'
+        : '先添加一段发生在这一年的旅程，再回来翻开年度手账。';
+      const open = (res) => {
+        if (!res.confirm) return;
+        if (hasTrips) wx.navigateTo({ url: '/pages/journeys/index' });
+        else wx.navigateTo({ url: '/pages/add/index?date=' + year + '-01-01' });
+      };
       wx.showModal({
         title: year + ' 年还没有照片',
-        content: '先添加一段发生在这一年的旅程，再回来翻开年度手账。',
-        confirmText: '去添加',
-        success: (res) => {
-          if (res.confirm) {
-            wx.navigateTo({ url: '/pages/add/index?date=' + year + '-01-01' });
-          }
-        }
+        content: content,
+        confirmText: hasTrips ? '去全部旅程' : '去添加',
+        success: open
       });
       return;
     }

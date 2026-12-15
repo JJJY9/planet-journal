@@ -182,11 +182,18 @@ for (let i = 0; i < PROVINCES.order.length; i++) {
 // 数据里地级市存简称（杭州、阿坝、阿拉善），旅程里常是“杭州市”“湘西土家族苗族自治州”这类全名。
 // 注意不要接受裸“区”后缀：朝阳区属于北京、文山区属于台北，不能被朝阳/文山两个地级市抢走。
 const ADMIN_SUFFIX_RE = /(自治州|自治县|自治旗|地区|林区|盟|州|市|县|旗)$/;
+const DISTRICT_TAIL_RE = /^.{1,}(区|县|市|旗)$/;
 
 function matchesPrefectureFullName(value, name) {
   if (!value || !name || value === name) return false;
   if (value.slice(0, name.length) !== name) return false;
-  return ADMIN_SUFFIX_RE.test(value.slice(name.length));
+  const rest = value.slice(name.length);
+  if (ADMIN_SUFFIX_RE.test(rest)) return true;
+  // 「地级市/州全名 + 区县全称」：杭州市西湖区、北京市朝阳区、湘西土家族苗族自治州吉首市
+  if (/^(市|地区|盟|州)/.test(rest) && DISTRICT_TAIL_RE.test(rest.replace(/^(市|地区|盟|州)/, ''))) return true;
+  const autonomous = /^.*?自治州/.exec(rest);
+  if (autonomous && DISTRICT_TAIL_RE.test(rest.slice(autonomous[0].length))) return true;
+  return false;
 }
 
 const PREFECTURE_ENTRY_LIST = [];
@@ -547,10 +554,10 @@ function provinceForVisit(visit) {
   const prefNameCode = PREFECTURE_NAME_PROVINCE[place];
   // 海南州与海南省同名：无明确省份时按省名理解；从海南州城市页添加时按已记录省份。
   // 地名本身是省份名/全称（海南、上海、浙江省）时以地名为准，不被编辑前的旧省份编码绑住。
+  // 其余情况继续走地级市全称、区县别名与港澳台别名解析，最后才回退到旧的省份编码：
+  // 编辑旅程把「杭州」改成「苏州市」「天河区」「湘西土家族苗族自治州」「台北市」时才能换到新省份。
   if (explicitProvince && prefNameCode && provinceNameCode) {
     if (prefNameCode === explicitProvince.code) return explicitProvince;
-  } else if (explicitProvince && !prefNameCode && !provinceNameCode) {
-    return explicitProvince;
   }
   if (provinceNameCode) {
     return {
