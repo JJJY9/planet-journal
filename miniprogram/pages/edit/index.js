@@ -36,7 +36,7 @@ Page({
     const province = chinaUtil.provinceForVisit(visit);
     this.setData({
       place: visit.place || '',
-      date: visit.date || '',
+      date: chinaUtil.validDate(visit.date),
       note: visit.note || '',
       region: province ? province.name : (visit.countryZh || ''),
       photoCount: photoCount,

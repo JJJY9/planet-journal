@@ -30,7 +30,7 @@
         <view class="cell-note" wx:if="{{photo.note}}">{{photo.note}}</view>
         <view class="cell-meta">
           <text class="cell-place">{{photo.place}}</text>
-          <text class="cell-date">{{photo.dateText}}</text>
+          <text class="cell-date" wx:if="{{photo.dateText}}">{{photo.dateText}}</text>
         </view>
       </view>
     </view>

@@ -37,7 +37,13 @@ check('same year prefers more media', tie && tie.visit.id === 'rich', tie && tie
 
 check('no matching day', memory.findOnThisDay([{ id: 'x', date: '2025-11-04' }], now) === null);
 check('empty list', memory.findOnThisDay([], now) === null);
-check('invalid dates ignored', memory.findOnThisDay([{ id: 'bad', date: 'not-a-date' }], now) === null);
+check('malformed dates ignored', memory.findOnThisDay([{ id: 'bad', date: 'not-a-date' }], now) === null);
+check('malformed dates that look like month-day ignored', memory.findOnThisDay([
+  { id: 'bad-year', date: '2025x-11-05', photos: [] },
+  { id: 'feb30', date: '2024-02-30', photos: [] }
+], now) === null);
+const isoMatch = memory.findOnThisDay([{ id: 'iso', date: '2024-11-05T08:00:00', photos: [] }], now);
+check('ISO datetime still matches on this day', isoMatch && isoMatch.visit.id === 'iso' && isoMatch.dateText === '2024.11.05', isoMatch && isoMatch.dateText);
 check('missing date ignored', memory.findOnThisDay([{ id: 'nodate' }], now) === null);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

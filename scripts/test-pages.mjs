@@ -46,7 +46,10 @@ globalThis.wx = {
   setNavigationBarTitle() {},
   navigateTo() {},
   navigateBack() {},
-  switchTab() {}
+  switchTab() {},
+  getWindowInfo() {
+    return { windowWidth: 375, pixelRatio: 2 };
+  }
 };
 
 const capturedPages = [];
@@ -266,6 +269,60 @@ welcomeAgain.seeDemo();
 check('seeDemo keeps own journeys',
   Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 1 && storage[store.KEY][0].id === 'mine',
   JSON.stringify(storage[store.KEY]));
+
+// —— 异常日期残留：翻页手账、精选、海报、编辑页不再原样显示或按字典序混排 ——
+const datedVisits = [
+  { id: 'd-valid', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', note: '西湖', photos: ['local://photos/a.jpg'], favorites: ['local://photos/a.jpg'], photoThumbs: {}, videos: [], createdAt: 1 },
+  { id: 'd-x', countryId: '156', countryZh: '中国', place: '杭州', date: '2025x-01-01', note: '坏年份', photos: ['local://photos/b.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'd-abc', countryId: '156', countryZh: '中国', place: '杭州', date: 'abcd', note: '坏日期', photos: ['local://photos/c.jpg'], favorites: ['local://photos/c.jpg'], photoThumbs: {}, videos: [], createdAt: 3 }
+];
+
+require('../miniprogram/pages/flipbook/index.js');
+const flipbookConfig = capturedPages.pop();
+storage[store.KEY] = JSON.parse(JSON.stringify(datedVisits));
+const flipPage = instantiate(flipbookConfig);
+flipPage.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const flipPhotos = flipPage.data.pages.filter((p) => p.type !== 'cover' && p.type !== 'end');
+check('flipbook sorts valid dates first and hides malformed dates',
+  flipPhotos.length === 3 && flipPhotos[0].date === '2025-08-12' && flipPhotos[1].date === '' && flipPhotos[2].date === '',
+  JSON.stringify(flipPhotos.map((p) => p.date)));
+const flipFiltered = instantiate(flipbookConfig);
+flipFiltered.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', filterYear: '2025' });
+const filteredPhotos = flipFiltered.data.pages.filter((p) => p.type !== 'cover' && p.type !== 'end');
+check('flipbook filterYear ignores malformed dates',
+  filteredPhotos.length === 1 && filteredPhotos[0].date === '2025-08-12',
+  JSON.stringify(filteredPhotos.map((p) => p.date)));
+
+require('../miniprogram/pages/highlights/index.js');
+const highlightsConfig = capturedPages.pop();
+storage[store.KEY] = JSON.parse(JSON.stringify(datedVisits));
+const highlightsPage = instantiate(highlightsConfig);
+highlightsPage.onShow();
+const highlightItems = highlightsPage.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+const validHighlight = highlightItems.find((item) => item.visitId === 'd-valid');
+const badHighlight = highlightItems.find((item) => item.visitId === 'd-abc');
+check('highlights hide malformed date text',
+  highlightItems.length === 2 && validHighlight.dateText === '2025.08.12' && badHighlight.dateText === '',
+  JSON.stringify(highlightItems.map((item) => item.visitId + ':' + item.dateText)));
+
+require('../miniprogram/pages/poster/index.js');
+const posterConfig = capturedPages.pop();
+storage[store.KEY] = JSON.parse(JSON.stringify(datedVisits));
+const posterPage = instantiate(posterConfig);
+posterPage.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+check('poster date range ignores malformed dates',
+  posterPage.data.dateText === '2025.08' && posterPage.data.tripCount === 3,
+  JSON.stringify({ dateText: posterPage.data.dateText, tripCount: posterPage.data.tripCount }));
+
+require('../miniprogram/pages/edit/index.js');
+const editConfig = capturedPages.pop();
+storage[store.KEY] = JSON.parse(JSON.stringify(datedVisits));
+const editBad = instantiate(editConfig);
+editBad.onLoad({ visitId: 'd-abc' });
+check('edit page hides malformed date', editBad.data.date === '', editBad.data.date);
+const editOk = instantiate(editConfig);
+editOk.onLoad({ visitId: 'd-valid' });
+check('edit page keeps valid date', editOk.data.date === '2025-08-12', editOk.data.date);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
