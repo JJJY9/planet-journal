@@ -82,14 +82,15 @@ Page({
       appendVisit = store.get(decode(options.visitId));
       if (appendVisit) {
         place = appendVisit.place || place;
-        date = appendVisit.date || date;
+        // 原旅程日期异常（恢复备份带来的 abcd 等）时不预填，避免日期选择器拿到非法值
+        date = chinaUtil.validDate(appendVisit.date) || date;
         note = appendVisit.note || '';
         if (appendVisit.lon != null && appendVisit.lat != null) {
           coords = { lon: appendVisit.lon, lat: appendVisit.lat };
         }
       }
-    } else if (options.date && /^\d{4}-\d{2}-\d{2}$/.test(options.date)) {
-      date = options.date;
+    } else if (options.date && chinaUtil.validDate(options.date)) {
+      date = chinaUtil.validDate(options.date);
     }
     this.appendVisit = appendVisit;
     this.coords = coords;

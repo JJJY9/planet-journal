@@ -136,6 +136,34 @@ check('unknown visitId stays in new journey mode',
   unknownPage.data.appendMode === false && unknownPage.data.place === '',
   JSON.stringify({ appendMode: unknownPage.data.appendMode, place: unknownPage.data.place }));
 
+// —— 异常日期不进入添加页日期字段：补充恢复备份带来的异常日期旅程 / ?date= 非法日期 ——
+storage[store.KEY].push({
+  id: 'bad-date-visit',
+  countryId: '156',
+  countryZh: '中国',
+  place: '西安',
+  date: '2025-02-30',
+  photos: [],
+  videos: [],
+  createdAt: 0
+});
+const badDateAppend = instantiate(addConfig);
+badDateAppend.onLoad({ visitId: encodeURIComponent('bad-date-visit') });
+check('append mode ignores malformed stored date',
+  badDateAppend.data.appendMode === true && badDateAppend.data.place === '西安' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(badDateAppend.data.date) && badDateAppend.data.date !== '2025-02-30',
+  badDateAppend.data.date);
+
+const badDateOption = instantiate(addConfig);
+badDateOption.onLoad({ date: '2025-02-30' });
+check('add page ignores impossible date option',
+  badDateOption.data.date !== '2025-02-30' && /^\d{4}-\d{2}-\d{2}$/.test(badDateOption.data.date),
+  badDateOption.data.date);
+
+const goodDateOption = instantiate(addConfig);
+goodDateOption.onLoad({ date: '2025-05-01' });
+check('add page keeps valid date option', goodDateOption.data.date === '2025-05-01', goodDateOption.data.date);
+
 // —— 城市页批量删图：恢复备份后可能出现原型键旅程 id / 照片路径 ——
 storage[store.KEY] = [
   {
