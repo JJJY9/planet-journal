@@ -43,7 +43,7 @@ Page({
         }
       }
       if (!cover && videos[0] && videos[0].thumb) cover = photoUtil.resolvePhotoPath(videos[0].thumb);
-      const year = String(v.date || '').slice(0, 4) || '未标日期';
+      const year = chinaUtil.validYear(v.date) || '未标日期';
       const place = v.place || '旅行足迹';
       const countryZh = v.countryZh || '';
       const province = chinaUtil.provinceForVisit(v);

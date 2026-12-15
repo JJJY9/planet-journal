@@ -420,5 +420,41 @@ check('plain options stats ignore prototype keys',
   plainStats.unknownCities.length === 2 && plainStats.visitedProvinceCount === 0,
   JSON.stringify(plainStats.unknownCities));
 
+// 年份提取只认 1900–2100 的四位年份，恢复备份里的异常日期不能混进年度报告与护照。
+const yearCases = [
+  ['2024-05-01', '2024'],
+  [2024, '2024'],
+  ['2100-01-01', '2100'],
+  ['1899-12-31', ''],
+  ['202', ''],
+  ['abcd', ''],
+  ['202x-01-01', ''],
+  ['', ''],
+  [null, '']
+];
+const badYearCases = yearCases.filter(([input, expected]) => china.validYear(input) !== expected);
+check('validYear accepts only 4-digit 1900-2100 years', badYearCases.length === 0, JSON.stringify(badYearCases.map(([input]) => [input, china.validYear(input)])));
+const messyYears = china.visitYears([
+  { date: '2024-05-01' },
+  { date: 'abcd' },
+  { date: '2023-12-01' },
+  { date: '2024-01-01' },
+  { date: '202x-01-01' },
+  { date: '1899-01-01' },
+  { date: '' },
+  null
+]);
+check('visitYears filters invalid dates and sorts descending', messyYears.join(',') === '2024,2023', JSON.stringify(messyYears));
+check('visitYears tolerates non-array input', china.visitYears(null).length === 0);
+const messyStamps = china.stampList([
+  { countryId: '156', place: '北京', date: 'abcd' },
+  { countryId: '156', place: '北京', date: '2024-05-01' },
+  { countryId: '156', place: '杭州', date: '202x-01-01' }
+]);
+const bjStamp = messyStamps.find((s) => s.name === '北京');
+const hzStamp = messyStamps.find((s) => s.name === '浙江');
+check('stampList ignores invalid year when picking latest', bjStamp && bjStamp.year === '2024', JSON.stringify(bjStamp));
+check('stampList leaves year empty when only invalid dates', hzStamp && hzStamp.year === '', JSON.stringify(hzStamp));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -1,4 +1,5 @@
 // 中国省级地图数据与投影/命中测试
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
@@ -240,6 +241,16 @@ check('city-map ignores scroll drag', cityMap.events.length === 0, JSON.stringif
 cityMap.onTouchStart(start([30, 30]));
 cityMap.onTouch(end([31, 32]));
 check('city-map selects district on tap', cityMap.events.length === 1 && cityMap.events[0].name === 'select' && cityMap.events[0].detail.name === '武侯区', JSON.stringify(cityMap.events));
+
+// 省份地图画布左下角绘制审图号，底部提示必须靠右，不能横跨整行压住审图号。
+const provinceWxss = fs.readFileSync('miniprogram/components/province-map/index.wxss', 'utf8');
+const provinceHintCss = (provinceWxss.match(/\.pm-hint\s*\{[^}]*\}/) || [''])[0];
+const provinceJs = fs.readFileSync('miniprogram/components/province-map/index.js', 'utf8');
+const reviewAtLeft = /ctx\.fillText\('审图号 '[\s\S]{0,80}?,\s*8,\s*h - 6\)/.test(provinceJs);
+check('province-map review number stays bottom-left on canvas', reviewAtLeft);
+check('province-map hint anchored right to avoid overlap with review number',
+  reviewAtLeft && /right\s*:/.test(provinceHintCss) && /text-align\s*:\s*right/.test(provinceHintCss) && !/left\s*:\s*0\s*;/.test(provinceHintCss),
+  provinceHintCss);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

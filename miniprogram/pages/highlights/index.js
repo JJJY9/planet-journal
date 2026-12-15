@@ -2,9 +2,10 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
+const chinaUtil = require('../../utils/china');
 
 function yearOf(date) {
-  return String(date || '').slice(0, 4) || '未记录年份';
+  return chinaUtil.validYear(date) || '未记录年份';
 }
 
 function dateText(date) {
