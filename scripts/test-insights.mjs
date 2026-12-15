@@ -79,5 +79,22 @@ check('streak single', insights.longestStreak([2020]) === 1);
 check('same day span is one day', insights.daysBetween('2024-01-01', '2024-01-01') === 1);
 check('reversed span is zero', insights.daysBetween('2024-02-01', '2024-01-01') === 0);
 
+const messyDates = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: ['a'] },
+  { countryId: '156', countryZh: '中国', place: '北京', date: 'abcd', photos: ['b'] },
+  { countryId: '156', countryZh: '中国', place: '成都', date: '202x-01-01', photos: [] },
+  { countryId: '156', countryZh: '中国', place: '西安', date: '1899-01-01', photos: [] },
+  { countryId: '156', countryZh: '中国', place: '南京', date: '2025-99-01', photos: [] }
+]);
+check(
+  'invalid dates ignored in range and year buckets',
+  messyDates.firstDate === '2025.08.12' && messyDates.lastDate === '2025.08.12' &&
+    messyDates.years.length === 1 && messyDates.years[0].year === 2025 && messyDates.years[0].journeys === 1,
+  JSON.stringify({ first: messyDates.firstDate, last: messyDates.lastDate, years: messyDates.years.map((y) => y.year) })
+);
+check('journeys with invalid dates still count media',
+  messyDates.journeys === 5 && messyDates.photos === 2 && messyDates.spanDays === 1,
+  JSON.stringify({ journeys: messyDates.journeys, photos: messyDates.photos, span: messyDates.spanDays }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

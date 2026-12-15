@@ -1,10 +1,17 @@
 // 旅行日历：把旅程日期铺成年历，按天聚合
+const chinaUtil = require('./china');
+
 function pad(n) {
   return String(n).padStart(2, '0');
 }
 
 function dateText(value) {
   return typeof value === 'string' ? value.slice(0, 10) : '';
+}
+
+// 只认严格完整的日期；"2025x-01-01" 这类异常日期不能被收进年份选项却对不上日历格
+function datedText(value) {
+  return chinaUtil.validDate(value);
 }
 
 function daysInMonth(year, month) {
@@ -22,7 +29,7 @@ function collectByDate(visits, year) {
   const list = Array.isArray(visits) ? visits : [];
   for (let i = 0; i < list.length; i++) {
     const visit = list[i] || {};
-    const date = dateText(visit.date);
+    const date = datedText(visit.date);
     if (!date || parseInt(date.slice(0, 4), 10) !== year) continue;
     if (!map[date]) map[date] = { journeys: 0, photos: 0, videos: 0, visits: [] };
     const bucket = map[date];
@@ -117,9 +124,9 @@ function availableYears(visits) {
   const seen = {};
   const list = Array.isArray(visits) ? visits : [];
   for (let i = 0; i < list.length; i++) {
-    const date = dateText(list[i] && list[i].date);
+    const date = datedText(list[i] && list[i].date);
     const year = parseInt(date.slice(0, 4), 10);
-    if (year >= 1900 && year <= 2100) seen[year] = true;
+    if (date && year >= 1900 && year <= 2100) seen[year] = true;
   }
   return Object.keys(seen)
     .map(Number)

@@ -184,7 +184,7 @@ Page({
     }
     const countryId = options.countryId || '';
     const place = decode(options.place);
-    const explicitProvince = decode(options.provinceCode);
+    const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
     const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place, provinceCode: explicitProvince });
     const provinceCode = explicitProvince || (province ? province.code : '');
     const countryZh = province ? (province.name === place ? '中国' : province.name) : decode(options.countryZh);
@@ -209,10 +209,11 @@ Page({
       }
     }
     raw = store.byDateDesc(raw);
-    const filterYear = /^\d{4}$/.test(options.filterYear || '') ? options.filterYear : '';
+    const rawFilterYear = String(options.filterYear || '');
+    const filterYear = /^\d{4}$/.test(rawFilterYear) ? chinaUtil.validYear(rawFilterYear) : '';
     const district = decode(options.district);
     if (filterYear) {
-      raw = raw.filter((visit) => String((visit && visit.date) || '').slice(0, 4) === filterYear);
+      raw = raw.filter((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 4) === filterYear);
     }
     if (district) {
       raw = raw.filter((visit) => districtUtil.matchesDistrict(visit.place, district));
@@ -284,7 +285,11 @@ Page({
   },
 
   loadYear(year) {
-    const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => v && String(v.date || '').slice(0, 4) === year));
+    if (String(year) !== chinaUtil.validYear(year)) {
+      wx.showToast({ title: '年份格式不正确', icon: 'none' });
+      return;
+    }
+    const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => chinaUtil.validDate(v && v.date).slice(0, 4) === year));
     if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = { year: year };
       this.photoUrls = [];
@@ -351,11 +356,13 @@ Page({
 
   loadMonth(month) {
     const prefix = month;
-    if (!/^\d{4}-\d{2}$/.test(prefix)) {
+    const parts = /^(\d{4})-(\d{2})$/.exec(prefix);
+    const monthNum = parts ? parseInt(parts[2], 10) : 0;
+    if (!parts || chinaUtil.validYear(parts[1]) !== parts[1] || monthNum < 1 || monthNum > 12) {
       wx.showToast({ title: '月份格式不正确', icon: 'none' });
       return;
     }
-    const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => v && String(v.date || '').slice(0, 7) === prefix));
+    const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => chinaUtil.validDate(v && v.date).slice(0, 7) === prefix));
     const label = prefix.replace('-', '.');
     if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = { month: prefix };

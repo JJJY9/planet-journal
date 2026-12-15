@@ -456,5 +456,32 @@ const hzStamp = messyStamps.find((s) => s.name === '浙江');
 check('stampList ignores invalid year when picking latest', bjStamp && bjStamp.year === '2024', JSON.stringify(bjStamp));
 check('stampList leaves year empty when only invalid dates', hzStamp && hzStamp.year === '', JSON.stringify(hzStamp));
 
+// 完整日期严格校验：异常月份、不存在的日期、紧贴的非法尾字符都拒绝
+const dateCases = [
+  ['2025-08-12', '2025-08-12'],
+  ['2024-02-29', '2024-02-29'],
+  ['2025-02-29', ''],
+  ['2025-13-01', ''],
+  ['2025-00-10', ''],
+  ['2025-08-32', ''],
+  ['2025x-01-01', ''],
+  ['202x-01-01', ''],
+  ['1899-12-31', ''],
+  ['abcd', ''],
+  ['2025-08', ''],
+  ['2025-08-123', ''],
+  ['2025-08-12T10:30:00', '2025-08-12'],
+  ['2025-08-12 10:30', '2025-08-12'],
+  [20250812, ''],
+  [null, '']
+];
+const badDateCases = dateCases.filter(([input, expected]) => china.validDate(input) !== expected);
+check('validDate accepts only strict calendar dates', badDateCases.length === 0, JSON.stringify(badDateCases.map(([input]) => [input, china.validDate(input)])));
+
+check('validProvinceCode accepts only real code shapes', [
+  ['31', '31'], ['HK', 'HK'], ['TW', 'TW'], ['01', '01'],
+  ['constructor', ''], ['__proto__', ''], ['toString', ''], ['3', ''], ['310', ''], ['31a', ''], [null, '']
+].every(([input, expected]) => china.validProvinceCode(input) === expected));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

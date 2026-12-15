@@ -9,6 +9,8 @@ Page({
   },
 
   seeDemo() {
+    // 选过「从空白开始」后本机存的是空列表，ensureSeed 不会补种；这时「先看看示例」要放回示例旅程
+    if (!store.storedVisits().length) store.reset();
     onboarding.markWelcomed();
     wx.switchTab({
       url: '/pages/china/index',

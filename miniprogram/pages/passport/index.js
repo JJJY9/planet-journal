@@ -36,7 +36,8 @@ Page({
   },
 
   onShow() {
-    const allVisits = store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
+    const allVisits = this.fromShare ? store.storedVisits() : store.all();
     const visits = this.fromShare ? store.realVisits(allVisits) : allVisits;
     const china = chinaUtil.buildStats(visits);
     const prefStats = chinaUtil.prefectureStats(visits);
@@ -96,6 +97,8 @@ Page({
   },
 
   goChina() {
+    // 离开访客视图后，护照 tab 常驻实例不再停留在「朋友分享了旅行护照」
+    this.fromShare = false;
     wx.switchTab({ url: '/pages/china/index' });
   },
 

@@ -60,16 +60,18 @@ Page({
       countryId: options.countryId || '',
       place: decode(options.place),
       countryZh: decode(options.countryZh),
-      provinceCode: decode(options.provinceCode),
-      filterYear: /^\d{4}$/.test(options.filterYear || '') ? options.filterYear : '',
+      provinceCode: chinaUtil.validProvinceCode(decode(options.provinceCode)),
+      filterYear: /^\d{4}$/.test(options.filterYear || '') ? chinaUtil.validYear(options.filterYear) : '',
       district: decode(options.district),
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
     };
     this.fromShare = options.from === 'share';
     this.mode = options.mode === 'year' ? 'year' : (options.mode === 'month' ? 'month' : 'place');
-    this.year = this.mode === 'year' && /^\d{4}$/.test(options.year || '') ? options.year : '';
-    this.month = this.mode === 'month' && /^\d{4}-\d{2}$/.test(options.month || '') ? options.month : '';
+    this.year = this.mode === 'year' && /^\d{4}$/.test(options.year || '') ? chinaUtil.validYear(options.year) : '';
+    const monthMatch = /^(\d{4})-(\d{2})$/.exec(options.month || '');
+    this.month = this.mode === 'month' && monthMatch && chinaUtil.validYear(monthMatch[1]) === monthMatch[1] &&
+      parseInt(monthMatch[2], 10) >= 1 && parseInt(monthMatch[2], 10) <= 12 ? options.month : '';
     this.shownOnce = false;
     this.windowWidth = (wx.getWindowInfo ? wx.getWindowInfo().windowWidth : wx.getSystemInfoSync().windowWidth) || 375;
     this.bookWidth = (this.windowWidth * 610) / 750;
