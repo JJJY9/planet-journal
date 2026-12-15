@@ -7,6 +7,14 @@ function monthText(date) {
   return date ? date.replace(/-/g, '.') : '';
 }
 
+// 照片路径可能是 constructor / __proto__ 等原型键（恢复备份带来），读缩略图只认自有属性。
+function ownText(map, key) {
+  if (!map || typeof map !== 'object' || key === null || key === undefined) return '';
+  if (!Object.prototype.hasOwnProperty.call(map, key)) return '';
+  const value = map[key];
+  return typeof value === 'string' ? value : '';
+}
+
 Page({
   data: {
     query: '',
@@ -46,7 +54,7 @@ Page({
       const videos = v.videos || [];
       let cover = '';
       for (let j = 0; j < ordered.length; j++) {
-        const src = photoUtil.resolvePhotoPath(photoThumbs[ordered[j]] || ordered[j]);
+        const src = photoUtil.resolvePhotoPath(ownText(photoThumbs, ordered[j]) || ordered[j]);
         if (src) {
           cover = src;
           break;

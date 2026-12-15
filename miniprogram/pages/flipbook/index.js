@@ -186,7 +186,10 @@ Page({
         const src = photoUtil.resolvePhotoPath(ordered[j]);
         if (!src) continue;
         if (!visitCover) visitCover = src;
-        const rawThumb = (visit.photoThumbs && visit.photoThumbs[ordered[j]]) || ordered[j];
+        const orderedPath = ordered[j];
+        const ownThumb = visit.photoThumbs && Object.prototype.hasOwnProperty.call(visit.photoThumbs, orderedPath) &&
+          typeof visit.photoThumbs[orderedPath] === 'string' ? visit.photoThumbs[orderedPath] : '';
+        const rawThumb = ownThumb || orderedPath;
         media.push({
           type: 'photo',
           src: src,

@@ -352,5 +352,48 @@ const editOk = instantiate(editConfig);
 editOk.onLoad({ visitId: 'd-valid' });
 check('edit page keeps valid date', editOk.data.date === '2025-08-12', editOk.data.date);
 
+// —— 恢复备份带来的原型键照片路径：备注/缩略图查表不能命中 Object 原型 ——
+storage[store.KEY] = [
+  {
+    id: 'proto-photo',
+    countryId: '156',
+    countryZh: '中国',
+    place: '杭州',
+    date: '2025-08-12',
+    photos: ['constructor'],
+    photoNotes: {},
+    photoThumbs: {},
+    favorites: [],
+    videos: [],
+    createdAt: 1
+  }
+];
+const protoCity = instantiate(cityConfig);
+protoCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国' });
+protoCity.onShow();
+const protoCityVisit = protoCity.data.visits && protoCity.data.visits[0];
+const protoCityPhoto = protoCityVisit && protoCityVisit.photos && protoCityVisit.photos[0];
+check('city page keeps prototype-key photo path without leaking prototype note/thumb',
+  protoCityPhoto && protoCityPhoto.path === 'constructor' && protoCityPhoto.note === '' && protoCityPhoto.thumb === '' &&
+    typeof protoCityPhoto.note === 'string' && typeof protoCityPhoto.thumb === 'string',
+  JSON.stringify(protoCityPhoto && { path: protoCityPhoto.path, note: typeof protoCityPhoto.note, thumb: typeof protoCityPhoto.thumb }));
+
+const protoJourneys = instantiate(journeysConfig);
+protoJourneys.onShow();
+const protoTrip = (protoJourneys.data.groups || []).reduce((acc, g) => acc.concat(g.items), [])
+  .find((item) => item.id === 'proto-photo');
+check('journeys cover falls back to photo path when thumb map is empty',
+  protoTrip && protoTrip.cover === 'constructor' && protoTrip.photoCount === 1,
+  JSON.stringify(protoTrip && { cover: protoTrip.cover, photoCount: protoTrip.photoCount }));
+
+storage[store.KEY][0].favorites = ['constructor'];
+const protoHighlights = instantiate(highlightsConfig);
+protoHighlights.onShow();
+const protoHighlight = (protoHighlights.data.groups || []).reduce((acc, g) => acc.concat(g.items), [])
+  .find((item) => item.visitId === 'proto-photo');
+check('highlights note stays empty string for prototype-key photo path',
+  protoHighlight && protoHighlight.path === 'constructor' && protoHighlight.note === '' && typeof protoHighlight.note === 'string',
+  JSON.stringify(protoHighlight && { path: protoHighlight.path, note: typeof protoHighlight.note }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -242,6 +242,41 @@ cityMap.onTouchStart(start([30, 30]));
 cityMap.onTouch(end([31, 32]));
 check('city-map selects district on tap', cityMap.events.length === 1 && cityMap.events[0].name === 'select' && cityMap.events[0].detail.name === '武侯区', JSON.stringify(cityMap.events));
 
+// 触摸事件缺少画布相对坐标时，按 clientX/clientY 与画布 rect 换算；三个地图组件都要有 rect 兜底
+const clientStart = { touches: [{ clientX: 130, clientY: 75 }] };
+const clientEnd = { touches: [], changedTouches: [{ clientX: 131, clientY: 76 }] };
+provinceMap.events.length = 0;
+provinceMap.rect = { left: 100, top: 50 };
+provinceMap.onTouchStart(clientStart);
+provinceMap.onTouch(clientEnd);
+check('province-map falls back to canvas rect when touch has no x/y',
+  provinceMap.events.length === 1 && provinceMap.events[0].detail.city === '成都',
+  JSON.stringify(provinceMap.events));
+cityMap.events.length = 0;
+cityMap.rect = { left: 100, top: 50 };
+cityMap.onTouchStart(clientStart);
+cityMap.onTouch(clientEnd);
+check('city-map falls back to canvas rect when touch has no x/y',
+  cityMap.events.length === 1 && cityMap.events[0].detail.name === '武侯区',
+  JSON.stringify(cityMap.events));
+chinaMap.events.length = 0;
+chinaMap.rect = { left: 0, top: 0 };
+chinaMap.onTouchStart({ touches: [{ clientX: 42, clientY: 42 }] });
+chinaMap.onTouch({ touches: [], changedTouches: [{ clientX: 43, clientY: 43 }] });
+check('china-map falls back to canvas rect when touch has no x/y',
+  chinaMap.events.length === 1 && chinaMap.events[0].detail.code === '22',
+  JSON.stringify(chinaMap.events));
+for (const [label, file] of [
+  ['china-map', 'miniprogram/components/china-map/index.js'],
+  ['province-map', 'miniprogram/components/province-map/index.js'],
+  ['city-map', 'miniprogram/components/city-map/index.js']
+]) {
+  const src = fs.readFileSync(file, 'utf8');
+  check(label + ' measures canvas rect for touch fallback',
+    /\.boundingClientRect\(\(rect\)\s*=>\s*\{\s*this\.rect\s*=\s*rect;\s*\}\)/.test(src),
+    file);
+}
+
 // 省份地图画布左下角绘制审图号，底部提示必须靠右，不能横跨整行压住审图号。
 const provinceWxss = fs.readFileSync('miniprogram/components/province-map/index.wxss', 'utf8');
 const provinceHintCss = (provinceWxss.match(/\.pm-hint\s*\{[^}]*\}/) || [''])[0];

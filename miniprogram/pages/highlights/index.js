@@ -13,6 +13,14 @@ function dateText(date) {
   return valid ? valid.replace(/-/g, '.') : '';
 }
 
+// 照片路径可能是 constructor / __proto__ 等原型键（恢复备份带来），读备注与缩略图只认自有属性。
+function ownText(map, key) {
+  if (!map || typeof map !== 'object' || key === null || key === undefined) return '';
+  if (!Object.prototype.hasOwnProperty.call(map, key)) return '';
+  const value = map[key];
+  return typeof value === 'string' ? value : '';
+}
+
 Page({
   data: {
     groups: [],
@@ -55,7 +63,7 @@ Page({
           groupIndex[year] = group;
           groups.push(group);
         }
-        const thumbPath = thumbs[path] ? photoUtil.resolvePhotoPath(thumbs[path]) : '';
+        const thumbPath = photoUtil.resolvePhotoPath(ownText(thumbs, path));
         const item = {
           index: items.length,
           src: src,
@@ -70,7 +78,7 @@ Page({
           lon: v.lon,
           lat: v.lat,
           dateText: dateText(v.date),
-          note: notes[path] || ''
+          note: ownText(notes, path)
         };
         group.items.push(item);
         items.push(item);

@@ -137,6 +137,12 @@ Component({
           this.ctx = ctx;
           this.width = info.width;
           this.height = info.height;
+          this.createSelectorQuery()
+            .select('#province-canvas')
+            .boundingClientRect((rect) => {
+              this.rect = rect;
+            })
+            .exec();
           this.setData({ ready: true });
           this.loadTexture(canvas, '/images/cn-texture-low.jpg', true);
           this.draw();
