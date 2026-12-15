@@ -53,15 +53,8 @@ Page({
 
   onShow() {
     const visits = store.all();
-    const yearSet = {};
-    let latestYear = '';
-    for (let i = 0; i < visits.length; i++) {
-      const year = String(visits[i].date || '').slice(0, 4);
-      if (!year) continue;
-      yearSet[year] = true;
-      if (year > latestYear) latestYear = year;
-    }
-    const reportYears = Object.keys(yearSet).sort().reverse();
+    const reportYears = chinaUtil.visitYears(visits);
+    const latestYear = reportYears[0] || '';
     const base = store.stats(visits);
     const china = chinaUtil.buildStats(visits);
     const prefStats = chinaUtil.prefectureStats(visits);

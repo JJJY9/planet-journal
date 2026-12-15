@@ -195,5 +195,23 @@ check('delete toast reports removed count',
   toasts.some((t) => t.title === '已删除 3 张'),
   JSON.stringify(toasts.map((t) => t.title)));
 
+require('../miniprogram/pages/me/index.js');
+const meConfig = capturedPages.pop();
+
+// —— 我的页年度报告：恢复备份带进来的异常日期不能变成年份选项或默认年份 ——
+storage[store.KEY] = [
+  { id: 'y1', countryId: '156', countryZh: '中国', place: '杭州', date: '2024-05-01', photos: [], videos: [], createdAt: 4 },
+  { id: 'y2', countryId: '156', countryZh: '中国', place: '北京', date: 'abcd', photos: [], videos: [], createdAt: 3 },
+  { id: 'y3', countryId: '156', countryZh: '中国', place: '成都', date: '2023-12-01', photos: [], videos: [], createdAt: 2 },
+  { id: 'y4', countryId: '156', countryZh: '中国', place: '西安', date: '202x-01-01', photos: [], videos: [], createdAt: 1 },
+  { id: 'y5', countryId: '156', countryZh: '中国', place: '南京', date: '1899-01-01', photos: [], videos: [], createdAt: 0 }
+];
+const mePage = instantiate(meConfig);
+mePage.onShow();
+check('me reportYears ignores invalid dates',
+  JSON.stringify(mePage.data.reportYears) === JSON.stringify(['2024', '2023']),
+  JSON.stringify(mePage.data.reportYears));
+check('me reportYear defaults to latest valid year', mePage.data.reportYear === '2024', mePage.data.reportYear);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

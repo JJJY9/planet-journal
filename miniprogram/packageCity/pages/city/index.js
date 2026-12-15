@@ -152,7 +152,7 @@ Page({
       districtBounds: districtBounds,
       place: cityPlace,
       activeDistrict: decode(options.district) || initialDistrict,
-      activeYear: /^\d{4}$/.test(decode(options.filterYear)) ? decode(options.filterYear) : 'all',
+      activeYear: chinaUtil.validYear(decode(options.filterYear)) || 'all',
       activeFilter: decode(options.filter) === 'favorites' ? 'favorites' : 'all',
       lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
       lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
@@ -220,16 +220,11 @@ Page({
     const scoped = d.activeDistrict
       ? allRaw.filter((visit) => districtUtil.matchesDistrict(visit.place, d.activeDistrict))
       : allRaw;
-    const yearSet = {};
-    for (let i = 0; i < scoped.length; i++) {
-      const year = String(scoped[i].date || '').slice(0, 4);
-      if (year) yearSet[year] = true;
-    }
-    const years = Object.keys(yearSet).sort().reverse();
-    const activeYear = d.activeYear === 'all' || yearSet[d.activeYear] ? d.activeYear : 'all';
+    const years = chinaUtil.visitYears(scoped);
+    const activeYear = d.activeYear === 'all' || years.indexOf(d.activeYear) >= 0 ? d.activeYear : 'all';
     const yearRaw = activeYear === 'all'
       ? scoped
-      : scoped.filter((v) => String(v.date || '').slice(0, 4) === activeYear);
+      : scoped.filter((v) => chinaUtil.validYear(v.date) === activeYear);
     let favoriteCount = 0;
     let totalPhotos = 0;
     let totalVideos = 0;

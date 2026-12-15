@@ -595,13 +595,31 @@ function regionLabel(province, place, fallback) {
   return province.name;
 }
 
+// 恢复备份或旧数据里可能带非法日期（如 "abcd"、"202x-01-01"），只认 1900–2100 的四位年份。
+function validYear(value) {
+  const year = String(value || '').slice(0, 4);
+  if (!/^\d{4}$/.test(year)) return '';
+  const n = parseInt(year, 10);
+  return n >= 1900 && n <= 2100 ? year : '';
+}
+
+function visitYears(visits) {
+  const seen = Object.create(null);
+  const list = visits || [];
+  for (let i = 0; i < list.length; i++) {
+    const year = validYear(list[i] && list[i].date);
+    if (year) seen[year] = true;
+  }
+  return Object.keys(seen).sort().reverse();
+}
+
 function stampList(visits) {
   const map = Object.create(null);
   const list = visits || [];
   for (let i = 0; i < list.length; i++) {
     const p = provinceForVisit(list[i]);
     if (!p) continue;
-    const year = String(list[i].date || '').slice(0, 4);
+    const year = validYear(list[i] && list[i].date);
     if (!map[p.code]) map[p.code] = { code: p.code, name: p.name, year: year };
     else if (year > map[p.code].year) map[p.code].year = year;
   }
@@ -646,6 +664,8 @@ module.exports = {
   buildStats,
   provinceForVisit,
   regionLabel,
+  validYear,
+  visitYears,
   stampList,
   unvisitedProvinces
 };

@@ -60,11 +60,8 @@ Page({
       rot: ((i * 53) % 17) - 8
     }));
     const percent = ((stats.countries / chinaUtil.PROVINCE_TOTAL) * 100).toFixed(1);
-    let sinceYear = '';
-    for (let i = 0; i < visits.length; i++) {
-      const y = String(visits[i].date || '').slice(0, 4);
-      if (y && (!sinceYear || y < sinceYear)) sinceYear = y;
-    }
+    const years = chinaUtil.visitYears(visits);
+    const sinceYear = years.length ? years[years.length - 1] : '';
     const level = levelUtil.travelerLevel(stats.countries);
     const badges = achievementsUtil.buildBadges(stats, visits);
     const profile = profileUtil.getProfile();
