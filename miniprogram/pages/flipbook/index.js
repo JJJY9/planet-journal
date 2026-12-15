@@ -135,7 +135,8 @@ Page({
     this.bookKey = isYear
       ? bookCover.keyForYear(this.year)
       : (isMonth ? bookCover.keyForMonth(this.month) : (bookName ? bookCover.keyForBook(q.countryId || '156', provinceCode, bookName) : ''));
-    const source = this.fromShare ? store.realVisits(store.all()) : store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
+    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
     let visits;
     if (isYear) {
       visits = flipbookUtil.visitsInYear(source, this.year);

@@ -167,7 +167,8 @@ Page({
   },
 
   onLoad(options) {
-    options = options || {};    this.fromShare = options.from === 'share';
+    options = options || {};
+    this.fromShare = options.from === 'share';
     let theme = 'night';
     try {
       const savedTheme = wx.getStorageSync(THEME_KEY);
@@ -190,7 +191,8 @@ Page({
     const countryZh = province ? (province.name === place ? '中国' : province.name) : decode(options.countryZh);
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
-    const source = this.fromShare ? store.realVisits(store.all()) : store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
+    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     const prefecture = prefectures.find((p) => p.name === place) || null;
     let raw;
@@ -290,7 +292,8 @@ Page({
       wx.showToast({ title: '年份格式不正确', icon: 'none' });
       return;
     }
-    const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => chinaUtil.validDate(v && v.date).slice(0, 4) === year));
+    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    const raw = store.byDateDesc(source.filter((v) => chinaUtil.validDate(v && v.date).slice(0, 4) === year));
     if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = { year: year };
       this.photoUrls = [];
@@ -363,7 +366,8 @@ Page({
       wx.showToast({ title: '月份格式不正确', icon: 'none' });
       return;
     }
-    const raw = store.byDateDesc((this.fromShare ? store.realVisits(store.all()) : store.all()).filter((v) => chinaUtil.validDate(v && v.date).slice(0, 7) === prefix));
+    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    const raw = store.byDateDesc(source.filter((v) => chinaUtil.validDate(v && v.date).slice(0, 7) === prefix));
     const label = prefix.replace('-', '.');
     if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = { month: prefix };
