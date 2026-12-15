@@ -171,5 +171,75 @@ for (const [code, prefName, cityName, countyName] of sameNamePairs) {
 }
 check('same-name city/county boundaries stay distinct', badPairs.length === 0, badPairs.join(','));
 
+// 地图轻点判定：touchend 时用起止位移过滤滚动/拖动，避免误触跳转
+check('isTap accepts stationary tap', map.isTap({ x: 10, y: 10 }, { x: 10, y: 10 }) === true);
+check('isTap accepts small jitter', map.isTap({ x: 10, y: 10 }, { x: 16, y: 15 }) === true);
+check('isTap rejects drag', map.isTap({ x: 10, y: 10 }, { x: 10, y: 30 }) === false);
+check('isTap rejects diagonal drag', map.isTap({ x: 10, y: 10 }, { x: 22, y: 22 }) === false);
+check('isTap requires both points', map.isTap(null, { x: 1, y: 1 }) === false && map.isTap({ x: 1, y: 1 }, null) === false);
+check('isTap custom threshold', map.isTap({ x: 0, y: 0 }, { x: 5, y: 0 }, 4) === false);
+check('touchPoint prefers canvas x/y', JSON.stringify(map.touchPoint({ changedTouches: [{ x: 3, y: 4 }] }, { left: 100, top: 200 })) === JSON.stringify({ x: 3, y: 4 }));
+check('touchPoint falls back to rect', JSON.stringify(map.touchPoint({ touches: [{ clientX: 120, clientY: 230 }] }, { left: 100, top: 200 })) === JSON.stringify({ x: 20, y: 30 }));
+check('touchPoint empty event safe', map.touchPoint(null) === null && map.touchPoint({ touches: [] }) === null);
+
+global.wx = { vibrateShort() {} };
+function loadComponent(path) {
+  let def = null;
+  global.Component = (options) => { def = options; };
+  const resolved = require.resolve(path);
+  delete require.cache[resolved];
+  require(resolved);
+  delete global.Component;
+  return def;
+}
+function makeInstance(def) {
+  const events = [];
+  const inst = Object.create(def.methods);
+  inst.data = Object.assign({}, def.data || {});
+  inst.triggerEvent = (name, detail) => events.push({ name, detail });
+  inst.events = events;
+  return inst;
+}
+function start(point) { return { touches: [{ x: point[0], y: point[1] }] }; }
+function end(point) { return { touches: [], changedTouches: [{ x: point[0], y: point[1] }] }; }
+
+const chinaMap = makeInstance(loadComponent('../miniprogram/components/china-map/index.js'));
+chinaMap.hitAreas = [{ code: '22', paths: [[[0, 0], [100, 0], [100, 100], [0, 100]]] }];
+chinaMap.cityPoints = [];
+chinaMap.onTouchStart(start([40, 40]));
+chinaMap.onTouch(end([40, 90]));
+check('china-map ignores scroll drag', chinaMap.events.length === 0, JSON.stringify(chinaMap.events));
+chinaMap.onTouchStart(start([40, 40]));
+chinaMap.onTouch(end([43, 42]));
+check('china-map selects on tap', chinaMap.events.length === 1 && chinaMap.events[0].name === 'select' && chinaMap.events[0].detail.code === '22', JSON.stringify(chinaMap.events));
+chinaMap.events.length = 0;
+chinaMap.onTouch(end([40, 40]));
+check('china-map ignores touchend without touchstart', chinaMap.events.length === 0);
+chinaMap.onTouchStart({ touches: [{ x: 40, y: 40 }, { x: 60, y: 60 }] });
+chinaMap.onTouch(end([40, 40]));
+check('china-map ignores multi-touch', chinaMap.events.length === 0);
+chinaMap.onTouchStart(start([40, 40]));
+chinaMap.onTouchCancel();
+chinaMap.onTouch(end([40, 40]));
+check('china-map clears tap on touchcancel', chinaMap.events.length === 0);
+
+const provinceMap = makeInstance(loadComponent('../miniprogram/components/province-map/index.js'));
+provinceMap.hitAreas = [{ x: 20, y: 20, radius: 14, city: '成都' }];
+provinceMap.onTouchStart(start([20, 20]));
+provinceMap.onTouch(end([20, 55]));
+check('province-map ignores scroll drag', provinceMap.events.length === 0, JSON.stringify(provinceMap.events));
+provinceMap.onTouchStart(start([20, 20]));
+provinceMap.onTouch(end([22, 23]));
+check('province-map selects city on tap', provinceMap.events.length === 1 && provinceMap.events[0].name === 'select' && provinceMap.events[0].detail.city === '成都', JSON.stringify(provinceMap.events));
+
+const cityMap = makeInstance(loadComponent('../miniprogram/components/city-map/index.js'));
+cityMap.hitAreas = [{ x: 30, y: 30, radius: 14, name: '武侯区' }];
+cityMap.onTouchStart(start([30, 30]));
+cityMap.onTouch(end([30, 70]));
+check('city-map ignores scroll drag', cityMap.events.length === 0, JSON.stringify(cityMap.events));
+cityMap.onTouchStart(start([30, 30]));
+cityMap.onTouch(end([31, 32]));
+check('city-map selects district on tap', cityMap.events.length === 1 && cityMap.events[0].name === 'select' && cityMap.events[0].detail.name === '武侯区', JSON.stringify(cityMap.events));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

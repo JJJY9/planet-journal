@@ -415,10 +415,24 @@ Component({
       }
     },
 
+    onTouchStart(e) {
+      if (e && e.touches && e.touches.length > 1) {
+        this.tapStart = null;
+        return;
+      }
+      this.tapStart = mapUtil.touchPoint(e, this.rect);
+    },
+
+    onTouchCancel() {
+      this.tapStart = null;
+    },
+
     onTouch(e) {
-      const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-      if (!touch || touch.x == null || touch.y == null) return;
-      const city = mapUtil.hitCity(this.hitAreas || [], touch.x, touch.y);
+      const start = this.tapStart;
+      this.tapStart = null;
+      const point = mapUtil.touchPoint(e, this.rect);
+      if (!point || !mapUtil.isTap(start, point)) return;
+      const city = mapUtil.hitCity(this.hitAreas || [], point.x, point.y);
       if (city) {
         try {
           wx.vibrateShort({ type: 'light', fail() {} });

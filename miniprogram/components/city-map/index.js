@@ -625,15 +625,29 @@ Component({
       ctx.restore();
     },
 
+    onTouchStart(e) {
+      if (e && e.touches && e.touches.length > 1) {
+        this.tapStart = null;
+        return;
+      }
+      this.tapStart = mapUtil.touchPoint(e, this.rect);
+    },
+
+    onTouchCancel() {
+      this.tapStart = null;
+    },
+
     onTouch(e) {
-      const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-      if (!touch || touch.x == null || touch.y == null) return;
+      const start = this.tapStart;
+      this.tapStart = null;
+      const point = mapUtil.touchPoint(e, this.rect);
+      if (!point || !mapUtil.isTap(start, point)) return;
       const areas = this.hitAreas || [];
       let best = null;
       let bestDistance = Infinity;
       for (let i = 0; i < areas.length; i++) {
-        const dx = touch.x - areas[i].x;
-        const dy = touch.y - areas[i].y;
+        const dx = point.x - areas[i].x;
+        const dy = point.y - areas[i].y;
         const distance = dx * dx + dy * dy;
         if (distance < areas[i].radius * areas[i].radius && distance < bestDistance) {
           best = areas[i];
