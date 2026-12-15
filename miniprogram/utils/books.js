@@ -2,6 +2,7 @@
 const chinaUtil = require('./china');
 const prefectures = require('../data/cn-prefectures');
 const flipbookUtil = require('./flipbook');
+const bookCover = require('./bookcover');
 
 function prefectureOf(provinceCode, place) {
   const list = prefectures[provinceCode] || [];
@@ -36,8 +37,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
       }
     }
     const name = pref ? pref.name : (visit.place || '旅行');
-    const countryKey = String(visit.countryId || '') === '158' ? '156' : String(visit.countryId || '');
-    const key = (countryKey && countryKey !== '156' ? countryKey + '|' : '') + (provinceCode || '') + '|' + name;
+    const key = bookCover.keyForBook(visit.countryId, provinceCode, name);
     if (!map[key]) {
       map[key] = {
         key: key,

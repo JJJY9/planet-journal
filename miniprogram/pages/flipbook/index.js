@@ -126,11 +126,15 @@ Page({
     const province = (isYear || isMonth) ? null : chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
     const provinceCode = q.provinceCode || (province ? province.code : '');
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
-    const prefecture = prefectures.find((p) => p.name === q.place) || null;
+    let prefecture = prefectures.find((p) => p.name === q.place) || null;
+    if (!prefecture) {
+      prefecture = prefectures.find((p) => (p.aliases || []).indexOf(q.place) >= 0) || null;
+    }
     this.prefectureName = prefecture ? prefecture.name : '';
+    const bookName = prefecture ? prefecture.name : String(q.place || '').trim();
     this.bookKey = isYear
       ? bookCover.keyForYear(this.year)
-      : (isMonth ? bookCover.keyForMonth(this.month) : (prefecture ? bookCover.keyForPlace(provinceCode, prefecture.name) : ''));
+      : (isMonth ? bookCover.keyForMonth(this.month) : (bookName ? bookCover.keyForBook(q.countryId || '156', provinceCode, bookName) : ''));
     const source = this.fromShare ? store.realVisits(store.all()) : store.all();
     let visits;
     if (isYear) {
