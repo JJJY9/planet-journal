@@ -25,9 +25,15 @@ const DESC_TEXT = {
   setClipboardData: '需要把备份内容写入剪贴板。内容只在本机生成，不会上传云端。'
 };
 
+// 查表只认自有属性，避免 constructor/toString 之类的引用名命中 Object 原型
+function knownText(map, key) {
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : '';
+}
+
 function actionFor(referrer) {
   const key = String(referrer || '');
-  if (ACTION_TEXT[key]) return ACTION_TEXT[key];
+  const exact = knownText(ACTION_TEXT, key);
+  if (exact) return exact;
   if (key.indexOf('chooseAvatar') >= 0) return ACTION_TEXT.chooseAvatar;
   if (key.indexOf('chooseMedia') >= 0) return ACTION_TEXT.chooseMedia;
   if (key.indexOf('saveImage') >= 0) return ACTION_TEXT.saveImageToPhotosAlbum;
@@ -40,7 +46,8 @@ function actionFor(referrer) {
 
 function descriptionFor(referrer) {
   const key = String(referrer || '');
-  if (DESC_TEXT[key]) return DESC_TEXT[key];
+  const exact = knownText(DESC_TEXT, key);
+  if (exact) return exact;
   if (key.indexOf('chooseAvatar') >= 0) return DESC_TEXT.chooseAvatar;
   if (key.indexOf('chooseMedia') >= 0) return DESC_TEXT.chooseMedia;
   if (key.indexOf('saveImage') >= 0) return DESC_TEXT.saveImageToPhotosAlbum;

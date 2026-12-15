@@ -62,6 +62,17 @@ check(
   'cover only keeps remaining order',
   favorites.order({ photos: ['a', 'b', 'c'], cover: 'c' }).join(',') === 'c,a,b'
 );
+const protoVisit = { photos: ['toString', 'constructor', '__proto__'], favorites: ['__proto__', 'toString'] };
+check(
+  'order keeps paths matching Object prototype keys',
+  favorites.order(protoVisit).join(',') === '__proto__,toString,constructor',
+  favorites.order(protoVisit).join(',')
+);
+check(
+  'pick keeps favorites matching Object prototype keys',
+  favorites.pick([protoVisit], 2).join(',') === '__proto__,toString',
+  favorites.pick([protoVisit], 2).join(',')
+);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

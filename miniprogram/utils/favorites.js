@@ -34,7 +34,7 @@ function count(visits) {
 function order(visit) {
   const photos = (visit && visit.photos) || [];
   const out = [];
-  const seen = {};
+  const seen = Object.create(null);
   const push = (path) => {
     if (!path || seen[path] || photos.indexOf(path) < 0) return;
     seen[path] = true;
@@ -52,7 +52,7 @@ function pick(visits, limit) {
   const items = visits || [];
   const max = Number(limit) || 0;
   const out = [];
-  const seen = {};
+  const seen = Object.create(null);
   for (let i = 0; i < items.length && out.length < max; i++) {
     const favorites = prune(items[i]);
     for (let j = 0; j < favorites.length && out.length < max; j++) {

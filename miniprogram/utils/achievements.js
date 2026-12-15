@@ -3,8 +3,9 @@ function countNotes(visits) {
   let notes = 0;
   const list = Array.isArray(visits) ? visits : [];
   for (let i = 0; i < list.length; i++) {
-    if (list[i].note) notes++;
-    const photoNotes = list[i].photoNotes || {};
+    const visit = list[i] || {};
+    if (visit.note) notes++;
+    const photoNotes = visit.photoNotes || {};
     const keys = Object.keys(photoNotes);
     for (let j = 0; j < keys.length; j++) {
       if (photoNotes[keys[j]]) notes++;

@@ -8,6 +8,10 @@ function stringList(value) {
   return value.filter((item) => typeof item === 'string' && item);
 }
 
+function own(map, key) {
+  return map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+}
+
 function normalizeVisit(visit) {
   const photos = stringList(visit.photos);
   const favorites = stringList(visit.favorites).filter((path) => photos.indexOf(path) >= 0);
@@ -17,9 +21,9 @@ function normalizeVisit(visit) {
   const thumbs = {};
   const rawThumbs = visit.photoThumbs || {};
   for (let i = 0; i < photos.length; i++) {
-    const note = rawNotes[photos[i]];
+    const note = own(rawNotes, photos[i]);
     if (typeof note === 'string' && note) notes[photos[i]] = note;
-    const thumb = rawThumbs[photos[i]];
+    const thumb = own(rawThumbs, photos[i]);
     if (typeof thumb === 'string' && thumb) thumbs[photos[i]] = thumb;
   }
   const videos = [];
@@ -97,7 +101,7 @@ function parseBackup(text) {
   if (!Array.isArray(data.visits)) {
     return { ok: false, error: '备份里没有旅程数据' };
   }
-  const seen = {};
+  const seen = Object.create(null);
   const visits = [];
   let invalid = 0;
   for (let i = 0; i < data.visits.length; i++) {

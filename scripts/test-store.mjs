@@ -125,6 +125,32 @@ check(
   JSON.stringify({ removed: removedSeeds.length, left: store.all().map((v) => v.id) })
 );
 
+const protoMerge = store.merge([
+  { id: 'constructor', countryId: '250', place: '原型城甲', date: '2021-01-01', photos: [], videos: [], createdAt: 20 },
+  { id: 'toString', countryId: '250', place: '原型城乙', date: '2021-01-02', photos: [], videos: [], createdAt: 21 },
+  { id: '__proto__', countryId: '250', place: '原型城丙', date: '2021-01-03', photos: [], videos: [], createdAt: 22 }
+]);
+check(
+  'merge accepts ids matching Object prototype keys',
+  protoMerge.added === 3 && protoMerge.skipped === 0 &&
+    ['constructor', 'toString', '__proto__'].every((id) => !!store.get(id)),
+  JSON.stringify(protoMerge)
+);
+const protoAgain = store.merge([
+  { id: 'constructor', countryId: '250', place: '原型城甲', date: '2021-01-01', photos: [], videos: [], createdAt: 20 },
+  { id: '__proto__', countryId: '250', place: '原型城丙', date: '2021-01-03', photos: [], videos: [], createdAt: 22 }
+]);
+check(
+  'merge still deduplicates prototype-key ids',
+  protoAgain.added === 0 && protoAgain.skipped === 2 && store.all().length === 4,
+  JSON.stringify(protoAgain)
+);
+store.remove('constructor');
+store.remove('toString');
+store.remove('__proto__');
+const protoStats = store.stats([{ countryId: '__proto__', place: '原型国', photos: [], videos: [] }]);
+check('stats counts prototype-key country id', protoStats.countries === 1 && protoStats.cities === 1, JSON.stringify(protoStats));
+
 failWrites = true;
 store.add({ id: 'write-fail', countryId: '250', place: '失败城', date: '2025-01-01', photos: [], videos: [], createdAt: 1 });
 check('write failure reported', store.lastWriteOk() === false);
