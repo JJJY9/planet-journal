@@ -318,5 +318,54 @@ check('prefectureForPlace keeps full city names', (china.prefectureForPlace('杭
 const taiwanDistrict = china.provinceForVisit({ countryId: '156', place: '文山区' });
 check('Taiwan district names are not misattributed', taiwanDistrict === null, taiwanDistrict && taiwanDistrict.code);
 
+// 省级行政区全称（浙江省、内蒙古自治区、北京市等）也能归位到简称省份。
+const fullProvinceCases = [
+  ['浙江省', '02'], ['广东省', '30'], ['内蒙古自治区', '20'], ['广西壮族自治区', '16'],
+  ['新疆维吾尔自治区', '13'], ['宁夏回族自治区', '21'], ['西藏自治区', '14'],
+  ['北京市', '22'], ['上海市', '23'], ['天津市', '28'], ['重庆市', '33'], ['黑龙江省', '08']
+];
+const badFullProvinces = [];
+for (const [place, code] of fullProvinceCases) {
+  const p = china.provinceForVisit({ countryId: '156', place });
+  if (!p || p.code !== code || p.name !== data.names[code]) badFullProvinces.push([place, p && p.code, p && p.name]);
+}
+check('province full names resolve to short names', badFullProvinces.length === 0, JSON.stringify(badFullProvinces));
+
+// 按最终地点校准归属：换城市更新地级市并丢弃旧坐标，同名区县沿用已有上下文。
+const attr = (input) => china.resolveVisitAttribution(input);
+let a = attr({ countryId: '156', place: '苏州', provinceCode: '04', prefecture: '南京', lon: 118.79, lat: 32.06 });
+check('attribution: changed city updates prefecture and drops stale coords',
+  a.provinceCode === '04' && a.prefecture === '苏州' && a.lon === null && a.lat === null, JSON.stringify(a));
+a = attr({ countryId: '156', place: '宁波', provinceCode: '02', prefecture: '杭州', lon: 120.15, lat: 30.27 });
+check('attribution: same-province city change updates prefecture',
+  a.provinceCode === '02' && a.prefecture === '宁波' && a.lon === null && a.lat === null, JSON.stringify(a));
+a = attr({ countryId: '156', place: '西湖区', provinceCode: '02', prefecture: '杭州', lon: 120.15, lat: 30.27 });
+check('attribution: same-name district keeps context province/prefecture/coords',
+  a.provinceCode === '02' && a.prefecture === '杭州' && a.lon === 120.15 && a.lat === 30.27, JSON.stringify(a));
+a = attr({ countryId: '156', place: '朝阳区', provinceCode: '22', prefecture: '北京', lon: 116.4, lat: 39.9 });
+check('attribution: Beijing district keeps Beijing context',
+  a.provinceCode === '22' && a.prefecture === '北京' && a.lon === 116.4 && a.lat === 39.9, JSON.stringify(a));
+a = attr({ countryId: '156', place: '上海', provinceCode: '04', prefecture: '南京', lon: 118.79, lat: 32.06 });
+check('attribution: cross-province change resolves municipality and drops coords',
+  a.provinceCode === '23' && a.prefecture === '上海' && a.lon === null && a.lat === null, JSON.stringify(a));
+a = attr({ countryId: '156', place: '浙江省', provinceCode: '02', prefecture: '杭州', lon: 120.15, lat: 30.27 });
+check('attribution: province-only place clears prefecture and stale coords',
+  a.provinceCode === '02' && a.prefecture === '' && a.lon === null && a.lat === null, JSON.stringify(a));
+a = attr({ countryId: '156', place: '海南', provinceCode: '06', prefecture: '海南' });
+check('attribution: Hainan prefecture context keeps Qinghai',
+  a.provinceCode === '06' && a.prefecture === '海南', JSON.stringify(a));
+a = attr({ countryId: '156', place: '西湖区' });
+check('attribution: ambiguous district without context stays unassigned',
+  a.provinceCode === '' && a.prefecture === '' && a.lon === null && a.lat === null, JSON.stringify(a));
+a = attr({ countryId: '156', place: '苏州' });
+check('attribution: home add resolves province and prefecture',
+  a.provinceCode === '04' && a.prefecture === '苏州', JSON.stringify(a));
+a = attr({ countryId: '156', place: '灵隐寺', provinceCode: '02', prefecture: '杭州', lon: 120.15, lat: 30.27 });
+check('attribution: custom place in same city keeps context',
+  a.provinceCode === '02' && a.prefecture === '杭州' && a.lon === 120.15, JSON.stringify(a));
+a = attr({ countryId: '158', place: '台北市', provinceCode: 'TW', prefecture: '台北', lon: 121.5, lat: 25.0 });
+check('attribution: Taiwan city keeps TW context',
+  a.provinceCode === 'TW' && a.prefecture === '台北' && a.lon === 121.5, JSON.stringify(a));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

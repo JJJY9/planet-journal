@@ -1,6 +1,24 @@
-// 区县筛选的纯逻辑：支持全称和去掉“区/县/市/旗”的简称。
+// 区县筛选的纯逻辑：支持全称和去掉“区/县/市/旗”及民族称谓的简称。
+const { ETHNIC_SUFFIXES } = require('./china');
+
 function baseDistrict(name) {
-  return String(name || '').replace(/(自治县|自治旗|市|县|区|旗)$/, '');
+  const raw = String(name || '').trim();
+  if (!raw) return '';
+  if (raw === '神农架林区') return '神农架';
+  let value = raw.replace(/(自治县|自治旗|市|县|区|旗)$/, '');
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 0; i < ETHNIC_SUFFIXES.length; i++) {
+      const suffix = ETHNIC_SUFFIXES[i];
+      if (value.endsWith(suffix) && value.length > suffix.length) {
+        value = value.slice(0, -suffix.length);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return value;
 }
 
 function matchesDistrict(place, district) {

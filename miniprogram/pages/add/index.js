@@ -2,7 +2,8 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const onboarding = require('../../utils/onboarding');
 const privacyUtil = require('../../utils/privacy');
-const CHINA = require('../../utils/china').CHINA;
+const chinaUtil = require('../../utils/china');
+const CHINA = chinaUtil.CHINA;
 
 const MAX_PHOTOS = 200;
 const MAX_VIDEOS = 12;
@@ -225,6 +226,7 @@ Page({
       success: (res) => {
         const accepted = [];
         let rejected = 0;
+        let totalSize = Number(currentSize) || 0;
         const files = res.tempFiles || [];
         for (let i = 0; i < files.length; i++) {
           const f = files[i];
@@ -233,11 +235,12 @@ Page({
           if (
             (duration && duration > MAX_VIDEO_DURATION + 1) ||
             (size && size > MAX_VIDEO_SIZE) ||
-            (size && currentSize + size > MAX_VIDEO_TOTAL)
+            (size && totalSize + size > MAX_VIDEO_TOTAL)
           ) {
             rejected++;
             continue;
           }
+          totalSize += size;
           accepted.push({
             tempFilePath: f.tempFilePath,
             thumbTempFilePath: f.thumbTempFilePath || '',
@@ -399,13 +402,21 @@ Page({
       });
     };
     const finish = () => {
-      const lon = this.coords ? this.coords.lon : null;
-      const lat = this.coords ? this.coords.lat : null;
+      const attribution = chinaUtil.resolveVisitAttribution({
+        countryId: country.id,
+        place: d.place.trim(),
+        provinceCode: this.provinceCode || (appendVisit && appendVisit.provinceCode) || '',
+        prefecture: this.prefecture || (appendVisit && appendVisit.prefecture) || '',
+        lon: this.coords ? this.coords.lon : null,
+        lat: this.coords ? this.coords.lat : null
+      });
+      const lon = attribution.lon;
+      const lat = attribution.lat;
       if (appendVisit) {
         store.update(appendVisit.id, {
           place: d.place.trim(),
-          provinceCode: this.provinceCode || appendVisit.provinceCode || '',
-          prefecture: this.prefecture || appendVisit.prefecture || '',
+          provinceCode: attribution.provinceCode,
+          prefecture: attribution.prefecture,
           date: d.date,
           note: d.note.trim(),
           lon: lon,
@@ -421,8 +432,8 @@ Page({
           countryZh: country.zh,
           countryEn: country.en,
           place: d.place.trim(),
-          provinceCode: this.provinceCode || '',
-          prefecture: this.prefecture || '',
+          provinceCode: attribution.provinceCode,
+          prefecture: attribution.prefecture,
           date: d.date,
           note: d.note.trim(),
           lon: lon,

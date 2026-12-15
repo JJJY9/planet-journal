@@ -39,6 +39,10 @@ check('video-only book included', hangzhou && hangzhou.videoCount === 1 && hangz
 check('newest book first', list[0].name === '成都', list[0].name);
 check('district full name matches', districtUtil.matchesDistrict('锦江区', '锦江区'));
 check('district short name matches', districtUtil.matchesDistrict('锦江', '锦江区'));
+check('district ethnic short name matches', districtUtil.matchesDistrict('北川', '北川羌族自治县') && districtUtil.matchesDistrict('石柱', '石柱土家族自治县') && districtUtil.matchesDistrict('连山', '连山壮族瑶族自治县'));
+check('district 神农架林区 short name matches', districtUtil.baseDistrict('神农架林区') === '神农架' && districtUtil.matchesDistrict('神农架', '神农架林区'));
+check('district 万柏林区 keeps 林 in short name', districtUtil.baseDistrict('万柏林区') === '万柏林' && districtUtil.matchesDistrict('万柏林', '万柏林区'));
+check('visited districts match ethnic short name', districtUtil.visitedDistrictsFor(['北川'], ['北川羌族自治县', '江油市']).join(',') === '北川羌族自治县');
 check('district unrelated does not match', !districtUtil.matchesDistrict('成都', '锦江区'));
 check('visited districts prefer exact names', districtUtil.visitedDistrictsFor(['西湖区', '和田市'], ['西湖区', '和田市', '和田县']).join(',') === '西湖区,和田市');
 check('visited districts do not guess ambiguous names', districtUtil.visitedDistrictsFor(['和田'], ['和田市', '和田县']).length === 0);
