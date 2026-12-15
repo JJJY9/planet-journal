@@ -64,7 +64,7 @@ Page({
       wx.showToast({ title: '填一下城市或地点', icon: 'none' });
       return;
     }
-    if (!this.visitId) return;
+    if (!this.visitId || this.saving) return;
     const current = store.get(this.visitId) || {};
     const patch = {
       place: place,
@@ -85,8 +85,10 @@ Page({
       patch.lon = attribution.lon;
       patch.lat = attribution.lat;
     }
+    this.saving = true;
     store.update(this.visitId, patch);
     if (!store.lastWriteOk()) {
+      this.saving = false;
       wx.showModal({
         title: '保存失败',
         content: '本地存储写入失败，这次修改没有生效。请清理微信存储空间后重试。',

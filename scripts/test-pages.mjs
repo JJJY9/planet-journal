@@ -473,5 +473,65 @@ check('guest china page opens province page in visitor mode',
   navUrls.length === beforeProvinceNav + 1 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
   navUrls[navUrls.length - 1]);
 
+// —— 保存防重复提交：无媒体的添加页第一次点击后立即完成，连点不能再写一条旅程 ——
+storage[store.KEY] = [];
+const quickAdd = instantiate(addConfig);
+quickAdd.onLoad({});
+quickAdd.setData({ place: '测试城' });
+quickAdd.save();
+quickAdd.save();
+check('add page ignores double submit',
+  Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 1 && storage[store.KEY][0].place === '测试城',
+  JSON.stringify((storage[store.KEY] || []).map((v) => v.id)));
+
+// —— 补充旅程：原日期异常时，用户没改日期就保存不能把原值静默改成今天 ——
+storage[store.KEY] = [
+  { id: 'bad-append', countryId: '156', countryZh: '中国', place: '西安', date: 'abcd', photos: [], videos: [], createdAt: 1 }
+];
+const badDateSave = instantiate(addConfig);
+badDateSave.onLoad({ visitId: 'bad-append' });
+badDateSave.save();
+const badDateStored = (storage[store.KEY] || []).find((v) => v.id === 'bad-append');
+check('append save keeps malformed stored date unless user edits it',
+  badDateStored && badDateStored.date === 'abcd',
+  badDateStored && badDateStored.date);
+const fixedDateSave = instantiate(addConfig);
+fixedDateSave.onLoad({ visitId: 'bad-append' });
+fixedDateSave.onDate({ detail: { value: '2025-05-01' } });
+fixedDateSave.save();
+const fixedDateStored = (storage[store.KEY] || []).find((v) => v.id === 'bad-append');
+check('append save writes date once user picks one',
+  fixedDateStored && fixedDateStored.date === '2025-05-01',
+  fixedDateStored && fixedDateStored.date);
+
+// —— 编辑页连点保存只提交一次，避免多个返回定时器多退一层 ——
+storage[store.KEY] = [
+  { id: 'edit-double', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const doubleEdit = instantiate(editConfig);
+doubleEdit.onLoad({ visitId: 'edit-double' });
+doubleEdit.setData({ place: '苏州' });
+const savedToastsBefore = toasts.filter((t) => t.title === '已保存').length;
+doubleEdit.save();
+doubleEdit.save();
+const savedToastsAfter = toasts.filter((t) => t.title === '已保存').length;
+check('edit page ignores double save',
+  savedToastsAfter - savedToastsBefore === 1 && storage[store.KEY][0].place === '苏州',
+  JSON.stringify({ delta: savedToastsAfter - savedToastsBefore, place: storage[store.KEY][0].place }));
+
+// —— 我的页导出全部媒体：连点只走一条导出流程 ——
+storage[store.KEY] = [
+  { id: 'm1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['local://photos/a.jpg'], videos: [], createdAt: 1 }
+];
+const exportPage = instantiate(meConfig);
+const exportModalsBefore = modals.length;
+exportPage.exportAllMedia();
+exportPage.exportAllMedia();
+await new Promise((resolve) => setTimeout(resolve, 20));
+const exportModals = modals.slice(exportModalsBefore).filter((m) => m.title === '导出到手机相册');
+check('exportAllMedia ignores double tap',
+  exportModals.length === 1 && exportPage.exporting === false,
+  JSON.stringify({ modals: exportModals.length, exporting: exportPage.exporting }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

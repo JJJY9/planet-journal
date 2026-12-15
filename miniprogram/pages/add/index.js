@@ -93,6 +93,9 @@ Page({
       date = chinaUtil.validDate(options.date);
     }
     this.appendVisit = appendVisit;
+    // 原旅程日期异常时日期选择器只能展示今天，但用户没改日期就不能把原值改写成今天
+    this.invalidStoredDate = !!(appendVisit && !chinaUtil.validDate(appendVisit.date));
+    this.dateEdited = false;
     this.coords = coords;
     const requestedCountry = String((appendVisit && appendVisit.countryId) || options.countryId || '');
     const taiwan = requestedCountry === '158' || this.provinceCode === 'TW' || (appendVisit && appendVisit.provinceCode === 'TW');
@@ -137,7 +140,10 @@ Page({
   },
 
   onPlace(e) { this.setData({ place: e.detail.value }); },
-  onDate(e) { this.setData({ date: e.detail.value }); },
+  onDate(e) {
+    this.dateEdited = true;
+    this.setData({ date: e.detail.value });
+  },
   onNote(e) { this.setData({ note: e.detail.value }); },
 
   onOriginalVideoChange(e) {
@@ -348,7 +354,7 @@ Page({
       wx.showToast({ title: '填一下城市或地点', icon: 'none' });
       return;
     }
-    if (d.saving) return;
+    if (d.saving || this.submitted) return;
 
     const usage = photoUtil.storageUsage();
     const selectedBytes = this.estimateSelectedBytes();
@@ -423,18 +429,19 @@ Page({
       const lon = attribution.lon;
       const lat = attribution.lat;
       if (appendVisit) {
-        store.update(appendVisit.id, {
+        const patch = {
           place: d.place.trim(),
           provinceCode: attribution.provinceCode,
           prefecture: attribution.prefecture,
-          date: d.date,
           note: d.note.trim(),
           lon: lon,
           lat: lat,
           photos: (appendVisit.photos || []).concat(saved),
           videos: (appendVisit.videos || []).concat(savedVideos),
           photoThumbs: Object.assign({}, appendVisit.photoThumbs || {}, savedThumbs)
-        });
+        };
+        if (!this.invalidStoredDate || this.dateEdited) patch.date = d.date;
+        store.update(appendVisit.id, patch);
       } else {
         store.add({
           id: visitId,
@@ -458,6 +465,8 @@ Page({
         failPersist();
         return;
       }
+      // 成功到返回上一页之间（含无媒体时的同步保存）不允许再次提交
+      this.submitted = true;
       if (mediaTotal) wx.hideLoading();
       this.setData({ saving: false, savingText: '' });
       wx.showToast({ title: appendVisit ? '补充成功' : '点亮成功', icon: 'success', duration: 600 });

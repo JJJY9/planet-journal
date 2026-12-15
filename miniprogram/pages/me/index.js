@@ -309,6 +309,9 @@ Page({
   },
 
   exportAllMedia() {
+    if (this.exporting) return;
+    this.exporting = true;
+    const release = () => { this.exporting = false; };
     // 示例旅程的图片是包内占位图，不导出到用户相册。
     const visits = store.realVisits(store.all());
     const jobs = [];
@@ -328,22 +331,30 @@ Page({
       }
     }
     if (!jobs.length) {
+      release();
       wx.showToast({ title: '还没有可导出的媒体', icon: 'none' });
       return;
     }
     privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
-      if (!ok) return;
+      if (!ok) {
+        release();
+        return;
+      }
       wx.showModal({
         title: '导出到手机相册',
         content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。',
         confirmText: '导出',
       success: (res) => {
-        if (!res.confirm) return;
+        if (!res.confirm) {
+          release();
+          return;
+        }
         let index = 0;
         let saved = 0;
         let failed = 0;
         wx.showLoading({ title: '保存到相册', mask: true });
         const finish = () => {
+          release();
           wx.hideLoading();
           let title = '没有保存成功';
           if (saved && failed) title = '已保存 ' + saved + ' 项，' + failed + ' 项失败';
@@ -375,11 +386,13 @@ Page({
                 fail: (err) => {
                   photoUtil.cleanupAlbumFile(file);
                   if (privacyUtil.explain(err)) {
+                    release();
                     wx.hideLoading();
                     return;
                   }
                   const msg = (err && err.errMsg) || '';
                   if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+                    release();
                     wx.hideLoading();
                     wx.showModal({
                       title: '需要相册权限',
