@@ -65,6 +65,14 @@ const empty = insights.buildInsights([]);
 check('empty insights safe', empty.journeys === 0 && empty.years.length === 0 && empty.months.length === 12 && empty.streak === 0);
 check('empty date range', empty.firstDate === '' && empty.spanDays === 0);
 
+const protoCountry = insights.buildInsights([
+  { countryId: '__proto__', countryZh: '原型国', place: '原型城', date: '2025-01-01', photos: [] }
+]);
+check(
+  'prototype-key country id counted',
+  protoCountry.countries === 1 && protoCountry.cities === 1 && protoCountry.years[0].countryCount === 1,
+  JSON.stringify({ countries: protoCountry.countries, cities: protoCountry.cities, yearCountry: protoCountry.years[0].countryCount })
+);
 check('streak with gap', insights.longestStreak([2019, 2020, 2021, 2023]) === 3);
 check('streak empty', insights.longestStreak([]) === 0);
 check('streak single', insights.longestStreak([2020]) === 1);

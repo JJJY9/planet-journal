@@ -237,7 +237,7 @@ function update(id, patch) {
 // 恢复备份：按 id 去重，保留本机已有数据
 function merge(incoming) {
   const list = all();
-  const seen = {};
+  const seen = Object.create(null);
   for (let i = 0; i < list.length; i++) seen[list[i].id] = true;
   let added = 0;
   let skipped = 0;
@@ -381,8 +381,8 @@ function byDateDesc(list) {
 }
 
 function stats(list) {
-  const countries = {};
-  const cities = {};
+  const countries = Object.create(null);
+  const cities = Object.create(null);
   let photos = 0;
   let videos = 0;
   for (let i = 0; i < list.length; i++) {

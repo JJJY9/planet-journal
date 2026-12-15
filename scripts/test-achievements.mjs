@@ -38,6 +38,7 @@ check('locked hint', badges.find((b) => b.name === '五省旅人').hint === '1 /
 const empty = achievements.buildBadges({}, []);
 check('empty stats no unlocks', empty.every((b) => !b.unlocked));
 check('empty notes', achievements.countNotes([]) === 0);
+check('null visit entries are ignored', achievements.countNotes([null, { note: '有备注' }, undefined]) === 1);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

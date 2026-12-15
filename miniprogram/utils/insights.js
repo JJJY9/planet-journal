@@ -55,9 +55,9 @@ const chinaUtil = require('./china');
 
 function buildInsights(visits) {
   const list = Array.isArray(visits) ? visits : [];
-  const countries = {};
-  const cities = {};
-  const yearMap = {};
+  const countries = Object.create(null);
+  const cities = Object.create(null);
+  const yearMap = Object.create(null);
   const allMonths = new Array(12).fill(0);
   let photos = 0;
   let videos = 0;
@@ -129,7 +129,7 @@ function buildInsights(visits) {
           photos: 0,
           videos: 0,
           months: new Array(12).fill(0),
-          countries: {}
+          countries: Object.create(null)
         };
       }
       const bucket = yearMap[year];

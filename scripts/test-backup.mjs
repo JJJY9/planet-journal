@@ -81,6 +81,22 @@ check('duplicate and invalid rows counted', dup.ok && dup.visits.length === 1 &&
 const newer = backup.parseBackup(JSON.stringify({ app: 'planet-journal', version: 99, visits: [] }));
 check('newer backup flagged', newer.ok && newer.newer === true);
 
+const protoBackup = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [
+    { id: 'constructor', countryId: '250', place: '原型城甲' },
+    { id: 'toString', countryId: '250', place: '原型城乙' },
+    { id: '__proto__', countryId: '250', place: '原型城丙' },
+    { id: '__proto__', countryId: '250', place: '原型城丙重复' }
+  ]
+}));
+check(
+  'prototype-key ids are kept and duplicates still detected',
+  protoBackup.ok && protoBackup.visits.length === 3 && protoBackup.invalid === 1,
+  JSON.stringify({ len: protoBackup.visits.length, invalid: protoBackup.invalid })
+);
+
 const withProfile = backup.buildBackup([], 0, { name: '  小明  ', avatar: 'local://avatar/profile/a.jpg' });
 check('profile included in backup', withProfile.profile.name === '小明' && withProfile.profile.avatar === 'local://avatar/profile/a.jpg');
 const defaultProfile = backup.buildBackup([], 0, { name: '旅行者', avatar: '', saved: false });

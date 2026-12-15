@@ -36,6 +36,11 @@ check('action text for save video', privacy.actionFor('saveVideoToPhotosAlbum') 
 check('action text for chooseMessageFile', privacy.actionFor('chooseMessageFile') === '选择备份文件');
 check('action text for chooseAvatar', privacy.actionFor('button.chooseAvatar') === '选择头像');
 check('action text fallback', privacy.actionFor('somethingElse') === '使用相册和媒体');
+check(
+  'prototype-key referrer falls back to generic text',
+  privacy.actionFor('constructor') === '使用相册和媒体' && privacy.descriptionFor('toString').indexOf('不会上传云端') >= 0,
+  privacy.actionFor('constructor') + ' / ' + privacy.descriptionFor('toString')
+);
 
 check('description for chooseMedia', privacy.descriptionFor('chooseMedia').indexOf('照片和视频只保存在本机') >= 0);
 check('description for saveImage', privacy.descriptionFor('saveImageToPhotosAlbum').indexOf('写入手机相册') >= 0);
