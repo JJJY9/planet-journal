@@ -130,6 +130,34 @@ function hitCity(areas, x, y) {
   return best ? best.city : null;
 }
 
+// 从触摸事件提取相对画布的坐标；缺少 x/y 时按 clientX/pageX 与画布 rect 换算
+function touchPoint(e, rect) {
+  if (!e) return null;
+  const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+  if (!touch) return null;
+  let x = touch.x;
+  let y = touch.y;
+  if ((x == null || y == null) && rect) {
+    const clientX = touch.clientX != null ? touch.clientX : touch.pageX;
+    const clientY = touch.clientY != null ? touch.clientY : touch.pageY;
+    if (clientX != null && clientY != null) {
+      x = clientX - rect.left;
+      y = clientY - rect.top;
+    }
+  }
+  if (x == null || y == null) return null;
+  return { x: x, y: y };
+}
+
+// 轻点判定：起止位移不超过阈值才算点按，避免页面滚动或拖动时误触地图跳转
+function isTap(start, end, maxDistance) {
+  if (!start || !end) return false;
+  const limit = maxDistance == null ? 10 : maxDistance;
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  return dx * dx + dy * dy <= limit * limit;
+}
+
 module.exports = {
   MAP,
   BOUNDS,
@@ -141,6 +169,8 @@ module.exports = {
   pointInPaths,
   hitArea,
   hitCity,
+  touchPoint,
+  isTap,
   DIRECTIONS,
   DIRECTION_CENTER,
   directionOf

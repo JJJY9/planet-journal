@@ -522,20 +522,25 @@ Component({
       ctx.restore();
     },
 
-    onTouch(e) {
-      const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-      if (!touch) return;
-      let x = touch.x;
-      let y = touch.y;
-      if ((x == null || y == null) && this.rect) {
-        const clientX = touch.clientX != null ? touch.clientX : touch.pageX;
-        const clientY = touch.clientY != null ? touch.clientY : touch.pageY;
-        if (clientX != null && clientY != null) {
-          x = clientX - this.rect.left;
-          y = clientY - this.rect.top;
-        }
+    onTouchStart(e) {
+      if (e && e.touches && e.touches.length > 1) {
+        this.tapStart = null;
+        return;
       }
-      if (x == null || y == null) return;
+      this.tapStart = mapUtil.touchPoint(e, this.rect);
+    },
+
+    onTouchCancel() {
+      this.tapStart = null;
+    },
+
+    onTouch(e) {
+      const start = this.tapStart;
+      this.tapStart = null;
+      const point = mapUtil.touchPoint(e, this.rect);
+      if (!point || !mapUtil.isTap(start, point)) return;
+      const x = point.x;
+      const y = point.y;
       const code = mapUtil.hitArea(this.hitAreas || [], x, y);
       if (!code) return;
       const points = this.cityPoints || [];
