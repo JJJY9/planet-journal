@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- 隐私合规守卫 `check:privacy` 不再只看 `wx.xxx(` 直接调用写法：改为按 API 名扫描 JS 源码，可选调用（`wx.chooseMedia?.(`）、三元/变量引用（`const api = ... ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum`）、方括号字面量（`wx['chooseMedia']`）、解构赋值（`const { chooseMedia } = wx`）、整个 `wx` 对象别名都能被识别，动态 `wx[变量]` 访问直接报警；敏感 API 列表补齐录音与相机上下文，WXML 补上 `<camera>`/`<live-pusher>`。扫描器拆为 `scripts/lib/privacy-scan.mjs` 并补充 14 条单元测试（修复「我的」页此前因只在三元表达式中引用保存相册 API 而被守卫漏判为敏感页的盲区）。
 - 修复地名/省份编码查表命中 Object 原型属性的问题：输入 `constructor`、`__proto__`、`toString` 等原型键地名时不再被误判成省份（避免统计写入 `Object.prototype`），异常省份编码也不再导致崩溃；内部索引改为无原型对象并对数据表做自有属性查找，补充回归测试。
 - 修复清除示例旅程会丢失用户在示例照片上写的备注、精选、封面、排序或删图的问题：`seedTouched` 改为与示例基线逐字段比对，修改过的示例转为自己的旅程保留；补充对应回归测试。
 - 新增 `china.resolveVisitAttribution`：编辑或添加旅程时按最终地点文字重新校准省份/地级市归属并丢弃不再匹配的旧坐标，修复南京改苏州仍记南京、杭州改西湖区变成未归类、同名区县丢失上下文等问题。

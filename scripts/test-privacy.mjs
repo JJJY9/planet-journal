@@ -107,5 +107,28 @@ calls.navigate = null;
 privacy.openContract();
 check('missing contract api falls back to privacy page', calls.navigate && calls.navigate.url === '/pages/privacy/index');
 
+// check-privacy 扫描器：识别敏感 API 的各种别名写法，防止守卫被绕过。
+const { scanWxAccess, intersectApis } = await import('../scripts/lib/privacy-scan.mjs');
+const hasApi = (src, name) => scanWxAccess(src).members.has(name);
+const SENSITIVE = ['saveImageToPhotosAlbum', 'chooseMedia', 'setClipboardData', 'getUserProfile'];
+
+check('scanner finds direct call', hasApi('wx.chooseMedia({ count: 1 })', 'chooseMedia'));
+check('scanner finds optional call', hasApi('wx.chooseMedia?.({ count: 1 })', 'chooseMedia'));
+check('scanner finds ternary alias reference', hasApi('const api = job.kind === "video" ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum;', 'saveImageToPhotosAlbum'));
+check('scanner finds existence check', hasApi('if (!wx.saveImageToPhotosAlbum) return;', 'saveImageToPhotosAlbum'));
+check('scanner finds single-quote bracket access', hasApi("wx['chooseMedia']({})", 'chooseMedia'));
+check('scanner finds double-quote bracket access', hasApi('wx["setClipboardData"]({ data: "x" })', 'setClipboardData'));
+check('scanner finds template bracket access', hasApi('wx[`getUserProfile`]({})', 'getUserProfile'));
+check('scanner finds destructuring', (() => {
+  const access = scanWxAccess('const { chooseMedia, setClipboardData: copy } = wx;');
+  return access.members.has('chooseMedia') && access.members.has('setClipboardData');
+})());
+check('scanner finds wx object alias', hasApi('const w = wx;\nw.getUserProfile({});', 'getUserProfile'));
+check('scanner flags dynamic bracket access', scanWxAccess('wx[name]({})').dynamic.length === 1);
+check('scanner ignores literal bracket in dynamic check', scanWxAccess("wx['chooseMedia']({})").dynamic.length === 0);
+check('scanner ignores comments', !hasApi('// wx.request({ url: "x" })', 'request') && !hasApi('/* wx.chooseMedia() */', 'chooseMedia'));
+check('scanner keeps non-sensitive apis out of hits', intersectApis(scanWxAccess('wx.showToast({}); wx.navigateTo({});'), SENSITIVE).length === 0);
+check('scanner intersects sensitive apis', intersectApis(scanWxAccess('const api = wx.saveImageToPhotosAlbum; api({});'), SENSITIVE).join(',') === 'saveImageToPhotosAlbum');
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
