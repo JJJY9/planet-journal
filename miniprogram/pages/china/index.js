@@ -147,7 +147,7 @@ Page({
     const province = this.provinceData && this.provinceData[index];
     if (!province) return;
     wx.navigateTo({
-      url: '/pages/province/index?code=' + encodeURIComponent(province.code),
+      url: '/pages/province/index?code=' + encodeURIComponent(province.code) + (this.fromShare ? '&from=share' : ''),
       fail: () => wx.showToast({ title: '省份页暂时不可用', icon: 'none' })
     });
   },
@@ -171,6 +171,7 @@ Page({
       '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
       '&provinceCode=' + encodeURIComponent(city.code || '');
     if (city.lon != null && city.lat != null) url += '&lon=' + city.lon + '&lat=' + city.lat;
+    if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '城市页暂时不可用', icon: 'none' })

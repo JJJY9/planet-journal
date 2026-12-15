@@ -117,7 +117,9 @@ Page({
   },
 
   onLoad(options) {
-    this.code = decode(options && options.code);
+    options = options || {};
+    this.fromShare = options.from === 'share';
+    this.code = decode(options.code);
     wx.setNavigationBarTitle({ title: '省份足迹' });
   },
 
@@ -126,7 +128,9 @@ Page({
   },
 
   load(showAllOverride) {
-    const stats = chinaUtil.buildStats(store.all());
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、把示例显示成已点亮
+    const allVisits = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    const stats = chinaUtil.buildStats(allVisits);
     const province = stats.provinces.find((p) => p.code === this.code);
     if (!province) {
       wx.showToast({ title: '省份不存在', icon: 'none' });
@@ -142,7 +146,6 @@ Page({
     const center = feature && feature.center ? feature.center : [104.35, 36.9];
     const centerLon = center[0];
     const centerLat = center[1];
-    const allVisits = store.all();
     const visitsByPref = {};
     const prefNames = {};
     for (let i = 0; i < allPrefectures.length; i++) prefNames[allPrefectures[i].name] = true;
@@ -300,7 +303,8 @@ Page({
       '&place=' + encodeURIComponent(city.name) +
       '&countryZh=' + encodeURIComponent(city.countryZh || '中国') +
       '&provinceCode=' + encodeURIComponent(this.code) +
-      '&lon=' + city.lon + '&lat=' + city.lat;
+      '&lon=' + city.lon + '&lat=' + city.lat +
+      (this.fromShare ? '&from=share' : '');
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '城市页暂时不可用', icon: 'none' })
@@ -359,13 +363,14 @@ Page({
   onShareAppMessage() {
     return {
       title: (this.data.province.name || '中国') + ' · 我的足迹',
-      path: '/pages/province/index?code=' + encodeURIComponent(this.data.code)
+      path: '/pages/province/index?code=' + encodeURIComponent(this.data.code) + '&from=share'
     };
   },
 
   onShareTimeline() {
     return {
-      title: (this.data.province.name || '中国') + ' · 我的足迹'
+      title: (this.data.province.name || '中国') + ' · 我的足迹',
+      query: 'code=' + encodeURIComponent(this.data.code) + '&from=share'
     };
   }
 });
