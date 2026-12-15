@@ -12,6 +12,10 @@ function own(map, key) {
   return map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
 }
 
+function text(value) {
+  return typeof value === 'string' ? value : '';
+}
+
 function normalizeVisit(visit) {
   const photos = stringList(visit.photos);
   const favorites = stringList(visit.favorites).filter((path) => photos.indexOf(path) >= 0);
@@ -47,13 +51,13 @@ function normalizeVisit(visit) {
   return {
     id: String(visit.id || ''),
     countryId: String(visit.countryId || ''),
-    countryZh: visit.countryZh || '',
-    countryEn: visit.countryEn || '',
-    place: visit.place || '',
+    countryZh: text(visit.countryZh),
+    countryEn: text(visit.countryEn),
+    place: text(visit.place),
     provinceCode: typeof visit.provinceCode === 'string' ? visit.provinceCode.slice(0, 4) : '',
     prefecture: typeof visit.prefecture === 'string' ? visit.prefecture.slice(0, 40) : '',
-    date: visit.date || '',
-    note: visit.note || '',
+    date: text(visit.date),
+    note: text(visit.note),
     lon: typeof visit.lon === 'number' && isFinite(visit.lon) ? visit.lon : null,
     lat: typeof visit.lat === 'number' && isFinite(visit.lat) ? visit.lat : null,
     photos: photos,
@@ -106,7 +110,7 @@ function parseBackup(text) {
   let invalid = 0;
   for (let i = 0; i < data.visits.length; i++) {
     const raw = data.visits[i];
-    if (!raw || !raw.id || !raw.countryId || !raw.place) {
+    if (!raw || !raw.id || !raw.countryId || typeof raw.place !== 'string' || !raw.place.trim()) {
       invalid++;
       continue;
     }
@@ -139,12 +143,14 @@ function stripMissingMedia(visits, exists) {
     const visit = Object.assign({}, visits[i]);
     const notes = visit.photoNotes || {};
     const thumbs = visit.photoThumbs || {};
-    const keptNotes = {};
-    const keptThumbs = {};
+    const keptNotes = Object.create(null);
+    const keptThumbs = Object.create(null);
     visit.photos = (visit.photos || []).filter((path) => {
       if (check(path)) {
-        if (notes[path]) keptNotes[path] = notes[path];
-        if (thumbs[path] && check(thumbs[path])) keptThumbs[path] = thumbs[path];
+        const note = own(notes, path);
+        const thumb = own(thumbs, path);
+        if (typeof note === 'string' && note) keptNotes[path] = note;
+        if (typeof thumb === 'string' && thumb && check(thumb)) keptThumbs[path] = thumb;
         return true;
       }
       missingPhotos++;
