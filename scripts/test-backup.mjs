@@ -144,5 +144,40 @@ check('notes for missing photo removed', cleaned.visits[0].photoNotes['local://p
 check('thumbs for missing photo removed', cleaned.visits[0].photoThumbs['local://photos/v3/here.jpg'] === 'local://photos/thumbs/v3/here.jpg' &&
   !cleaned.visits[0].photoThumbs['local://photos/v3/gone.jpg']);
 
+// 异常字段类型：非字符串的 place 视为无效记录，其余可选字段统一归一为空串。
+const dirty = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [
+    { id: 'v-num', countryId: '156', place: 123 },
+    { id: 'v-blank', countryId: '156', place: '   ' },
+    { id: 'v-ok', countryId: '156', place: '杭州', note: 42, date: 20240101, countryZh: { x: 1 }, countryEn: ['Hangzhou'] }
+  ]
+}));
+check('non-string and blank place rejected', dirty.ok && dirty.visits.length === 1 && dirty.invalid === 2,
+  JSON.stringify({ len: dirty.visits.length, invalid: dirty.invalid }));
+check('non-string optional fields normalized to empty strings',
+  dirty.visits[0].note === '' && dirty.visits[0].date === '' && dirty.visits[0].countryZh === '' && dirty.visits[0].countryEn === '',
+  JSON.stringify(dirty.visits[0]));
+check('valid place kept as string', dirty.visits[0].place === '杭州', dirty.visits[0].place);
+const dirtyExport = backup.buildBackup([{ id: 'v-x', countryId: '156', place: '杭州', note: 99, date: 2024 }], 0);
+check('export coerces non-string fields', dirtyExport.visits[0].note === '' && dirtyExport.visits[0].date === '', JSON.stringify(dirtyExport.visits[0]));
+
+// 照片路径本身是原型键时，不把 Object 原型上的属性当作备注/缩略图。
+const protoClean = backup.stripMissingMedia([{
+  id: 'vp',
+  countryId: '156',
+  place: '杭州',
+  photos: ['constructor', '__proto__', 'local://photos/vp/ok.jpg'],
+  favorites: ['constructor', '__proto__'],
+  photoNotes: {},
+  photoThumbs: {}
+}], () => true);
+check('prototype-key photo path kept without inherited notes',
+  protoClean.visits[0].photos.length === 3 &&
+  !Object.prototype.hasOwnProperty.call(protoClean.visits[0].photoNotes, 'constructor') &&
+  !Object.prototype.hasOwnProperty.call(protoClean.visits[0].photoThumbs, 'constructor'),
+  JSON.stringify(protoClean.visits[0]));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

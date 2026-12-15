@@ -247,7 +247,7 @@ Page({
       const v = raw[i];
       const notes = v.photoNotes || {};
       const photoThumbs = v.photoThumbs || {};
-      const favoriteSet = {};
+      const favoriteSet = Object.create(null);
       const favoritePaths = favoriteUtil.prune(v);
       for (let j = 0; j < favoritePaths.length; j++) favoriteSet[favoritePaths[j]] = true;
       const photos = (v.photos || [])
@@ -533,7 +533,8 @@ Page({
       confirmColor: '#D92B14',
       success: (res) => {
         if (!res.confirm) return;
-        const byVisit = {};
+        // 恢复备份后 id 可能是 constructor / __proto__ 等原型键，用无原型对象做分组。
+        const byVisit = Object.create(null);
         for (let i = 0; i < selected.length; i++) {
           const item = selected[i];
           if (!byVisit[item.visitId]) byVisit[item.visitId] = [];
@@ -544,7 +545,7 @@ Page({
         for (let i = 0; i < ids.length; i++) {
           const raw = store.get(ids[i]);
           if (!raw) continue;
-          const remove = {};
+          const remove = Object.create(null);
           const paths = byVisit[ids[i]];
           for (let j = 0; j < paths.length; j++) remove[paths[j]] = true;
           const photos = (raw.photos || []).filter((path) => !remove[path]);

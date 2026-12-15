@@ -13,6 +13,15 @@ const MAX_VIDEO_TOTAL = 180 * 1024 * 1024;
 const VIDEO_ORIGINAL_KEY = 'pj_video_original';
 const PHOTO_ORIGINAL_KEY = 'pj_photo_original';
 
+function decode(value) {
+  if (value == null) return '';
+  try {
+    return decodeURIComponent(value);
+  } catch (e) {
+    return String(value);
+  }
+}
+
 function today() {
   const d = new Date();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -70,7 +79,7 @@ Page({
     let date = this.data.date;
     let note = '';
     if (options.visitId) {
-      appendVisit = store.get(options.visitId);
+      appendVisit = store.get(decode(options.visitId));
       if (appendVisit) {
         place = appendVisit.place || place;
         date = appendVisit.date || date;

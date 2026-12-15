@@ -1,0 +1,199 @@
+// 页面级回归：补充旅程入口解码 visitId、批量删图在原型键旅程 id 下的健壮性
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+const storage = {};
+const toasts = [];
+const modals = [];
+globalThis.wx = {
+  env: { USER_DATA_PATH: '/userdata' },
+  getStorageSync(key) {
+    return storage[key] === undefined ? '' : JSON.parse(JSON.stringify(storage[key]));
+  },
+  setStorageSync(key, value) {
+    storage[key] = JSON.parse(JSON.stringify(value));
+  },
+  removeStorageSync(key) {
+    delete storage[key];
+  },
+  getAppBaseInfo() {
+    return { SDKVersion: '3.0.0' };
+  },
+  getFileSystemManager() {
+    return {
+      accessSync() {},
+      statSync() {
+        return { size: 0, isDirectory: false };
+      },
+      readdirSync() {
+        return [];
+      },
+      unlink(opts) {
+        if (opts && opts.success) opts.success();
+      },
+      rmdirSync() {}
+    };
+  },
+  showModal(opts) {
+    modals.push(opts);
+    if (opts && opts.success) opts.success({ confirm: true, content: opts.editable ? '  ' : '' });
+  },
+  showToast(opts) {
+    toasts.push(opts);
+  },
+  showLoading() {},
+  hideLoading() {},
+  setNavigationBarTitle() {},
+  navigateTo() {},
+  navigateBack() {},
+  switchTab() {}
+};
+
+const capturedPages = [];
+globalThis.Page = function (config) {
+  capturedPages.push(config);
+};
+
+const store = require('../miniprogram/utils/store.js');
+require('../miniprogram/pages/add/index.js');
+const addConfig = capturedPages.pop();
+require('../miniprogram/packageCity/pages/city/index.js');
+const cityConfig = capturedPages.pop();
+
+function instantiate(config) {
+  const page = {};
+  Object.keys(config).forEach((key) => {
+    if (key === 'data') page.data = JSON.parse(JSON.stringify(config.data));
+    else page[key] = config[key];
+  });
+  page.setData = function (patch, cb) {
+    Object.keys(patch).forEach((key) => {
+      if (key.indexOf('.') >= 0 || key.indexOf('[') >= 0) throw new Error('unsupported setData path: ' + key);
+      this.data[key] = patch[key];
+    });
+    if (cb) cb();
+  };
+  return page;
+}
+
+let failed = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('ok   ' + name);
+  else {
+    console.log('FAIL ' + name + (extra ? ' — ' + extra : ''));
+    failed++;
+  }
+}
+
+// —— 补充旅程：城市页用 encodeURIComponent 传 visitId，添加页需要解码后再查找 ——
+const specialId = '备份·2025 1';
+const rawPercentId = 'visit%-raw';
+storage[store.KEY] = [
+  {
+    id: specialId,
+    countryId: '156',
+    countryZh: '中国',
+    place: '杭州',
+    date: '2025-08-12',
+    note: '西湖',
+    photos: ['local://photos/a.jpg'],
+    videos: [],
+    createdAt: 2
+  },
+  {
+    id: rawPercentId,
+    countryId: '156',
+    countryZh: '中国',
+    place: '苏州',
+    date: '2025-08-10',
+    photos: [],
+    videos: [],
+    createdAt: 1
+  }
+];
+
+const appendPage = instantiate(addConfig);
+appendPage.onLoad({ visitId: encodeURIComponent(specialId) });
+check('encoded visitId finds existing visit',
+  appendPage.data.appendMode === true && appendPage.data.place === '杭州' && appendPage.data.pageTitle === '补充这段旅程',
+  JSON.stringify({ appendMode: appendPage.data.appendMode, place: appendPage.data.place, pageTitle: appendPage.data.pageTitle }));
+check('encoded visitId prefills existing media counts',
+  appendPage.data.existingPhotoCount === 1 && appendPage.data.existingVideoCount === 0,
+  appendPage.data.existingPhotoCount + '/' + appendPage.data.existingVideoCount);
+
+const malformedPage = instantiate(addConfig);
+malformedPage.onLoad({ visitId: rawPercentId });
+check('malformed percent escape falls back to raw visitId',
+  malformedPage.data.appendMode === true && malformedPage.data.place === '苏州',
+  JSON.stringify({ appendMode: malformedPage.data.appendMode, place: malformedPage.data.place }));
+
+const unknownPage = instantiate(addConfig);
+unknownPage.onLoad({ visitId: encodeURIComponent('不存在') });
+check('unknown visitId stays in new journey mode',
+  unknownPage.data.appendMode === false && unknownPage.data.place === '',
+  JSON.stringify({ appendMode: unknownPage.data.appendMode, place: unknownPage.data.place }));
+
+// —— 城市页批量删图：恢复备份后可能出现原型键旅程 id / 照片路径 ——
+storage[store.KEY] = [
+  {
+    id: '__proto__',
+    countryId: '156',
+    countryZh: '中国',
+    place: '杭州',
+    date: '2025-08-12',
+    photos: ['local://photos/a.jpg', 'local://photos/b.jpg'],
+    photoNotes: {},
+    photoThumbs: {},
+    favorites: [],
+    videos: [],
+    createdAt: 2
+  },
+  {
+    id: 'constructor',
+    countryId: '156',
+    countryZh: '中国',
+    place: '杭州',
+    date: '2025-08-11',
+    photos: ['__proto__', 'constructor', 'local://photos/c.jpg'],
+    photoNotes: {},
+    photoThumbs: {},
+    favorites: [],
+    videos: [],
+    createdAt: 1
+  }
+];
+
+const cityPage = instantiate(cityConfig);
+cityPage.data.visits = [
+  { id: '__proto__', photos: [{ path: 'local://photos/a.jpg', selected: true }] },
+  {
+    id: 'constructor',
+    photos: [
+      { path: '__proto__', selected: true },
+      { path: 'constructor', selected: false },
+      { path: 'local://photos/c.jpg', selected: true }
+    ]
+  }
+];
+let thrown = null;
+try {
+  cityPage.deleteSelected();
+} catch (e) {
+  thrown = e;
+}
+check('deleteSelected handles prototype-key visit ids', !thrown, thrown && thrown.message);
+const saved = storage[store.KEY] || [];
+const first = saved.find((v) => v.id === '__proto__');
+const second = saved.find((v) => v.id === 'constructor');
+check('selected photo removed from prototype-key visit',
+  first && first.photos.length === 1 && first.photos[0] === 'local://photos/b.jpg',
+  first && JSON.stringify(first.photos));
+check('prototype-key photo path removed by path map',
+  second && second.photos.length === 1 && second.photos[0] === 'constructor',
+  second && JSON.stringify(second.photos));
+check('delete toast reports removed count',
+  toasts.some((t) => t.title === '已删除 3 张'),
+  JSON.stringify(toasts.map((t) => t.title)));
+
+console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+process.exit(failed ? 1 : 0);

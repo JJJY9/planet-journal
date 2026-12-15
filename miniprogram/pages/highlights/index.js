@@ -35,7 +35,7 @@ Page({
       const v = visits[i];
       const favorites = favoriteUtil.prune(v);
       if (!favorites.length) continue;
-      const favoriteSet = {};
+      const favoriteSet = Object.create(null);
       for (let j = 0; j < favorites.length; j++) favoriteSet[favorites[j]] = true;
       const thumbs = v.photoThumbs || {};
       const notes = v.photoNotes || {};
