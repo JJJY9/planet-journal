@@ -1,10 +1,12 @@
 // 翻页手账的纯数据构建：照片 → 封面/照片页/结束页。
+const chinaUtil = require('./china');
+
 function dateLabel(value) {
   return value ? String(value).replace(/-/g, '.') : '';
 }
 
 function dateRange(dates) {
-  const list = (dates || []).filter(Boolean).slice().sort();
+  const list = (dates || []).map(chinaUtil.validDate).filter(Boolean).sort();
   if (!list.length) return '';
   return list[0] === list[list.length - 1]
     ? dateLabel(list[0])
@@ -21,13 +23,13 @@ function formatDuration(seconds) {
 function visitsInYear(visits, year) {
   const target = String(year || '');
   if (!/^\d{4}$/.test(target)) return [];
-  return (visits || []).filter((visit) => String((visit && visit.date) || '').slice(0, 4) === target);
+  return (visits || []).filter((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 4) === target);
 }
 
 function visitsInMonth(visits, month) {
   const target = String(month || '');
   if (!/^\d{4}-\d{2}$/.test(target)) return [];
-  return (visits || []).filter((visit) => String((visit && visit.date) || '').slice(0, 7) === target);
+  return (visits || []).filter((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 7) === target);
 }
 
 function buildPages(media, place, range, cover) {

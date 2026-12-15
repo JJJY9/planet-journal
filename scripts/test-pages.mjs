@@ -213,5 +213,59 @@ check('me reportYears ignores invalid dates',
   JSON.stringify(mePage.data.reportYears));
 check('me reportYear defaults to latest valid year', mePage.data.reportYear === '2024', mePage.data.reportYear);
 
+// —— 旅程列表：异常日期不再按字典序排到最前，「未标日期」年份排在最后 ——
+require('../miniprogram/pages/journeys/index.js');
+const journeysConfig = capturedPages.pop();
+storage[store.KEY] = [
+  { id: 'j1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 1 },
+  { id: 'j2', countryId: '156', countryZh: '中国', place: '北京', date: 'abcd', photos: [], videos: [], createdAt: 5 },
+  { id: 'j3', countryId: '156', countryZh: '中国', place: '成都', date: '2024-03-01', photos: [], videos: [], createdAt: 2 },
+  { id: 'j4', countryId: '156', countryZh: '中国', place: '西安', date: '2025x-01-01', photos: [], videos: [], createdAt: 6 }
+];
+const journeysPage = instantiate(journeysConfig);
+journeysPage.onShow();
+check('journeys year tabs put undated last',
+  JSON.stringify(journeysPage.data.years) === JSON.stringify(['2025', '2024', '未标日期']),
+  JSON.stringify(journeysPage.data.years));
+const journeyItems = journeysPage.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+check('journeys sort valid dates first, invalid by createdAt',
+  journeyItems.map((item) => item.id).join(',') === 'j1,j3,j4,j2',
+  journeyItems.map((item) => item.id + ':' + item.date).join(','));
+check('journeys hide malformed date text',
+  journeyItems[0].date === '2025.08.12' && journeyItems[2].date === '' && journeyItems[3].date === '',
+  JSON.stringify(journeyItems.map((item) => item.date)));
+
+// —— 访客从分享打开护照：不播种示例、不改动本地存储；离开访客页后不再停留访客视图 ——
+require('../miniprogram/pages/passport/index.js');
+const passportConfig = capturedPages.pop();
+delete storage[store.KEY];
+const guestPassport = instantiate(passportConfig);
+guestPassport.onLoad({ from: 'share' });
+guestPassport.onShow();
+check('guest passport does not seed local storage',
+  storage[store.KEY] === undefined && guestPassport.data.guest === true,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestPassport.data.guest }));
+guestPassport.goChina();
+check('leaving guest clears share flag', guestPassport.fromShare === false);
+guestPassport.onShow();
+check('passport after leaving guest shows normal view', guestPassport.data.guest === false, String(guestPassport.data.guest));
+
+// —— 欢迎页「先看看示例」：选过「从空白开始」后应恢复示例，又不覆盖用户自己的旅程 ——
+require('../miniprogram/pages/welcome/index.js');
+const welcomeConfig = capturedPages.pop();
+storage[store.KEY] = [];
+const welcomePage = instantiate(welcomeConfig);
+welcomePage.seeDemo();
+const restored = storage[store.KEY] || [];
+check('seeDemo restores seed journeys after starting fresh',
+  restored.length === 10 && String(restored[0].id).indexOf('seed-') === 0,
+  JSON.stringify(restored.map((v) => v.id)));
+storage[store.KEY] = [{ id: 'mine', countryId: '156', place: '杭州', date: '2025-01-01', photos: [], videos: [] }];
+const welcomeAgain = instantiate(welcomeConfig);
+welcomeAgain.seeDemo();
+check('seeDemo keeps own journeys',
+  Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 1 && storage[store.KEY][0].id === 'mine',
+  JSON.stringify(storage[store.KEY]));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

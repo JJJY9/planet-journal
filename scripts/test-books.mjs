@@ -116,5 +116,16 @@ check('resume rejects another country same-name book', !lastBook.isValid(
 ));
 delete globalThis.wx;
 
+const messyBooks = books.buildBooks([
+  { countryId: '156', place: '杭州', date: '2025-08-12', photos: ['a'], videos: [] },
+  { countryId: '156', place: '北京', date: 'abcd', photos: ['b'], videos: [] },
+  { countryId: '156', place: '成都', date: '202x-01-01', photos: ['c'], videos: [] }
+], () => 'cover');
+check('invalid dates do not sort books first', messyBooks.length === 3 && messyBooks[0].name === '杭州', messyBooks.map((b) => b.name + ':' + b.latest).join(','));
+check('books with only invalid dates have empty date range',
+  messyBooks[1].dateRange === '' && messyBooks[2].dateRange === '',
+  JSON.stringify(messyBooks.slice(1).map((b) => b.dateRange)));
+check('invalid date visit still counted in book', messyBooks[1].photoCount === 1 && messyBooks[1].mediaCount === 1);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

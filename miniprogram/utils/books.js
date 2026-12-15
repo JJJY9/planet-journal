@@ -63,7 +63,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     book.videoCount += videos.length;
     book.mediaCount += photos.length + videos.length;
     for (let j = 0; j < photos.length; j++) book.photoPaths.push(photos[j]);
-    const date = String(visit.date || '');
+    const date = chinaUtil.validDate(visit.date);
     const cover = resolveCover ? (resolveCover(visit) || '') : '';
     const coverStamp = date + '|' + String(Number(visit.createdAt) || 0).padStart(15, '0');
     if (cover && (!book.cover || coverStamp >= (book.coverStamp || ''))) {

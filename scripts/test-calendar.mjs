@@ -66,5 +66,13 @@ const onDate = calendar.visitsOnDate(visits, '2024-10-03');
 check('visits on date', onDate.length === 1 && onDate[0].id === 'b');
 check('visits on empty date', calendar.visitsOnDate(visits, '2024-10-04').length === 0);
 
+check('malformed dates ignored in years', calendar.availableYears([
+  { date: '2025-08-12' },
+  { date: '2025x-01-01' },
+  { date: '2025-13-01' },
+  { date: '2025-02-30' }
+]).join(',') === '2025', calendar.availableYears([{ date: '2025-08-12' }, { date: '2025x-01-01' }]).join(','));
+check('malformed dates do not inflate calendar totals', calendar.buildYearCalendar([{ date: '2025x-01-01' }, { date: '2025-08-12' }], 2025).journeys === 1);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

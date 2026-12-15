@@ -25,7 +25,17 @@ Page({
   },
 
   load() {
-    const list = store.all().slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    // 恢复备份里的异常日期（abcd、202x-01-01）排到最后，不再按字符串字典序冒充最新旅程
+    const list = store.all().slice().sort((a, b) => {
+      const da = chinaUtil.validDate(a && a.date);
+      const db = chinaUtil.validDate(b && b.date);
+      if (da !== db) {
+        if (!da) return 1;
+        if (!db) return -1;
+        return db < da ? -1 : 1;
+      }
+      return (Number(b && b.createdAt) || 0) - (Number(a && a.createdAt) || 0);
+    });
     const entries = [];
     const yearSet = {};
     for (let i = 0; i < list.length; i++) {
@@ -43,7 +53,8 @@ Page({
         }
       }
       if (!cover && videos[0] && videos[0].thumb) cover = photoUtil.resolvePhotoPath(videos[0].thumb);
-      const year = chinaUtil.validYear(v.date) || '未标日期';
+      const date = chinaUtil.validDate(v.date);
+      const year = date.slice(0, 4) || '未标日期';
       const place = v.place || '旅行足迹';
       const countryZh = v.countryZh || '';
       const province = chinaUtil.provinceForVisit(v);
@@ -58,7 +69,7 @@ Page({
         prefecture: v.prefecture || '',
         region: region,
         place: place,
-        date: monthText(v.date),
+        date: monthText(date),
         note: v.note || '',
         cover: cover,
         photoCount: photos.length,
@@ -67,11 +78,16 @@ Page({
         lat: v.lat,
         year: year,
         isDemo: store.isSeed(v),
-        searchText: (place + ' ' + regionSearch + ' ' + (v.note || '') + ' ' + (v.date || '')).toLowerCase()
+        searchText: (place + ' ' + regionSearch + ' ' + (v.note || '') + ' ' + date).toLowerCase()
       });
     }
     this.entries = entries;
-    const years = Object.keys(yearSet).sort().reverse();
+    // 年份倒序排列，「未标日期」固定放在最后
+    const years = Object.keys(yearSet).sort((a, b) => {
+      if (a === '未标日期') return 1;
+      if (b === '未标日期') return -1;
+      return b.localeCompare(a);
+    });
     const currentYear = this.data.activeYear;
     const nextYear = currentYear === 'all' || yearSet[currentYear] ? currentYear : 'all';
     this.setData({ years: years, activeYear: nextYear });

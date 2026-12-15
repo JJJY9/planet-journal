@@ -603,6 +603,27 @@ function validYear(value) {
   return n >= 1900 && n <= 2100 ? year : '';
 }
 
+// 严格校验完整旅行日期 "YYYY-MM-DD"（允许跟 ISO 时间）：年份 1900–2100、月份与当月天数合法，否则返回 ''。
+function validDate(value) {
+  if (typeof value !== 'string') return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(value);
+  if (!match) return '';
+  const year = validYear(match[1]);
+  if (!year) return '';
+  const month = parseInt(match[2], 10);
+  const day = parseInt(match[3], 10);
+  if (month < 1 || month > 12 || day < 1) return '';
+  const lastDay = new Date(Date.UTC(parseInt(year, 10), month, 0)).getUTCDate();
+  if (day > lastDay) return '';
+  return year + '-' + match[2] + '-' + match[3];
+}
+
+// 省级编码只认两位数字或两位大写字母（01–34、HK/MO/TW），避免分享参数里的原型键命中所查表
+function validProvinceCode(value) {
+  const code = typeof value === 'string' ? value : '';
+  return /^([A-Z]{2}|\d{2})$/.test(code) ? code : '';
+}
+
 function visitYears(visits) {
   const seen = Object.create(null);
   const list = visits || [];
@@ -665,6 +686,8 @@ module.exports = {
   provinceForVisit,
   regionLabel,
   validYear,
+  validDate,
+  validProvinceCode,
   visitYears,
   stampList,
   unvisitedProvinces
