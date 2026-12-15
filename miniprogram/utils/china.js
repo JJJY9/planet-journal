@@ -59,6 +59,12 @@ const ETHNIC_SUFFIXES = [
   '高山族', '仫佬族', '毛南族', '京族', '满族'
 ];
 
+// 查表只认自有属性：用户输入的地名可能是 constructor / __proto__ / toString 这类原型键。
+function own(map, key) {
+  if (!map || key === null || key === undefined) return undefined;
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+}
+
 function shortDistrict(name) {
   let value = String(name || '').replace(/(自治县|自治旗|林区|县|区|市|旗)$/, '');
   let changed = true;
@@ -78,7 +84,7 @@ function shortDistrict(name) {
 
 function prefectureAliases(pref) {
   const out = [];
-  const seen = {};
+  const seen = Object.create(null);
   const add = (value) => {
     if (!value || seen[value]) return;
     seen[value] = true;
@@ -93,10 +99,10 @@ function prefectureAliases(pref) {
 }
 
 // 地级市/自治州层级索引：用于省份页、首页城市卡和护照城市数。
-const PREFECTURE_INDEX = {};
+const PREFECTURE_INDEX = Object.create(null);
 for (const code of Object.keys(PREFECTURES)) {
   const list = PREFECTURES[code] || [];
-  const alias = {};
+  const alias = Object.create(null);
   for (let i = 0; i < list.length; i++) {
     const aliases = prefectureAliases(list[i]);
     for (let j = 0; j < aliases.length; j++) {
@@ -106,9 +112,9 @@ for (const code of Object.keys(PREFECTURES)) {
   PREFECTURE_INDEX[code] = { list: list, alias: alias };
 }
 
-const PREFECTURE_NAME_PROVINCE = {};
-const PREFECTURE_ALIAS_PROVINCE = {};
-const PREFECTURE_ALIAS_SEEN = {};
+const PREFECTURE_NAME_PROVINCE = Object.create(null);
+const PREFECTURE_ALIAS_PROVINCE = Object.create(null);
+const PREFECTURE_ALIAS_SEEN = Object.create(null);
 for (const code of Object.keys(PREFECTURE_INDEX)) {
   const index = PREFECTURE_INDEX[code];
   for (let i = 0; i < index.list.length; i++) {
@@ -131,7 +137,7 @@ for (const code of Object.keys(PREFECTURE_INDEX)) {
   }
 }
 
-const PROVINCE_CODE_BY_NAME = {};
+const PROVINCE_CODE_BY_NAME = Object.create(null);
 const PROVINCE_FULL_NAMES = {
   '22': '北京市',
   '28': '天津市',
@@ -314,7 +320,7 @@ function resolveVisitAttribution(visit) {
 
 // 首页地图城市光点：去过的地级市/州/盟中心点，按区域配色。
 function visitedPrefectures(visits) {
-  const seen = {};
+  const seen = Object.create(null);
   const out = [];
   const list = visits || [];
   for (let i = 0; i < list.length; i++) {
@@ -384,13 +390,13 @@ function visitedRoute(visits) {
 }
 
 function prefectureStats(visits) {
-  const visited = {};
+  const visited = Object.create(null);
   const list = visits || [];
   for (let i = 0; i < list.length; i++) {
     const pref = prefectureForVisit(list[i]);
     if (pref) visited[pref.code + '|' + pref.name] = true;
   }
-  const byProvince = {};
+  const byProvince = Object.create(null);
   let visitedCityCount = 0;
   for (const code of Object.keys(PREFECTURE_INDEX)) {
     const prefs = PREFECTURE_INDEX[code].list;
@@ -416,7 +422,7 @@ const REGIONS = [
   { id: 'special', name: '港澳台', color: '#F2749A', soft: '#FFE8EF', glow: 'rgba(242, 116, 154, 0.25)', codes: ['HK', 'MO', 'TW'] }
 ];
 
-const REGION_BY_CODE = {};
+const REGION_BY_CODE = Object.create(null);
 for (let i = 0; i < REGIONS.length; i++) {
   for (let j = 0; j < REGIONS[i].codes.length; j++) {
     REGION_BY_CODE[REGIONS[i].codes[j]] = REGIONS[i];
@@ -427,7 +433,7 @@ function regionOf(code) {
   return REGION_BY_CODE[code] || REGIONS[0];
 }
 
-const cityByProvince = {};
+const cityByProvince = Object.create(null);
 const cn = CITIES['156'] || [];
 for (let i = 0; i < cn.length; i++) {
   const rec = cn[i];
@@ -438,9 +444,9 @@ for (let i = 0; i < cn.length; i++) {
   cityByProvince[code].push({ name: rec[2], lon: rec[0], lat: rec[1] });
 }
 
-const SPECIAL_BY_CODE = {};
+const SPECIAL_BY_CODE = Object.create(null);
 for (let i = 0; i < SPECIALS.length; i++) SPECIAL_BY_CODE[SPECIALS[i].code] = SPECIALS[i];
-const SPECIAL_BY_ALIAS = {};
+const SPECIAL_BY_ALIAS = Object.create(null);
 for (let i = 0; i < SPECIALS.length; i++) {
   const aliases = SPECIALS[i].aliases || [];
   for (let j = 0; j < aliases.length; j++) SPECIAL_BY_ALIAS[aliases[j]] = SPECIALS[i];
@@ -448,8 +454,8 @@ for (let i = 0; i < SPECIALS.length; i++) {
 
 function buildStats(visits) {
   const list = visits || [];
-  const provinceByPlace = {};
-  const placeProvinces = {};
+  const provinceByPlace = Object.create(null);
+  const placeProvinces = Object.create(null);
   const provinceByVisit = [];
   for (let i = 0; i < list.length; i++) {
     const place = String((list[i] && list[i].place) || '').trim();
@@ -458,7 +464,7 @@ function buildStats(visits) {
     provinceByVisit.push(code);
     if (!place || !code) continue;
     provinceByPlace[place] = code;
-    if (!placeProvinces[place]) placeProvinces[place] = {};
+    if (!placeProvinces[place]) placeProvinces[place] = Object.create(null);
     placeProvinces[place][code] = true;
   }
   return provinceUtil.buildStats(list, {
@@ -486,10 +492,10 @@ function provinceForVisit(visit) {
   if (explicit) {
     if (SPECIAL_BY_CODE[explicit]) {
       explicitProvince = SPECIAL_BY_CODE[explicit];
-    } else if (PROVINCES.names[explicit]) {
+    } else if (own(PROVINCES.names, explicit)) {
       explicitProvince = {
         code: explicit,
-        name: PROVINCES.names[explicit],
+        name: own(PROVINCES.names, explicit),
         countryId: countryId || '156',
         countryZh: '中国'
       };
@@ -520,7 +526,7 @@ function provinceForVisit(visit) {
   if (provinceNameCode) {
     return {
       code: provinceNameCode,
-      name: PROVINCES.names[provinceNameCode] || place,
+      name: own(PROVINCES.names, provinceNameCode) || place,
       countryId: '156',
       countryZh: '中国'
     };
@@ -529,7 +535,7 @@ function provinceForVisit(visit) {
     if (SPECIAL_BY_CODE[prefNameCode]) return SPECIAL_BY_CODE[prefNameCode];
     return {
       code: prefNameCode,
-      name: PROVINCES.names[prefNameCode] || place,
+      name: own(PROVINCES.names, prefNameCode) || place,
       countryId: '156',
       countryZh: '中国'
     };
@@ -539,7 +545,7 @@ function provinceForVisit(visit) {
     if (SPECIAL_BY_CODE[prefCode]) return SPECIAL_BY_CODE[prefCode];
     return {
       code: prefCode,
-      name: PROVINCES.names[prefCode] || place,
+      name: own(PROVINCES.names, prefCode) || place,
       countryId: '156',
       countryZh: '中国'
     };
@@ -551,7 +557,7 @@ function provinceForVisit(visit) {
     if (SPECIAL_BY_CODE[prefMatch.code]) return SPECIAL_BY_CODE[prefMatch.code];
     return {
       code: prefMatch.code,
-      name: PROVINCES.names[prefMatch.code] || place,
+      name: own(PROVINCES.names, prefMatch.code) || place,
       countryId: '156',
       countryZh: '中国'
     };
@@ -560,11 +566,11 @@ function provinceForVisit(visit) {
   if (specialByAlias) return specialByAlias;
   if (explicitProvince) return explicitProvince;
   if (countryId !== '156') return null;
-  const code = PROVINCES.cityProvince[place];
+  const code = own(PROVINCES.cityProvince, place);
   if (code) {
     return {
       code: code,
-      name: PROVINCES.names[code] || place,
+      name: own(PROVINCES.names, code) || place,
       countryId: '156',
       countryZh: '中国'
     };
@@ -573,7 +579,7 @@ function provinceForVisit(visit) {
 }
 
 // 直辖市与特别行政区的展示名，避免“北京 · 北京”这类重复
-const MUNICIPALITY_CODES = { '22': true, '28': true, '23': true, '33': true };
+const MUNICIPALITY_CODES = Object.assign(Object.create(null), { '22': true, '28': true, '23': true, '33': true });
 
 function regionLabel(province, place, fallback) {
   if (!province) return fallback || '';
@@ -585,7 +591,7 @@ function regionLabel(province, place, fallback) {
 }
 
 function stampList(visits) {
-  const map = {};
+  const map = Object.create(null);
   const list = visits || [];
   for (let i = 0; i < list.length; i++) {
     const p = provinceForVisit(list[i]);
@@ -603,12 +609,12 @@ function stampList(visits) {
 }
 
 function unvisitedProvinces(stats) {
-  const visited = {};
+  const visited = Object.create(null);
   for (let i = 0; i < (stats.provinces || []).length; i++) {
     if (stats.provinces[i].visited || stats.provinces[i].touched) visited[stats.provinces[i].code] = true;
   }
   const order = PROVINCES.order.concat(SPECIALS.map((s) => s.code));
-  const names = Object.assign({}, PROVINCES.names);
+  const names = Object.assign(Object.create(null), PROVINCES.names);
   for (let i = 0; i < SPECIALS.length; i++) names[SPECIALS[i].code] = SPECIALS[i].name;
   const out = [];
   for (let i = 0; i < order.length; i++) {
