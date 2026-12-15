@@ -6,7 +6,7 @@
 
 ## 1. 代码与包体
 
-- [x] `npm run check` 通过（17 个测试文件、check:map、check:privacy、包体守卫、19 个页面与 11 个组件结构）
+- [x] `npm run check` 通过（18 个测试文件、check:map、check:privacy、包体守卫、19 个页面与 11 个组件结构）
 - [x] 主包约 1.34MB、城市分包约 1.20MB，均在 2MB 以内
 - [x] 示例旅程有标注与「清除示例」入口，清除时保留用户补充过的媒体与备注
 - [x] 新增 `npm run check:e2e` 全站烟测（67 条路由）
