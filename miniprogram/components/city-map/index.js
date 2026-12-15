@@ -1,4 +1,5 @@
 const mapUtil = require('../../utils/map');
+const districtUtil = require('../../utils/districts');
 
 const NATIONAL = mapUtil.BOUNDS;
 
@@ -26,7 +27,7 @@ function hullOf(points) {
 }
 
 function shortName(name) {
-  return String(name || '').replace(/(自治县|自治旗|市辖区|市|县|区|旗)$/, '');
+  return districtUtil.baseDistrict(name);
 }
 
 function boundsOf(points) {

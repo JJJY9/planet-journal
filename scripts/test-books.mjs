@@ -42,6 +42,14 @@ check('district short name matches', districtUtil.matchesDistrict('锦江', '锦
 check('district ethnic short name matches', districtUtil.matchesDistrict('北川', '北川羌族自治县') && districtUtil.matchesDistrict('石柱', '石柱土家族自治县') && districtUtil.matchesDistrict('连山', '连山壮族瑶族自治县'));
 check('district 神农架林区 short name matches', districtUtil.baseDistrict('神农架林区') === '神农架' && districtUtil.matchesDistrict('神农架', '神农架林区'));
 check('district 万柏林区 keeps 林 in short name', districtUtil.baseDistrict('万柏林区') === '万柏林' && districtUtil.matchesDistrict('万柏林', '万柏林区'));
+check('district 各族/民族名自治县 short names',
+  districtUtil.baseDistrict('龙胜各族自治县') === '龙胜' &&
+  districtUtil.baseDistrict('隆林各族自治县') === '隆林' &&
+  districtUtil.baseDistrict('东乡族自治县') === '东乡' &&
+  districtUtil.baseDistrict('鄂温克族自治旗') === '鄂温克' &&
+  districtUtil.matchesDistrict('龙胜', '龙胜各族自治县') &&
+  districtUtil.matchesDistrict('东乡', '东乡族自治县'),
+  [districtUtil.baseDistrict('龙胜各族自治县'), districtUtil.baseDistrict('东乡族自治县'), districtUtil.baseDistrict('鄂温克族自治旗')].join(','));
 check('visited districts match ethnic short name', districtUtil.visitedDistrictsFor(['北川'], ['北川羌族自治县', '江油市']).join(',') === '北川羌族自治县');
 check('district unrelated does not match', !districtUtil.matchesDistrict('成都', '锦江区'));
 check('visited districts prefer exact names', districtUtil.visitedDistrictsFor(['西湖区', '和田市'], ['西湖区', '和田市', '和田县']).join(',') === '西湖区,和田市');
