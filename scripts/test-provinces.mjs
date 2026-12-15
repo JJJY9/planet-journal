@@ -367,5 +367,28 @@ a = attr({ countryId: '158', place: '台北市', provinceCode: 'TW', prefecture:
 check('attribution: Taiwan city keeps TW context',
   a.provinceCode === 'TW' && a.prefecture === '台北' && a.lon === 121.5, JSON.stringify(a));
 
+// 原型键地名/省份编码不能命中 Object 继承属性，也不能污染 Object.prototype。
+const protoKeys = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'];
+const badProto = protoKeys.filter((k) => china.provinceForVisit({ countryId: '156', place: k }) !== null);
+check('prototype-key places stay unresolved', badProto.length === 0, badProto.join(','));
+check('prototype-key provinceCode is ignored',
+  china.provinceForVisit({ countryId: '156', place: '杭州', provinceCode: 'constructor', prefecture: '杭州' }).name === '浙江');
+check('prototype-key prefecture does not crash',
+  china.prefectureForVisit({ countryId: '156', place: 'constructor', provinceCode: '02' }) === null);
+check('prototype-key alias lookup returns null', china.prefectureByName('02', 'constructor') === null);
+const protoStats = china.buildStats([{ countryId: '156', place: '__proto__' }, { countryId: '156', place: 'constructor' }]);
+check('prototype-key places counted as unknown',
+  protoStats.unknownCities.indexOf('__proto__') >= 0 && protoStats.unknownCities.indexOf('constructor') >= 0,
+  JSON.stringify(protoStats.unknownCities));
+check('Object.prototype not polluted', !Object.prototype.hasOwnProperty.call(Object.prototype, '[object Object]'));
+const attrProto = china.resolveVisitAttribution({ countryId: '156', place: 'constructor' });
+check('prototype-key attribution stays empty',
+  attrProto.provinceCode === '' && attrProto.prefecture === '' && attrProto.lon === null,
+  JSON.stringify(attrProto));
+const plainStats = util.buildStats([{ countryId: '156', place: '__proto__' }, { countryId: '156', place: 'constructor' }], options);
+check('plain options stats ignore prototype keys',
+  plainStats.unknownCities.length === 2 && plainStats.visitedProvinceCount === 0,
+  JSON.stringify(plainStats.unknownCities));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
