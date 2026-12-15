@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const storage = {};
 const toasts = [];
 const modals = [];
+const navUrls = [];
 globalThis.wx = {
   env: { USER_DATA_PATH: '/userdata' },
   getStorageSync(key) {
@@ -44,7 +45,9 @@ globalThis.wx = {
   showLoading() {},
   hideLoading() {},
   setNavigationBarTitle() {},
-  navigateTo() {},
+  navigateTo(opts) {
+    if (opts && opts.url) navUrls.push(opts.url);
+  },
   navigateBack() {},
   switchTab() {},
   getWindowInfo() {
@@ -423,6 +426,52 @@ const protoHighlight = (protoHighlights.data.groups || []).reduce((acc, g) => ac
 check('highlights note stays empty string for prototype-key photo path',
   protoHighlight && protoHighlight.path === 'constructor' && protoHighlight.note === '' && typeof protoHighlight.note === 'string',
   JSON.stringify(protoHighlight && { path: protoHighlight.path, note: typeof protoHighlight.note }));
+
+// —— 访客从足迹地图分享进入省份页：不播种示例，不把示例显示成已点亮；访客身份沿导航传递 ——
+require('../miniprogram/pages/province/index.js');
+const provinceConfig = capturedPages.pop();
+require('../miniprogram/pages/china/index.js');
+const chinaConfig = capturedPages.pop();
+delete storage[store.KEY];
+const guestProvince = instantiate(provinceConfig);
+guestProvince.onLoad({ code: '02', from: 'share' });
+guestProvince.onShow();
+check('guest province page does not seed local storage',
+  storage[store.KEY] === undefined && guestProvince.fromShare === true && guestProvince.data.ready === true &&
+    guestProvince.data.visitedCityCount === 0,
+  JSON.stringify({ stored: storage[store.KEY], fromShare: guestProvince.fromShare, visited: guestProvince.data.visitedCityCount }));
+const provinceShare = guestProvince.onShareAppMessage();
+const provinceTimeline = guestProvince.onShareTimeline();
+check('province share carries visitor mode',
+  provinceShare.path.indexOf('from=share') >= 0 && provinceTimeline.query.indexOf('from=share') >= 0,
+  JSON.stringify({ path: provinceShare.path, query: provinceTimeline.query }));
+const beforeCityNav = navUrls.length;
+guestProvince.openCityFor({ countryId: '156', countryZh: '中国', name: '杭州', lon: 120.1551, lat: 30.2741 });
+check('guest province opens city page in visitor mode',
+  navUrls.length === beforeCityNav + 1 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  navUrls[navUrls.length - 1]);
+storage[store.KEY] = [
+  { id: 'zp1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const ownProvince = instantiate(provinceConfig);
+ownProvince.onLoad({ code: '02', from: 'share' });
+ownProvince.onShow();
+check('guest province page still reads visits already on device',
+  ownProvince.data.visitedCityCount === 1 && storage[store.KEY].length === 1,
+  JSON.stringify({ visited: ownProvince.data.visitedCityCount, stored: storage[store.KEY].length }));
+
+delete storage[store.KEY];
+const guestChina = instantiate(chinaConfig);
+guestChina.onLoad({ from: 'share' });
+guestChina.onShow();
+check('guest china page does not seed local storage',
+  storage[store.KEY] === undefined && guestChina.data.guestMap === true,
+  JSON.stringify({ stored: storage[store.KEY], guestMap: guestChina.data.guestMap }));
+const beforeProvinceNav = navUrls.length;
+guestChina.openProvince({ currentTarget: { dataset: { index: 0 } } });
+check('guest china page opens province page in visitor mode',
+  navUrls.length === beforeProvinceNav + 1 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  navUrls[navUrls.length - 1]);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
