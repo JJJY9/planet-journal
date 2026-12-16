@@ -1870,6 +1870,21 @@ check('highlights cityCount merges district/short city names and skips unclassif
   cityHighlightPage.data.cityCount === 2 && cityHighlightPage.data.total === 4,
   JSON.stringify({ cityCount: cityHighlightPage.data.cityCount, total: cityHighlightPage.data.total }));
 
+// —— 精选城市数：只填省名（浙江/台湾）与境外未填地点的旅程不算城市 ——
+storage[store.KEY] = [
+  { id: 'hp1', countryId: '156', countryZh: '中国', place: '浙江', date: '2025-08-12',
+    photos: ['local://photos/e.jpg'], favorites: ['local://photos/e.jpg'], photoThumbs: {}, videos: [], createdAt: 3 },
+  { id: 'hp2', countryId: '156', countryZh: '中国', place: '台湾', date: '2025-08-11',
+    photos: ['local://photos/f.jpg'], favorites: ['local://photos/f.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'hp3', countryId: '392', countryZh: '日本', place: '', date: '2025-08-10',
+    photos: ['local://photos/g.jpg'], favorites: ['local://photos/g.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const provinceOnlyHighlightPage = instantiate(highlightsConfig);
+provinceOnlyHighlightPage.onShow();
+check('highlights cityCount skips province-only Chinese trips and foreign trips without place',
+  provinceOnlyHighlightPage.data.cityCount === 0 && provinceOnlyHighlightPage.data.total === 3,
+  JSON.stringify({ cityCount: provinceOnlyHighlightPage.data.cityCount, total: provinceOnlyHighlightPage.data.total }));
+
 // —— 个人资料页：返回定时器随卸载清理、成功后拦截重复提交、保存失败只清理本次新复制进来的头像 ——
 const profileUtil = require('../miniprogram/utils/profile.js');
 require('../miniprogram/pages/profile/index.js');
