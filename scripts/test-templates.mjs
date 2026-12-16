@@ -162,5 +162,11 @@ for (const jsFile of listFiles(ROOT, []).filter((file) => file.endsWith('.js')))
 }
 check('success toast titles are short literals', longToasts.length === 0, longToasts.join(', '));
 
+// —— 5. e2e 烟测的关键流程缺元素不得静默跳过：默认算失败，只有 --allow-skip 才降级为跳过 ——
+const smokeSrc = fs.readFileSync(path.resolve('scripts/e2e-smoke.mjs'), 'utf8');
+check('e2e smoke supports --allow-skip', /const ALLOW_SKIP = args\.indexOf\('--allow-skip'\) >= 0/.test(smokeSrc));
+check('e2e smoke has no bare skip console.log', (smokeSrc.match(/console\.log\('skip /g) || []).length === 1 && /function skipFlow\(name, reason\) \{[\s\S]*?console\.log\('skip ' \+ name/.test(smokeSrc));
+check('e2e smoke routes all three flow skips through skipFlow', (smokeSrc.match(/skipFlow\(/g) || []).length >= 4);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
