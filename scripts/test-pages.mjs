@@ -178,6 +178,15 @@ const goodDateOption = instantiate(addConfig);
 goodDateOption.onLoad({ date: '2025-05-01' });
 check('add page keeps valid date option', goodDateOption.data.date === '2025-05-01', goodDateOption.data.date);
 
+// 默认日期在每次打开页面时现取今天：页面模板 data 里残留的旧日期（模块加载时算好的）不能沿用
+const staleDefaultAdd = instantiate(addConfig);
+staleDefaultAdd.data.date = '2000-01-01';
+staleDefaultAdd.onLoad({});
+const nowDate = new Date();
+const todayText = nowDate.getFullYear() + '-' + String(nowDate.getMonth() + 1).padStart(2, '0') + '-' + String(nowDate.getDate()).padStart(2, '0');
+check('add page default date is computed fresh on load',
+  staleDefaultAdd.data.date === todayText, staleDefaultAdd.data.date + ' vs ' + todayText);
+
 // —— 城市页批量删图：恢复备份后可能出现原型键旅程 id / 照片路径 ——
 storage[store.KEY] = [
   {
@@ -260,6 +269,23 @@ check('me reportYears ignores invalid dates',
   JSON.stringify(mePage.data.reportYears) === JSON.stringify(['2024', '2023']),
   JSON.stringify(mePage.data.reportYears));
 check('me reportYear defaults to latest valid year', mePage.data.reportYear === '2024', mePage.data.reportYear);
+// 旅程全是没有合法日期的记录时，点「年度旅行报告」给出说明并引导去旅程列表，不打开 0 数据的空白海报
+storage[store.KEY] = [
+  { id: 'bad1', countryId: '156', countryZh: '中国', place: '杭州', date: 'abcd', photos: [], videos: [], createdAt: 2 },
+  { id: 'bad2', countryId: '156', countryZh: '中国', place: '北京', date: '2025-02-30', photos: [], videos: [], createdAt: 1 }
+];
+const meBadDates = instantiate(meConfig);
+meBadDates.onShow();
+const navBeforeYearReport = navUrls.length;
+const modalBeforeYearReport = modals.length;
+meBadDates.openYearReport();
+check('me year report without any valid date explains instead of empty poster',
+  navUrls.length === navBeforeYearReport + 1 &&
+    navUrls[navUrls.length - 1].indexOf('/pages/journeys/index') === 0 &&
+    !navUrls.slice(navBeforeYearReport).some((url) => url.indexOf('/pages/poster/index') === 0) &&
+    modals.length === modalBeforeYearReport + 1 &&
+    modals[modals.length - 1].title === '还没有年度报告',
+  JSON.stringify({ nav: navUrls.slice(navBeforeYearReport), modal: modals[modals.length - 1] && modals[modals.length - 1].title }));
 
 // —— 旅程列表：异常日期不再按字典序排到最前，「未标日期」年份排在最后 ——
 require('../miniprogram/pages/journeys/index.js');
@@ -468,6 +494,18 @@ posterBeijingFull.onLoad({ countryId: '156', place: '北京市', provinceCode: '
 check('poster municipality full name keeps 中国 subtitle',
   posterBeijingFull.data.place === '北京' && posterBeijingFull.data.countryZh === '中国' && posterBeijingFull.data.tripCount === 1,
   JSON.stringify({ place: posterBeijingFull.data.place, countryZh: posterBeijingFull.data.countryZh, tripCount: posterBeijingFull.data.tripCount }));
+// 地点本身是省份名 / 港澳名时，副标题不能跟着直辖市规则写成「中国」
+storage[store.KEY] = [
+  { id: 'zj-poster', countryId: '156', countryZh: '中国', place: '浙江', provinceCode: '02', date: '2025-05-01', photos: [], videos: [], createdAt: 2 },
+  { id: 'hk-poster', countryId: '156', countryZh: '中国', place: '香港', provinceCode: 'HK', date: '2025-05-02', photos: [], videos: [], createdAt: 1 }
+];
+const posterZhejiang = instantiate(posterConfig);
+posterZhejiang.onLoad({ countryId: '156', place: '浙江', provinceCode: '02' });
+const posterHongKong = instantiate(posterConfig);
+posterHongKong.onLoad({ countryId: '156', place: '香港', provinceCode: 'HK' });
+check('poster province-name and HK places keep province subtitle',
+  posterZhejiang.data.countryZh === '浙江' && posterHongKong.data.countryZh === '香港特别行政区',
+  JSON.stringify({ zj: posterZhejiang.data.countryZh, hk: posterHongKong.data.countryZh }));
 
 // —— 访客从分享打开城市页/翻页手账/海报：只读本机已存数据，不在对方设备播种示例 ——
 delete storage[store.KEY];

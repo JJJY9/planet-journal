@@ -128,6 +128,12 @@ check('Shuanghe resolves to Xinjiang', shuanghe && shuanghe.name === '新疆', J
 const huzhou = china.provinceForVisit({ countryId: '156', place: '湖州' });
 check('Huzhou resolves to Zhejiang', huzhou && huzhou.name === '浙江', JSON.stringify(huzhou));
 check('ambiguous district not guessed', china.provinceForVisit({ countryId: '156', place: '朝阳区' }) === null);
+// 跨省同名区县简称（西湖、江北）已被地级别名表标成歧义，不能再被旧的省市映射表猜成重庆
+check('ambiguous district short name not guessed by old city map',
+  china.provinceForVisit({ countryId: '156', place: '西湖' }) === null &&
+    china.provinceForVisit({ countryId: '156', place: '江北' }) === null);
+check('explicit province still disambiguates district short name',
+  (() => { const p = china.provinceForVisit({ countryId: '156', place: '西湖', provinceCode: '02' }); return p && p.code === '02'; })());
 const hainan = china.provinceForVisit({ countryId: '156', place: '海南' });
 check('province name wins over same-name prefecture', hainan && hainan.name === '海南', JSON.stringify(hainan));
 const hainanPref = china.provinceForVisit({ countryId: '156', place: '海南', provinceCode: '06' });

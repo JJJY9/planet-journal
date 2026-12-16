@@ -138,7 +138,15 @@ Page({
       });
     };
     if (!years.length) {
-      open(this.data.reportYear);
+      // 已有旅程但都没有合法日期（如恢复备份带来的异常日期）：不生成 0 省份 0 城市的空白海报
+      wx.showModal({
+        title: '还没有年度报告',
+        content: '现有旅程都没有有效日期，给旅程补上日期后再来生成年度报告。',
+        confirmText: '去全部旅程',
+        success: (res) => {
+          if (res.confirm) this.openJourneys();
+        }
+      });
       return;
     }
     if (years.length === 1) {

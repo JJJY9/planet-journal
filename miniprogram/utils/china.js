@@ -590,6 +590,7 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
+  const aliasOwned = Object.prototype.hasOwnProperty.call(PREFECTURE_ALIAS_PROVINCE, place);
   const prefCode = PREFECTURE_ALIAS_PROVINCE[place];
   if (prefCode) {
     if (SPECIAL_BY_CODE[prefCode]) return SPECIAL_BY_CODE[prefCode];
@@ -600,9 +601,7 @@ function provinceForVisit(visit) {
       countryZh: '中国'
     };
   }
-  const prefMatch = Object.prototype.hasOwnProperty.call(PREFECTURE_ALIAS_PROVINCE, place)
-    ? null
-    : prefectureForPlace(place);
+  const prefMatch = aliasOwned ? null : prefectureForPlace(place);
   if (prefMatch) {
     if (SPECIAL_BY_CODE[prefMatch.code]) return SPECIAL_BY_CODE[prefMatch.code];
     return {
@@ -616,6 +615,9 @@ function provinceForVisit(visit) {
   if (specialByAlias) return specialByAlias;
   if (explicitProvince) return explicitProvince;
   if (countryId !== '156') return null;
+  // 西湖、江北这类跨省同名区县简称在地级市别名表里已被标成歧义（值为 null），
+  // 不能再靠旧的省市映射表猜一个省份（旧表把「西湖」记成了重庆）
+  if (aliasOwned) return null;
   const code = own(PROVINCES.cityProvince, place);
   if (code) {
     return {
