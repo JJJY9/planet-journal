@@ -542,29 +542,8 @@ Component({
       const x = point.x;
       const y = point.y;
       const code = mapUtil.hitArea(this.hitAreas || [], x, y);
-      if (!code) return;
-      const points = this.cityPoints || [];
-      let nearestAny = null;
-      let bestAny = 9 * 9;
-      let nearestCode = null;
-      let bestCode = 14 * 14;
-      for (let i = 0; i < points.length; i++) {
-        const point = points[i];
-        const dx = point.x - x;
-        const dy = point.y - y;
-        const dist = dx * dx + dy * dy;
-        if (dist < bestAny) {
-          bestAny = dist;
-          nearestAny = point;
-        }
-        if (point.code === code && dist < bestCode) {
-          bestCode = dist;
-          nearestCode = point;
-        }
-      }
-      let city = nearestCode;
-      if ((code === 'HK' || code === 'MO') && nearestAny && nearestAny.code !== code) {
-        let tinyDist = null;
+      let tinyDist = null;
+      if (code === 'HK' || code === 'MO') {
         const areas = this.hitAreas || [];
         for (let i = 0; i < areas.length; i++) {
           if (areas[i].code !== code || !areas[i].center) continue;
@@ -573,9 +552,9 @@ Component({
           tinyDist = dx * dx + dy * dy;
           break;
         }
-        // 城市光点与港澳中心一样近甚至更近时选城市（如紧挨澳门的珠海光点），否则保持港澳
-        if (tinyDist == null || bestAny <= tinyDist) city = nearestAny;
       }
+      // 光点落在省界外（厦门、东方、三沙等海岛城市）时 code 为空，仍可点中光点打开城市
+      const city = mapUtil.pickCityOnTap(this.cityPoints || [], code, x, y, tinyDist);
       if (city) {
         try {
           wx.vibrateShort({ type: 'light', fail() {} });
@@ -583,6 +562,7 @@ Component({
         this.triggerEvent('selectcity', city);
         return;
       }
+      if (!code) return;
       this.pick(code);
     },
 
