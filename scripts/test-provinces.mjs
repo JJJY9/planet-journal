@@ -194,6 +194,23 @@ check('prefecture-only province counted', statsNew.visitedProvinceCount === 2, s
 check('prefecture-only visit not unknown', statsNew.unknownCities.length === 0, JSON.stringify(statsNew.unknownCities));
 const twStat = statsNew.provinces.find((p) => p.code === 'TW');
 check('156 Taipei lights Taiwan stamp', twStat && twStat.visited === 1, twStat && JSON.stringify(twStat.visited));
+// 旧城市表只认简称：杭州市、西湖区、恩施市等已能归到地级市的地名，城市点亮与 prefectureStats 对齐
+const fullNameVisits = [
+  { countryId: '156', place: '杭州市' },
+  { countryId: '156', place: '苏州市' },
+  { countryId: '156', place: '西湖区', provinceCode: '02' },
+  { countryId: '156', place: '恩施市' }
+];
+const fullNameStats = china.buildStats(fullNameVisits);
+const fullNamePref = china.prefectureStats(fullNameVisits);
+check('full-name places light cities like prefectureStats',
+  fullNameStats.visitedCityCount === 3 && fullNameStats.visitedCityCount === fullNamePref.visitedCityCount,
+  JSON.stringify([fullNameStats.visitedCityCount, fullNamePref.visitedCityCount]));
+check('full-name place lights its own province cities',
+  fullNameStats.provinces.find((p) => p.code === '02').visited === 1 &&
+  fullNameStats.provinces.find((p) => p.code === '04').visited === 1 &&
+  fullNameStats.provinces.find((p) => p.code === '12').visited === 1,
+  JSON.stringify(fullNameStats.provinces.filter((p) => ['02', '04', '12'].includes(p.code)).map((p) => [p.code, p.visited])));
 const gannanStats = china.buildStats([{ countryId: '156', place: '甘南' }]);
 const gansuStat = gannanStats.provinces.find((p) => p.name === '甘肃');
 const heilongjiangStat = gannanStats.provinces.find((p) => p.name === '黑龙江');

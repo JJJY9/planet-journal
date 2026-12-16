@@ -36,7 +36,8 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
         if (resolved && resolved.code === provinceCode) pref = prefectureOf(provinceCode, resolved.name);
       }
     }
-    const name = pref ? pref.name : (visit.place || '旅行');
+    // 境外/未归类书名去掉首尾空白：封面键、翻页手账路径与最近翻看校验都按 trim 后的书名比对
+    const name = pref ? pref.name : (String(visit.place || '').trim() || '旅行');
     const key = bookCover.keyForBook(visit.countryId, provinceCode, name);
     if (!map[key]) {
       map[key] = {

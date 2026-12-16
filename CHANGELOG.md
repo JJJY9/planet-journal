@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 城市统计口径、境外小书书名与隐私取消令牌的一批边界修正：`china.buildStats` 先用 `prefectureForVisit` 把已能归到地级市的旅程（`杭州市`、`杭州市西湖区`、`恩施市` 等旧城市表只认简称的地名）换算成地级市简称再统计，城市点亮数与 `prefectureStats` 一致（旧城市表本身未收录的自治州如湘西仍只计入省份）；`utils/books.js` 的 `buildBooks` 对境外/未归类书名去掉首尾空白，纯空白回退为「旅行」，封面覆盖键、翻页手账查询与最近翻看（`lastBook.isValid` 带年份/区县筛选）都按同一书名比对不再对不上；`utils/privacy.js` 新增 `clearCancelled`，`app.js` 的 `handlePrivacyNeed` 与 `ensureAuthorized` 在每次新授权请求开始时清掉离页取消留下的静默名额，避免离开页面后 2 秒内的真实隐私拒绝被静默吞掉。`test-provinces.mjs` 补 2 条、`test-books.mjs` 补 4 条、`test-privacy.mjs` 补 2 条回归。
+
 - 多视角审查确认后的一批数据与边界修正：`china.provinceForVisit` 对跨省同名区县简称（`西湖`、`江北` 等）已被地级市别名表标记为歧义时，不再回退到旧的省市映射表猜省份（旧表把「西湖」记成重庆），有明确省份上下文时仍按上下文归位；`utils/backup.js` 归一化与剔除缺失媒体时不再为没有 `favorites` 字段的旧备份凭空补出空数组，恢复早于「精选」功能的旧世界版备份时未改动的旧示例（京都、纽约等）不再被当成「清空过精选」改动而转成用户自己的旅程，`store.merge` 也不会再拿未改动的旧版 `seed-cn-beijing` 顶掉本机未改动的中国版示例（`store.ensureSeed` 只剩一条未改动的旧版 `seed-cn-beijing` 时也按旧基线识别并触发迁移换成中国版示例）；`utils/favorites.js` 的 `toggle` 一次移除重复的精选路径、`prune`/`count` 对重复路径去重；添加页默认日期改为每次打开现取当天（小程序后台常驻跨过零点后不再沿用模块加载时的昨天）；「我的」页年度旅行报告在已有旅程但都没有合法日期时给出说明并引导去全部旅程，不再打开 0 省份 0 城市的空白海报；城市海报副标题在地点是省份名或港澳名（浙江、香港）时显示对应省级名称，不再跟着直辖市规则写成「中国」。`test-provinces.mjs` 补 2 条、`test-backup.mjs` 补 2 条、`test-store.mjs` 补 2 条、`test-favorites.mjs` 补 2 条、`test-pages.mjs` 补 3 条回归；README 同步修正过期的版本小节标题、包体与测试脚本数量说明。
 
 - e2e 烟测的关键流程不再静默跳过：`scripts/e2e-smoke.mjs` 里「书架打开第一本小书」「省份方位筛选」「城市页区县筛选」三个流程此前在找不到 `.book-card` / `.direction-chip` / `.district-chip` 元素时只打印一行 skip 就继续，模板类名被改坏或页面数据回归时烟测仍然 exit 0。现在缺元素统一走 `skipFlow`，默认按失败计入退出码；确认是空数据环境时可加 `--allow-skip` 显式降级为跳过，汇总行也会打印跳过数。`test-templates.mjs` 新增 3 条守卫（保留 `--allow-skip` 开关、禁止裸的 skip 日志、三个流程都经 `skipFlow` 判定），README 同步说明。

@@ -208,6 +208,12 @@ function consumeCancelled() {
   return true;
 }
 
+// 新的隐私授权请求开始后，之前离页取消留下的静默名额已经过期；
+// 不清掉的话，紧接着的真实拒绝会被当成离页取消静默吞掉。
+function clearCancelled() {
+  cancelledAt = [];
+}
+
 // 返回 true 表示已处理隐私拒绝，调用方不要再弹普通权限提示
 function explain(err, hint) {
   if (isPrivacyMissing(err)) {
@@ -243,6 +249,7 @@ function ensureAuthorized(hint) {
       resolve(true);
       return;
     }
+    clearCancelled();
     const token = { hint: String(hint || '') };
     pendingHints.push(token);
     const drop = () => {
@@ -287,6 +294,7 @@ module.exports = {
   consumePendingHint,
   clearPendingHints,
   noteGateCancelled,
+  clearCancelled,
   openContract,
   explain
 };

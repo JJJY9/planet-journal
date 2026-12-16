@@ -500,8 +500,35 @@ for (let i = 0; i < SPECIALS.length; i++) {
   for (let j = 0; j < aliases.length; j++) SPECIAL_BY_ALIAS[aliases[j]] = SPECIALS[i];
 }
 
-function buildStats(visits) {
+// 旧城市表（cn-cities）只认地级市简称，杭州市、恩施市、西湖区这类全名/区县名命中不了。
+// 先把已能归到地级市的旅程换成地级市简称，让 buildStats 的城市点亮与 prefectureStats 口径一致。
+function cityAdjustedVisits(visits) {
   const list = visits || [];
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const visit = list[i];
+    if (!visit) {
+      out.push(visit);
+      continue;
+    }
+    const countryId = String(visit.countryId || '');
+    if (countryId !== '156' && countryId !== '158') {
+      out.push(visit);
+      continue;
+    }
+    const place = String(visit.place || '').trim();
+    const pref = prefectureForVisit(visit);
+    if (!pref || !pref.name || pref.name === place) {
+      out.push(visit);
+      continue;
+    }
+    out.push(Object.assign({}, visit, { place: pref.name }));
+  }
+  return out;
+}
+
+function buildStats(visits) {
+  const list = cityAdjustedVisits(visits);
   const provinceByPlace = Object.create(null);
   const placeProvinces = Object.create(null);
   const provinceByVisit = [];
