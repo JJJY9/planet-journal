@@ -613,6 +613,44 @@ check('district match accepts city-prefixed full district names',
   !districtUtil.matchesDistrict('海城区', '城区') &&
   !districtUtil.matchesDistrict('杭州市西湖', '西湖区'));
 
+// 浦东新区 / 六枝特区 / 滨海新区：简称去掉「新区」「特区」两个字；清新区这种三字区名仍只去一个「区」
+check('district base name strips 新区/特区 as a whole',
+  districtUtil.baseDistrict('浦东新区') === '浦东' &&
+  districtUtil.baseDistrict('滨海新区') === '滨海' &&
+  districtUtil.baseDistrict('沈北新区') === '沈北' &&
+  districtUtil.baseDistrict('北戴河新区') === '北戴河' &&
+  districtUtil.baseDistrict('六枝特区') === '六枝' &&
+  districtUtil.baseDistrict('清新区') === '清新' &&
+  districtUtil.baseDistrict('神农架林区') === '神农架',
+  ['浦东新区', '滨海新区', '沈北新区', '北戴河新区', '六枝特区', '清新区'].map(districtUtil.baseDistrict).join(','));
+check('short names of 新区/特区 districts match their full names',
+  districtUtil.matchesDistrict('浦东', '浦东新区', '上海') &&
+  districtUtil.matchesDistrict('沈北', '沈北新区', '沈阳') &&
+  districtUtil.matchesDistrict('六枝', '六枝特区', '六盘水') &&
+  districtUtil.matchesDistrict('滨海', '滨海新区', '天津') &&
+  !districtUtil.matchesDistrict('浦东新', '浦东新区', '上海'));
+check('visitedDistrictsFor resolves 浦东/六枝 to 新区/特区 districts',
+  JSON.stringify(districtUtil.visitedDistrictsFor(['浦东', '西湖区'], ['浦东新区', '黄浦区'], '上海')) === '["浦东新区"]' &&
+  JSON.stringify(districtUtil.visitedDistrictsFor(['六枝'], ['钟山区', '六枝特区'], '六盘水')) === '["六枝特区"]',
+  JSON.stringify(districtUtil.visitedDistrictsFor(['浦东', '西湖区'], ['浦东新区', '黄浦区'], '上海')));
+check('place short names of 新区/特区 districts resolve to province and prefecture',
+  china.provinceForVisit({ countryId: '156', place: '浦东' }).code === '23' &&
+  china.prefectureForVisit({ countryId: '156', place: '浦东' }).name === '上海' &&
+  china.prefectureForVisit({ countryId: '156', place: '六枝' }).name === '六盘水' &&
+  china.prefectureForVisit({ countryId: '156', place: '沈北' }).name === '沈阳' &&
+  china.prefectureByName('28', '滨海').name === '天津',
+  JSON.stringify({
+    pd: china.prefectureForVisit({ countryId: '156', place: '浦东' }),
+    lz: china.prefectureForVisit({ countryId: '156', place: '六枝' }),
+    sb: china.prefectureForVisit({ countryId: '156', place: '沈北' })
+  }));
+// 滨海既是江苏盐城的滨海县也是天津的滨海新区，不跨省猜测；有省份上下文时按省份解析（地级层仍是天津）
+check('ambiguous 滨海 alias is not guessed across provinces without context',
+  china.provinceForVisit({ countryId: '156', place: '滨海' }) === null &&
+  china.resolveVisitAttribution({ countryId: '156', place: '滨海', provinceCode: '28' }).prefecture === '天津' &&
+  districtUtil.matchesDistrict('滨海', '滨海新区', '天津') &&
+  districtUtil.matchesDistrict('滨海', '滨海县', '盐城'));
+
 // 全部旅程搜索文本：正常保存的旅程只存地级市简称，搜「杭州市」「恩施州」「阿里地区」等全称也要命中
 const searchFull = china.searchPlaceText({ countryId: '156', place: '西湖区', provinceCode: '02', prefecture: '杭州' });
 check('searchPlaceText adds city full name for stored short prefecture',

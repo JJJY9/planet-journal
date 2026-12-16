@@ -192,8 +192,9 @@ Page({
     const provinceCode = explicitProvince || (province ? province.code : '');
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
-    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
-    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储；
+    // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
+    const source = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     // 与翻页手账/城市页共用一套解析：分享/深链里的「杭州市」「恩施州」「湘西土家族苗族自治州」
     // 「喀什地区」等全称与简称别名也要能归位到地级市，不能只认数据里的短名
@@ -315,7 +316,7 @@ Page({
       this.showInvalidLink();
       return;
     }
-    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    const source = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     const raw = store.byDateDesc(source.filter((v) => chinaUtil.validDate(v && v.date).slice(0, 4) === year));
     if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = { year: year };
@@ -392,7 +393,7 @@ Page({
       this.showInvalidLink();
       return;
     }
-    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    const source = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     const raw = store.byDateDesc(source.filter((v) => chinaUtil.validDate(v && v.date).slice(0, 7) === prefix));
     const label = prefix.replace('-', '.');
     if (!raw.length && (this.fromShare || !store.all().length)) {
@@ -476,7 +477,7 @@ Page({
     this.invalidatePoster();
     if (this.ctx) {
       this.draw();
-      setTimeout(() => this.exportPoster(), 80);
+      this.exportTimer = setTimeout(() => this.exportPoster(), 80);
     }
   },
 
@@ -488,6 +489,12 @@ Page({
 
   onUnload() {
     this.unloaded = true;
+    if (this.initTimer) clearTimeout(this.initTimer);
+    if (this.exportTimer) clearTimeout(this.exportTimer);
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.initTimer = null;
+    this.exportTimer = null;
+    this.retryTimer = null;
   },
 
   onReady() {
@@ -506,7 +513,7 @@ Page({
       if (this.unloaded) return;
       const item = res && res[0];
       if (!item || !item.node || !item.width) {
-        setTimeout(() => this.initCanvas(), 120);
+        this.initTimer = setTimeout(() => this.initCanvas(), 120);
         return;
       }
       let dpr = 2;
@@ -528,28 +535,30 @@ Page({
       const urls = this.photoUrls || [];
       this.imagesPending = urls.length;
       if (!urls.length) {
-        setTimeout(() => this.exportPoster(), 80);
+        this.exportTimer = setTimeout(() => this.exportPoster(), 80);
         return;
       }
       let pending = urls.length;
       for (let i = 0; i < urls.length; i++) {
         const img = canvas.createImage();
         img.onload = () => {
+          if (this.unloaded) return;
           this.images[i] = img;
           pending--;
           if (pending === 0) this.imagesPending = 0;
           this.draw();
           if (pending === 0) {
             this.invalidatePoster();
-            setTimeout(() => this.exportPoster(), 120);
+            this.exportTimer = setTimeout(() => this.exportPoster(), 120);
           }
         };
         img.onerror = () => {
+          if (this.unloaded) return;
           pending--;
           if (pending === 0) this.imagesPending = 0;
           if (pending === 0) {
             this.invalidatePoster();
-            setTimeout(() => this.exportPoster(), 120);
+            this.exportTimer = setTimeout(() => this.exportPoster(), 120);
           }
         };
         img.src = urls[i];
@@ -771,7 +780,10 @@ Page({
     if (this.imagesPending > 0) {
       this.exportTries = (this.exportTries || 0) + 1;
       if (this.exportTries < 50) {
-        setTimeout(() => this.exportPoster(callback), 120);
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          this.exportPoster(callback);
+        }, 120);
         return;
       }
       // 图片事件长时间不返回时不再无限轮询，按当前画面导出。
@@ -796,6 +808,8 @@ Page({
       destWidth: Math.round(this.width * this.dpr),
       destHeight: Math.round(this.height * this.dpr),
       success: (res) => {
+        // 页面已离开：旧画面的导出结果不能在新页面弹提示、调起预览或写回已卸载页面
+        if (this.unloaded) return;
         if ((this.exportSeq || 0) !== seq) {
           // 导出期间主题/画面已变，丢弃旧画面并按最新画面重新导出
           if (callback) this.exportPoster(callback);
@@ -806,6 +820,7 @@ Page({
         if (callback) callback(this.posterPath);
       },
       fail: () => {
+        if (this.unloaded) return;
         if ((this.exportSeq || 0) !== seq) {
           if (callback) this.exportPoster(callback);
           return;
@@ -821,6 +836,7 @@ Page({
     this.setData({ saving: true });
     const release = () => this.setData({ saving: false });
     this.exportPoster((path) => {
+      if (this.unloaded) return;
       if (!path) {
         release();
         wx.showToast({ title: '海报生成失败', icon: 'none' });
@@ -830,10 +846,12 @@ Page({
       wx.saveImageToPhotosAlbum({
         filePath: path,
         success: () => {
+          if (this.unloaded) return;
           release();
           wx.showToast({ title: '已保存到相册', icon: 'success' });
         },
         fail: (err) => {
+          if (this.unloaded) return;
           release();
           if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
@@ -857,6 +875,7 @@ Page({
 
   previewPoster() {
     this.exportPoster((path) => {
+      if (this.unloaded) return;
       if (path) wx.previewImage({ urls: [path] });
       else wx.showToast({ title: '海报生成失败，请稍后重试', icon: 'none' });
     });

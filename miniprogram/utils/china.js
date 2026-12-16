@@ -95,7 +95,13 @@ function stripEthnic(value) {
 }
 
 function shortDistrict(name) {
-  const value = stripEthnic(String(name || '').replace(/(自治县|自治旗|林区|县|区|市|旗)$/, ''));
+  const raw = String(name || '').trim();
+  if (!raw) return '';
+  // 浦东新区 / 滨海新区 / 六枝特区：简称去掉「新区」「特区」两个字，而不是只去掉一个「区」剩「浦东新」；
+  // 清新区这种三字区名其实是「清新 + 区」，仍只去一个「区」。
+  const value = /(新区|特区)$/.test(raw) && raw.length >= 4
+    ? stripEthnic(raw.slice(0, -2))
+    : stripEthnic(raw.replace(/(自治县|自治旗|林区|县|区|市|旗)$/, ''));
   return value.length >= 2 ? value : '';
 }
 
