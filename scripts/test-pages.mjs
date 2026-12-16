@@ -538,6 +538,101 @@ check('exportAllMedia ignores double tap',
   exportModals.length === 1 && exportPage.exporting === false,
   JSON.stringify({ modals: exportModals.length, exporting: exportPage.exporting }));
 
+// —— 在示例旅程上补充过的内容算用户数据：重置要如实提示、导出媒体不能漏、示例计数与徽标要准确 ——
+storage.pj_welcomed_v1 = true;
+store.reset();
+store.update('seed-cn-beijing', {
+  note: '我改过的备注',
+  photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg', 'local://photos/mine.jpg'],
+  videos: [{ src: 'local://videos/mine.mp4', thumb: '', duration: 5 }]
+});
+const touchedMe = instantiate(meConfig);
+touchedMe.onShow();
+check('me demoCount excludes edited demo journeys',
+  touchedMe.data.demoCount === 9 && touchedMe.data.tripCount === 10,
+  JSON.stringify({ demoCount: touchedMe.data.demoCount, tripCount: touchedMe.data.tripCount }));
+const modalsBeforeReset = modals.length;
+touchedMe.resetDemo();
+const resetModal = modals[modalsBeforeReset];
+check('me resetDemo warns about edited demo journey as user data',
+  resetModal && resetModal.title === '重置会删除你的旅程' &&
+    resetModal.content.indexOf('1 段旅程') >= 0 && resetModal.content.indexOf('1 张照片') >= 0 &&
+    resetModal.content.indexOf('1 段视频') >= 0,
+  JSON.stringify(resetModal && { title: resetModal.title, content: resetModal.content }));
+check('me resetDemo restores seed after confirm',
+  Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 10,
+  JSON.stringify((storage[store.KEY] || []).map((v) => v.id)));
+
+store.update('seed-cn-beijing', {
+  photos: ['/images/seed/bamboo.jpg', 'local://photos/mine.jpg'],
+  videos: [{ src: 'local://videos/mine.mp4', thumb: '', duration: 5 }]
+});
+const exportedPaths = [];
+wx.saveImageToPhotosAlbum = (opts) => {
+  exportedPaths.push(opts.filePath);
+  opts.success();
+};
+wx.saveVideoToPhotosAlbum = (opts) => {
+  exportedPaths.push(opts.filePath);
+  opts.success();
+};
+const exportTouched = instantiate(meConfig);
+exportTouched.exportAllMedia();
+await new Promise((resolve) => setTimeout(resolve, 30));
+check('exportAllMedia exports media added to edited demo journeys, skipping placeholders',
+  exportedPaths.length === 2 &&
+    exportedPaths.some((p) => p.indexOf('/userdata/photos/mine.jpg') >= 0) &&
+    exportedPaths.some((p) => p.indexOf('/userdata/videos/mine.mp4') >= 0) &&
+    !exportedPaths.some((p) => p.indexOf('/images/seed/') >= 0),
+  JSON.stringify(exportedPaths));
+delete wx.saveImageToPhotosAlbum;
+delete wx.saveVideoToPhotosAlbum;
+
+store.reset();
+const cleanChina = instantiate(chinaConfig);
+cleanChina.onShow();
+check('china page marks all-demo state as demoOnly',
+  cleanChina.data.demoCount === 10 && cleanChina.data.demoOnly === true,
+  JSON.stringify({ demoCount: cleanChina.data.demoCount, demoOnly: cleanChina.data.demoOnly }));
+store.update('seed-cn-beijing', { note: '我改过的备注' });
+const touchedChina = instantiate(chinaConfig);
+touchedChina.onShow();
+check('china page demoCount excludes edited demo journeys',
+  touchedChina.data.demoCount === 9 && touchedChina.data.demoOnly === false,
+  JSON.stringify({ demoCount: touchedChina.data.demoCount, demoOnly: touchedChina.data.demoOnly }));
+const modalsBeforeChinaClear = modals.length;
+touchedChina.clearDemo();
+const chinaClearModal = modals[modalsBeforeChinaClear];
+const afterChinaClear = storage[store.KEY] || [];
+check('china clearDemo clears only untouched seeds and keeps edited journey',
+  chinaClearModal && chinaClearModal.content.indexOf('9 段示例旅程') >= 0 &&
+    afterChinaClear.length === 1 && String(afterChinaClear[0].id).indexOf('visit-') === 0 &&
+    afterChinaClear[0].note === '我改过的备注',
+  JSON.stringify({ content: chinaClearModal && chinaClearModal.content, kept: afterChinaClear.map((v) => v.id) }));
+
+store.reset();
+store.update('seed-cn-beijing', { note: '我改过的备注' });
+const touchedJourneys = instantiate(journeysConfig);
+touchedJourneys.onShow();
+const touchedItems = touchedJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+const editedItem = touchedItems.find((item) => item.id === 'seed-cn-beijing');
+const pureItem = touchedItems.find((item) => item.id === 'seed-cn-shanghai');
+check('journeys demo badge only marks unedited demo journeys',
+  editedItem && editedItem.isDemo === false && pureItem && pureItem.isDemo === true,
+  JSON.stringify({ edited: editedItem && editedItem.isDemo, pure: pureItem && pureItem.isDemo }));
+
+const modalsBeforeWelcomeFresh = modals.length;
+const touchedWelcome = instantiate(welcomeConfig);
+touchedWelcome.startFresh();
+const welcomeFreshModal = modals[modalsBeforeWelcomeFresh];
+const afterWelcomeFresh = storage[store.KEY] || [];
+check('welcome startFresh treats edited demo journey as own trip',
+  welcomeFreshModal && welcomeFreshModal.title === '已有自己的旅程' &&
+    welcomeFreshModal.content.indexOf('1 段') >= 0 &&
+    afterWelcomeFresh.length === 1 && String(afterWelcomeFresh[0].id).indexOf('visit-') === 0,
+  JSON.stringify({ title: welcomeFreshModal && welcomeFreshModal.title, left: afterWelcomeFresh.map((v) => v.id) }));
+store.clear();
+
 // —— 海报分享链接年份/月份不合法：显示失效提示页，不渲染空白海报画布 ——
 delete storage[store.KEY];
 const badYearPoster = instantiate(posterConfig);

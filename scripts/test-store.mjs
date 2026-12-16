@@ -196,6 +196,26 @@ store.update('seed-cn-shanghai', {
   photos: ['/images/seed/coast.jpg', '/images/seed/leaf.jpg']
 });
 store.update('seed-cn-xian', { photos: [] });
+const beforeRemove = store.all();
+const untouchedBefore = beforeRemove.filter((v) => store.isUntouchedSeed(v));
+const ownBefore = store.ownVisits(beforeRemove);
+check(
+  'isUntouchedSeed counts only unedited demo journeys',
+  untouchedBefore.length === 6 && !untouchedBefore.some((v) => v.id === 'seed-cn-hangzhou'),
+  JSON.stringify(untouchedBefore.map((v) => v.id))
+);
+check(
+  'ownVisits treats edited demo journeys as user data',
+  ownBefore.length === 4 && ownBefore.some((v) => v.id === 'seed-cn-hangzhou') &&
+    ownBefore.every((v) => store.isSeed(v)),
+  JSON.stringify(ownBefore.map((v) => v.id))
+);
+check(
+  'isSeedPhoto only matches bundled seed placeholders',
+  store.isSeedPhoto('/images/seed/leaf.jpg') === true &&
+    store.isSeedPhoto('local://photos/a.jpg') === false &&
+    store.isSeedPhoto(null) === false
+);
 const touchedRemoved = store.removeSeeds();
 const keptTouched = store.all();
 check(
