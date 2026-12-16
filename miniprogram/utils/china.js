@@ -626,12 +626,19 @@ function regionLabel(province, place, fallback) {
   return province.name;
 }
 
-// 恢复备份或旧数据里可能带非法日期（如 "abcd"、"202x-01-01"），只认 1900–2100 的四位年份。
+// 年份提取：裸年份（筛选与分享参数）只认 1900–2100 的四位数字；
+// 完整日期走 validDate 严格校验，"2025x-01-01"、"2024-02-30" 这类异常日期不能把年份带进统计。
 function validYear(value) {
-  const year = String(value || '').slice(0, 4);
-  if (!/^\d{4}$/.test(year)) return '';
-  const n = parseInt(year, 10);
-  return n >= 1900 && n <= 2100 ? year : '';
+  const text = typeof value === 'number' ? String(value) : (typeof value === 'string' ? value : '');
+  if (/^\d{4}$/.test(text)) {
+    const n = parseInt(text, 10);
+    return n >= 1900 && n <= 2100 ? text : '';
+  }
+  if (/^\d{4}-/.test(text)) {
+    const date = validDate(text);
+    return date ? date.slice(0, 4) : '';
+  }
+  return '';
 }
 
 // 严格校验完整旅行日期 "YYYY-MM-DD"（允许跟 ISO 时间）：年份 1900–2100、月份与当月天数合法，否则返回 ''。
