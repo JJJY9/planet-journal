@@ -573,7 +573,8 @@ Component({
           tinyDist = dx * dx + dy * dy;
           break;
         }
-        if (tinyDist == null || bestAny < tinyDist - 1) city = nearestAny;
+        // 城市光点与港澳中心一样近甚至更近时选城市（如紧挨澳门的珠海光点），否则保持港澳
+        if (tinyDist == null || bestAny <= tinyDist) city = nearestAny;
       }
       if (city) {
         try {

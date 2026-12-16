@@ -89,6 +89,56 @@ check('province hit by polygon', map.hitArea(areas, 5, 5) === '22');
 check('tap outside returns null', map.hitArea(areas, 30, 30) === null);
 check('empty areas safe', map.hitArea([], 1, 1) === null);
 
+// 港澳等极小区域的容差圈：重叠时按中心最近者优先，压在其他省份多边形上时只保留内核容差
+const twinTiny = [
+  { code: 'HK', tiny: 8, center: [50, 50], paths: [] },
+  { code: 'MO', tiny: 7, center: [53, 50], paths: [] }
+];
+check('overlapping tiny picks nearest center (HK)', map.hitArea(twinTiny, 50, 50) === 'HK');
+check('overlapping tiny picks nearest center (MO)', map.hitArea(twinTiny, 53, 50) === 'MO');
+check('overlapping tiny midpoint goes to closer center', map.hitArea(twinTiny, 51.4, 50) === 'HK' && map.hitArea(twinTiny, 51.6, 50) === 'MO');
+const pearl = [
+  { code: 'HK', tiny: 8, center: [50, 50], paths: [] },
+  { code: 'MO', tiny: 7, center: [53, 50], paths: [] },
+  { code: '30', tiny: 0, center: [30, 50], paths: [[[20, 40], [56, 40], [56, 48], [20, 48]]] }
+];
+check('tiny tolerance stays on its own center inside a province', map.hitArea(pearl, 50.5, 47.5) === 'HK' && map.hitArea(pearl, 52.5, 47.5) === 'MO');
+check('province polygon wins far from tiny centers', map.hitArea(pearl, 44, 46) === '30' && map.hitArea(pearl, 55.5, 42) === '30');
+check('tiny keeps full tolerance over water outside polygons', map.hitArea(pearl, 50, 56) === 'HK' && map.hitArea(pearl, 53, 56) === 'MO');
+const hkShape = [
+  { code: 'HK', tiny: 8, center: [50, 50], paths: [[[49, 49], [52, 49], [52, 52], [49, 52]]] },
+  { code: '30', tiny: 0, center: [30, 50], paths: [[[20, 40], [70, 40], [70, 60], [20, 60]]] }
+];
+check('tiny own polygon wins over overlapping province polygon', map.hitArea(hkShape, 51, 51) === 'HK');
+
+// 真实地图数据：香港/澳门的容差圈不能吞掉澳门和珠三角城市
+const mainlandView = map.makeView(map.BOUNDS, 319, 250, 8);
+const tinyRadii = { HK: 8, MO: 7 };
+const realAreas = features.map((feature) => ({
+  code: feature.code,
+  paths: map.pathsFor(feature, mainlandView),
+  center: feature.center ? map.project(feature.center[0], feature.center[1], mainlandView) : null,
+  tiny: tinyRadii[feature.code] || 0
+}));
+const atMap = (lon, lat) => map.project(lon, lat, mainlandView);
+const gdCenter = atMap(byCode['30'][0].center[0], byCode['30'][0].center[1]);
+check('Guangdong center hits Guangdong, not HK', map.hitArea(realAreas, gdCenter[0], gdCenter[1]) === '30', map.hitArea(realAreas, gdCenter[0], gdCenter[1]));
+for (const [name, lon, lat] of [
+  ['Guangzhou', 113.26, 23.13],
+  ['Dongguan', 113.75, 23.02],
+  ['Foshan', 113.12, 23.02],
+  ['Jiangmen', 113.08, 22.58],
+  ['Huizhou', 114.4, 23.1]
+]) {
+  const p = atMap(lon, lat);
+  const hit = map.hitArea(realAreas, p[0], p[1]);
+  check(name + ' taps Guangdong, not HK/MO', hit === '30', hit);
+}
+const hkCenter = atMap(byCode.HK[0].center[0], byCode.HK[0].center[1]);
+check('HK center still hits HK', map.hitArea(realAreas, hkCenter[0], hkCenter[1]) === 'HK');
+const moCenter = atMap(byCode.MO[0].center[0], byCode.MO[0].center[1]);
+check('MO center hits MO instead of HK', map.hitArea(realAreas, moCenter[0], moCenter[1]) === 'MO', map.hitArea(realAreas, moCenter[0], moCenter[1]));
+
 const cityAreas = [
   { city: { name: '成都' }, x: 10, y: 10, radius: 14 },
   { city: { name: '北京' }, x: 50, y: 50, radius: 14 }
@@ -266,6 +316,21 @@ chinaMap.onTouch({ touches: [], changedTouches: [{ clientX: 43, clientY: 43 }] }
 check('china-map falls back to canvas rect when touch has no x/y',
   chinaMap.events.length === 1 && chinaMap.events[0].detail.code === '22',
   JSON.stringify(chinaMap.events));
+
+// 港澳容差圈附近的城市光点：光点比港澳中心更近（如紧挨澳门的珠海）时选城市，否则保持港澳
+chinaMap.hitAreas = [
+  { code: 'MO', tiny: 7, center: [50, 50], paths: [] },
+  { code: '30', tiny: 0, center: [30, 30], paths: [[[20, 20], [80, 20], [80, 80], [20, 80]]] }
+];
+chinaMap.cityPoints = [{ x: 50.4, y: 50, code: '30', name: '珠海', lon: 113.55, lat: 22.27, countryId: '156', countryZh: '中国' }];
+chinaMap.events.length = 0;
+chinaMap.onTouchStart(start([50.4, 50]));
+chinaMap.onTouch(end([50.4, 50]));
+check('city dot closer than tiny center wins', chinaMap.events.length === 1 && chinaMap.events[0].name === 'selectcity' && chinaMap.events[0].detail.name === '珠海', JSON.stringify(chinaMap.events));
+chinaMap.events.length = 0;
+chinaMap.onTouchStart(start([50, 50]));
+chinaMap.onTouch(end([50, 50]));
+check('tap on tiny center keeps MO over nearby city dot', chinaMap.events.length === 1 && chinaMap.events[0].name === 'select' && chinaMap.events[0].detail.code === 'MO', JSON.stringify(chinaMap.events));
 for (const [label, file] of [
   ['china-map', 'miniprogram/components/china-map/index.js'],
   ['province-map', 'miniprogram/components/province-map/index.js'],
