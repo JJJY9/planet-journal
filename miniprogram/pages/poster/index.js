@@ -330,6 +330,7 @@ Page({
     const countries = Object.create(null);
     const cities = Object.create(null);
     const cityPhotos = Object.create(null);
+    const cityNames = Object.create(null);
     let photoCount = 0;
     let videoCount = 0;
     for (let i = 0; i < raw.length; i++) {
@@ -343,8 +344,10 @@ Page({
         const countryKey = province ? province.code : countryId;
         const cityName = prefecture ? prefecture.name : (v.place || '');
         countries[countryKey] = true;
-        cities[countryKey + '|' + cityName] = true;
-        cityPhotos[cityName] = (cityPhotos[cityName] || 0) + list.length + (v.videos || []).length;
+        const cityKey = countryKey + '|' + cityName;
+        cities[cityKey] = true;
+        cityNames[cityKey] = cityName;
+        cityPhotos[cityKey] = (cityPhotos[cityKey] || 0) + list.length + (v.videos || []).length;
       }
       photoCount += list.length;
       videoCount += (v.videos || []).length;
@@ -352,10 +355,10 @@ Page({
     const photos = pickPhotos(raw, 3);
     let topCity = '';
     let topCount = 0;
-    Object.keys(cityPhotos).forEach((name) => {
-      if (cityPhotos[name] > topCount) {
-        topCount = cityPhotos[name];
-        topCity = name;
+    Object.keys(cityPhotos).forEach((key) => {
+      if (cityPhotos[key] > topCount) {
+        topCount = cityPhotos[key];
+        topCity = cityNames[key];
       }
     });
     this.query = { year: year };
@@ -407,6 +410,7 @@ Page({
     const countries = Object.create(null);
     const cities = Object.create(null);
     const cityPhotos = Object.create(null);
+    const cityNames = Object.create(null);
     let photoCount = 0;
     let videoCount = 0;
     for (let i = 0; i < raw.length; i++) {
@@ -420,8 +424,10 @@ Page({
         const countryKey = province ? province.code : countryId;
         const cityName = prefecture ? prefecture.name : (v.place || '');
         countries[countryKey] = true;
-        cities[countryKey + '|' + cityName] = true;
-        cityPhotos[cityName] = (cityPhotos[cityName] || 0) + list.length + (v.videos || []).length;
+        const cityKey = countryKey + '|' + cityName;
+        cities[cityKey] = true;
+        cityNames[cityKey] = cityName;
+        cityPhotos[cityKey] = (cityPhotos[cityKey] || 0) + list.length + (v.videos || []).length;
       }
       photoCount += list.length;
       videoCount += (v.videos || []).length;
@@ -429,10 +435,10 @@ Page({
     const photos = pickPhotos(raw, 3);
     let topCity = '';
     let topCount = 0;
-    Object.keys(cityPhotos).forEach((name) => {
-      if (cityPhotos[name] > topCount) {
-        topCount = cityPhotos[name];
-        topCity = name;
+    Object.keys(cityPhotos).forEach((key) => {
+      if (cityPhotos[key] > topCount) {
+        topCount = cityPhotos[key];
+        topCity = cityNames[key];
       }
     });
     this.query = { month: prefix };
@@ -616,26 +622,31 @@ Page({
     ctx.fillRect(pad, L.accentY, L.accentW, L.accentH);
 
     const statsY = L.statsY;
+    const statsOffsets = posterUtil.statsColumns({
+      photo: this.data.photoCount,
+      video: this.data.videoCount,
+      trip: this.data.tripCount
+    }, L.scale);
     ctx.fillStyle = theme.text;
     ctx.font = '700 ' + L.statsSize + 'px sans-serif';
     ctx.fillText(String(this.data.photoCount), pad, statsY);
     ctx.fillStyle = theme.sub2;
     ctx.font = L.statsSubSize + 'px sans-serif';
-    ctx.fillText('张照片', pad + (this.data.photoCount > 99 ? L.statOffsets.photoLabelWide : L.statOffsets.photoLabel), statsY);
+    ctx.fillText('张照片', pad + statsOffsets.photoLabel, statsY);
 
     ctx.fillStyle = theme.text;
     ctx.font = '700 ' + L.statsSize + 'px sans-serif';
-    ctx.fillText(String(this.data.videoCount), pad + L.statOffsets.videoValue, statsY);
+    ctx.fillText(String(this.data.videoCount), pad + statsOffsets.videoValue, statsY);
     ctx.fillStyle = theme.sub2;
     ctx.font = L.statsSubSize + 'px sans-serif';
-    ctx.fillText('段视频', pad + L.statOffsets.videoLabel, statsY);
+    ctx.fillText('段视频', pad + statsOffsets.videoLabel, statsY);
 
     ctx.fillStyle = theme.text;
     ctx.font = '700 ' + L.statsSize + 'px sans-serif';
-    ctx.fillText(String(this.data.tripCount), pad + L.statOffsets.tripValue, statsY);
+    ctx.fillText(String(this.data.tripCount), pad + statsOffsets.tripValue, statsY);
     ctx.fillStyle = theme.sub2;
     ctx.font = L.statsSubSize + 'px sans-serif';
-    ctx.fillText('次旅程', pad + L.statOffsets.tripLabel, statsY);
+    ctx.fillText('次旅程', pad + statsOffsets.tripLabel, statsY);
 
     const photoX = L.photoX;
     const photoY = L.photoY;
