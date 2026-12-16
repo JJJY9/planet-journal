@@ -1037,6 +1037,68 @@ check('switching poster theme clears cached poster image',
   themePoster.data.posterPath === '' && themePoster.posterPath === '',
   JSON.stringify({ data: themePoster.data.posterPath, inst: themePoster.posterPath }));
 
+// —— 海报切换主题时旧主题尚未返回的导出作废，不覆盖新主题缓存图 ——
+const exportCalls = [];
+wx.canvasToTempFilePath = (opts) => { exportCalls.push(opts); };
+const fakeGradient = { addColorStop() {} };
+const fakeCtx = new Proxy({}, {
+  get(target, key) {
+    if (key in target) return target[key];
+    if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => fakeGradient;
+    if (key === 'measureText') return () => ({ width: 10 });
+    return () => {};
+  },
+  set() { return true; }
+});
+const racePoster = instantiate(posterConfig);
+racePoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+racePoster.canvas = {};
+racePoster.ctx = fakeCtx;
+racePoster.width = 375;
+racePoster.height = 600;
+racePoster.dpr = 2;
+racePoster.images = [];
+racePoster.setData({ theme: 'night' });
+const raceSaved = [];
+racePoster.exportPoster((p) => raceSaved.push(p));
+const staleExport = exportCalls.pop();
+racePoster.setTheme({ currentTarget: { dataset: { theme: 'paper' } } });
+staleExport.success({ tempFilePath: 'old-theme.jpg' });
+check('stale poster export result does not overwrite new theme cache',
+  racePoster.posterPath === '' && racePoster.data.posterPath === '' && exportCalls.length === 1 && raceSaved.length === 0,
+  JSON.stringify({ inst: racePoster.posterPath, data: racePoster.data.posterPath, calls: exportCalls.length, saved: raceSaved }));
+const freshExport = exportCalls.pop();
+freshExport.success({ tempFilePath: 'new-theme.jpg' });
+check('stale poster export callback receives fresh theme image',
+  racePoster.posterPath === 'new-theme.jpg' && racePoster.data.posterPath === 'new-theme.jpg' &&
+  raceSaved.length === 1 && raceSaved[0] === 'new-theme.jpg',
+  JSON.stringify({ path: racePoster.posterPath, saved: raceSaved }));
+// 旧导出失败晚到时不弹失败提示，带回调时按最新画面重试
+const failPoster = instantiate(posterConfig);
+failPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+failPoster.canvas = {};
+failPoster.ctx = fakeCtx;
+failPoster.width = 375;
+failPoster.height = 600;
+failPoster.dpr = 2;
+failPoster.images = [];
+failPoster.setData({ theme: 'night' });
+const failSaved = [];
+failPoster.exportPoster((p) => failSaved.push(p));
+const staleFail = exportCalls.pop();
+failPoster.setTheme({ currentTarget: { dataset: { theme: 'paper' } } });
+const toastsBefore = toasts.length;
+staleFail.fail({ errMsg: 'canvasToTempFilePath:fail' });
+check('stale poster export failure retries instead of toasting',
+  toasts.length === toastsBefore && exportCalls.length === 1 && failSaved.length === 0,
+  JSON.stringify({ toasts: toasts.length - toastsBefore, calls: exportCalls.length, saved: failSaved }));
+exportCalls.pop().fail({ errMsg: 'canvasToTempFilePath:fail' });
+check('fresh poster export failure still reports to callback',
+  failSaved.length === 1 && failSaved[0] === '', JSON.stringify(failSaved));
+racePoster.unloaded = true;
+failPoster.unloaded = true;
+delete wx.canvasToTempFilePath;
+
 // —— 海报保存到相册：命中缓存同步回调时锁仍保持到相册写入结束 ——
 const albumCalls = [];
 wx.saveImageToPhotosAlbum = (opts) => { albumCalls.push(opts); };
