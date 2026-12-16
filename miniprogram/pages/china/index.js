@@ -63,6 +63,13 @@ Page({
   },
 
   load() {
+    // 访客从分享进入后若在本机记录了自己的旅程（如点了「记录第一段旅程」并保存），
+    // 不再停留在访客视图：按普通首页展示示例与统计，与护照/我的页口径一致
+    if (this.fromShare) {
+      const ownCount = store.ownVisits(store.storedVisits()).length;
+      if (this.guestOwnCount === undefined) this.guestOwnCount = ownCount;
+      else if (ownCount > this.guestOwnCount) this.fromShare = false;
+    }
     // 访客只读本机已存数据（不播种示例）；未改动的示例不算，改过的示例旅程属于用户数据
     const allVisits = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     const stats = chinaUtil.buildStats(allVisits);

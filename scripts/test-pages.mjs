@@ -597,6 +597,31 @@ check('guest china page opens province page in visitor mode',
   navUrls.length === beforeProvinceNav + 1 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
   navUrls[navUrls.length - 1]);
 
+// 访客点了「记录第一段旅程」在本机保存自己的旅程后，再回首页不再停留在访客视图，
+// 示例旅程与统计照常显示，与护照/我的页口径一致
+const joinedChina = instantiate(chinaConfig);
+joinedChina.onLoad({ from: 'share' });
+joinedChina.onShow();
+check('guest china page starts in visitor mode before own journey',
+  joinedChina.fromShare === true && joinedChina.data.guestMap === true && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedChina.fromShare, guestMap: joinedChina.data.guestMap }));
+store.add({
+  id: 'visit-guest-joined', countryId: '156', countryZh: '中国', place: '南京',
+  provinceCode: '32', prefecture: '南京', date: '2025-09-01', note: '',
+  photos: [], videos: [], createdAt: 1
+});
+joinedChina.onShow();
+check('guest china page leaves visitor mode after recording own journey',
+  joinedChina.fromShare === false && joinedChina.data.guestMap === false &&
+    joinedChina.data.demoCount === 10 && joinedChina.data.demoOnly === false &&
+    joinedChina.data.visitedProvinceCount === 11,
+  JSON.stringify({
+    fromShare: joinedChina.fromShare, guestMap: joinedChina.data.guestMap,
+    demoCount: joinedChina.data.demoCount, demoOnly: joinedChina.data.demoOnly,
+    visitedProvinceCount: joinedChina.data.visitedProvinceCount
+  }));
+delete storage[store.KEY];
+
 // —— 访客从分享打开小书/日历/统计/全部旅程：不播种示例，只读本机数据，访客身份沿导航传递 ——
 require('../miniprogram/pages/books/index.js');
 const booksConfig = capturedPages.pop();
@@ -2556,6 +2581,55 @@ await new Promise((resolve) => setTimeout(resolve, 10));
 check('flipbook privacy authorization resolving after unload does not start album save',
   albumTestCalls.length === flipPrivacyCalls,
   JSON.stringify({ calls: albumTestCalls.length - flipPrivacyCalls }));
+
+// —— 批量保存含视频时隐私授权提示按实际媒体类型选择，不再一律写「把图片保存到相册」 ——
+const privacyUtil = require('../miniprogram/utils/privacy.js');
+storage[store.KEY] = [{
+  id: 'mix-save', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/m1.jpg'], favorites: [], photoThumbs: {},
+  videos: [{ src: 'local://videos/v1.mp4', thumb: '' }], createdAt: 1
+}];
+pendingPrivacy = null;
+const mixCity = instantiate(cityConfig);
+mixCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+mixCity.onShow();
+mixCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+const cityMixedHint = privacyUtil.consumePendingHint();
+check('city mixed media save asks privacy with photo and video copy',
+  cityMixedHint === 'saveMediaToPhotosAlbum', JSON.stringify(cityMixedHint));
+
+storage[store.KEY] = [{
+  id: 'video-save', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: [], favorites: [], photoThumbs: {},
+  videos: [{ src: 'local://videos/v2.mp4', thumb: '' }], createdAt: 1
+}];
+pendingPrivacy = null;
+const videoCity = instantiate(cityConfig);
+videoCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+videoCity.onShow();
+videoCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+check('city video-only save asks privacy with video copy',
+  privacyUtil.consumePendingHint() === 'saveVideoToPhotosAlbum');
+
+storage[store.KEY] = [{
+  id: 'mix-me', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/m2.jpg'], videos: [{ src: 'local://videos/m3.mp4', thumb: '' }], createdAt: 1
+}];
+pendingPrivacy = null;
+const mixMe = instantiate(meConfig);
+mixMe.exportAllMedia();
+check('me export all with videos asks privacy with photo and video copy',
+  privacyUtil.consumePendingHint() === 'saveMediaToPhotosAlbum');
+
+storage[store.KEY] = [{
+  id: 'video-me', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: [], videos: [{ src: 'local://videos/m4.mp4', thumb: '' }], createdAt: 1
+}];
+pendingPrivacy = null;
+const videoMe = instantiate(meConfig);
+videoMe.exportAllMedia();
+check('me export videos only asks privacy with video copy',
+  privacyUtil.consumePendingHint() === 'saveVideoToPhotosAlbum');
 
 const shareMenuCalls = [];
 wx.showShareImageMenu = (opts) => { shareMenuCalls.push(opts); };
