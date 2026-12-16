@@ -29,7 +29,8 @@
     <view class="section" wx:if="{{stats.years.length}}">
       <view class="section-title">年度节奏</view>
       <view class="year-row" wx:for="{{stats.years}}" wx:for-item="year" wx:key="year"
-        bindtap="openYearBook" data-year="{{year.year}}">
+        bindtap="openYearBook" data-year="{{year.year}}" aria-role="button"
+        aria-label="{{year.year}} 年，{{year.journeys}} 段旅程，{{year.countryCount}} 个省份，{{year.photos}} 张照片{{year.videos ? '，' + year.videos + ' 段视频' : ''}}{{year.photos || year.videos ? '，点击翻看年度手账' : '，点击查看'}}">
         <view class="year-head">
           <text class="year-num">{{year.year}}</text>
           <text class="year-meta">{{year.journeys}} 段 · {{year.countryCount}} 省 · {{year.photos}} 张照片</text>
@@ -81,8 +82,8 @@
     </view>
 
     <view class="quick-links">
-      <view class="quick-link" bindtap="openCalendar">旅行日历</view>
-      <view class="quick-link" bindtap="openJourneys">全部旅程</view>
+      <view class="quick-link" bindtap="openCalendar" aria-role="button">旅行日历</view>
+      <view class="quick-link" bindtap="openJourneys" aria-role="button">全部旅程</view>
     </view>
   </block>
 

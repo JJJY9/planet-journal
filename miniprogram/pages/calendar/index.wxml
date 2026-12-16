@@ -11,7 +11,7 @@
       <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this"
         data-year="{{item}}" bindtap="selectYear">{{item}}</view>
     </scroll-view>
-    <view class="add-trip" bindtap="goAdd">＋ 添加</view>
+    <view class="add-trip" bindtap="goAdd" aria-role="button">＋ 添加</view>
   </view>
 
   <block wx:if="{{hasData && calendar}}">
@@ -30,13 +30,14 @@
           <text class="month-label">{{month.label}}</text>
           <view class="month-actions">
             <text class="month-active" wx:if="{{month.activeDays}}">{{month.activeDays}} 天</text>
-            <text class="month-book" wx:if="{{month.activeDays && (month.photos || month.videos)}}" data-month="{{month.month}}" bindtap="openMonthBook">手账 ›</text>
-            <text class="month-poster" wx:if="{{month.activeDays && (month.photos || month.videos)}}" data-month="{{month.month}}" bindtap="openMonthPoster">月报 ›</text>
+            <text class="month-book" wx:if="{{month.activeDays && (month.photos || month.videos)}}" data-month="{{month.month}}" bindtap="openMonthBook" aria-role="button" aria-label="翻看 {{month.month}} 月手账">手账 ›</text>
+            <text class="month-poster" wx:if="{{month.activeDays && (month.photos || month.videos)}}" data-month="{{month.month}}" bindtap="openMonthPoster" aria-role="button" aria-label="生成 {{month.month}} 月海报">月报 ›</text>
           </view>
         </view>
         <view class="week" wx:for="{{month.weeks}}" wx:for-item="week" wx:key="key">
           <view class="day {{day.level ? 'active level-' + day.level : ''}}" wx:for="{{week.days}}" wx:for-item="day" wx:key="key"
-            data-date="{{day.date}}" bindtap="openDay">
+            data-date="{{day.date}}" bindtap="openDay" aria-role="{{day.day ? 'button' : ''}}"
+            aria-label="{{day.day ? day.date + (day.count ? '，' + day.count + ' 段旅程' : '，没有旅程') : ''}}">
             <text wx:if="{{day.day}}">{{day.day}}</text>
           </view>
         </view>

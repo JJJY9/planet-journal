@@ -111,12 +111,12 @@
       </view>
     </scroll-view>
 
-    <view class="video-action" wx:if="{{pages.length && pages[index].type === 'video'}}" catchtap="playVideo">▶ 播放这段视频</view>
+    <view class="video-action" wx:if="{{pages.length && pages[index].type === 'video'}}" catchtap="playVideo" aria-role="button">▶ 播放这段视频</view>
 
     <view class="flip-actions" wx:if="{{index === pages.length - 1}}">
       <button class="flip-share" open-type="share">分享这本小书</button>
-      <view class="flip-poster" catchtap="openPoster">生成海报</view>
-      <view class="flip-back" catchtap="backToCity">返回</view>
+      <view class="flip-poster" catchtap="openPoster" aria-role="button">生成海报</view>
+      <view class="flip-back" catchtap="backToCity" aria-role="button">返回</view>
     </view>
   </view>
 

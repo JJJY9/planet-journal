@@ -7,12 +7,12 @@
     <view class="storage" wx:if="{{selectMode}}">点照片勾选 · 可全选后一次删除</view>
     <view class="storage" wx:elif="{{guest}}">照片只保存在每位旅行者自己的手机里</view>
     <view class="storage" wx:elif="{{visits.length}}">本机媒体共 {{storageText}} · 长按照片可设精选、排序或写备注</view>
-    <view class="select-entry" wx:if="{{!selectMode && totalPhotos}}" bindtap="enterSelectMode">批量选择照片</view>
+    <view class="select-entry" wx:if="{{!selectMode && totalPhotos}}" bindtap="enterSelectMode" aria-role="button">批量选择照片</view>
   </view>
 
   <view class="head-buttons" wx:if="{{!selectMode && !guest}}">
-    <view class="add-trip" bindtap="goAdd">＋ 添加旅程</view>
-    <view class="poster-btn" wx:if="{{visits.length}}" bindtap="goPoster">海报</view>
+    <view class="add-trip" bindtap="goAdd" aria-role="button">＋ 添加旅程</view>
+    <view class="poster-btn" wx:if="{{visits.length}}" bindtap="goPoster" aria-role="button">海报</view>
     <button class="share-btn" open-type="share">分享</button>
   </view>
 
@@ -46,7 +46,8 @@
   </view>
 
   <block wx:if="{{!selectMode}}">
-    <view class="flip-entry" wx:if="{{totalPhotos || totalVideos}}" bindtap="goFlipbook">
+    <view class="flip-entry" wx:if="{{totalPhotos || totalVideos}}" bindtap="goFlipbook" aria-role="button"
+      aria-label="打开 {{place}} 的翻页手账，{{totalPhotos}} 张照片{{totalVideos ? '，' + totalVideos + ' 段视频' : ''}}">
       <view class="flip-mark">▤</view>
       <view class="flip-copy">
         <view class="flip-title">翻页手账</view>
@@ -77,9 +78,9 @@
     <view class="visit-head">
       <text class="date" wx:if="{{visit.date}}">{{visit.date}}</text>
       <view class="visit-actions" wx:if="{{!selectMode}}">
-        <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisitInfo">编辑</text>
-        <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisit">补充</text>
-        <text class="visit-delete" data-vindex="{{vi}}" bindtap="deleteVisit">删除旅程</text>
+        <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisitInfo" aria-role="button" aria-label="编辑这段旅程的地点、日期和备注">编辑</text>
+        <text class="visit-edit" data-vindex="{{vi}}" bindtap="editVisit" aria-role="button" aria-label="给这段旅程补充照片或视频">补充</text>
+        <text class="visit-delete" data-vindex="{{vi}}" bindtap="deleteVisit" aria-role="button" aria-label="删除这段旅程">删除旅程</text>
       </view>
     </view>
     <view class="note" wx:if="{{visit.note}}">{{visit.note}}</view>
@@ -87,35 +88,39 @@
     <view class="media-grid" wx:if="{{visit.photos.length}}">
       <view class="media-item {{photo.selected ? 'picked' : ''}}" wx:for="{{visit.photos}}" wx:for-item="photo" wx:for-index="pi" wx:key="path">
         <image class="media-photo" src="{{photo.thumb || photo.src}}" mode="aspectFill" lazy-load="{{true}}"
-          data-vindex="{{vi}}" data-index="{{pi}}" bindtap="onPhotoTap" bindlongpress="photoActions" />
+          data-vindex="{{vi}}" data-index="{{pi}}" bindtap="onPhotoTap" bindlongpress="photoActions"
+          aria-role="button" aria-label="{{selectMode ? (photo.selected ? '取消选择这张照片' : '选择这张照片') : '查看第 ' + (pi + 1) + ' 张照片'}}{{photo.favorite ? '，已设精选' : ''}}{{photo.note ? '，备注 ' + photo.note : ''}}" />
         <view class="pick-badge" wx:if="{{selectMode}}">{{photo.selected ? '✓' : ''}}</view>
         <view class="fav-badge" wx:if="{{photo.favorite && !selectMode}}">♥</view>
         <view class="photo-note" wx:if="{{photo.note}}">{{photo.note}}</view>
-        <view class="media-del" wx:if="{{!selectMode}}" data-vindex="{{vi}}" data-index="{{pi}}" data-kind="photo" catchtap="removeMedia">×</view>
+        <view class="media-del" wx:if="{{!selectMode}}" data-vindex="{{vi}}" data-index="{{pi}}" data-kind="photo" catchtap="removeMedia"
+          aria-role="button" aria-label="删除第 {{pi + 1}} 张照片">×</view>
       </view>
     </view>
 
     <scroll-view class="video-row" scroll-x="{{true}}" wx:if="{{visit.videos.length && !selectMode}}">
       <view class="video-item" wx:for="{{visit.videos}}" wx:for-item="video" wx:for-index="vj" wx:key="src"
-        data-vindex="{{vi}}" data-index="{{vj}}" bindtap="previewVideo">
+        data-vindex="{{vi}}" data-index="{{vj}}" bindtap="previewVideo"
+        aria-role="button" aria-label="播放视频 {{video.durationText}}">
         <image class="video-thumb" src="{{video.thumb}}" mode="aspectFill" wx:if="{{video.thumb}}" />
         <view class="video-thumb video-placeholder" wx:else>▶</view>
         <view class="video-play">▶</view>
         <text class="video-time">{{video.durationText}}</text>
-        <view class="media-del video-del" data-vindex="{{vi}}" data-index="{{vj}}" data-kind="video" catchtap="removeMedia">×</view>
+        <view class="media-del video-del" data-vindex="{{vi}}" data-index="{{vj}}" data-kind="video" catchtap="removeMedia"
+          aria-role="button" aria-label="删除第 {{vj + 1}} 段视频">×</view>
       </view>
     </scroll-view>
 
     <view class="visit-foot" wx:if="{{!visit.photos.length && !visit.videos.length}}">这段旅程还没有照片或视频</view>
-    <view class="save-album" wx:if="{{!selectMode && (visit.photoCount || visit.videoCount)}}" data-vindex="{{vi}}" bindtap="saveVisitMedia">保存到手机相册</view>
+    <view class="save-album" wx:if="{{!selectMode && (visit.photoCount || visit.videoCount)}}" data-vindex="{{vi}}" bindtap="saveVisitMedia" aria-role="button">保存到手机相册</view>
   </view>
 
   <view class="select-dock" wx:if="{{selectMode}}">
     <text class="select-count">已选 {{selectionCount}} 张</text>
-    <text class="select-all" bindtap="toggleSelectAll">{{allSelected ? '取消全选' : '全选'}}</text>
-    <text class="select-save" bindtap="saveSelected">存相册</text>
-    <view class="select-delete {{selectionCount ? '' : 'disabled'}}" bindtap="deleteSelected">删除</view>
-    <text class="select-cancel" bindtap="cancelSelect">取消</text>
+    <text class="select-all" bindtap="toggleSelectAll" aria-role="button">{{allSelected ? '取消全选' : '全选'}}</text>
+    <text class="select-save" bindtap="saveSelected" aria-role="button">存相册</text>
+    <view class="select-delete {{selectionCount ? '' : 'disabled'}}" bindtap="deleteSelected" aria-role="button">删除</view>
+    <text class="select-cancel" bindtap="cancelSelect" aria-role="button">取消</text>
   </view>
 
   <view class="motto">去过的地方，都会发光。</view>

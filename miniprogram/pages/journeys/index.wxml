@@ -7,8 +7,8 @@
 
   <view class="search-bar">
     <text class="search-icon">⌕</text>
-    <input class="search-input" value="{{query}}" placeholder="搜索城市、省份或备注" placeholder-class="placeholder" bindinput="onInput" />
-    <view class="search-clear" wx:if="{{query}}" bindtap="clearQuery">×</view>
+    <input class="search-input" value="{{query}}" placeholder="搜索城市、省份或备注" placeholder-class="placeholder" bindinput="onInput" aria-label="搜索城市、省份或备注" />
+    <view class="search-clear" wx:if="{{query}}" bindtap="clearQuery" aria-role="button" aria-label="清除搜索">×</view>
   </view>
 
   <scroll-view class="year-tabs" scroll-x="{{true}}">
@@ -16,7 +16,7 @@
     <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this" data-year="{{item}}" bindtap="selectYear">{{item}}</view>
   </scroll-view>
 
-  <view class="add" bindtap="goAdd">＋ 点亮新旅程</view>
+  <view class="add" bindtap="goAdd" aria-role="button">＋ 点亮新旅程</view>
 
   <view class="empty" wx:if="{{loaded && !groups.length}}">
     <view class="empty-title">{{isFiltering ? '没有匹配的旅程' : (guest ? '朋友分享了 TA 的旅行手账' : '还没有旅程')}}</view>
@@ -28,7 +28,8 @@
     <view class="trip" wx:for="{{group.items}}" wx:for-item="trip" wx:key="id"
       data-country="{{trip.countryId}}" data-place="{{trip.place}}" data-country-zh="{{trip.countryZh}}"
       data-province-code="{{trip.provinceCode}}" data-prefecture="{{trip.prefecture}}"
-      data-lon="{{trip.lon}}" data-lat="{{trip.lat}}" bindtap="openVisit">
+      data-lon="{{trip.lon}}" data-lat="{{trip.lat}}" bindtap="openVisit" aria-role="button"
+      aria-label="{{trip.place}}{{trip.region ? '，' + trip.region : ''}}，{{trip.date}}{{trip.photoCount ? '，' + trip.photoCount + ' 张照片' : ''}}{{trip.videoCount ? '，' + trip.videoCount + ' 段视频' : ''}}{{trip.note ? '，' + trip.note : ''}}{{trip.isDemo ? '，示例旅程' : ''}}">
       <image class="cover" wx:if="{{trip.cover}}" src="{{trip.cover}}" mode="aspectFill" lazy-load="{{true}}" />
       <view class="cover cover-empty" wx:else>✺</view>
       <view class="meta">
@@ -36,7 +37,7 @@
         <view class="trip-sub">{{trip.date}}{{trip.photoCount ? ' · ' + trip.photoCount + ' 张照片' : ''}}{{trip.videoCount ? ' · ' + trip.videoCount + ' 段视频' : ''}}</view>
         <view class="trip-note" wx:if="{{trip.note}}">{{trip.note}}</view>
       </view>
-      <text class="trip-edit" wx:if="{{!readOnly}}" data-id="{{trip.id}}" catchtap="editTrip">编辑</text>
+      <text class="trip-edit" wx:if="{{!readOnly}}" data-id="{{trip.id}}" catchtap="editTrip" aria-role="button" aria-label="编辑 {{trip.place}} 的旅程">编辑</text>
       <text class="chev">›</text>
     </view>
   </view>

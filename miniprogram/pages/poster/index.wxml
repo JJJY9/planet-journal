@@ -22,12 +22,13 @@
 
     <view class="themes" wx:if="{{!privacyOpen}}">
       <view class="theme {{theme === item.id ? 'active' : ''}}" wx:for="{{themes}}" wx:key="id"
-        data-theme="{{item.id}}" bindtap="setTheme">{{item.label}}</view>
+        data-theme="{{item.id}}" bindtap="setTheme" aria-role="button"
+        aria-label="切换{{item.label}}主题{{theme === item.id ? '，当前已选' : ''}}">{{item.label}}</view>
     </view>
 
     <view class="actions" wx:if="{{!privacyOpen}}">
-      <view class="btn ghost" bindtap="previewPoster">预览</view>
-      <view class="btn primary {{saving ? 'disabled' : ''}}" bindtap="saveToAlbum">{{saving ? '生成中…' : '保存到相册'}}</view>
+      <view class="btn ghost" bindtap="previewPoster" aria-role="button">预览</view>
+      <view class="btn primary {{saving ? 'disabled' : ''}}" bindtap="saveToAlbum" aria-role="button">{{saving ? '生成中…' : '保存到相册'}}</view>
       <button class="btn share" open-type="share">分享</button>
     </view>
 

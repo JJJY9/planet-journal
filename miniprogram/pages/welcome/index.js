@@ -53,7 +53,7 @@ Page({
           for (let i = 0; i < removed.length; i++) photoUtil.cleanupVisitMedia(removed[i]);
           onboarding.markWelcomed();
           wx.switchTab({ url: '/pages/china/index' });
-          wx.showToast({ title: '已只保留你的旅程', icon: 'success' });
+          wx.showToast({ title: '已保留你的旅程', icon: 'success' });
         }
       });
       return;

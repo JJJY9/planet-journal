@@ -30,10 +30,11 @@
       <view class="label">照片 <text class="label-sub">本次 {{photos.length}} / {{photoLimit}}</text></view>
       <view class="photo-grid">
         <view class="photo-item" wx:for="{{photos}}" wx:key="*this">
-          <image class="photo" src="{{item}}" mode="aspectFill" lazy-load="{{true}}" data-index="{{index}}" bindtap="previewPhoto" />
-          <view class="photo-del" data-index="{{index}}" catchtap="removePhoto">×</view>
+          <image class="photo" src="{{item}}" mode="aspectFill" lazy-load="{{true}}" data-index="{{index}}" bindtap="previewPhoto"
+            aria-role="button" aria-label="预览第 {{index + 1}} 张照片" />
+          <view class="photo-del" data-index="{{index}}" catchtap="removePhoto" aria-role="button" aria-label="移除第 {{index + 1}} 张照片">×</view>
         </view>
-        <view class="photo-add" wx:if="{{photos.length < photoLimit}}" bindtap="choosePhotos">
+        <view class="photo-add" wx:if="{{photos.length < photoLimit}}" bindtap="choosePhotos" aria-role="button" aria-label="添加照片">
           <text class="plus">＋</text><text class="hint">照片</text>
         </view>
       </view>
@@ -42,7 +43,7 @@
           <view class="quality-title">照片原图</view>
           <view class="quality-sub">开启后不压缩，占用更多空间；关闭后自动压到长边 1600px</view>
         </view>
-        <switch class="quality-switch" checked="{{originalPhoto}}" color="#FF6B1A" bindchange="onOriginalPhotoChange" />
+        <switch class="quality-switch" checked="{{originalPhoto}}" color="#FF6B1A" bindchange="onOriginalPhotoChange" aria-label="照片原图" />
       </view>
       <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingPhotoCount}} 张照片 · 本次最多再添加 {{photoLimit}} 张，保存在小程序本地</view>
       <view class="photo-tip" wx:else>照片保存在小程序本地 · 最多 {{photoLimit}} 张 · 每次最多选 {{batchLimit}} 张，可继续添加</view>
@@ -51,14 +52,15 @@
     <view class="field">
       <view class="label">视频 <text class="label-sub">本次 {{videos.length}} / {{videoLimit}}</text></view>
       <view class="video-grid">
-        <view class="video-item" wx:for="{{videos}}" wx:key="tempFilePath" data-index="{{index}}" bindtap="previewVideos">
+        <view class="video-item" wx:for="{{videos}}" wx:key="tempFilePath" data-index="{{index}}" bindtap="previewVideos"
+          aria-role="button" aria-label="预览视频 {{item.durationText}}">
           <image class="video-thumb" src="{{item.thumbTempFilePath}}" mode="aspectFill" lazy-load="{{true}}" wx:if="{{item.thumbTempFilePath}}" />
           <view class="video-thumb video-placeholder" wx:else>▶</view>
           <view class="video-play">▶</view>
           <view class="video-time">{{item.durationText}}</view>
-          <view class="video-del" data-index="{{index}}" catchtap="removeVideo">×</view>
+          <view class="video-del" data-index="{{index}}" catchtap="removeVideo" aria-role="button" aria-label="移除第 {{index + 1}} 段视频">×</view>
         </view>
-        <view class="video-add" wx:if="{{videos.length < videoLimit}}" bindtap="chooseVideos">
+        <view class="video-add" wx:if="{{videos.length < videoLimit}}" bindtap="chooseVideos" aria-role="button" aria-label="添加视频">
           <text class="plus">＋</text><text class="hint">视频</text>
         </view>
       </view>
@@ -67,7 +69,7 @@
           <view class="quality-title">视频原画质</view>
           <view class="quality-sub">开启后不压缩视频；关闭后超过 8MB 自动压缩，节省本地空间</view>
         </view>
-        <switch class="quality-switch" checked="{{originalVideo}}" color="#FF6B1A" bindchange="onOriginalVideoChange" />
+        <switch class="quality-switch" checked="{{originalVideo}}" color="#FF6B1A" bindchange="onOriginalVideoChange" aria-label="视频原画质" />
       </view>
       <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingVideoCount}} 段视频 · 本次最多再添加 {{videoLimit}} 段，单段 ≤60 秒 / 180MB，合计 ≤180MB</view>
       <view class="photo-tip" wx:else>视频保存在小程序本地 · 每段 ≤60 秒 / 180MB，最多 {{videoLimit}} 段，合计 ≤180MB · 默认保留原画质</view>
@@ -80,7 +82,7 @@
   </view>
 
   <view class="save-wrap">
-    <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">{{saving ? savingText : (appendMode ? '保存补充' : '盖章 · 点亮')}}</view>
+    <view class="save {{saving ? 'disabled' : ''}}" bindtap="save" aria-role="button">{{saving ? savingText : (appendMode ? '保存补充' : '盖章 · 点亮')}}</view>
   </view>
 </view>
 <privacy-gate id="privacy-gate" />
