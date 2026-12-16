@@ -16,12 +16,12 @@
 
     <view class="field">
       <view class="label">城市 / 地点</view>
-      <input class="field-value input {{appendMode ? 'locked' : ''}}" value="{{place}}" maxlength="20" placeholder="比如 杭州" placeholder-class="placeholder" disabled="{{appendMode}}" bindinput="onPlace" />
+      <input class="field-value input {{appendMode ? 'locked' : ''}}" value="{{place}}" maxlength="20" placeholder="比如 杭州" placeholder-class="placeholder" disabled="{{appendMode}}" bindinput="onPlace" aria-label="城市或地点" />
     </view>
 
     <view class="field">
       <view class="label">日期</view>
-      <picker mode="date" value="{{date}}" bindchange="onDate">
+      <picker mode="date" value="{{date}}" bindchange="onDate" aria-label="日期">
         <view class="field-value"><text>{{date}}</text><text class="chev">›</text></view>
       </picker>
     </view>
@@ -77,7 +77,7 @@
 
     <view class="field last">
       <view class="label">一句话 <text class="label-sub">可选</text></view>
-      <textarea class="note" value="{{note}}" maxlength="60" placeholder="这一程，想记住什么？" placeholder-class="placeholder" auto-height bindinput="onNote" />
+      <textarea class="note" value="{{note}}" maxlength="60" placeholder="这一程，想记住什么？" placeholder-class="placeholder" auto-height bindinput="onNote" aria-label="一句话备注（可选）" />
     </view>
   </view>
 

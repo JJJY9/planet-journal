@@ -399,7 +399,7 @@ Component({
 
       const labels = [];
       const hitAreas = [];
-      // DataV 个别区县没有中心点：用区县多边形的包围盒中心补一个，保证地图上有简称可点。
+      // 个别区县没有官方中心点：用区县多边形的包围盒中心补一个，保证地图上有简称可点。
       const labelPoints = (this.data.points || []).slice();
       for (let i = 0; i < labelPoints.length; i++) {
         const point = labelPoints[i];

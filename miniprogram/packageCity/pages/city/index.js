@@ -114,7 +114,7 @@ Page({
     const districtBounds = prefecture && districtBoundsData[provinceCode]
       ? (districtBoundsData[provinceCode][prefecture.name] || [])
       : [];
-    // 不设区市（东莞、中山等）下辖镇/街道，DataV 没有区县边界；部分城市也有个别功能区缺边界。
+    // 不设区市（东莞、中山等）下辖镇/街道，官方数据没有区县边界；部分城市也有个别功能区缺边界。
     const boundNames = {};
     for (let i = 0; i < districtBounds.length; i++) {
       const region = districtBounds[i];
@@ -496,6 +496,12 @@ Page({
       const path = paths[index++];
       photoUtil.prepareForAlbum(path, 'image')
         .then((file) => {
+          // 准备相册临时文件期间离开页面：不再调用保存，清理临时文件并收起加载框
+          if (this.unloaded) {
+            photoUtil.cleanupAlbumFile(file);
+            wx.hideLoading();
+            return;
+          }
           if (!wx.saveImageToPhotosAlbum) {
             photoUtil.cleanupAlbumFile(file);
             failed++;

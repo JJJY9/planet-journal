@@ -327,6 +327,17 @@ check(
     Array.isArray(clearedFavParsed.visits[0].favorites) && clearedFavParsed.visits[0].favorites.length === 0,
   JSON.stringify(clearedFavParsed.visits[0].favorites)
 );
+// 备份里地名带首尾空白：导入时统一去掉，书架建书与翻页手账按同一地名匹配
+const spacedPlaceParsed = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [{ id: 'spaced', countryId: '392', place: ' 京都 ', date: '2025-08-12' }]
+}));
+check(
+  'parsed backup trims surrounding whitespace in place',
+  spacedPlaceParsed.ok && spacedPlaceParsed.visits.length === 1 && spacedPlaceParsed.visits[0].place === '京都',
+  JSON.stringify(spacedPlaceParsed.visits && spacedPlaceParsed.visits[0] && spacedPlaceParsed.visits[0].place)
+);
 delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

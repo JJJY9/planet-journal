@@ -616,7 +616,7 @@ function byPlace(list, countryId, place, lon, lat) {
   const targetCountry = countryKey(countryId);
   return list.filter((v) => {
     if (countryKey(v.countryId) !== targetCountry) return false;
-    if (v.place === place) return true;
+    if (String(v.place || '').trim() === String(place || '').trim()) return true;
     if (lon == null || lat == null || v.lon == null || v.lat == null) return false;
     const dLat = Math.abs(v.lat - lat);
     const dLon = Math.abs(v.lon - lon) * Math.cos(lat * DEG);

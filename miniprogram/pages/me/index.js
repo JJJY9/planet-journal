@@ -52,6 +52,10 @@ Page({
     if (gate) getApp().cancelPrivacyForGate(gate);
   },
 
+  onUnload() {
+    this.unloaded = true;
+  },
+
   onShow() {
     const visits = store.all();
     const reportYears = chinaUtil.visitYears(visits);
@@ -350,7 +354,7 @@ Page({
       return;
     }
     privacyUtil.ensureAuthorized(privacyUtil.albumHint(photoCount, videoCount)).then((ok) => {
-      if (!ok) {
+      if (!ok || this.unloaded) {
         release();
         return;
       }
@@ -359,7 +363,7 @@ Page({
         content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。',
         confirmText: '导出',
       success: (res) => {
-        if (!res.confirm) {
+        if (!res.confirm || this.unloaded) {
           release();
           return;
         }
@@ -370,9 +374,16 @@ Page({
         const finish = () => {
           release();
           wx.hideLoading();
+          if (this.unloaded) return;
           wx.showToast(toastUtil.batchResult(saved, failed, '项'));
         };
         const next = () => {
+          // 离开页面后停掉剩余媒体的保存并收起全局加载框，不再在别的页面弹提示
+          if (this.unloaded) {
+            release();
+            wx.hideLoading();
+            return;
+          }
           if (index >= jobs.length) {
             finish();
             return;
@@ -380,6 +391,12 @@ Page({
           const job = jobs[index++];
           photoUtil.prepareForAlbum(job.path, job.kind)
             .then((file) => {
+              if (this.unloaded) {
+                photoUtil.cleanupAlbumFile(file);
+                release();
+                wx.hideLoading();
+                return;
+              }
               const api = job.kind === 'video' ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum;
               if (!api) {
                 photoUtil.cleanupAlbumFile(file);
@@ -396,6 +413,11 @@ Page({
                 },
                 fail: (err) => {
                   photoUtil.cleanupAlbumFile(file);
+                  if (this.unloaded) {
+                    release();
+                    wx.hideLoading();
+                    return;
+                  }
                   if (privacyUtil.explain(err, job.kind === 'video' ? 'saveVideoToPhotosAlbum' : 'saveImageToPhotosAlbum')) {
                     release();
                     wx.hideLoading();

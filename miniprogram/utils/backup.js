@@ -56,7 +56,7 @@ function normalizeVisit(visit) {
     countryId: String(visit.countryId || ''),
     countryZh: text(visit.countryZh),
     countryEn: text(visit.countryEn),
-    place: text(visit.place),
+    place: text(visit.place).trim(),
     provinceCode: typeof visit.provinceCode === 'string' ? visit.provinceCode.slice(0, 4) : '',
     prefecture: typeof visit.prefecture === 'string' ? visit.prefecture.slice(0, 40) : '',
     date: text(visit.date),

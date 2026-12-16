@@ -93,6 +93,14 @@ const twFrom156 = store.byPlace(taiwanPlaces, '156', '花莲', null, null);
 check('byPlace merges Taiwan 156 and 158 country codes',
   twFrom158.length === 2 && twFrom156.length === 2,
   JSON.stringify([twFrom158.map((v) => v.id), twFrom156.map((v) => v.id)]));
+// 旧备份或手改数据里带首尾空格的地名：小书按 trim 后的名字建书，点开时 byPlace 也要能匹配
+const spacedPlaces = [{ id: 'spaced-place', countryId: '392', place: ' 京都 ', lon: null, lat: null }];
+const spacedByName = store.byPlace(spacedPlaces, '392', '京都', null, null);
+const spacedByQuery = store.byPlace([{ id: 'plain-place', countryId: '392', place: '京都' }], '392', ' 京都 ', null, null);
+check('byPlace matches places ignoring surrounding whitespace',
+  spacedByName.length === 1 && spacedByName[0].id === 'spaced-place' &&
+    spacedByQuery.length === 1 && spacedByQuery[0].id === 'plain-place',
+  JSON.stringify({ byName: spacedByName.length, byQuery: spacedByQuery.length }));
 
 const removed = store.remove('test-nz');
 check('remove visit', removed && removed.id === 'test-nz' && store.get('test-nz') === null);
