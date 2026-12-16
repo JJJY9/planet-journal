@@ -5,21 +5,21 @@
   </view>
 
   <view class="card">
-    <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" binderror="onChooseAvatarError">
+    <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" binderror="onChooseAvatarError" aria-label="更换头像">
       <image class="avatar" wx:if="{{avatar}}" src="{{avatar}}" mode="aspectFill" />
       <view class="avatar avatar-empty" wx:else>{{initial}}</view>
       <view class="avatar-tip">点击更换头像</view>
     </button>
-    <view class="remove-avatar" wx:if="{{avatar}}" bindtap="removeAvatar">移除头像</view>
+    <view class="remove-avatar" wx:if="{{avatar}}" bindtap="removeAvatar" aria-role="button">移除头像</view>
 
     <view class="field">
       <view class="label">昵称</view>
-      <input class="name-input" type="nickname" value="{{name}}" maxlength="12" placeholder="旅行者" placeholder-class="placeholder" bindinput="onName" bindfocus="onNameFocus" />
+      <input class="name-input" type="nickname" value="{{name}}" maxlength="12" placeholder="旅行者" placeholder-class="placeholder" bindinput="onName" bindfocus="onNameFocus" aria-label="昵称" />
     </view>
   </view>
 
   <view class="tip">昵称会显示在「我的」和旅行护照上；头像会保存到小程序本地用户目录。</view>
 
-  <view class="save {{saving ? 'disabled' : ''}}" bindtap="save">{{saving ? '保存中…' : '保存资料'}}</view>
+  <view class="save {{saving ? 'disabled' : ''}}" bindtap="save" aria-role="button">{{saving ? '保存中…' : '保存资料'}}</view>
 </view>
 <privacy-gate id="privacy-gate" />

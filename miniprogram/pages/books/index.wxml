@@ -7,7 +7,7 @@
     <view class="summary" wx:else>把走过的城市，翻成一本本小书。</view>
   </view>
 
-  <view class="resume" wx:if="{{resume}}" bindtap="openResume">
+  <view class="resume" wx:if="{{resume}}" bindtap="openResume" aria-role="button" aria-label="继续翻看 {{resume.name}}">
     <image class="resume-cover" wx:if="{{resume.cover}}" src="{{resume.cover}}" mode="aspectFill" binderror="onResumeCoverError" />
     <view class="resume-cover resume-fallback" wx:else>▤</view>
     <view class="resume-copy">
@@ -18,20 +18,21 @@
   </view>
 
   <scroll-view class="province-filter" scroll-x="{{true}}" wx:if="{{provinces.length > 1}}">
-    <view class="province-chip {{filterProvince === 'all' ? 'active' : ''}}" data-code="all" bindtap="selectProvince">全部 {{allCount}}</view>
+    <view class="province-chip {{filterProvince === 'all' ? 'active' : ''}}" data-code="all" bindtap="selectProvince" aria-role="button">全部 {{allCount}}</view>
     <view class="province-chip {{filterProvince === item.code ? 'active' : ''}}" wx:for="{{provinces}}" wx:key="code"
-      data-code="{{item.code}}" bindtap="selectProvince">{{item.name}} {{item.count}}</view>
+      data-code="{{item.code}}" bindtap="selectProvince" aria-role="button" aria-label="筛选 {{item.name}}，{{item.count}} 本">{{item.name}} {{item.count}}</view>
   </scroll-view>
 
   <view class="sort-row" wx:if="{{allCount}}">
     <text class="sort-label">排序</text>
-    <view class="sort-pill {{sortMode === 'recent' ? 'active' : ''}}" data-mode="recent" bindtap="selectSort">最近</view>
-    <view class="sort-pill {{sortMode === 'media' ? 'active' : ''}}" data-mode="media" bindtap="selectSort">照片多</view>
-    <view class="sort-pill {{sortMode === 'province' ? 'active' : ''}}" data-mode="province" bindtap="selectSort">按省份</view>
+    <view class="sort-pill {{sortMode === 'recent' ? 'active' : ''}}" data-mode="recent" bindtap="selectSort" aria-role="button">最近</view>
+    <view class="sort-pill {{sortMode === 'media' ? 'active' : ''}}" data-mode="media" bindtap="selectSort" aria-role="button">照片多</view>
+    <view class="sort-pill {{sortMode === 'province' ? 'active' : ''}}" data-mode="province" bindtap="selectSort" aria-role="button">按省份</view>
   </view>
 
   <view class="book-grid" wx:if="{{books.length}}">
-    <view class="book-card" wx:for="{{books}}" wx:key="key" data-index="{{index}}" bindtap="openBook">
+    <view class="book-card" wx:for="{{books}}" wx:key="key" data-index="{{index}}" bindtap="openBook" aria-role="button"
+      aria-label="{{item.name}}，{{item.provinceName}}{{item.dateRange ? '，' + item.dateRange : ''}}，{{item.photoCount}} 张照片，{{item.videoCount}} 段视频">
       <view class="book-cover">
         <image class="book-image" wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" lazy-load="{{true}}" />
         <view class="book-placeholder" wx:else>✦</view>
