@@ -48,6 +48,20 @@ if (enabled) {
   });
   check('map pages bind review number', missingBindings.length === 0, missingBindings.map(([file]) => file).join(', '));
 
+  // 可见的审图号标注必须是完整的 {{ }} 模板表达式：只写在 aria-label 里或被改坏成字面量都不算
+  const visibleAttribution = [
+    'pages/province/index.wxml',
+    'packageCity/pages/city/index.wxml',
+    'components/china-map/index.wxml'
+  ];
+  const missingVisible = visibleAttribution.filter((file) => {
+    const full = path.join(MINI, file);
+    if (!fs.existsSync(full)) return true;
+    const visible = fs.readFileSync(full, 'utf8').replace(/\baria-label="[^"]*"/g, '');
+    return !/\{\{[^{}]*审图号[^{}]*\}\}/.test(visible);
+  });
+  check('map pages render visible attribution text', missingVisible.length === 0, missingVisible.join(', '));
+
   const components = ['components/china-map/index.js', 'components/province-map/index.js', 'components/city-map/index.js'];
   const missingDraw = components.filter((file) => !/drawReview|reviewNumber/.test(fs.readFileSync(path.join(MINI, file), 'utf8')));
   check('map components draw attribution', missingDraw.length === 0, missingDraw.join(', '));

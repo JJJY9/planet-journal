@@ -258,11 +258,27 @@ function prefectureForPlace(place) {
   return best;
 }
 
+// 只填了省级名称（如「浙江」「台湾」「台湾省」）的旅程只点亮省份，不算任何城市。
+// 直辖市与港澳的省名本身就是城市名（北京、香港），吉林市这类与省同名的地级市也照常按城市统计，
+// 所以只有「省名且在该省解析不到任何地级市」才算只填了省名。
+function isProvinceOnlyPlace(province, place) {
+  const code = province && province.code;
+  const value = String(place || '').trim();
+  if (!code || !value) return false;
+  let matched = PROVINCE_CODE_BY_NAME[value] === code;
+  const special = SPECIAL_BY_CODE[code];
+  if (!matched && special && special.provinceAliases && special.provinceAliases.indexOf(value) >= 0) matched = true;
+  if (!matched) return false;
+  return !prefectureByName(code, value);
+}
+
 function prefectureForVisit(visit) {
   const province = provinceForVisit(visit);
   if (!province) return null;
   const index = PREFECTURE_INDEX[province.code];
   if (!index) return null;
+  // 只填了省名的旅程不能再被旧记录里残留的地级市字段顶成一座城市
+  if (isProvinceOnlyPlace(province, visit && visit.place)) return null;
   let name = '';
   const stored = String((visit && visit.prefecture) || '').trim();
   if (stored) {
@@ -335,7 +351,7 @@ function resolveVisitAttribution(visit) {
       const aliases = prefectureAliases(contextEntry);
       inContext = aliases.indexOf(place) >= 0;
     }
-    const provinceOnly = PROVINCE_CODE_BY_NAME[place] === provinceCode;
+    const provinceOnly = isProvinceOnlyPlace(province, place);
     const matched = prefectureByName(provinceCode, place);
     if (named) prefecture = named.name;
     else if (!provinceOnly && inContext) prefecture = contextPref;

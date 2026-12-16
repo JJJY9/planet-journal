@@ -303,6 +303,61 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
     merged['local://photos/a.jpg'] === '新备注' && merged['__proto__'] === '旧备注',
     JSON.stringify(merged));
 
+  // —— 删除媒体后紧接着统计容量：异步 unlink 还没完成时不能把将删的文件缓存成新用量 ——
+  const baseFsFactory = wx.getFileSystemManager;
+  const raceFiles = { 'wxfile://usr/photos/race/0.jpg': 1000 };
+  let pendingUnlink = null;
+  const raceFs = (overrides) => Object.assign({
+    readdirSync(dir) {
+      if (dir === 'wxfile://usr/photos') return Object.keys(raceFiles).length ? ['race'] : [];
+      if (dir === 'wxfile://usr/photos/race') {
+        return Object.keys(raceFiles).filter((p) => p.indexOf(dir + '/') === 0).map((p) => p.slice(dir.length + 1));
+      }
+      return [];
+    },
+    statSync(p) {
+      if (p === 'wxfile://usr/photos/race') return { size: 0, isDirectory: () => true };
+      if (Object.prototype.hasOwnProperty.call(raceFiles, p)) return { size: raceFiles[p] };
+      throw new Error('no such file');
+    },
+    unlink(opts) {
+      pendingUnlink = opts;
+    }
+  }, overrides || {});
+
+  const syncUnlinked = [];
+  wx.getFileSystemManager = () => raceFs({
+    unlinkSync(p) {
+      syncUnlinked.push(p);
+      delete raceFiles[p];
+    }
+  });
+  photoUtil.clearAllMedia();
+  syncUnlinked.length = 0;
+  raceFiles['wxfile://usr/photos/race/0.jpg'] = 1000;
+  const syncBefore = photoUtil.storageUsage();
+  photoUtil.removePhoto('local://photos/race/0.jpg');
+  const syncAfter = photoUtil.storageUsage();
+  check('sync unlink removes file and invalidates usage cache in the same tick',
+    syncBefore.bytes === 1000 && syncAfter.bytes === 0 && syncUnlinked.length === 1 &&
+      syncUnlinked[0] === 'wxfile://usr/photos/race/0.jpg',
+    JSON.stringify({ before: syncBefore.bytes, after: syncAfter.bytes, unlinked: syncUnlinked }));
+
+  wx.getFileSystemManager = () => raceFs();
+  photoUtil.clearAllMedia();
+  pendingUnlink = null;
+  raceFiles['wxfile://usr/photos/race/0.jpg'] = 1000;
+  const raceBefore = photoUtil.storageUsage();
+  photoUtil.removePhoto('local://photos/race/0.jpg');
+  const raceDuring = photoUtil.storageUsage();
+  delete raceFiles['wxfile://usr/photos/race/0.jpg'];
+  if (pendingUnlink && pendingUnlink.success) pendingUnlink.success({});
+  const raceAfter = photoUtil.storageUsage();
+  check('async unlink keeps old usage until file is gone, then recomputes',
+    raceBefore.bytes === 1000 && raceDuring.bytes === 1000 && raceAfter.bytes === 0,
+    JSON.stringify({ before: raceBefore.bytes, during: raceDuring.bytes, after: raceAfter.bytes }));
+  wx.getFileSystemManager = baseFsFactory;
+
   console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
   process.exit(failed ? 1 : 0);
 })();

@@ -1325,6 +1325,17 @@ check('switching poster theme clears cached poster image',
   themePoster.data.posterPath === '' && themePoster.posterPath === '',
   JSON.stringify({ data: themePoster.data.posterPath, inst: themePoster.posterPath }));
 
+// —— 缓存里的主题名是原型键（constructor）时不能当成主题配置 ——
+storage['pj_poster_theme'] = 'constructor';
+const protoThemePoster = instantiate(posterConfig);
+protoThemePoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const protoThemeInitial = protoThemePoster.data.theme;
+protoThemePoster.setTheme({ currentTarget: { dataset: { theme: 'constructor' } } });
+check('poster rejects prototype-key theme names from storage and dataset',
+  protoThemeInitial === 'night' && protoThemePoster.data.theme === 'night',
+  JSON.stringify({ initial: protoThemeInitial, after: protoThemePoster.data.theme }));
+delete storage['pj_poster_theme'];
+
 // —— 海报切换主题时旧主题尚未返回的导出作废，不覆盖新主题缓存图 ——
 const exportCalls = [];
 wx.canvasToTempFilePath = (opts) => { exportCalls.push(opts); };
@@ -2066,6 +2077,74 @@ check('backup restore ignores non-local avatar path and keeps current avatar fil
     restoreFs.unlinked.length === 0 &&
     junkAvatarModal && junkAvatarModal.content.indexOf('备份头像不在本机') >= 0,
   JSON.stringify({ profile: storage[profileUtilForBackup.KEY], unlinked: restoreFs.unlinked, modal: junkAvatarModal && junkAvatarModal.content }));
+
+// —— 备份恢复：头像路径指向本机照片目录（文件存在）也不算有效头像，不能把旅程照片写成头像 ——
+restoreFs.existing.push('/userdata/photos/visit-x/0.jpg');
+restoreFs.unlinked.length = 0;
+storage[store.KEY] = [{
+  id: 'avatar-guard-visit', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/visit-x/0.jpg'], videos: [], createdAt: 1
+}];
+storage[profileUtilForBackup.KEY] = { name: '阿旅', avatar: 'local://avatar/profile/old.jpg' };
+restoreFs.backupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '备份昵称', avatar: 'local://photos/visit-x/0.jpg' }
+});
+const crossDirAvatar = instantiate(backupConfig);
+crossDirAvatar.readBackup('/tmp/cross-avatar.json');
+const crossAvatarModal = modals[modals.length - 1];
+check('backup restore rejects avatar path in photo directory and keeps current avatar',
+  storage[profileUtilForBackup.KEY].avatar === 'local://avatar/profile/old.jpg' &&
+    storage[profileUtilForBackup.KEY].name === '备份昵称' &&
+    restoreFs.unlinked.length === 0 &&
+    crossAvatarModal && crossAvatarModal.content.indexOf('备份头像不在本机') >= 0,
+  JSON.stringify({ profile: storage[profileUtilForBackup.KEY], unlinked: restoreFs.unlinked, modal: crossAvatarModal && crossAvatarModal.content }));
+
+// —— 备份导出：离开备份页后分享/复制回调才返回，不再弹提示或写回已卸载页面 ——
+const exportFs = { written: '' };
+const exportFsObj = () => ({
+  mkdirSync() {},
+  writeFileSync(p, data) { exportFs.written = data; },
+  statSync() { return { size: exportFs.written.length || 1 }; },
+  readdirSync() { return []; },
+  unlinkSync() {}
+});
+wx.getFileSystemManager = exportFsObj;
+storage[store.KEY] = [{
+  id: 'export-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 1
+}];
+let shareOpts = null;
+wx.shareFileMessage = (opts) => { shareOpts = opts; };
+const bkExportToasts = toasts.length;
+const bkExportModals = modals.length;
+const exportBackupPage = instantiate(backupConfig);
+exportBackupPage.onShow();
+exportBackupPage.exportBackup();
+exportBackupPage.onUnload();
+if (shareOpts && shareOpts.success) shareOpts.success({});
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('backup export share success after unload does not toast or open modal',
+  !!shareOpts && toasts.length === bkExportToasts && modals.length === bkExportModals,
+  JSON.stringify({ share: !!shareOpts, toasts: toasts.length - bkExportToasts, modals: modals.length - bkExportModals }));
+delete wx.shareFileMessage;
+delete storage['pj_last_backup'];
+let clipOpts = null;
+wx.setClipboardData = (opts) => { clipOpts = opts; };
+const bkFallbackModals = modals.length;
+const bkFallbackToasts = toasts.length;
+const fallbackBackupPage = instantiate(backupConfig);
+fallbackBackupPage.onShow();
+fallbackBackupPage.exportBackup();
+fallbackBackupPage.onUnload();
+if (clipOpts && clipOpts.success) clipOpts.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('backup export clipboard fallback success after unload skips copied modal',
+  !!clipOpts && modals.length === bkFallbackModals + 1 && toasts.length === bkFallbackToasts,
+  JSON.stringify({ clip: !!clipOpts, modals: modals.length - bkFallbackModals, toasts: toasts.length - bkFallbackToasts }));
+delete wx.setClipboardData;
+delete storage['pj_last_backup'];
 wx.getFileSystemManager = origGetFs;
 
 // —— 全部旅程搜索：地点只记区县时搜地级市/省份全称也能命中，自治州支持短名与「X州」 ——
@@ -2097,6 +2176,17 @@ check('journeys search still matches place and note',
   JSON.stringify(journeySearch('苏州')) === JSON.stringify(['sq3']) &&
     JSON.stringify(journeySearch('拙政园')) === JSON.stringify(['sq3']),
   JSON.stringify({ place: journeySearch('苏州'), note: journeySearch('拙政园') }));
+check('journeys search accepts date as displayed on the card (dot / Chinese style)',
+  JSON.stringify(journeySearch('2025.08')) === JSON.stringify(['sq1', 'sq2', 'sq3']) &&
+    JSON.stringify(journeySearch('2025.8.11')) === JSON.stringify(['sq2']) &&
+    JSON.stringify(journeySearch('2025年8月12日')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('2025-08-10')) === JSON.stringify(['sq3']),
+  JSON.stringify({ month: journeySearch('2025.08'), day: journeySearch('2025.8.11'), cn: journeySearch('2025年8月12日') }));
+check('journeys search keeps non-date queries and impossible dates literal',
+  JSON.stringify(journeySearch('2025.13')) === JSON.stringify([]) &&
+    JSON.stringify(journeySearch('sq')) === JSON.stringify([]) &&
+    JSON.stringify(journeySearch('拙政园 2024')) === JSON.stringify([]),
+  JSON.stringify({ badMonth: journeySearch('2025.13'), raw: journeySearch('sq'), mixed: journeySearch('拙政园 2024') }));
 
 // —— 精选城市数口径：区县与城市简称归到同一地级市，归属不到省份的国内地名不算城市 ——
 storage[store.KEY] = [
@@ -2884,6 +2974,29 @@ check('me export all stops after page unload',
   JSON.stringify({ started: meExportStarted, calls: albumTestCalls.length - meExportCallsBefore,
     toasts: toasts.length - meExportToasts, hides: albumLoading.hide - meExportHideBefore }));
 
+// —— 「我的」是 tab 页：切到别的 tab 只触发 onHide 不卸载，批量导出同样要停下 ——
+storage[store.KEY] = [{
+  id: 'me-hide-export', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/m8.jpg', 'local://photos/m9.jpg'], videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const meHideDrop = instantiate(meConfig);
+const meHideToasts = toasts.length;
+const meHideBefore = albumLoading.hide;
+const meHideCallsBefore = albumTestCalls.length;
+meHideDrop.exportAllMedia();
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const meHideStarted = albumTestCalls.length - meHideCallsBefore;
+meHideDrop.onHide();
+albumTestCalls[albumTestCalls.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('me export all stops when tab page is hidden',
+  meHideStarted === 1 && albumTestCalls.length === meHideCallsBefore + 1 &&
+    toasts.length === meHideToasts && albumLoading.hide === meHideBefore + 1,
+  JSON.stringify({ started: meHideStarted, calls: albumTestCalls.length - meHideCallsBefore,
+    toasts: toasts.length - meHideToasts, hides: albumLoading.hide - meHideBefore }));
+
 // —— 批量保存同步防重入：隐私授权返回前连点不会同时弹两次确认、跑两份导出 ——
 const prevPrivacyForDouble = wx.requirePrivacyAuthorize;
 let pendingPrivacyAll = [];
@@ -3034,6 +3147,41 @@ photoUtil.savePhotoSet = origSavePhotoSetForLeave;
 photoUtil.saveVideo = origSaveVideoForLeave;
 photoUtil.removePhoto = origRemovePhotoForLeave;
 photoUtil.removeVideo = origRemoveVideoForLeave;
+
+// —— 精选瞬间/全部旅程：同段旅程重复照片只列一次；空地点旅程跳转用原始空地点 ——
+delete storage[store.KEY];
+storage[store.KEY] = [{
+  id: 'hl-edge', countryId: '156', countryZh: '中国', place: '', date: '2025-08-12',
+  photos: ['local://photos/e1.jpg', 'local://photos/e1.jpg'], favorites: ['local://photos/e1.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+const origPathExistsHl = photoUtil.pathExists;
+photoUtil.pathExists = () => true;
+const hlEdge = instantiate(highlightsConfig);
+hlEdge.onShow();
+photoUtil.pathExists = origPathExistsHl;
+const hlEdgeItem = hlEdge.items[0];
+const hlBefore = navUrls.length;
+hlEdge.openVisit(hlEdgeItem);
+const hlUrl = navUrls[navUrls.length - 1] || '';
+check('highlights dedupes repeated photo path and links place-less visit with raw empty place',
+  hlEdge.items.length === 1 && hlEdge.data.total === 1 && hlEdge.data.groups[0].count === 1 &&
+    hlEdgeItem.place === '旅行足迹' && hlEdgeItem.rawPlace === '' &&
+    navUrls.length === hlBefore + 1 && hlUrl.indexOf('place=&') >= 0,
+  JSON.stringify({ items: hlEdge.items.length, url: hlUrl }));
+
+const journeyEdge = instantiate(journeysConfig);
+journeyEdge.onShow();
+const journeyEdgeItem = journeyEdge.data.groups[0].items[0];
+const jeBefore = navUrls.length;
+journeyEdge.openVisit({ currentTarget: { dataset: {
+  country: journeyEdgeItem.countryId, place: journeyEdgeItem.rawPlace, countryZh: journeyEdgeItem.countryZh,
+  provinceCode: journeyEdgeItem.provinceCode, prefecture: journeyEdgeItem.prefecture } } });
+const jeUrl = navUrls[navUrls.length - 1] || '';
+check('journeys list keeps display fallback but exposes raw place for navigation',
+  journeyEdgeItem.place === '旅行足迹' && journeyEdgeItem.rawPlace === '' &&
+    navUrls.length === jeBefore + 1 && jeUrl.indexOf('place=&') >= 0,
+  JSON.stringify({ place: journeyEdgeItem.place, raw: journeyEdgeItem.rawPlace, url: jeUrl }));
 
 const shareMenuCalls = [];
 wx.showShareImageMenu = (opts) => { shareMenuCalls.push(opts); };

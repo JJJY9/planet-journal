@@ -80,6 +80,11 @@ const THEME_LIST = [
   { id: 'paper', label: THEMES.paper.label }
 ];
 
+// 只认 THEMES 的自有键：缓存或参数里的 constructor / __proto__ 会命中原型，取到的不是主题配置
+function isTheme(value) {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(THEMES, value);
+}
+
 function decode(value) {
   if (value == null) return '';
   try {
@@ -233,7 +238,7 @@ Page({
     let theme = 'night';
     try {
       const savedTheme = wx.getStorageSync(THEME_KEY);
-      if (THEMES[savedTheme]) theme = savedTheme;
+      if (isTheme(savedTheme)) theme = savedTheme;
     } catch (e) {}
     this.setData({ theme: theme });
     if (options.month) {
@@ -464,7 +469,7 @@ Page({
   setTheme(e) {
     if (this.data.guest) return;
     const theme = e.currentTarget.dataset.theme;
-    if (!THEMES[theme] || theme === this.data.theme) return;
+    if (!isTheme(theme) || theme === this.data.theme) return;
     this.setData({ theme: theme, posterPath: '' });
     try {
       wx.setStorageSync(THEME_KEY, theme);
@@ -472,6 +477,7 @@ Page({
     this.invalidatePoster();
     if (this.ctx) {
       this.draw();
+      if (this.exportTimer) clearTimeout(this.exportTimer);
       this.exportTimer = setTimeout(() => this.exportPoster(), 80);
     }
   },
@@ -530,6 +536,7 @@ Page({
       const urls = this.photoUrls || [];
       this.imagesPending = urls.length;
       if (!urls.length) {
+        if (this.exportTimer) clearTimeout(this.exportTimer);
         this.exportTimer = setTimeout(() => this.exportPoster(), 80);
         return;
       }
@@ -544,6 +551,7 @@ Page({
           this.draw();
           if (pending === 0) {
             this.invalidatePoster();
+            if (this.exportTimer) clearTimeout(this.exportTimer);
             this.exportTimer = setTimeout(() => this.exportPoster(), 120);
           }
         };
@@ -553,6 +561,7 @@ Page({
           if (pending === 0) this.imagesPending = 0;
           if (pending === 0) {
             this.invalidatePoster();
+            if (this.exportTimer) clearTimeout(this.exportTimer);
             this.exportTimer = setTimeout(() => this.exportPoster(), 120);
           }
         };
@@ -572,7 +581,7 @@ Page({
     }
     const L = posterUtil.layout(W, H, { extras: extraCount, hasNote: !!this.data.note });
     const pad = L.pad;
-    const theme = THEMES[this.data.theme] || THEMES.night;
+    const theme = isTheme(this.data.theme) ? THEMES[this.data.theme] : THEMES.night;
     ctx.clearRect(0, 0, W, H);
 
     const bg = ctx.createLinearGradient(0, 0, W * 0.6, H);

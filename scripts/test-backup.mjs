@@ -338,6 +338,75 @@ check(
   spacedPlaceParsed.ok && spacedPlaceParsed.visits.length === 1 && spacedPlaceParsed.visits[0].place === '京都',
   JSON.stringify(spacedPlaceParsed.visits && spacedPlaceParsed.visits[0] && spacedPlaceParsed.visits[0].place)
 );
+
+// —— 恢复备份：媒体路径限定在本机媒体目录、头像限定在 avatar/ 目录、重复路径去重、BOM 兼容 ——
+const scopedCleaned = backup.stripMissingMedia([{
+  id: 'scope',
+  countryId: '156',
+  place: '杭州',
+  photos: [
+    'local://avatar/profile/here.jpg',
+    'local://photos/../avatar/profile/here.jpg',
+    'local://photos/vr/here.jpg',
+    'local://photos/vr/here.jpg'
+  ],
+  favorites: ['local://photos/vr/here.jpg', 'local://photos/vr/here.jpg'],
+  videos: [
+    { src: 'local://avatar/profile/here.mp4' },
+    { src: 'local://videos/vr/here.mp4', thumb: 'local://photos/../here.jpg' }
+  ]
+}], photoUtil.pathExists);
+const scopedVisit = scopedCleaned.visits[0];
+check(
+  'restore keeps only local photo/video paths inside photos/ or videos/ without traversal',
+  JSON.stringify(scopedVisit.photos) === JSON.stringify(['local://photos/vr/here.jpg']) &&
+    scopedCleaned.missingPhotos === 2 &&
+    scopedVisit.videos.length === 1 && scopedVisit.videos[0].src === 'local://videos/vr/here.mp4' &&
+    scopedVisit.videos[0].thumb === '' && scopedCleaned.missingVideos === 1,
+  JSON.stringify({ photos: scopedVisit.photos, videos: scopedVisit.videos, missingPhotos: scopedCleaned.missingPhotos })
+);
+check(
+  'restore dedupes duplicate favorite paths',
+  JSON.stringify(scopedVisit.favorites) === JSON.stringify(['local://photos/vr/here.jpg']),
+  JSON.stringify(scopedVisit.favorites)
+);
+check(
+  'avatar restore only accepts local://avatar/ paths',
+  backup.isAvatarPath('local://avatar/profile/here.jpg') &&
+    !backup.isAvatarPath('local://photos/vr/here.jpg') &&
+    !backup.isAvatarPath('local://avatar/../photos/vr/here.jpg') &&
+    !backup.isAvatarPath('https://example.com/a.png') &&
+    !backup.isAvatarPath('local://avatar/') &&
+    !backup.isAvatarPath('__proto__'),
+  JSON.stringify({ good: backup.isAvatarPath('local://avatar/profile/here.jpg'), bad: backup.isAvatarPath('local://photos/vr/here.jpg') })
+);
+const dupParsed = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [{
+    id: 'dup',
+    countryId: '156',
+    place: '杭州',
+    photos: ['/images/seed/here.jpg', '/images/seed/here.jpg', 'local://photos/vr/here.jpg'],
+    favorites: ['/images/seed/here.jpg', '/images/seed/here.jpg']
+  }]
+}));
+check(
+  'parsed backup dedupes duplicate photo and favorite paths',
+  dupParsed.ok && JSON.stringify(dupParsed.visits[0].photos) === JSON.stringify(['/images/seed/here.jpg', 'local://photos/vr/here.jpg']) &&
+    JSON.stringify(dupParsed.visits[0].favorites) === JSON.stringify(['/images/seed/here.jpg']),
+  JSON.stringify({ photos: dupParsed.visits[0].photos, favorites: dupParsed.visits[0].favorites })
+);
+const bomParsed = backup.parseBackup('﻿' + JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [{ id: 'bom', countryId: '156', place: '杭州', date: '2025-08-12' }]
+}));
+check(
+  'parseBackup accepts JSON saved with UTF-8 BOM',
+  bomParsed.ok && bomParsed.visits.length === 1 && bomParsed.visits[0].id === 'bom',
+  JSON.stringify(bomParsed.error || bomParsed.visits.length)
+);
 delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

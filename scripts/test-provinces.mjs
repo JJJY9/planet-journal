@@ -734,5 +734,26 @@ for (const [place, code, pref] of hkMoCases) {
 check('HK/MO full names and English aliases resolve to their city prefecture',
   hkMoBad.length === 0, JSON.stringify(hkMoBad));
 
+// 只填省名的旅程编辑后旧记录里可能残留地级市：不能借残留字段把省份旅程算成城市
+const staleTw = { countryId: '158', place: '台湾', provinceCode: 'TW', prefecture: '台北' };
+check('province-only Taiwan ignores stale stored prefecture',
+  china.prefectureForVisit(staleTw) === null &&
+    china.resolveVisitAttribution(staleTw).prefecture === '' &&
+    china.prefectureStats([staleTw]).visitedCityCount === 0 &&
+    china.buildStats([staleTw]).visitedCityCount === 0 &&
+    china.prefectureForVisit({ countryId: '156', place: '台湾', prefecture: '台北' }) === null,
+  JSON.stringify({ pref: china.prefectureForVisit(staleTw), attr: china.resolveVisitAttribution(staleTw) }));
+const staleZhejiang = { countryId: '156', place: '浙江', provinceCode: '02', prefecture: '杭州', date: '2025-05-01' };
+check('province-only mainland visit ignores stale stored prefecture',
+  china.prefectureForVisit(staleZhejiang) === null && china.resolveVisitAttribution(staleZhejiang).prefecture === '' &&
+    china.prefectureStats([staleZhejiang]).visitedCityCount === 0,
+  JSON.stringify(china.resolveVisitAttribution(staleZhejiang)));
+check('municipality and city-named provinces still count as city',
+  china.prefectureForVisit({ countryId: '156', place: '北京', provinceCode: '22', prefecture: '北京' }).name === '北京' &&
+    china.prefectureForVisit({ countryId: '156', place: '北京市', provinceCode: '22' }).name === '北京' &&
+    china.prefectureForVisit({ countryId: '156', place: '香港', provinceCode: 'HK', prefecture: '香港' }).name === '香港' &&
+    china.prefectureForVisit({ countryId: '156', place: '吉林' }).name === '吉林' &&
+    china.prefectureForVisit({ countryId: '158', place: '台北', prefecture: '台北' }).name === '台北');
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

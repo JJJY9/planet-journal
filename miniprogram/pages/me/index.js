@@ -47,6 +47,10 @@ Page({
   },
 
   onHide() {
+    // 「我的」是 tab 页，切走时不会触发 onUnload：批量导出要在页面隐藏时停下，
+    // 不能带着全局加载遮罩和后续保存跑到别的 tab，回来看时还接着弹提示
+    this.exportAborted = true;
+    this.exportToken = (this.exportToken || 0) + 1;
     // 切换 tab 时取消本页挂起的隐私授权，避免在别的页面被一并结算。
     const gate = this.selectComponent ? this.selectComponent('#privacy-gate') : null;
     if (gate) getApp().cancelPrivacyForGate(gate);
@@ -88,6 +92,8 @@ Page({
         provinceCode: visits[i].provinceCode || '',
         prefecture: visits[i].prefecture || '',
         place: visits[i].place || '旅行足迹',
+        // 显示用「旅行足迹」兜底，跳转城市页仍按原始地点匹配
+        rawPlace: typeof visits[i].place === 'string' ? visits[i].place : '',
         lon: visits[i].lon,
         lat: visits[i].lat,
         bytes: bytes,
@@ -206,8 +212,9 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const item = this.data.topStorage[index];
     if (!item) return;
+    const place = item.rawPlace != null ? item.rawPlace : item.place;
     let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
-      '&place=' + encodeURIComponent(item.place) +
+      '&place=' + encodeURIComponent(place) +
       '&countryZh=' + encodeURIComponent(item.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(item.provinceCode || '') +
       '&prefecture=' + encodeURIComponent(item.prefecture || '');
@@ -327,6 +334,10 @@ Page({
 
   exportAllMedia() {
     if (this.exporting) return;
+    this.exportAborted = false;
+    this.exportToken = (this.exportToken || 0) + 1;
+    const token = this.exportToken;
+    const stopped = () => this.unloaded || this.exportAborted || token !== this.exportToken;
     this.exporting = true;
     const release = () => { this.exporting = false; };
     // 示例旅程的图片是包内占位图，不导出到用户相册；在示例里补充的照片/视频属于用户媒体，照常导出
@@ -354,7 +365,7 @@ Page({
       return;
     }
     privacyUtil.ensureAuthorized(privacyUtil.albumHint(photoCount, videoCount)).then((ok) => {
-      if (!ok || this.unloaded) {
+      if (!ok || stopped()) {
         release();
         return;
       }
@@ -363,7 +374,7 @@ Page({
         content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。',
         confirmText: '导出',
       success: (res) => {
-        if (!res.confirm || this.unloaded) {
+        if (!res.confirm || stopped()) {
           release();
           return;
         }
@@ -374,12 +385,12 @@ Page({
         const finish = () => {
           release();
           wx.hideLoading();
-          if (this.unloaded) return;
+          if (stopped()) return;
           wx.showToast(toastUtil.batchResult(saved, failed, '项'));
         };
         const next = () => {
           // 离开页面后停掉剩余媒体的保存并收起全局加载框，不再在别的页面弹提示
-          if (this.unloaded) {
+          if (stopped()) {
             release();
             wx.hideLoading();
             return;
@@ -391,7 +402,7 @@ Page({
           const job = jobs[index++];
           photoUtil.prepareForAlbum(job.path, job.kind)
             .then((file) => {
-              if (this.unloaded) {
+              if (stopped()) {
                 photoUtil.cleanupAlbumFile(file);
                 release();
                 wx.hideLoading();
@@ -413,7 +424,7 @@ Page({
                 },
                 fail: (err) => {
                   photoUtil.cleanupAlbumFile(file);
-                  if (this.unloaded) {
+                  if (stopped()) {
                     release();
                     wx.hideLoading();
                     return;
