@@ -448,6 +448,7 @@ Page({
   },
 
   saveSelected() {
+    if (this.batchSelecting || this.exportingPhotos) return;
     const paths = [];
     const visits = this.data.visits || [];
     for (let i = 0; i < visits.length; i++) {
@@ -460,32 +461,44 @@ Page({
       wx.showToast({ title: '先选择要保存的照片', icon: 'none' });
       return;
     }
+    // 隐私授权与确认弹窗返回前是异步窗口，连点会同时进入两次导出
+    this.batchSelecting = true;
+    const release = () => { this.batchSelecting = false; };
     privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
-      if (!ok || this.unloaded) return;
+      if (!ok || this.unloaded) {
+        release();
+        return;
+      }
       wx.showModal({
         title: '保存到手机相册',
         content: '将保存选中的 ' + paths.length + ' 张照片。',
         confirmText: '保存',
         success: (res) => {
           if (res.confirm && !this.unloaded) this.exportPhotos(paths);
-        }
+          release();
+        },
+        fail: release
       });
     });
   },
 
   exportPhotos(paths) {
+    if (this.exportingPhotos) return;
+    this.exportingPhotos = true;
     let index = 0;
     let saved = 0;
     let failed = 0;
     wx.showLoading({ title: '保存到相册', mask: true });
     const finish = () => {
       wx.hideLoading();
+      this.exportingPhotos = false;
       if (this.unloaded) return;
       wx.showToast(toastUtil.batchResult(saved, failed, '张'));
     };
     const next = () => {
       // 离开页面后停掉剩余照片的保存并收起全局加载框，不再在别的页面弹提示
       if (this.unloaded) {
+        this.exportingPhotos = false;
         wx.hideLoading();
         return;
       }
@@ -498,6 +511,7 @@ Page({
         .then((file) => {
           // 准备相册临时文件期间离开页面：不再调用保存，清理临时文件并收起加载框
           if (this.unloaded) {
+            this.exportingPhotos = false;
             photoUtil.cleanupAlbumFile(file);
             wx.hideLoading();
             return;
@@ -518,15 +532,18 @@ Page({
             fail: (err) => {
               photoUtil.cleanupAlbumFile(file);
               if (this.unloaded) {
+                this.exportingPhotos = false;
                 wx.hideLoading();
                 return;
               }
               if (privacyUtil.explain(err)) {
+                this.exportingPhotos = false;
                 wx.hideLoading();
                 return;
               }
               const msg = (err && err.errMsg) || '';
               if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+                this.exportingPhotos = false;
                 wx.hideLoading();
                 wx.showModal({
                   title: '需要相册权限',
@@ -958,6 +975,7 @@ Page({
   },
 
   saveVisitMedia(e) {
+    if (this.batchVisitMedia) return;
     const vi = Number(e.currentTarget.dataset.vindex);
     const visit = this.data.visits[vi];
     if (!visit) return;
@@ -980,25 +998,36 @@ Page({
       wx.showToast({ title: '这段旅程没有媒体', icon: 'none' });
       return;
     }
+    // 隐私授权、确认弹窗与逐项保存期间都持有锁，连点不会同时跑两份导出
+    this.batchVisitMedia = true;
+    const release = () => { this.batchVisitMedia = false; };
     privacyUtil.ensureAuthorized(privacyUtil.albumHint(photoJobs, videoJobs)).then((ok) => {
-      if (!ok || this.unloaded) return;
+      if (!ok || this.unloaded) {
+        release();
+        return;
+      }
       wx.showModal({
         title: '保存到手机相册',
         content: '将保存 ' + (raw.photos || []).length + ' 张照片、' + (raw.videos || []).length + ' 段视频。',
       confirmText: '保存',
       success: (res) => {
-        if (!res.confirm || this.unloaded) return;
+        if (!res.confirm || this.unloaded) {
+          release();
+          return;
+        }
         let index = 0;
         let saved = 0;
         let failed = 0;
         wx.showLoading({ title: '保存到相册', mask: true });
         const finish = () => {
           wx.hideLoading();
+          release();
           if (this.unloaded) return;
           wx.showToast(toastUtil.batchResult(saved, failed, '项'));
         };
         const next = () => {
           if (this.unloaded) {
+            release();
             wx.hideLoading();
             return;
           }
@@ -1010,6 +1039,7 @@ Page({
           photoUtil.prepareForAlbum(job.path, job.kind)
             .then((file) => {
               if (this.unloaded) {
+                release();
                 photoUtil.cleanupAlbumFile(file);
                 wx.hideLoading();
                 return;
@@ -1031,15 +1061,18 @@ Page({
                 fail: (err) => {
                   photoUtil.cleanupAlbumFile(file);
                   if (this.unloaded) {
+                    release();
                     wx.hideLoading();
                     return;
                   }
                   if (privacyUtil.explain(err, job.kind === 'video' ? 'saveVideoToPhotosAlbum' : 'saveImageToPhotosAlbum')) {
+                    release();
                     wx.hideLoading();
                     return;
                   }
                   const msg = (err && err.errMsg) || '';
                   if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+                    release();
                     wx.hideLoading();
                     wx.showModal({
                       title: '需要相册权限',
@@ -1062,7 +1095,8 @@ Page({
             });
         };
         next();
-      }
+      },
+      fail: release
       });
     });
   },

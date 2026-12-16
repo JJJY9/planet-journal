@@ -422,15 +422,29 @@ Page({
     const saved = [];
     const savedVideos = [];
     const savedThumbs = {};
+    let aborted = false;
     const removeSavedPhotos = () => {
       for (let i = 0; i < saved.length; i++) {
         photoUtil.removePhoto(saved[i]);
         if (savedThumbs[saved[i]]) photoUtil.removePhoto(savedThumbs[saved[i]]);
       }
     };
-    const failPersist = () => {
+    const rollbackAll = () => {
       removeSavedPhotos();
       for (let i = 0; i < savedVideos.length; i++) photoUtil.removeVideo(savedVideos[i]);
+    };
+    // 保存媒体期间离开页面：停止后续保存并清理本次已写入的本地文件，不再写回旅程记录
+    const stopIfUnloaded = () => {
+      if (!this.unloaded) return false;
+      if (mediaTotal) wx.hideLoading();
+      if (!aborted) {
+        aborted = true;
+        rollbackAll();
+      }
+      return true;
+    };
+    const failPersist = () => {
+      rollbackAll();
       if (mediaTotal) wx.hideLoading();
       if (this.unloaded) return;
       this.setData({ saving: false, savingText: '' });
@@ -441,6 +455,7 @@ Page({
       });
     };
     const finish = () => {
+      if (stopIfUnloaded()) return;
       const nextPlace = d.place.trim();
       let attribution;
       if (appendVisit) {
@@ -540,8 +555,8 @@ Page({
       }, 700);
     };
     const fail = () => {
-      removeSavedPhotos();
-      for (let i = 0; i < savedVideos.length; i++) photoUtil.removeVideo(savedVideos[i]);
+      if (stopIfUnloaded()) return;
+      rollbackAll();
       if (mediaTotal) wx.hideLoading();
       if (this.unloaded) return;
       this.setData({ saving: false, savingText: '' });
@@ -552,6 +567,7 @@ Page({
       });
     };
     const stepVideos = (vi) => {
+      if (stopIfUnloaded()) return;
       if (vi >= videoTotal) {
         finish();
         return;
@@ -567,11 +583,13 @@ Page({
             duration: video.duration,
             size: Number(savedVideo.size) || Number(video.size) || 0
           });
+          if (stopIfUnloaded()) return;
           stepVideos(vi + 1);
         })
         .catch(fail);
     };
     const stepPhotos = (i) => {
+      if (stopIfUnloaded()) return;
       if (i >= photoTotal) {
         stepVideos(0);
         return;
@@ -582,6 +600,7 @@ Page({
         .then((photo) => {
           saved.push(photo.src);
           if (photo.thumb) savedThumbs[photo.src] = photo.thumb;
+          if (stopIfUnloaded()) return;
           stepPhotos(i + 1);
         })
         .catch(fail);

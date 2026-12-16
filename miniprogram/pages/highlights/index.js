@@ -174,21 +174,31 @@ Page({
   },
 
   saveAll() {
-    if (this.data.saving || !this.items || !this.items.length) return;
+    if (this.data.saving || this.batchOpening || !this.items || !this.items.length) return;
+    // 隐私授权与确认弹窗返回前是异步窗口，连点会同时进入两次导出
+    this.batchOpening = true;
+    const release = () => { this.batchOpening = false; };
     privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
-      if (!ok || this.unloaded) return;
+      if (!ok || this.unloaded) {
+        release();
+        return;
+      }
       wx.showModal({
         title: '保存全部精选',
         content: '将保存 ' + this.items.length + ' 张照片到手机相册。',
         confirmText: '保存',
         success: (res) => {
           if (res.confirm && !this.unloaded) this.exportAll();
-        }
+          release();
+        },
+        fail: release
       });
     });
   },
 
   exportAll() {
+    if (this.exporting) return;
+    this.exporting = true;
     const items = (this.items || []).slice();
     let index = 0;
     let saved = 0;
@@ -197,6 +207,7 @@ Page({
     wx.showLoading({ title: '保存到相册', mask: true });
     const finish = () => {
       wx.hideLoading();
+      this.exporting = false;
       if (this.unloaded) return;
       this.setData({ saving: false });
       wx.showToast(toastUtil.batchResult(saved, failed, '张'));
@@ -204,6 +215,7 @@ Page({
     const next = () => {
       // 离开页面后停掉剩余照片的保存并收起全局加载框，不再写回已卸载页面
       if (this.unloaded) {
+        this.exporting = false;
         wx.hideLoading();
         return;
       }
@@ -215,6 +227,7 @@ Page({
       photoUtil.prepareForAlbum(item.path, 'image')
         .then((file) => {
           if (this.unloaded) {
+            this.exporting = false;
             photoUtil.cleanupAlbumFile(file);
             wx.hideLoading();
             return;
@@ -235,16 +248,19 @@ Page({
             fail: (err) => {
               photoUtil.cleanupAlbumFile(file);
               if (this.unloaded) {
+                this.exporting = false;
                 wx.hideLoading();
                 return;
               }
               if (privacyUtil.explain(err)) {
+                this.exporting = false;
                 wx.hideLoading();
                 this.setData({ saving: false });
                 return;
               }
               const msg = (err && err.errMsg) || '';
               if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
+                this.exporting = false;
                 wx.hideLoading();
                 this.setData({ saving: false });
                 wx.showModal({

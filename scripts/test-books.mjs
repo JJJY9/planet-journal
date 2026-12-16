@@ -197,5 +197,20 @@ check('resume matches trimmed foreign book with filter year',
     [{ countryId: '392', place: ' 东京 ', date: '2025-05-01', photos: ['a'], videos: [] }]
   ));
 
+// 异常空记录（迁移/恢复遗留的 null、undefined）不参与聚合，也不会让书架崩溃
+let dirtyBooks = null;
+try {
+  dirtyBooks = books.buildBooks([
+    null,
+    undefined,
+    { countryId: '156', countryZh: '中国', place: '成都', date: '2024-02-11', photos: ['a'], videos: [] }
+  ], () => 'cover');
+} catch (e) {
+  dirtyBooks = null;
+}
+check('buildBooks skips null entries without crashing',
+  Array.isArray(dirtyBooks) && dirtyBooks.length === 1 && dirtyBooks[0].name === '成都',
+  JSON.stringify(dirtyBooks && dirtyBooks.map((b) => b.name)));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -422,6 +422,25 @@ check(
   JSON.stringify(migratedUnknown.map((v) => v.id))
 );
 
+// 异常空记录不随迁移落盘，也不出现在 all()/storedVisits() 里，后续统计不会读到 null 崩溃
+const cleanMigrated = store.all();
+let statsOkAfterNull = true;
+try {
+  const stat = store.stats(cleanMigrated);
+  statsOkAfterNull = typeof stat.photos === 'number';
+} catch (e) {
+  statsOkAfterNull = false;
+}
+check(
+  'null records are dropped from migrated storage and stats stays safe',
+  cleanMigrated.length === 11 && cleanMigrated.every((v) => v && typeof v === 'object') &&
+    (storage[store.KEY] || []).length === 11 &&
+    (storage[store.KEY] || []).every((v) => v && typeof v === 'object') &&
+    store.storedVisits().every((v) => v && typeof v === 'object') &&
+    statsOkAfterNull,
+  JSON.stringify({ all: cleanMigrated.length, stored: (storage[store.KEY] || []).length, statsOkAfterNull: statsOkAfterNull })
+);
+
 storage[store.KEY] = [];
 check('empty data is not reseeded', store.all().length === 0);
 
@@ -439,14 +458,27 @@ delete legacyKyotoNoFav.favorites;
 const mergedLegacy = store.merge([legacyKyotoNoFav, copy(LEGACY_BEIJING)], { replaceUntouchedSeeds: true });
 const afterLegacyMerge = store.all();
 check(
-  'restoring untouched legacy backup seeds does not replace or adopt them',
-  mergedLegacy.replaced === 0 && mergedLegacy.skipped === 1 && mergedLegacy.added === 1 &&
+  'restoring untouched legacy backup seeds does not replace, adopt or count them as added',
+  mergedLegacy.replaced === 0 && mergedLegacy.skipped === 2 && mergedLegacy.added === 0 &&
     afterLegacyMerge.length === 10 &&
     !afterLegacyMerge.some((v) => v.convertedFromSeed) &&
     store.ownVisits(afterLegacyMerge).length === 0 &&
     store.get('seed-cn-beijing').note === '故宫与胡同' &&
     !afterLegacyMerge.some((v) => v.place === '京都'),
   JSON.stringify({ mergedLegacy: mergedLegacy, after: afterLegacyMerge.map((v) => v.id) })
+);
+
+// 旧世界版备份里用户自己的旅程照常恢复；同一份备份里未改动的旧示例跳过且不计入新增
+const restoredOwn = { id: 'visit-old-kobe', countryId: '392', countryZh: '日本', countryEn: 'Japan', place: '神户', date: '2024-05-01', photos: [], favorites: [], createdAt: 1714521600000 };
+const mergedLegacyOwn = store.merge([legacyKyotoNoFav, restoredOwn], { replaceUntouchedSeeds: true });
+const afterLegacyOwn = store.all();
+check(
+  'restoring legacy backup counts only real user journeys',
+  mergedLegacyOwn.added === 1 && mergedLegacyOwn.skipped === 1 && mergedLegacyOwn.replaced === 0 &&
+    afterLegacyOwn.some((v) => v.id === 'visit-old-kobe') &&
+    !afterLegacyOwn.some((v) => v.id === 'seed-jp-kyoto') &&
+    afterLegacyOwn.length === 11,
+  JSON.stringify({ merged: mergedLegacyOwn, after: afterLegacyOwn.map((v) => v.id) })
 );
 
 // 旧世界版只剩一条未改动的 seed-cn-beijing（与中国版同 id）：也要认出是旧示例并换成中国版示例

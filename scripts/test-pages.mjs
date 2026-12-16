@@ -2884,6 +2884,157 @@ check('me export all stops after page unload',
   JSON.stringify({ started: meExportStarted, calls: albumTestCalls.length - meExportCallsBefore,
     toasts: toasts.length - meExportToasts, hides: albumLoading.hide - meExportHideBefore }));
 
+// —— 批量保存同步防重入：隐私授权返回前连点不会同时弹两次确认、跑两份导出 ——
+const prevPrivacyForDouble = wx.requirePrivacyAuthorize;
+let pendingPrivacyAll = [];
+wx.requirePrivacyAuthorize = (opts) => { pendingPrivacyAll.push(opts); };
+
+storage[store.KEY] = [{
+  id: 'hl-double', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/d1.jpg', 'local://photos/d2.jpg'],
+  favorites: ['local://photos/d1.jpg', 'local://photos/d2.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacyAll = [];
+const doubleHighlights = instantiate(highlightsConfig);
+doubleHighlights.onShow();
+const hlDoubleModals = modals.length;
+const hlDoubleCalls = albumTestCalls.length;
+doubleHighlights.saveAll();
+doubleHighlights.saveAll();
+const hlPending = pendingPrivacyAll.length;
+pendingPrivacyAll.forEach((opts) => opts.success());
+await new Promise((resolve) => setTimeout(resolve, 30));
+const hlDoubleStarted = albumTestCalls.length - hlDoubleCalls;
+doubleHighlights.exportAll();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('highlights saveAll ignores double tap while privacy authorization pending',
+  hlPending === 1 && modals.length === hlDoubleModals + 1 && hlDoubleStarted === 1 &&
+    albumTestCalls.length === hlDoubleCalls + 1,
+  JSON.stringify({ pending: hlPending, modals: modals.length - hlDoubleModals,
+    started: hlDoubleStarted, calls: albumTestCalls.length - hlDoubleCalls }));
+
+storage[store.KEY] = [{
+  id: 'city-double', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/d3.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacyAll = [];
+const doubleCity = instantiate(cityConfig);
+doubleCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+doubleCity.onShow();
+doubleCity.enterSelectMode();
+doubleCity.onPhotoTap({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+const cityDoubleModals = modals.length;
+const cityDoubleCalls = albumTestCalls.length;
+doubleCity.saveSelected();
+doubleCity.saveSelected();
+const cityPending = pendingPrivacyAll.length;
+pendingPrivacyAll.forEach((opts) => opts.success());
+await new Promise((resolve) => setTimeout(resolve, 30));
+check('city saveSelected ignores double tap while privacy authorization pending',
+  cityPending === 1 && modals.length === cityDoubleModals + 1 &&
+    albumTestCalls.length === cityDoubleCalls + 1,
+  JSON.stringify({ pending: cityPending, modals: modals.length - cityDoubleModals,
+    calls: albumTestCalls.length - cityDoubleCalls }));
+
+pendingPrivacyAll = [];
+const doubleVisitCity = instantiate(cityConfig);
+doubleVisitCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+doubleVisitCity.onShow();
+const dvModals = modals.length;
+const dvCalls = albumTestCalls.length;
+doubleVisitCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+doubleVisitCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+const dvPending = pendingPrivacyAll.length;
+pendingPrivacyAll.forEach((opts) => opts.success());
+await new Promise((resolve) => setTimeout(resolve, 30));
+check('city saveVisitMedia ignores double tap while privacy authorization pending',
+  dvPending === 1 && modals.length === dvModals + 1 && albumTestCalls.length === dvCalls + 1,
+  JSON.stringify({ pending: dvPending, modals: modals.length - dvModals,
+    calls: albumTestCalls.length - dvCalls }));
+wx.requirePrivacyAuthorize = prevPrivacyForDouble;
+
+// —— 添加页保存媒体期间离开页面：停止后续保存、清理已写入的本地文件、不写回旅程记录 ——
+const origSavePhotoSetForLeave = photoUtil.savePhotoSet;
+const origSaveVideoForLeave = photoUtil.saveVideo;
+const origRemovePhotoForLeave = photoUtil.removePhoto;
+const origRemoveVideoForLeave = photoUtil.removeVideo;
+const leaveAddRemoved = [];
+photoUtil.removePhoto = (path) => { leaveAddRemoved.push(path); };
+photoUtil.removeVideo = (path) => { leaveAddRemoved.push(path); };
+const pendingPhotoSetsForLeave = [];
+let leaveSaveVideoCalls = 0;
+photoUtil.savePhotoSet = (photo) => new Promise((resolve) => {
+  pendingPhotoSetsForLeave.push({ photo: photo, resolve: resolve });
+});
+photoUtil.saveVideo = () => {
+  leaveSaveVideoCalls++;
+  return Promise.resolve({ src: 'local://videos/leave/0.mp4', thumb: 'local://videos/leave/0_t.jpg', size: 10 });
+};
+
+delete storage[store.KEY];
+const leaveAddNew = instantiate(addConfig);
+leaveAddNew.onLoad({ place: encodeURIComponent('杭州'), date: '2025-08-12' });
+leaveAddNew.setData({ photos: ['/tmp/leave-1.jpg', '/tmp/leave-2.jpg'] });
+leaveAddNew.save();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const leaveAddFirstPending = pendingPhotoSetsForLeave.length;
+leaveAddNew.onUnload();
+pendingPhotoSetsForLeave[0].resolve({ src: 'local://photos/leave/0.jpg', thumb: 'local://photos/leave/0_thumb.jpg' });
+await new Promise((resolve) => setTimeout(resolve, 30));
+check('add page unload during media save stops remaining saves, rolls back files and skips store write',
+  leaveAddFirstPending === 1 && pendingPhotoSetsForLeave.length === 1 &&
+    leaveAddRemoved.indexOf('local://photos/leave/0.jpg') >= 0 &&
+    leaveAddRemoved.indexOf('local://photos/leave/0_thumb.jpg') >= 0 &&
+    !(storage[store.KEY] || []).some((v) => v && v.place === '杭州'),
+  JSON.stringify({ pending: pendingPhotoSetsForLeave.length, removed: leaveAddRemoved, stored: (storage[store.KEY] || []).length }));
+
+storage[store.KEY] = [{
+  id: 'leave-append', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', note: '旧备注', photos: ['local://photos/old.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPhotoSetsForLeave.length = 0;
+leaveAddRemoved.length = 0;
+const leaveAddAppend = instantiate(addConfig);
+leaveAddAppend.onLoad({ visitId: encodeURIComponent('leave-append') });
+leaveAddAppend.setData({ photos: ['/tmp/leave-3.jpg'] });
+leaveAddAppend.save();
+await new Promise((resolve) => setTimeout(resolve, 10));
+leaveAddAppend.onUnload();
+pendingPhotoSetsForLeave[0].resolve({ src: 'local://photos/leave/1.jpg', thumb: 'local://photos/leave/1_thumb.jpg' });
+await new Promise((resolve) => setTimeout(resolve, 30));
+const appendAfterLeave = (storage[store.KEY] || []).find((v) => v.id === 'leave-append');
+check('append page unload during media save keeps stored visit untouched and rolls back files',
+  appendAfterLeave && JSON.stringify(appendAfterLeave.photos) === JSON.stringify(['local://photos/old.jpg']) &&
+    leaveAddRemoved.indexOf('local://photos/leave/1.jpg') >= 0 &&
+    leaveAddRemoved.indexOf('local://photos/leave/1_thumb.jpg') >= 0,
+  JSON.stringify({ photos: appendAfterLeave && appendAfterLeave.photos, removed: leaveAddRemoved }));
+
+delete storage[store.KEY];
+pendingPhotoSetsForLeave.length = 0;
+leaveAddRemoved.length = 0;
+leaveSaveVideoCalls = 0;
+const leaveAddMixed = instantiate(addConfig);
+leaveAddMixed.onLoad({ place: encodeURIComponent('杭州'), date: '2025-08-12' });
+leaveAddMixed.setData({
+  photos: ['/tmp/leave-4.jpg'],
+  videos: [{ tempFilePath: '/tmp/leave-v.mp4', thumbTempFilePath: '/tmp/leave-v.jpg', duration: 5, size: 1024 }]
+});
+leaveAddMixed.save();
+await new Promise((resolve) => setTimeout(resolve, 10));
+leaveAddMixed.onUnload();
+pendingPhotoSetsForLeave[0].resolve({ src: 'local://photos/leave/2.jpg', thumb: 'local://photos/leave/2_thumb.jpg' });
+await new Promise((resolve) => setTimeout(resolve, 30));
+check('add page unload after photo save does not start video save or store visit',
+  pendingPhotoSetsForLeave.length === 1 && leaveSaveVideoCalls === 0 &&
+    !(storage[store.KEY] || []).some((v) => v && v.place === '杭州'),
+  JSON.stringify({ videos: leaveSaveVideoCalls, stored: (storage[store.KEY] || []).length }));
+
+photoUtil.savePhotoSet = origSavePhotoSetForLeave;
+photoUtil.saveVideo = origSaveVideoForLeave;
+photoUtil.removePhoto = origRemovePhotoForLeave;
+photoUtil.removeVideo = origRemoveVideoForLeave;
+
 const shareMenuCalls = [];
 wx.showShareImageMenu = (opts) => { shareMenuCalls.push(opts); };
 const leaveFlipShare = instantiate(flipbookConfig);

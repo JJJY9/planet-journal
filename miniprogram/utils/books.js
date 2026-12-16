@@ -21,6 +21,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
   const list = visits || [];
   for (let i = 0; i < list.length; i++) {
     const visit = list[i];
+    if (!visit || typeof visit !== 'object') continue;
     const photos = visit.photos || [];
     const videos = visit.videos || [];
     if (!photos.length && !videos.length) continue;
