@@ -1470,6 +1470,35 @@ check('failed profile save without old avatar still removes orphan new avatar',
 wx.setStorageSync = origProfileSetStorage;
 wx.getFileSystemManager = origProfileFs;
 
+// —— 省份页方位筛选计数：省直辖县级单位也计入筛选后的城市数，与筛选 chip 计数一致 ——
+delete storage[store.KEY];
+const hubeiProvince = instantiate(provinceConfig);
+hubeiProvince.onLoad({ code: '12', from: 'share' });
+hubeiProvince.onShow();
+const hubeiWest = (hubeiProvince.data.directionOptions || []).find((d) => d.id === 'west');
+hubeiProvince.selectDirection({ currentTarget: { dataset: { id: 'west' } } });
+check('province direction filter count includes direct-administered units',
+  hubeiProvince.data.activeDirection === 'west' && hubeiWest && hubeiProvince.data.filteredCount === hubeiWest.count &&
+    hubeiProvince.data.filteredCount === hubeiProvince.data.visibleCities.length + hubeiProvince.data.visibleDirectCities.length &&
+    hubeiProvince.data.visibleDirectCities.length === 4,
+  JSON.stringify({ option: hubeiWest && hubeiWest.count, filteredCount: hubeiProvince.data.filteredCount,
+    cities: hubeiProvince.data.visibleCities.length, direct: hubeiProvince.data.visibleDirectCities.length }));
+const hainanProvince = instantiate(provinceConfig);
+hainanProvince.onLoad({ code: '31', from: 'share' });
+hainanProvince.onShow();
+const hainanSouthwest = (hainanProvince.data.directionOptions || []).find((d) => d.id === 'southwest');
+hainanProvince.selectDirection({ currentTarget: { dataset: { id: 'southwest' } } });
+check('hainan southwest filter count matches chip count with county-level units',
+  hainanProvince.data.filteredCount === hainanSouthwest.count &&
+    hainanProvince.data.filteredCount === hainanProvince.data.visibleCities.length + hainanProvince.data.visibleDirectCities.length &&
+    hainanProvince.data.visibleDirectCities.length === 8,
+  JSON.stringify({ option: hainanSouthwest && hainanSouthwest.count, filteredCount: hainanProvince.data.filteredCount,
+    cities: hainanProvince.data.visibleCities.length, direct: hainanProvince.data.visibleDirectCities.length }));
+hubeiProvince.selectDirection({ currentTarget: { dataset: { id: 'all' } } });
+check('province all-direction filtered count equals total city count',
+  hubeiProvince.data.filteredCount === hubeiProvince.data.cityTotal,
+  JSON.stringify({ filteredCount: hubeiProvince.data.filteredCount, cityTotal: hubeiProvince.data.cityTotal }));
+
 // —— 省份页：省份不存在时的自动返回定时器随卸载清理 ——
 const badProvinceKeep = instantiate(provinceConfig);
 badProvinceKeep.onLoad({ code: 'XX' });
