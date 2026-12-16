@@ -1070,6 +1070,41 @@ sameNameMonthPoster.onLoad({ month: '2025-04' });
 check('month poster counts cities per country', sameNameMonthPoster.data.tripCount === 1 && sameNameMonthPoster.data.note === '最常出现：维多利亚',
   JSON.stringify({ note: sameNameMonthPoster.data.note }));
 
+// —— 年度/月度海报「N 座城市」与「最常出现」：只填省名的国内旅程与未填地点的境外旅程只计省份/国家，不算城市 ——
+storage[store.KEY] = [
+  { id: 'pv1', countryId: '156', countryZh: '中国', place: '浙江', date: '2025-06-03',
+    photos: ['local://photos/p1.jpg', 'local://photos/p2.jpg', 'local://photos/p3.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 3 },
+  { id: 'pv2', countryId: '156', countryZh: '中国', place: '台湾', date: '2025-06-02',
+    photos: ['local://photos/p4.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'pv3', countryId: '392', countryZh: '日本', place: '', date: '2025-06-01',
+    photos: ['local://photos/p5.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const provinceOnlyYearPoster = instantiate(posterConfig);
+provinceOnlyYearPoster.onLoad({ year: '2025' });
+check('year poster skips province-only and placeless trips from city count',
+  provinceOnlyYearPoster.data.dateText === '3 个省份 · 0 座城市' &&
+    provinceOnlyYearPoster.data.note === '这一年，去过的地方都会发光。',
+  JSON.stringify({ dateText: provinceOnlyYearPoster.data.dateText, note: provinceOnlyYearPoster.data.note }));
+const provinceOnlyMonthPoster = instantiate(posterConfig);
+provinceOnlyMonthPoster.onLoad({ month: '2025-06' });
+check('month poster skips province-only and placeless trips from city count',
+  provinceOnlyMonthPoster.data.dateText === '3 个省份 · 0 座城市' &&
+    provinceOnlyMonthPoster.data.note === '这个月，去过的地方都会发光。',
+  JSON.stringify({ dateText: provinceOnlyMonthPoster.data.dateText, note: provinceOnlyMonthPoster.data.note }));
+
+storage[store.KEY] = [
+  { id: 'pv4', countryId: '156', countryZh: '中国', place: '浙江', date: '2025-06-03',
+    photos: ['local://photos/p6.jpg', 'local://photos/p7.jpg', 'local://photos/p8.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'pv5', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-06-02',
+    photos: ['local://photos/p9.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const provinceVsCityYearPoster = instantiate(posterConfig);
+provinceVsCityYearPoster.onLoad({ year: '2025' });
+check('year poster top city ignores province-only trip with more photos',
+  provinceVsCityYearPoster.data.dateText === '1 个省份 · 1 座城市' &&
+    provinceVsCityYearPoster.data.note === '最常出现：杭州',
+  JSON.stringify({ dateText: provinceVsCityYearPoster.data.dateText, note: provinceVsCityYearPoster.data.note }));
+
 // —— 海报切换主题后清掉旧主题的缓存图，避免分享仍带旧图 ——
 const themePoster = instantiate(posterConfig);
 themePoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
@@ -2391,6 +2426,40 @@ await new Promise((resolve) => setTimeout(resolve, 10));
 check('highlights privacy authorization resolving after unload does not open modal or export',
   modals.length === hlPrivacyModals && albumTestCalls.length === hlPrivacyCalls,
   JSON.stringify({ modals: modals.length - hlPrivacyModals, calls: albumTestCalls.length - hlPrivacyCalls }));
+
+// —— 精选瞬间：准备相册临时文件期间离开页面，晚到的准备结果不再调用保存、清理临时文件并收起加载框 ——
+storage[store.KEY] = [{
+  id: 'hl-prep', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['/images/seed/bamboo.jpg'], favorites: ['/images/seed/bamboo.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+const origFsForPrepare = wx.getFileSystemManager;
+let pendingAlbumCopy = null;
+const prepUnlinked = [];
+wx.getFileSystemManager = () => ({
+  mkdirSync() {},
+  accessSync() {},
+  statSync() { return { size: 0, isDirectory: false }; },
+  readdirSync() { return []; },
+  copyFile(opts) { pendingAlbumCopy = opts; },
+  unlink(opts) { prepUnlinked.push(opts.filePath); if (opts.success) opts.success(); },
+  rmdirSync() {}
+});
+const prepHighlights = instantiate(highlightsConfig);
+prepHighlights.onShow();
+const prepCallsBefore = albumTestCalls.length;
+const prepHideBefore = albumLoading.hide;
+prepHighlights.exportAll();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const pendingPrepCopy = pendingAlbumCopy;
+prepHighlights.onUnload();
+pendingPrepCopy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+wx.getFileSystemManager = origFsForPrepare;
+check('highlights unload while preparing album file skips save, cleans temp and hides loading',
+  !!pendingPrepCopy && albumTestCalls.length === prepCallsBefore && albumLoading.hide === prepHideBefore + 1 &&
+    prepUnlinked.length === 1 && prepUnlinked[0].indexOf('/userdata/album-tmp/') === 0,
+  JSON.stringify({ calls: albumTestCalls.length - prepCallsBefore, hides: albumLoading.hide - prepHideBefore, unlinked: prepUnlinked }));
 
 storage[store.KEY] = [{
   id: 'city-leave', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',

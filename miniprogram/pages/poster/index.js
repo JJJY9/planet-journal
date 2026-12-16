@@ -124,6 +124,52 @@ function pickPhotos(visits, limit) {
   return out;
 }
 
+// 年度/月度海报的地名汇总：省份/国家与「最常出现」城市的口径与旅行统计、精选城市数一致——
+// 只填了省名的国内旅程（浙江、台湾）与没填地点的境外旅程只计入省份/国家，不算城市。
+function summarize(raw) {
+  const countries = Object.create(null);
+  const cities = Object.create(null);
+  const cityPhotos = Object.create(null);
+  const cityNames = Object.create(null);
+  let photoCount = 0;
+  let videoCount = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const v = raw[i];
+    const province = chinaUtil.provinceForVisit(v);
+    const prefecture = chinaUtil.prefectureForVisit(v);
+    const countryId = String(v.countryId || '');
+    const foreign = !province && countryId !== '156' && countryId !== '158';
+    const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+    if (province || foreign) {
+      const countryKey = province ? province.code : countryId;
+      countries[countryKey] = true;
+      const cityName = prefecture ? prefecture.name : (province ? '' : String(v.place || '').trim());
+      if (cityName) {
+        const cityKey = countryKey + '|' + cityName;
+        cities[cityKey] = true;
+        cityNames[cityKey] = cityName;
+        cityPhotos[cityKey] = (cityPhotos[cityKey] || 0) + list.length + (v.videos || []).length;
+      }
+    }
+    photoCount += list.length;
+    videoCount += (v.videos || []).length;
+  }
+  let topCity = '';
+  let topCount = 0;
+  Object.keys(cityPhotos).forEach((key) => {
+    if (cityPhotos[key] > topCount) {
+      topCount = cityPhotos[key];
+      topCity = cityNames[key];
+    }
+  });
+  return {
+    dateText: Object.keys(countries).length + ' 个省份 · ' + Object.keys(cities).length + ' 座城市',
+    topCity: topCity,
+    photoCount: photoCount,
+    videoCount: videoCount
+  };
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   const min = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -333,40 +379,8 @@ Page({
       });
       return;
     }
-    const countries = Object.create(null);
-    const cities = Object.create(null);
-    const cityPhotos = Object.create(null);
-    const cityNames = Object.create(null);
-    let photoCount = 0;
-    let videoCount = 0;
-    for (let i = 0; i < raw.length; i++) {
-      const v = raw[i];
-      const province = chinaUtil.provinceForVisit(v);
-      const prefecture = chinaUtil.prefectureForVisit(v);
-      const countryId = String(v.countryId || '');
-      const foreign = !province && countryId !== '156' && countryId !== '158';
-      const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
-      if (province || foreign) {
-        const countryKey = province ? province.code : countryId;
-        const cityName = prefecture ? prefecture.name : (v.place || '');
-        countries[countryKey] = true;
-        const cityKey = countryKey + '|' + cityName;
-        cities[cityKey] = true;
-        cityNames[cityKey] = cityName;
-        cityPhotos[cityKey] = (cityPhotos[cityKey] || 0) + list.length + (v.videos || []).length;
-      }
-      photoCount += list.length;
-      videoCount += (v.videos || []).length;
-    }
+    const summary = summarize(raw);
     const photos = pickPhotos(raw, 3);
-    let topCity = '';
-    let topCount = 0;
-    Object.keys(cityPhotos).forEach((key) => {
-      if (cityPhotos[key] > topCount) {
-        topCount = cityPhotos[key];
-        topCity = cityNames[key];
-      }
-    });
     this.query = { year: year };
     this.photoUrls = photos;
     this.setData({
@@ -375,10 +389,10 @@ Page({
       place: year,
       countryZh: '年度旅行报告',
       tripCount: raw.length,
-      photoCount: photoCount,
-      videoCount: videoCount,
-      dateText: Object.keys(countries).length + ' 个省份 · ' + Object.keys(cities).length + ' 座城市',
-      note: topCity ? '最常出现：' + topCity : '这一年，去过的地方都会发光。',
+      photoCount: summary.photoCount,
+      videoCount: summary.videoCount,
+      dateText: summary.dateText,
+      note: summary.topCity ? '最常出现：' + summary.topCity : '这一年，去过的地方都会发光。',
       hint: '海报使用 ' + year + ' 年的本地照片生成，不会上传云端',
       author: profileUtil.getProfile().name,
       ready: true
@@ -413,40 +427,8 @@ Page({
       });
       return;
     }
-    const countries = Object.create(null);
-    const cities = Object.create(null);
-    const cityPhotos = Object.create(null);
-    const cityNames = Object.create(null);
-    let photoCount = 0;
-    let videoCount = 0;
-    for (let i = 0; i < raw.length; i++) {
-      const v = raw[i];
-      const province = chinaUtil.provinceForVisit(v);
-      const prefecture = chinaUtil.prefectureForVisit(v);
-      const countryId = String(v.countryId || '');
-      const foreign = !province && countryId !== '156' && countryId !== '158';
-      const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
-      if (province || foreign) {
-        const countryKey = province ? province.code : countryId;
-        const cityName = prefecture ? prefecture.name : (v.place || '');
-        countries[countryKey] = true;
-        const cityKey = countryKey + '|' + cityName;
-        cities[cityKey] = true;
-        cityNames[cityKey] = cityName;
-        cityPhotos[cityKey] = (cityPhotos[cityKey] || 0) + list.length + (v.videos || []).length;
-      }
-      photoCount += list.length;
-      videoCount += (v.videos || []).length;
-    }
+    const summary = summarize(raw);
     const photos = pickPhotos(raw, 3);
-    let topCity = '';
-    let topCount = 0;
-    Object.keys(cityPhotos).forEach((key) => {
-      if (cityPhotos[key] > topCount) {
-        topCount = cityPhotos[key];
-        topCity = cityNames[key];
-      }
-    });
     this.query = { month: prefix };
     this.photoUrls = photos;
     this.setData({
@@ -456,10 +438,10 @@ Page({
       place: label,
       countryZh: '月度旅行报告',
       tripCount: raw.length,
-      photoCount: photoCount,
-      videoCount: videoCount,
-      dateText: Object.keys(countries).length + ' 个省份 · ' + Object.keys(cities).length + ' 座城市',
-      note: topCity ? '最常出现：' + topCity : '这个月，去过的地方都会发光。',
+      photoCount: summary.photoCount,
+      videoCount: summary.videoCount,
+      dateText: summary.dateText,
+      note: summary.topCity ? '最常出现：' + summary.topCity : '这个月，去过的地方都会发光。',
       hint: '海报使用 ' + label + ' 的本地照片生成，不会上传云端',
       author: profileUtil.getProfile().name,
       ready: true
