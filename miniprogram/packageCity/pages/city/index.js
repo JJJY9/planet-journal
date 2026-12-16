@@ -179,7 +179,7 @@ Page({
     const d = this.data;
     const loadKey = store.dataVersion() + '|' + d.activeYear + '|' + d.activeFilter + '|' + d.activeDistrict;
     if (!force && this.loadedOnce && this.lastLoadKey === loadKey) {
-      if (d.selectMode) this.setData({ selectMode: false, selectionCount: 0, allSelected: false });
+      if (d.selectMode) this.clearPhotoSelection({ selectMode: false });
       return;
     }
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
@@ -367,7 +367,15 @@ Page({
 
   enterSelectMode() {
     if (!this.data.totalPhotos) return;
-    this.setData({ selectMode: true, selectionCount: 0, allSelected: false });
+    this.clearPhotoSelection({ selectMode: true });
+  },
+
+  // 结束或重新进入批量选择时清掉照片上的 selected 标记，避免上次残留的勾选被当成已选
+  clearPhotoSelection(extra) {
+    const visits = (this.data.visits || []).map((visit) => Object.assign({}, visit, {
+      photos: (visit.photos || []).map((photo) => (photo.selected ? Object.assign({}, photo, { selected: false }) : photo))
+    }));
+    this.setData(Object.assign({ visits: visits, selectionCount: 0, allSelected: false }, extra || {}));
   },
 
   selectYear(e) {
@@ -551,12 +559,16 @@ Page({
         }
         const ids = Object.keys(byVisit);
         let persistFailed = false;
+        let removedCount = 0;
+        let failedCount = 0;
         for (let i = 0; i < ids.length; i++) {
           const raw = store.get(ids[i]);
           if (!raw) continue;
           const remove = Object.create(null);
           const paths = byVisit[ids[i]];
           for (let j = 0; j < paths.length; j++) remove[paths[j]] = true;
+          const existing = (raw.photos || []).filter((path) => remove[path]).length;
+          if (!existing) continue;
           const photos = (raw.photos || []).filter((path) => !remove[path]);
           const notes = Object.assign({}, raw.photoNotes || {});
           const thumbs = Object.assign({}, raw.photoThumbs || {});
@@ -574,17 +586,31 @@ Page({
           store.update(ids[i], { photos: photos, photoNotes: notes, photoThumbs: thumbs, favorites: favorites, cover: cover });
           if (!store.lastWriteOk()) {
             persistFailed = true;
+            failedCount += existing;
             continue;
           }
+          removedCount += existing;
           for (let j = 0; j < paths.length; j++) photoUtil.removePhoto(paths[j]);
           for (let j = 0; j < removedThumbs.length; j++) photoUtil.removePhoto(removedThumbs[j]);
         }
         this.load();
         if (persistFailed) {
-          this.persistError();
+          if (removedCount) {
+            wx.showModal({
+              title: '部分照片未删除',
+              content: '已删除 ' + removedCount + ' 张；其余 ' + failedCount + ' 张因本地存储写入失败没有生效，照片文件也已保留。请清理微信存储空间后重试。',
+              showCancel: false
+            });
+          } else {
+            this.persistError();
+          }
           return;
         }
-        wx.showToast({ title: '已删除 ' + selected.length + ' 张', icon: 'success' });
+        if (!removedCount) {
+          wx.showToast({ title: '照片已不存在', icon: 'none' });
+          return;
+        }
+        wx.showToast({ title: '已删除 ' + removedCount + ' 张', icon: 'success' });
       }
     });
   },
@@ -643,10 +669,14 @@ Page({
     const rawIndex = photo.rawIndex;
     const raw = store.get(visit.id);
     if (!raw || !raw.photos || !raw.photos[rawIndex]) return;
+    // 前移/后移按当前列表里可见的相邻照片判断与交换（精选筛选下会跳过未精选的照片）
+    const prev = visit.photos[index - 1];
+    const next = visit.photos[index + 1];
     const actions = [];
-    if (rawIndex > 0) actions.push('前移一张');
-    if (rawIndex < raw.photos.length - 1) actions.push('后移一张');
-    if (rawIndex > 0) actions.push('设为封面');
+    if (prev && prev.rawIndex != null) actions.push('前移一张');
+    if (next && next.rawIndex != null) actions.push('后移一张');
+    // 封面已被改到别的位置时，排在第一位的照片也要能设为封面
+    if (rawIndex > 0 || raw.cover !== raw.photos[rawIndex]) actions.push('设为封面');
     if (!actions.length) {
       wx.showToast({ title: '这张已经是第一张', icon: 'none' });
       return;
@@ -675,9 +705,11 @@ Page({
     const rawIndex = photo.rawIndex;
     const raw = store.get(visit.id);
     if (!raw || !raw.photos || !raw.photos[rawIndex]) return;
+    const neighbor = action === '前移一张' ? visit.photos[index - 1] : visit.photos[index + 1];
+    if (!neighbor || neighbor.rawIndex == null) return;
+    const target = neighbor.rawIndex;
     const photos = raw.photos.slice();
-    const target = action === '前移一张' ? rawIndex - 1 : rawIndex + 1;
-    if (target < 0 || target >= photos.length) return;
+    if (target < 0 || target >= photos.length || target === rawIndex) return;
     const tmp = photos[target];
     photos[target] = photos[rawIndex];
     photos[rawIndex] = tmp;
