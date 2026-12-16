@@ -1927,5 +1927,40 @@ check('province page without code shows not-found toast and schedules back',
     noCodeProvince.backTimer === null,
   JSON.stringify({ toast: noCodeProvinceToast && noCodeProvinceToast.title, hadTimer: noCodeProvinceHadTimer }));
 
+// —— 城市分享页进入翻页手账/海报时保留访客身份，不混入未改动的示例旅程 ——
+store.reset();
+storage[store.KEY].push({
+  id: 'share-own-hz', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/hz.jpg'], videos: [], photoThumbs: {}, createdAt: 9
+});
+delete storage['pj_last_book_v1'];
+const shareCity = instantiate(cityConfig);
+shareCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', from: 'share' });
+shareCity.onShow();
+const shareCityNavBefore = navUrls.length;
+shareCity.goFlipbook();
+shareCity.goPoster();
+const shareCityFlipUrl = navUrls[shareCityNavBefore];
+const shareCityPosterUrl = navUrls[shareCityNavBefore + 1];
+check('shared city page passes visitor mode to flipbook and poster',
+  shareCity.data.visits.length === 1 &&
+    !!shareCityFlipUrl && shareCityFlipUrl.indexOf('from=share') >= 0 &&
+    !!shareCityPosterUrl && shareCityPosterUrl.indexOf('from=share') >= 0,
+  JSON.stringify({ visits: shareCity.data.visits.length, flip: shareCityFlipUrl, poster: shareCityPosterUrl }));
+const shareCityQuery = {};
+if (shareCityFlipUrl) {
+  shareCityFlipUrl.slice(shareCityFlipUrl.indexOf('?') + 1).split('&').forEach((pair) => {
+    const eq = pair.indexOf('=');
+    if (eq > 0) shareCityQuery[pair.slice(0, eq)] = decodeURIComponent(pair.slice(eq + 1));
+  });
+}
+const shareCityFlip = instantiate(flipbookConfig);
+shareCityFlip.onLoad(shareCityQuery);
+check('shared city flipbook stays in guest mode and hides demo seed',
+  shareCityFlip.data.fromShare === true && shareCityFlip.data.pages.length === 3 &&
+    storage['pj_last_book_v1'] === undefined,
+  JSON.stringify({ fromShare: shareCityFlip.data.fromShare, pages: shareCityFlip.data.pages.length,
+    lastBook: storage['pj_last_book_v1'] }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
