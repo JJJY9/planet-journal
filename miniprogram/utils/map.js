@@ -60,20 +60,45 @@ function pointInPaths(x, y, paths) {
   return false;
 }
 
+// 港澳等极小区域靠容差圈（area.tiny 像素）方便点按，但在地图宽约 325px 时香港与澳门中心只隔约 3px，
+// 7–8px 的容差圈会把澳门和珠三角城市（广州、东莞、佛山等）一起吞掉：
+// 落在其他省份多边形内时容差圈只放宽到内核半径，落在海面等其他区域时才用完整容差圈。
+const TINY_POLYGON_CORE = 3;
+
 // 优先命中港澳等极小区域，再按省份多边形命中；返回 code 或 null
 function hitArea(areas, x, y) {
   const list = areas || [];
+  let poly = null;
+  for (let i = 0; i < list.length; i++) {
+    const area = list[i];
+    if (area.tiny) continue;
+    if (pointInPaths(x, y, area.paths || [])) {
+      poly = area.code;
+      break;
+    }
+  }
+  // 点进极小区域自身的边界内按精确多边形命中，不受内核半径限制
+  for (let i = 0; i < list.length; i++) {
+    const area = list[i];
+    if (area.tiny && area.center && pointInPaths(x, y, area.paths || [])) return area.code;
+  }
+  // 容差圈重叠时按中心最近者优先，而不是按列表顺序（香港排在澳门前面，会把澳门整块抢走）
+  let best = null;
+  let bestDist = Infinity;
   for (let i = 0; i < list.length; i++) {
     const area = list[i];
     if (!area.tiny || !area.center) continue;
     const dx = x - area.center[0];
     const dy = y - area.center[1];
-    if (dx * dx + dy * dy <= area.tiny * area.tiny) return area.code;
+    const dist = dx * dx + dy * dy;
+    const radius = poly ? Math.min(area.tiny, TINY_POLYGON_CORE) : area.tiny;
+    if (dist <= radius * radius && dist < bestDist) {
+      best = area;
+      bestDist = dist;
+    }
   }
-  for (let i = 0; i < list.length; i++) {
-    if (pointInPaths(x, y, list[i].paths || [])) return list[i].code;
-  }
-  return null;
+  if (best) return best.code;
+  return poly;
 }
 
 const DIRECTIONS = [
