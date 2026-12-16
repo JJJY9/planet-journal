@@ -33,6 +33,21 @@ const privacy = require('../miniprogram/utils/privacy.js');
 check('action text for chooseMedia', privacy.actionFor('chooseMedia') === '选择照片或视频');
 check('action text for save image', privacy.actionFor('saveImageToPhotosAlbum') === '把图片保存到相册');
 check('action text for save video', privacy.actionFor('saveVideoToPhotosAlbum') === '把视频保存到相册');
+check('action text for save photo and video', privacy.actionFor('saveMediaToPhotosAlbum') === '把照片和视频保存到相册');
+check('description for mixed album save', privacy.descriptionFor('saveMediaToPhotosAlbum').indexOf('照片和视频写入手机相册') >= 0);
+check(
+  'album hint picks photo, video or mixed',
+  privacy.albumHint(2, 0) === 'saveImageToPhotosAlbum' &&
+    privacy.albumHint(0, 1) === 'saveVideoToPhotosAlbum' &&
+    privacy.albumHint(2, 1) === 'saveMediaToPhotosAlbum' &&
+    privacy.albumHint(0, 0) === 'saveImageToPhotosAlbum',
+  JSON.stringify([privacy.albumHint(2, 0), privacy.albumHint(0, 1), privacy.albumHint(2, 1), privacy.albumHint(0, 0)])
+);
+check(
+  'denied copy for mixed album save names photos and videos',
+  privacy.deniedContent('saveMediaToPhotosAlbum', { errno: 104 }).indexOf('把照片和视频保存到相册') >= 0,
+  privacy.deniedContent('saveMediaToPhotosAlbum', { errno: 104 })
+);
 check('action text for chooseMessageFile', privacy.actionFor('chooseMessageFile') === '选择备份文件');
 check('action text for chooseAvatar', privacy.actionFor('button.chooseAvatar') === '选择头像');
 check('action text fallback', privacy.actionFor('somethingElse') === '使用相册和媒体');

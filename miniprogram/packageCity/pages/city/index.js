@@ -957,15 +957,23 @@ Page({
     const raw = store.get(visit.id);
     if (!raw) return;
     const jobs = [];
-    for (let i = 0; i < (raw.photos || []).length; i++) jobs.push({ path: raw.photos[i], kind: 'image' });
+    let photoJobs = 0;
+    let videoJobs = 0;
+    for (let i = 0; i < (raw.photos || []).length; i++) {
+      jobs.push({ path: raw.photos[i], kind: 'image' });
+      photoJobs++;
+    }
     for (let i = 0; i < (raw.videos || []).length; i++) {
-      if (raw.videos[i] && raw.videos[i].src) jobs.push({ path: raw.videos[i].src, kind: 'video' });
+      if (raw.videos[i] && raw.videos[i].src) {
+        jobs.push({ path: raw.videos[i].src, kind: 'video' });
+        videoJobs++;
+      }
     }
     if (!jobs.length) {
       wx.showToast({ title: '这段旅程没有媒体', icon: 'none' });
       return;
     }
-    privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
+    privacyUtil.ensureAuthorized(privacyUtil.albumHint(photoJobs, videoJobs)).then((ok) => {
       if (!ok || this.unloaded) return;
       wx.showModal({
         title: '保存到手机相册',
@@ -1019,7 +1027,7 @@ Page({
                     wx.hideLoading();
                     return;
                   }
-                  if (privacyUtil.explain(err)) {
+                  if (privacyUtil.explain(err, job.kind === 'video' ? 'saveVideoToPhotosAlbum' : 'saveImageToPhotosAlbum')) {
                     wx.hideLoading();
                     return;
                   }

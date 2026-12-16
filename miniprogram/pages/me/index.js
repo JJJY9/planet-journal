@@ -341,7 +341,7 @@ Page({
       wx.showToast({ title: '还没有可导出的媒体', icon: 'none' });
       return;
     }
-    privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
+    privacyUtil.ensureAuthorized(privacyUtil.albumHint(photoCount, videoCount)).then((ok) => {
       if (!ok) {
         release();
         return;
@@ -388,7 +388,7 @@ Page({
                 },
                 fail: (err) => {
                   photoUtil.cleanupAlbumFile(file);
-                  if (privacyUtil.explain(err)) {
+                  if (privacyUtil.explain(err, job.kind === 'video' ? 'saveVideoToPhotosAlbum' : 'saveImageToPhotosAlbum')) {
                     release();
                     wx.hideLoading();
                     return;

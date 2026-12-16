@@ -5,6 +5,7 @@ const ACTION_TEXT = {
   chooseMedia: '选择照片或视频',
   saveImageToPhotosAlbum: '把图片保存到相册',
   saveVideoToPhotosAlbum: '把视频保存到相册',
+  saveMediaToPhotosAlbum: '把照片和视频保存到相册',
   chooseMessageFile: '选择备份文件',
   chooseAvatar: '选择头像',
   'button.chooseAvatar': '选择头像',
@@ -17,6 +18,7 @@ const DESC_TEXT = {
   chooseMedia: '需要读取你选择的照片或视频。照片和视频只保存在本机，不会上传云端。',
   saveImageToPhotosAlbum: '需要把生成的图片写入手机相册。图片只在本机生成，不会上传云端。',
   saveVideoToPhotosAlbum: '需要把视频写入手机相册。视频只在本机保存，不会上传云端。',
+  saveMediaToPhotosAlbum: '需要把照片和视频写入手机相册。照片和视频只在本机生成或保存，不会上传云端。',
   chooseMessageFile: '需要读取你选择的备份文件。备份只在本机解析，不会上传云端。',
   chooseAvatar: '需要读取你选择的头像图片。头像只保存在本机，不会上传云端。',
   'button.chooseAvatar': '需要读取你选择的头像图片。头像只保存在本机，不会上传云端。',
@@ -86,6 +88,16 @@ function deniedContent(hint, err) {
     return '使用「' + actionFor(referrer) + '」前，需要先同意《用户隐私保护指引》。' + tail;
   }
   return '选择照片或视频、保存到相册、选择头像、导入备份或复制备份内容前，需要先同意《用户隐私保护指引》。' + tail;
+}
+
+// 批量保存到相册前按本次实际媒体选择 hint：只有照片或只有视频时沿用对应接口文案，
+// 两者都有时用混合文案，避免含视频的导出仍提示「把图片保存到相册」
+function albumHint(photos, videos) {
+  const hasPhotos = Number(photos) > 0;
+  const hasVideos = Number(videos) > 0;
+  if (hasPhotos && hasVideos) return 'saveMediaToPhotosAlbum';
+  if (hasVideos) return 'saveVideoToPhotosAlbum';
+  return 'saveImageToPhotosAlbum';
 }
 
 function contractTitle(name) {
@@ -264,6 +276,7 @@ module.exports = {
   CONTRACT_PAGE,
   actionFor,
   descriptionFor,
+  albumHint,
   contractTitle,
   deniedContent,
   customGateSupported,
