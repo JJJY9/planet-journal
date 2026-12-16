@@ -142,7 +142,10 @@ Page({
   },
 
   goAdd() {
-    wx.navigateTo({ url: '/pages/add/index' });
+    wx.navigateTo({
+      url: '/pages/add/index',
+      fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
+    });
   },
 
   onShareAppMessage() {

@@ -196,6 +196,12 @@ check('resume matches trimmed foreign book with filter year',
     [foreignBook],
     [{ countryId: '392', place: ' 东京 ', date: '2025-05-01', photos: ['a'], videos: [] }]
   ));
+check('resume path with padded place still matches trimmed book',
+  lastBook.isValid(
+    { path: '/pages/flipbook/index?countryId=392&place=' + encodeURIComponent(' 东京 ') + '&filterYear=2025' },
+    [foreignBook],
+    [{ countryId: '392', place: ' 东京 ', date: '2025-05-01', photos: ['a'], videos: [] }]
+  ));
 
 // 异常空记录（迁移/恢复遗留的 null、undefined）不参与聚合，也不会让书架崩溃
 let dirtyBooks = null;

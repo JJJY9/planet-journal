@@ -152,6 +152,11 @@ const requiredLabels = [
   ['pages/books/index.wxml', "aria-label=\"按省份{{sortMode === 'province' ? '，当前已选' : ''}}\""],
   ['pages/province/index.wxml', "aria-label=\"筛选{{item.name}}，{{item.count}} 个城市{{activeDirection === item.id ? '，当前已选' : ''}}\""],
   ['pages/flipbook/index.wxml', "aria-label=\"跳转到第 {{item.pageIndex + 1}} 页{{index === item.pageIndex ? '，当前页' : ''}}\""],
+  // 翻页手账：照片页长按入口可读；纸色胶囊播报当前主题；无缩略图兜底图标按页型区分且视频不叠两个播放三角
+  ['pages/flipbook/index.wxml', 'class="photo-frame" bindlongpress="onLongPress" aria-role="button" aria-label="照片，长按可查看大图、保存或分享"'],
+  ['pages/flipbook/index.wxml', 'aria-label="切换纸张主题，当前{{themeLabel}}"'],
+  ['pages/flipbook/index.wxml', "{{item.type === 'cover' ? '✦' : (item.type === 'video' ? '▶' : '▤')}}"],
+  ['pages/flipbook/index.wxml', "wx:if=\"{{item.type === 'video' && item.thumb}}\">▶"],
   // 首页与我的页的文字按钮读屏角色
   ['pages/china/index.wxml', 'class="add-cta" bindtap="goAdd" aria-role="button"'],
   ['pages/me/index.wxml', 'bindtap="exportAllMedia" aria-role="button"'],

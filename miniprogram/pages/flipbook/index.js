@@ -57,7 +57,7 @@ Page({
     options = options || {};
     this.query = {
       countryId: options.countryId || '',
-      place: decode(options.place),
+      place: decode(options.place).trim(),
       countryZh: decode(options.countryZh),
       provinceCode: chinaUtil.validProvinceCode(decode(options.provinceCode)),
       filterYear: /^\d{4}$/.test(options.filterYear || '') ? chinaUtil.validYear(options.filterYear) : '',
@@ -122,8 +122,14 @@ Page({
     const q = this.query;
     const isYear = this.mode === 'year';
     const isMonth = this.mode === 'month';
-    const province = (isYear || isMonth) ? null : chinaUtil.provinceForVisit({ countryId: q.countryId, place: q.place });
-    const provinceCode = q.provinceCode || (province ? province.code : '');
+    // 与城市页共用同一套省码口径：地名能明确归位时以解析结果为准，分享/深链里过期或错写的省码不把书过滤成空书
+    const province = (isYear || isMonth) ? null : chinaUtil.provinceForVisit({
+      countryId: q.countryId,
+      place: q.place,
+      provinceCode: q.provinceCode
+    });
+    const provinceCode = province ? province.code : (q.provinceCode || '');
+    q.provinceCode = provinceCode;
     // 与地名解析共用一套匹配：分享/深链里的「杭州市」「恩施州」等全称与简称也能归位到地级市
     const prefecture = provinceCode ? chinaUtil.prefectureByName(provinceCode, q.place) : null;
     this.prefectureName = prefecture ? prefecture.name : '';
@@ -798,6 +804,12 @@ Page({
     } else if (this.mode === 'month') {
       url = '/pages/add/index' + (this.month ? '?date=' + this.month + '-01' : '');
     } else {
+      // 与城市页一致：旧版境外小书不支持在添加页记录，避免境外地点被静默保存成中国旅程
+      const cid = String(q.countryId || '');
+      if (cid && cid !== '156' && cid !== '158') {
+        wx.showToast({ title: '当前版本只记录中国旅程', icon: 'none' });
+        return;
+      }
       const place = q.district || q.place;
       url = '/pages/add/index?countryId=' + encodeURIComponent(q.countryId || '156') +
         '&countryZh=' + encodeURIComponent(q.countryZh || '中国') +

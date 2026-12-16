@@ -62,7 +62,7 @@ function isValid(resume, books, visits) {
     if (!/^\d{4}-\d{2}$/.test(month)) return false;
     return list.some((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 7) === month && hasMedia(visit));
   }
-  const place = query.place || '';
+  const place = String(query.place || '').trim();
   const book = (books || []).find((item) => item.name === place &&
     (!country || countryKey(item.countryId || '') === country));
   if (!book) return false;

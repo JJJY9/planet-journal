@@ -29,7 +29,10 @@ Page({
   },
 
   openJourneys() {
-    wx.navigateTo({ url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : '') });
+    wx.navigateTo({
+      url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : ''),
+      fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+    });
   },
 
   goChina() {
@@ -40,7 +43,10 @@ Page({
   },
 
   openCalendar() {
-    wx.navigateTo({ url: '/pages/calendar/index' + (this.fromShare ? '?from=share' : '') });
+    wx.navigateTo({
+      url: '/pages/calendar/index' + (this.fromShare ? '?from=share' : ''),
+      fail: () => wx.showToast({ title: '日历暂时不可用', icon: 'none' })
+    });
   },
 
   openYearBook(e) {
@@ -56,9 +62,18 @@ Page({
         : '先添加一段发生在这一年的旅程，再回来翻开年度手账。';
       const open = (res) => {
         if (!res.confirm) return;
-        if (hasTrips) wx.navigateTo({ url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : '') });
-        else if (this.fromShare) wx.switchTab({ url: '/pages/china/index' });
-        else wx.navigateTo({ url: '/pages/add/index?date=' + year + '-01-01' });
+        if (hasTrips) {
+          wx.navigateTo({
+            url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : ''),
+            fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+          });
+        } else if (this.fromShare) wx.switchTab({ url: '/pages/china/index' });
+        else {
+          wx.navigateTo({
+            url: '/pages/add/index?date=' + year + '-01-01',
+            fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
+          });
+        }
       };
       wx.showModal({
         title: year + ' 年还没有照片',
@@ -68,7 +83,10 @@ Page({
       });
       return;
     }
-    wx.navigateTo({ url: '/pages/flipbook/index?mode=year&year=' + year + (this.fromShare ? '&from=share' : '') });
+    wx.navigateTo({
+      url: '/pages/flipbook/index?mode=year&year=' + year + (this.fromShare ? '&from=share' : ''),
+      fail: () => wx.showToast({ title: '年度手账暂时不可用', icon: 'none' })
+    });
   },
 
   onShareAppMessage() {

@@ -770,5 +770,25 @@ check('isProvinceOnlyPlace exported for pages and books to share',
     bj: china.isProvinceOnlyPlace(china.provinceForVisit({ countryId: '156', place: '北京' }), '北京')
   }));
 
+// 旧数据只有地点没有省份编码：青海海南州（共和）改写为地级市短名「海南」后不能被算成海南省
+const hainanPrefOld = [
+  { countryId: '156', place: '共和', date: '2025-08-12' },
+  { countryId: '156', place: '三亚', provinceCode: '31', prefecture: '三亚', date: '2025-09-01' }
+];
+const hainanPrefStats = china.buildStats(hainanPrefOld);
+const qinghaiCard = hainanPrefStats.provinces.find((p) => p.code === '06');
+const hainanCard = hainanPrefStats.provinces.find((p) => p.code === '31');
+check('same-name prefecture visit keeps original province in buildStats',
+  hainanPrefStats.visitedProvinceCount === 2 &&
+    qinghaiCard && qinghaiCard.touched === true &&
+    hainanCard && hainanCard.touched === true &&
+    hainanPrefStats.visitedProvinceCount === china.stampList(hainanPrefOld).length,
+  JSON.stringify({ count: hainanPrefStats.visitedProvinceCount, qh: qinghaiCard && qinghaiCard.touched, hn: hainanCard && hainanCard.touched }));
+const hainanPrefOnly = china.buildStats([{ countryId: '156', place: '共和', date: '2025-08-12' }]);
+check('single same-name prefecture visit touches only its own province',
+  hainanPrefOnly.visitedProvinceCount === 1 &&
+    hainanPrefOnly.provinces.filter((p) => p.touched).map((p) => p.code).join(',') === '06',
+  JSON.stringify(hainanPrefOnly.provinces.filter((p) => p.touched).map((p) => p.code)));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
