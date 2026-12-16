@@ -81,6 +81,8 @@ Page({
         const thumbPath = photoUtil.resolvePhotoPath(ownText(thumbs, path));
         const item = {
           index: items.length,
+          // 同一张照片可能被多段旅程共用（示例占位图、恢复备份后的同一路径），列表键要带上旅程 id 才唯一
+          key: String(v.id || '') + '|' + path,
           src: src,
           thumb: thumbPath || src,
           path: path,

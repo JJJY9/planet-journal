@@ -96,7 +96,7 @@ Page({
     mapSource: config.MAP_SOURCE,
     code: '',
     province: { name: '', code: '' },
-    region: { name: '', color: '#F0523D', soft: '#FFE5DF', wash: 'rgba(240,82,61,.16)', textColor: '#FFFDF8' },
+    region: { name: '', color: '#F0523D', soft: '#FFE5DF', wash: 'rgba(240,82,61,.16)', glow: 'rgba(240, 82, 61, 0.28)', textColor: '#FFFDF8' },
     terrain: { tags: [], desc: '' },
     cityTotal: 0,
     visitedCityCount: 0,
@@ -253,6 +253,8 @@ Page({
         color: region.color,
         soft: region.soft,
         wash: hexToRgba(region.color, 0.16),
+        // 省直辖县级单位卡片的 box-shadow 光晕在模板里用 region.glow，漏了会拼出无效样式
+        glow: region.glow,
         textColor: textOn(region.color)
       },
       terrain: terrain,
