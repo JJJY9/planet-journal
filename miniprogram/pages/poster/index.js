@@ -220,7 +220,7 @@ Page({
       raw = raw.filter((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 4) === filterYear);
     }
     if (district) {
-      raw = raw.filter((visit) => districtUtil.matchesDistrict(visit.place, district));
+      raw = raw.filter((visit) => districtUtil.matchesDistrict(visit.place, district, prefecture ? prefecture.name : ''));
     }
     if (!raw.length && (this.fromShare || !store.all().length)) {
       this.query = {

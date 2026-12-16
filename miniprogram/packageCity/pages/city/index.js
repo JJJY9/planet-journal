@@ -105,7 +105,8 @@ Page({
       const cityDistricts = prefecture.districts || [];
       const tail = place.slice(prefecture.name.length).replace(/^.*?(市|地区|盟|自治州)/, '');
       initialDistrict = cityDistricts.find((name) =>
-        districtUtil.matchesDistrict(place, name) || districtUtil.matchesDistrict(tail, name)) || '';
+        districtUtil.matchesDistrict(place, name, prefecture.name) ||
+        districtUtil.matchesDistrict(tail, name, prefecture.name)) || '';
     }
     this.prefecture = prefecture;
     const cityDistricts = prefecture ? prefecture.districts : [];
@@ -213,6 +214,7 @@ Page({
         totalVideos: 0,
         shownPhotos: 0,
         shownVideos: 0,
+        visitedDistricts: [],
         countryZh: d.countryZh,
         storageText: '',
         shareImage: '',
@@ -226,12 +228,14 @@ Page({
       else wx.setNavigationBarTitle({ title: d.place || '旅程' });
       return;
     }
+    const cityName = this.prefecture ? this.prefecture.name : '';
     const visitedDistricts = districtUtil.visitedDistrictsFor(
       allRaw.map((visit) => visit && visit.place),
-      d.districts || []
+      d.districts || [],
+      cityName
     );
     const scoped = d.activeDistrict
-      ? allRaw.filter((visit) => districtUtil.matchesDistrict(visit.place, d.activeDistrict))
+      ? allRaw.filter((visit) => districtUtil.matchesDistrict(visit.place, d.activeDistrict, cityName))
       : allRaw;
     const years = chinaUtil.visitYears(scoped);
     const activeYear = d.activeYear === 'all' || years.indexOf(d.activeYear) >= 0 ? d.activeYear : 'all';

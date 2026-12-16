@@ -8,11 +8,15 @@ function baseDistrict(name) {
   return stripEthnic(raw.replace(/(自治县|自治旗|市辖区|市|县|区|旗)$/, ''));
 }
 
-function matchesDistrict(place, district) {
+// cityName 为当前城市（地级市/州/盟）名称：地点就是城市本身（如「长沙」「大理」「喀什」）时
+// 不能被下辖同名区县简称（长沙县、大理市、喀什市）误命中，只认区县全称。
+function matchesDistrict(place, district, cityName) {
   const value = String(place || '').trim();
   const target = String(district || '').trim();
   if (!value || !target) return false;
   if (value === target) return true;
+  const city = String(cityName || '').trim();
+  if (city && value === city) return false;
   if (value === baseDistrict(target)) return true;
   // 地点写成「杭州市西湖区」「北京市朝阳区」这类带地市前缀的全称时按区县全称后缀匹配；
   // 前缀必须以市/州/地区/盟结尾，避免「海城区」被当成「城区」。
@@ -24,7 +28,7 @@ function matchesDistrict(place, district) {
 }
 
 // 从旅程地点里找出对应区县；同名市/县只按全名匹配，裸地名不猜。
-function visitedDistrictsFor(places, districts) {
+function visitedDistrictsFor(places, districts, cityName) {
   const out = [];
   const seen = {};
   const list = Array.isArray(places) ? places : [];
@@ -38,7 +42,7 @@ function visitedDistrictsFor(places, districts) {
       const target = String(names[j] || '').trim();
       if (!target || seen[target]) continue;
       if (value === target) exact = target;
-      else if (matchesDistrict(value, target)) loose.push(target);
+      else if (matchesDistrict(value, target, cityName)) loose.push(target);
     }
     const targets = exact ? [exact] : (loose.length === 1 ? loose : []);
     for (let k = 0; k < targets.length; k++) {
