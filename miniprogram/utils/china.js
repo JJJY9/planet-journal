@@ -540,7 +540,9 @@ function cityAdjustedVisits(visits) {
       out.push(visit);
       continue;
     }
-    out.push(Object.assign({}, visit, { place: pref.name }));
+    // 改写后的地级市简称可能和另一个省同名（青海海南州 → 「海南」会被当成海南省），
+    // 同时带上原省份编码，省份归属与城市光点都仍按原归属计算。
+    out.push(Object.assign({}, visit, { place: pref.name, provinceCode: pref.code }));
   }
   return out;
 }

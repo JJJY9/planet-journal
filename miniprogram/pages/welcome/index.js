@@ -34,6 +34,7 @@ Page({
   },
 
   onUnload() {
+    this.unloaded = true;
     onboarding.markWelcomed();
   },
 
@@ -59,7 +60,10 @@ Page({
           }
           for (let i = 0; i < removed.length; i++) photoUtil.cleanupVisitMedia(removed[i]);
           onboarding.markWelcomed();
-          wx.switchTab({ url: '/pages/china/index' });
+          wx.switchTab({
+            url: '/pages/china/index',
+            fail: () => wx.navigateBack()
+          });
           wx.showToast({ title: '已保留你的旅程', icon: 'success' });
         }
       });
@@ -85,16 +89,29 @@ Page({
         photoUtil.clearAllMedia();
         lastBook.clear();
         onboarding.markWelcomed();
-        wx.switchTab({ url: '/pages/china/index' });
+        wx.switchTab({
+          url: '/pages/china/index',
+          fail: () => {
+            // 跳转失败时复位，否则按钮一直停在「正在清空…」且被 starting 锁住无法重试
+            if (!this.unloaded) this.setData({ starting: false });
+            wx.navigateBack();
+          }
+        });
       }
     });
   },
 
   openPrivacy() {
-    wx.navigateTo({ url: '/pages/privacy/index' });
+    wx.navigateTo({
+      url: '/pages/privacy/index',
+      fail: () => wx.showToast({ title: '隐私说明暂时不可用', icon: 'none' })
+    });
   },
 
   openHelp() {
-    wx.navigateTo({ url: '/pages/help/index' });
+    wx.navigateTo({
+      url: '/pages/help/index',
+      fail: () => wx.showToast({ title: '使用说明暂时不可用', icon: 'none' })
+    });
   }
 });

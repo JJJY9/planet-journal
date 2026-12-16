@@ -414,6 +414,42 @@ check('flipbook with only malformed dates keeps fallback cover and empty date ra
   flipOnlyBad.data.pages[0].cover !== '' && flipOnlyBadEnd.type === 'end' && flipOnlyBadEnd.dateRange === '',
   JSON.stringify({ cover: flipOnlyBad.data.pages[0].cover, end: flipOnlyBadEnd }));
 
+// 带首尾空白的遗留地名：翻页手账按 trim 后的地名写最近翻看路径，最近翻看校验才能对得上书架
+storage[store.KEY] = [
+  { id: 'trim-1', countryId: '392', countryZh: '日本', place: ' 东京 ', date: '2025-05-01', note: '', photos: ['local://photos/tyo.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const flipTrim = instantiate(flipbookConfig);
+flipTrim.onLoad({ countryId: '392', place: encodeURIComponent(' 东京 '), countryZh: encodeURIComponent('日本') });
+const trimLastBook = storage['pj_last_book_v1'];
+check('flipbook trims padded place in display and resume path',
+  flipTrim.data.place === '东京' &&
+    trimLastBook && trimLastBook.path.indexOf('place=' + encodeURIComponent('东京')) >= 0 &&
+    trimLastBook.path.indexOf(encodeURIComponent(' 东京 ')) < 0,
+  JSON.stringify({ place: flipTrim.data.place, path: trimLastBook && trimLastBook.path }));
+
+// 分享/深链里写着过期或错写的省份编码时，与城市页一致以地名解析结果为准，不能把有照片的小书过滤成空书
+storage[store.KEY] = [
+  { id: 'hz-code', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', note: '', photos: ['local://photos/hz.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const flipStaleCode = instantiate(flipbookConfig);
+flipStaleCode.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '99' });
+check('flipbook resolves place over stale province code',
+  flipStaleCode.data.pages.length === 3 && flipStaleCode.data.place === '杭州' && flipStaleCode.query.provinceCode === '02',
+  JSON.stringify({ pages: flipStaleCode.data.pages.length, place: flipStaleCode.data.place, code: flipStaleCode.query.provinceCode }));
+
+// 旧世界版境外小书的空状态「记录我的旅程」与城市页一致拦截，不能把境外地点静默存成中国旅程
+storage[store.KEY] = [];
+const flipForeignAdd = instantiate(flipbookConfig);
+flipForeignAdd.onLoad({ countryId: '392', place: encodeURIComponent('东京'), countryZh: encodeURIComponent('日本') });
+const toastsBeforeForeignAdd = toasts.length;
+const navBeforeForeignAdd = navUrls.length;
+flipForeignAdd.goAdd();
+check('flipbook goAdd blocks legacy foreign book without navigating',
+  toasts.length === toastsBeforeForeignAdd + 1 &&
+    toasts[toasts.length - 1].title === '当前版本只记录中国旅程' &&
+    navUrls.length === navBeforeForeignAdd,
+  JSON.stringify({ toast: toasts[toasts.length - 1], nav: navUrls[navUrls.length - 1] }));
+
 require('../miniprogram/pages/highlights/index.js');
 const highlightsConfig = capturedPages.pop();
 storage[store.KEY] = JSON.parse(JSON.stringify(datedVisits));
@@ -461,6 +497,14 @@ check('highlights list keys stay unique when two journeys share one favorite pho
   sharedItems.length === 2 && new Set(sharedKeys).size === 2 &&
     sharedItems.every((item) => item.key === String(item.visitId) + '|' + item.path),
   JSON.stringify(sharedKeys));
+const previewCalls = [];
+wx.previewImage = (opts) => { previewCalls.push(opts); };
+highlightsShared.preview({ currentTarget: { dataset: { index: 1 } } });
+const sharedPreview = previewCalls[previewCalls.length - 1];
+check('highlights preview urls dedupe shared photo paths',
+  sharedPreview && sharedPreview.urls.length === 1 &&
+    sharedPreview.current === sharedItems[1].src && sharedPreview.current === sharedPreview.urls[0],
+  JSON.stringify(sharedPreview));
 
 storage[store.KEY] = [
   { id: 'cy-bare', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025', photos: [], videos: [], createdAt: 3 },
@@ -1219,6 +1263,17 @@ check('welcome startFresh treats edited demo journey as own trip',
     welcomeFreshModal.content.indexOf('1 段') >= 0 &&
     afterWelcomeFresh.length === 1 && String(afterWelcomeFresh[0].id).indexOf('visit-') === 0,
   JSON.stringify({ title: welcomeFreshModal && welcomeFreshModal.title, left: afterWelcomeFresh.map((v) => v.id) }));
+// 从空白开始清空成功后若 switchTab 失败，要复位 starting 并返回，不能一直卡在「正在清空…」
+storage[store.KEY] = [];
+const welcomeStuck = instantiate(welcomeConfig);
+const origWelcomeSwitchTab = wx.switchTab;
+const backBeforeWelcomeStuck = backNavs.length;
+wx.switchTab = (opts) => { if (opts && opts.fail) opts.fail(); };
+welcomeStuck.startFresh();
+wx.switchTab = origWelcomeSwitchTab;
+check('welcome startFresh resets starting when switchTab fails',
+  welcomeStuck.data.starting === false && backNavs.length === backBeforeWelcomeStuck + 1,
+  JSON.stringify({ starting: welcomeStuck.data.starting, backs: backNavs.length - backBeforeWelcomeStuck }));
 store.clear();
 
 // —— 海报分享链接年份/月份不合法：显示失效提示页，不渲染空白海报画布 ——

@@ -118,7 +118,16 @@ Page({
       }
     }
     this.items = items;
-    this.previewUrls = items.map((item) => item.src);
+    // 多段旅程可能共用同一照片路径：预览列表去重，wx.previewImage 的 current 才不会定位到前面重复的那一项
+    const previewUrls = [];
+    const seenSrc = Object.create(null);
+    for (let i = 0; i < items.length; i++) {
+      const src = items[i].src;
+      if (seenSrc[src]) continue;
+      seenSrc[src] = true;
+      previewUrls.push(src);
+    }
+    this.previewUrls = previewUrls;
     this.setData({
       groups: groups,
       total: total,
