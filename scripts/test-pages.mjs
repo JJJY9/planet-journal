@@ -1289,5 +1289,52 @@ check('backup restore replaces untouched demo with edited demo',
     modal: restoreModal && { title: restoreModal.title, content: restoreModal.content } }));
 wx.getFileSystemManager = origGetFs;
 
+// —— 全部旅程搜索：地点只记区县时搜地级市/省份全称也能命中，自治州支持短名与「X州」 ——
+storage[store.KEY] = [
+  { id: 'sq1', countryId: '156', countryZh: '中国', place: '西湖区', provinceCode: '02', prefecture: '杭州市', date: '2025-08-12', photos: [], videos: [], createdAt: 3 },
+  { id: 'sq2', countryId: '156', countryZh: '中国', place: '恩施土家族苗族自治州', date: '2025-08-11', photos: [], videos: [], createdAt: 2 },
+  { id: 'sq3', countryId: '156', countryZh: '中国', place: '苏州', date: '2025-08-10', note: '拙政园', photos: [], videos: [], createdAt: 1 }
+];
+function journeySearch(q) {
+  const page = instantiate(journeysConfig);
+  page.onShow();
+  page.setData({ query: q });
+  page.render();
+  return page.data.groups.reduce((acc, g) => acc.concat(g.items.map((i) => i.id)), []);
+}
+check('journeys search matches prefecture name for district place',
+  JSON.stringify(journeySearch('杭州')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('杭州市')) === JSON.stringify(['sq1']),
+  JSON.stringify({ short: journeySearch('杭州'), full: journeySearch('杭州市') }));
+check('journeys search matches province short and full names',
+  JSON.stringify(journeySearch('浙江')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('浙江省')) === JSON.stringify(['sq1']),
+  JSON.stringify({ short: journeySearch('浙江'), full: journeySearch('浙江省') }));
+check('journeys search matches autonomous prefecture short name and X州 alias',
+  JSON.stringify(journeySearch('恩施')) === JSON.stringify(['sq2']) &&
+    JSON.stringify(journeySearch('恩施州')) === JSON.stringify(['sq2']),
+  JSON.stringify({ short: journeySearch('恩施'), zhou: journeySearch('恩施州') }));
+check('journeys search still matches place and note',
+  JSON.stringify(journeySearch('苏州')) === JSON.stringify(['sq3']) &&
+    JSON.stringify(journeySearch('拙政园')) === JSON.stringify(['sq3']),
+  JSON.stringify({ place: journeySearch('苏州'), note: journeySearch('拙政园') }));
+
+// —— 精选城市数口径：区县与城市简称归到同一地级市，归属不到省份的国内地名不算城市 ——
+storage[store.KEY] = [
+  { id: 'hc1', countryId: '156', countryZh: '中国', place: '西湖区', provinceCode: '02', prefecture: '杭州市', date: '2025-08-12',
+    photos: ['local://photos/a.jpg'], favorites: ['local://photos/a.jpg'], photoThumbs: {}, videos: [], createdAt: 4 },
+  { id: 'hc2', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-11',
+    photos: ['local://photos/b.jpg'], favorites: ['local://photos/b.jpg'], photoThumbs: {}, videos: [], createdAt: 3 },
+  { id: 'hc3', countryId: '156', countryZh: '中国', place: '苏州', date: '2025-08-10',
+    photos: ['local://photos/c.jpg'], favorites: ['local://photos/c.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'hc4', countryId: '156', countryZh: '中国', place: '火星基地', date: '2025-08-09',
+    photos: ['local://photos/d.jpg'], favorites: ['local://photos/d.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const cityHighlightPage = instantiate(highlightsConfig);
+cityHighlightPage.onShow();
+check('highlights cityCount merges district/short city names and skips unclassified places',
+  cityHighlightPage.data.cityCount === 2 && cityHighlightPage.data.total === 4,
+  JSON.stringify({ cityCount: cityHighlightPage.data.cityCount, total: cityHighlightPage.data.total }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

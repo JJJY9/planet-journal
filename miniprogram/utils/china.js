@@ -698,11 +698,45 @@ function unvisitedProvinces(stats) {
   return out;
 }
 
+const SPECIAL_FULL_NAMES = { HK: '香港特别行政区', MO: '澳门特别行政区', TW: '台湾省' };
+
+// 全部旅程搜索：把一段旅程能命中的地名（原始地点、省份简称/全称、地级市全名与常用简称）展开成文本。
+// 地点只记了区县（西湖区）时搜索「杭州」也能命中；记了自治州全名时「恩施」「恩施州」也能命中。
+function searchPlaceText(visit) {
+  const v = visit || {};
+  const terms = [];
+  const add = (value) => {
+    if (value === null || value === undefined) return;
+    const text = String(value).trim();
+    if (text && terms.indexOf(text) < 0) terms.push(text);
+  };
+  add(v.place);
+  add(v.prefecture);
+  const province = provinceForVisit(v);
+  if (province) {
+    add(province.name);
+    add(SPECIAL_FULL_NAMES[province.code] || PROVINCE_FULL_NAMES[province.code] || (province.name + '省'));
+  }
+  add(v.countryZh);
+  const pref = prefectureForVisit(v);
+  if (pref) {
+    add(pref.name);
+    // 自治州在数据里存短名（恩施、湘西），旅程记的是全名时补上「恩施州」这类常用简称。
+    if (/自治州/.test(String(v.place || '') + ' ' + String(v.prefecture || '')) && !/州$/.test(pref.name)) {
+      add(pref.name + '州');
+    }
+    const core = stripEthnic(pref.name.replace(/(自治州|地区|盟)$/, ''));
+    if (core && core !== pref.name) add(core);
+  }
+  return terms.join(' ');
+}
+
 module.exports = {
   CHINA,
   PROVINCE_TOTAL,
   REGIONS,
   regionOf,
+  searchPlaceText,
   prefectureStats,
   prefectureForVisit,
   prefectureByName,

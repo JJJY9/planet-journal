@@ -21,6 +21,19 @@ function ownText(map, key) {
   return typeof value === 'string' ? value : '';
 }
 
+// 精选城市数与旅行统计同一口径：国内按「省份 + 地级市」（区县/简称归到所在地级市，杭州与杭州市算一座），
+// 境外按「国家 + 地点」；归属不到省份的国内地名不算城市。
+function cityKeyOf(v) {
+  const province = chinaUtil.provinceForVisit(v);
+  if (province) {
+    const pref = chinaUtil.prefectureForVisit(v);
+    return province.code + '|' + (pref ? pref.name : String(v.place || ''));
+  }
+  const countryId = String(v.countryId || '');
+  if (countryId === '156' || countryId === '158') return '';
+  return countryId + '|' + String(v.place || '');
+}
+
 Page({
   data: {
     groups: [],
@@ -38,7 +51,7 @@ Page({
     const visits = store.byDateDesc(store.all());
     const groups = [];
     const groupIndex = {};
-    const cities = {};
+    const cities = Object.create(null);
     const items = [];
     let total = 0;
     for (let i = 0; i < visits.length; i++) {
@@ -84,7 +97,8 @@ Page({
         items.push(item);
         group.count++;
         total++;
-        cities[v.countryId + '|' + v.place] = true;
+        const cityKey = cityKeyOf(v);
+        if (cityKey) cities[cityKey] = true;
       }
     }
     this.items = items;
