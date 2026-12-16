@@ -23,7 +23,7 @@
     </view>
   </view>
 
-  <view class="tip">修改只影响旅程名称、日期和备注，不会动照片和视频。城市坐标保持不变。</view>
+  <view class="tip">修改地点、日期和备注不会动照片和视频；改了地点会按新地名重新归属省份与城市。</view>
 
   <view class="save-wrap">
     <view class="cancel" bindtap="cancel">取消</view>

@@ -61,10 +61,13 @@ globalThis.Page = function (config) {
 };
 
 const store = require('../miniprogram/utils/store.js');
+const photoUtil = require('../miniprogram/utils/photo.js');
 require('../miniprogram/pages/add/index.js');
 const addConfig = capturedPages.pop();
 require('../miniprogram/packageCity/pages/city/index.js');
 const cityConfig = capturedPages.pop();
+require('../miniprogram/pages/backup/index.js');
+const backupConfig = capturedPages.pop();
 
 function instantiate(config) {
   const page = {};
@@ -1100,6 +1103,94 @@ check('failed batch delete keeps reject modal and clears selection state',
     flags: allFailCity.data.visits.map((v) => v.photos.map((p) => p.selected)) }));
 writesLeft = -1;
 wx.setStorageSync = origSetStorage;
+
+// —— 仅打开「补充」不改任何内容保存，不把未改动示例写成用户数据 ——
+store.reset();
+const seedBeforeNoop = JSON.stringify(store.get('seed-cn-beijing'));
+const noopAppend = instantiate(addConfig);
+noopAppend.onLoad({ visitId: 'seed-cn-beijing' });
+noopAppend.save();
+const seedAfterNoop = store.get('seed-cn-beijing');
+check('no-op append leaves untouched demo untouched',
+  store.isUntouchedSeed(seedAfterNoop) && JSON.stringify(seedAfterNoop) === seedBeforeNoop,
+  JSON.stringify({ untouched: store.isUntouchedSeed(seedAfterNoop), note: seedAfterNoop && seedAfterNoop.note }));
+const editedAppend = instantiate(addConfig);
+editedAppend.onLoad({ visitId: 'seed-cn-beijing' });
+editedAppend.setData({ note: '我补充的备注' });
+editedAppend.save();
+check('append with changed note updates demo',
+  store.get('seed-cn-beijing').note === '我补充的备注' && !store.isUntouchedSeed(store.get('seed-cn-beijing')));
+
+// —— 只写文字的新旅程不被已有媒体占用卡住 ——
+const origStorageUsage = photoUtil.storageUsage;
+photoUtil.storageUsage = () => ({ bytes: 195 * 1024 * 1024, photoBytes: 195 * 1024 * 1024, videoBytes: 0 });
+storage[store.KEY] = [];
+const fullAdd = instantiate(addConfig);
+fullAdd.onLoad({});
+fullAdd.setData({ place: '文字旅程', note: '只写文字' });
+const modalsBeforeFull = modals.length;
+fullAdd.save();
+const spaceModal = modals.slice(modalsBeforeFull).find((m) => m.title === '本地空间不足');
+const fullStored = (storage[store.KEY] || []).find((v) => v.place === '文字旅程');
+check('text-only save is not blocked by existing media usage',
+  !spaceModal && !!fullStored,
+  JSON.stringify({ modal: !!spaceModal, stored: !!fullStored }));
+photoUtil.storageUsage = origStorageUsage;
+
+// —— 空间不足弹窗的「关闭原图」只关本次选了媒体的开关，并持久化 ——
+const origEstimatePhoto = photoUtil.estimatePhotoBytes;
+photoUtil.storageUsage = () => ({ bytes: 150 * 1024 * 1024, photoBytes: 150 * 1024 * 1024, videoBytes: 0 });
+photoUtil.estimatePhotoBytes = () => 50 * 1024 * 1024;
+storage.pj_photo_original = true;
+storage.pj_video_original = true;
+storage[store.KEY] = [];
+const modalAdd = instantiate(addConfig);
+modalAdd.onLoad({});
+modalAdd.setData({ place: '原图测试', photos: ['/tmp/p1.jpg'] });
+modalAdd.save();
+check('space modal shortcut persists photo switch only',
+  modalAdd.data.originalPhoto === false && modalAdd.data.originalVideo === true &&
+    storage.pj_photo_original === false && storage.pj_video_original === true &&
+    !(storage[store.KEY] || []).some((v) => v.place === '原图测试'),
+  JSON.stringify({ photo: modalAdd.data.originalPhoto, video: modalAdd.data.originalVideo,
+    storedPhoto: storage.pj_photo_original, storedVideo: storage.pj_video_original }));
+photoUtil.estimatePhotoBytes = origEstimatePhoto;
+photoUtil.storageUsage = origStorageUsage;
+delete storage.pj_photo_original;
+delete storage.pj_video_original;
+
+// —— 保存后离开页面：卸载时清掉返回定时器 ——
+storage[store.KEY] = [];
+const unloadAdd = instantiate(addConfig);
+unloadAdd.onLoad({});
+unloadAdd.setData({ place: '离页测试' });
+unloadAdd.save();
+const hadBackTimer = !!unloadAdd.backTimer;
+unloadAdd.onUnload();
+check('add page unload clears pending back timer',
+  hadBackTimer && unloadAdd.backTimer === null && unloadAdd.unloaded === true,
+  JSON.stringify({ hadBackTimer, backTimer: unloadAdd.backTimer, unloaded: unloadAdd.unloaded }));
+
+// —— 恢复备份：新设备上的未改动示例被备份里改过的示例替换 ——
+storage[store.KEY] = [];
+store.reset();
+const backupSeed = store.get('seed-cn-beijing');
+const backupText = JSON.stringify(require('../miniprogram/utils/backup.js').buildBackup([
+  Object.assign({}, backupSeed, { note: '备份里的备注' })
+], Date.now()));
+const origGetFs = wx.getFileSystemManager;
+wx.getFileSystemManager = () => ({ readFileSync() { return backupText; } });
+const backupPage = instantiate(backupConfig);
+backupPage.readBackup('/tmp/backup.json');
+const restoreModal = modals[modals.length - 1];
+const restoredSeed = store.get('seed-cn-beijing');
+check('backup restore replaces untouched demo with edited demo',
+  restoredSeed && restoredSeed.note === '备份里的备注' && !store.isUntouchedSeed(restoredSeed) &&
+    restoreModal && restoreModal.title === '备份已恢复' &&
+    restoreModal.content.indexOf('恢复了 1 段改过的示例旅程') >= 0,
+  JSON.stringify({ note: restoredSeed && restoredSeed.note,
+    modal: restoreModal && { title: restoreModal.title, content: restoreModal.content } }));
+wx.getFileSystemManager = origGetFs;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

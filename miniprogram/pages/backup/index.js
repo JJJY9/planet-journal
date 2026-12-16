@@ -196,7 +196,7 @@ Page({
       return;
     }
     const cleaned = backupUtil.stripMissingMedia(parsed.visits, photoUtil.pathExists);
-    const result = store.merge(cleaned.visits);
+    const result = store.merge(cleaned.visits, { replaceUntouchedSeeds: true });
     if (!result.persisted) {
       this.setData({ importing: false });
       wx.showModal({
@@ -242,16 +242,19 @@ Page({
     this.setData({ importing: false });
     this.onShow();
 
-    let content = '新增 ' + result.added + ' 段旅程';
-    if (result.skipped) content += '，跳过 ' + result.skipped + ' 段本机已有的旅程';
-    if (profileNotice) content += '\n\n' + profileNotice;
+    const parts = [];
+    if (result.added) parts.push('新增 ' + result.added + ' 段旅程');
+    if (result.replaced) parts.push('恢复了 ' + result.replaced + ' 段改过的示例旅程');
+    if (result.skipped) parts.push('跳过 ' + result.skipped + ' 段本机已有的旅程');
+    let content = parts.join('，');
+    if (profileNotice) content += (content ? '\n\n' : '') + profileNotice;
     if (cleaned.missingPhotos || cleaned.missingVideos) {
       content += '\n\n有 ' + cleaned.missingPhotos + ' 张照片、' + cleaned.missingVideos +
         ' 段视频的文件不在本机，已从记录中移除。照片和视频需要通过「导出全部媒体到手机相册」单独保存。';
     }
     if (parsed.invalid) content += '\n\n另有 ' + parsed.invalid + ' 条无法识别的记录已忽略。';
     wx.showModal({
-      title: result.added ? '备份已恢复' : '没有新的旅程',
+      title: result.added || result.replaced ? '备份已恢复' : '没有新的旅程',
       content: content,
       showCancel: false,
       confirmText: '知道了'

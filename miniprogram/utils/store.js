@@ -235,12 +235,20 @@ function update(id, patch) {
   return null;
 }
 
-// 恢复备份：按 id 去重，保留本机已有数据
-function merge(incoming) {
+// 恢复备份：按 id 去重，保留本机已有数据。
+// replaceUntouchedSeeds：本机还是未改动示例、备份里带来改过的同一示例时，用备份内容替换本机示例
+// （改过的示例属于用户数据，新设备上刚播种的示例不能把它当成重复旅程跳过）
+function merge(incoming, options) {
+  const opts = options || {};
   const list = all();
   const seen = Object.create(null);
-  for (let i = 0; i < list.length; i++) seen[list[i].id] = true;
+  const index = Object.create(null);
+  for (let i = 0; i < list.length; i++) {
+    seen[list[i].id] = true;
+    index[list[i].id] = i;
+  }
   let added = 0;
+  let replaced = 0;
   let skipped = 0;
   const next = list.slice();
   const items = Array.isArray(incoming) ? incoming : [];
@@ -251,18 +259,26 @@ function merge(incoming) {
       continue;
     }
     if (seen[visit.id]) {
+      const at = index[visit.id];
+      if (opts.replaceUntouchedSeeds && at !== undefined &&
+          isUntouchedSeed(next[at]) && !isUntouchedSeed(visit)) {
+        next[at] = visit;
+        replaced++;
+        continue;
+      }
       skipped++;
       continue;
     }
     seen[visit.id] = true;
+    index[visit.id] = next.length;
     next.push(visit);
     added++;
   }
-  if (added) {
+  if (added || replaced) {
     next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
     persist(next);
   }
-  return { added: added, skipped: skipped, persisted: added ? lastOk : true };
+  return { added: added, replaced: replaced, skipped: skipped, persisted: (added || replaced) ? lastOk : true };
 }
 
 function reset() {
@@ -302,8 +318,24 @@ function ownVisits(list) {
   return (list || []).filter((visit) => visit && (!isSeed(visit) || seedTouched(visit)));
 }
 
+// 备份归一化、取消精选等操作会补出 provinceCode: ''、favorites: []、photoNotes: {} 这类空字段；
+// 它们与基线里缺省同义，不能因此把未改动的示例判成用户改过
+function isEmptyValue(value) {
+  if (value === undefined || value === null || value === '') return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === 'object') {
+    const keys = Object.keys(value);
+    for (let i = 0; i < keys.length; i++) {
+      if (value[keys[i]] !== undefined) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
 function sameValue(a, b) {
   if (a === b) return true;
+  if (isEmptyValue(a) && isEmptyValue(b)) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   const aArray = Array.isArray(a);
   if (aArray !== Array.isArray(b)) return false;

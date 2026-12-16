@@ -15,6 +15,7 @@ globalThis.wx = {
 };
 
 const store = require('../miniprogram/utils/store.js');
+const backupUtil = require('../miniprogram/utils/backup.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -228,6 +229,70 @@ check(
     keptTouched.some((v) => v.cover === '/images/seed/coast.jpg' && v.photos[0] === '/images/seed/coast.jpg') &&
     keptTouched.some((v) => Array.isArray(v.photos) && v.photos.length === 0),
   JSON.stringify({ removed: touchedRemoved.length, kept: keptTouched.map((v) => v.id) })
+);
+store.clear();
+store.reset();
+
+// —— 归一化补出的空字段 / 取消精选不算改动示例 ——
+const freshSeed = store.get('seed-cn-beijing');
+const normalizedSeed = Object.assign({}, freshSeed, {
+  provinceCode: '', prefecture: '', videos: [], favorites: [], cover: '', photoNotes: {}, photoThumbs: {}
+});
+check(
+  'normalized empty fields keep demo untouched',
+  store.isUntouchedSeed(normalizedSeed) && store.ownVisits([normalizedSeed]).length === 0
+);
+const unfavorited = store.update('seed-cn-beijing', { favorites: [] });
+check(
+  'clearing favorites back to empty keeps demo untouched',
+  store.isUntouchedSeed(unfavorited) && store.ownVisits(store.all()).length === 0
+);
+const stillFavorite = store.update('seed-cn-beijing', { favorites: ['/images/seed/leaf.jpg'] });
+check('non-empty favorites still mark demo touched', !store.isUntouchedSeed(stillFavorite));
+
+// 示例旅程导出备份再解析回来，未改动示例仍是未改动
+store.clear();
+store.reset();
+const roundTrip = backupUtil.parseBackup(JSON.stringify(backupUtil.buildBackup(store.all(), Date.now())));
+check(
+  'untouched demos survive backup round-trip as untouched',
+  roundTrip.ok && roundTrip.visits.length === 10 && roundTrip.visits.filter((v) => store.isUntouchedSeed(v)).length === 10,
+  JSON.stringify(roundTrip.visits.map((v) => [v.id, store.isUntouchedSeed(v)]))
+);
+
+// —— 恢复备份：本机未改动示例、备份里是改过的同一示例 → 用备份替换 ——
+store.clear();
+store.reset();
+const editedSeed = Object.assign({}, freshSeed, { note: '我改过的北京行程' });
+const seedReplace = store.merge([editedSeed], { replaceUntouchedSeeds: true });
+check(
+  'merge replaces untouched local seed with edited seed from backup',
+  seedReplace.added === 0 && seedReplace.replaced === 1 && seedReplace.skipped === 0 &&
+    store.get('seed-cn-beijing').note === '我改过的北京行程',
+  JSON.stringify(seedReplace)
+);
+const seedReplaceAgain = store.merge([editedSeed], { replaceUntouchedSeeds: true });
+check(
+  'merge does not replace a seed that is already user data',
+  seedReplaceAgain.replaced === 0 && seedReplaceAgain.skipped === 1,
+  JSON.stringify(seedReplaceAgain)
+);
+store.clear();
+store.reset();
+const stockSeed = Object.assign({}, freshSeed, {
+  provinceCode: '', prefecture: '', videos: [], favorites: [], cover: '', photoNotes: {}, photoThumbs: {}
+});
+const stockMerge = store.merge([stockSeed], { replaceUntouchedSeeds: true });
+check(
+  'merge still skips unchanged seed backups',
+  stockMerge.added === 0 && stockMerge.replaced === 0 && stockMerge.skipped === 1,
+  JSON.stringify(stockMerge)
+);
+const noReplaceOption = store.merge([editedSeed]);
+check(
+  'merge without replaceUntouchedSeeds keeps old skip behavior',
+  noReplaceOption.replaced === 0 && noReplaceOption.skipped === 1 && store.get('seed-cn-beijing').note === '故宫与胡同',
+  JSON.stringify(noReplaceOption)
 );
 store.clear();
 store.reset();

@@ -139,6 +139,14 @@ Page({
     });
   },
 
+  onUnload() {
+    this.unloaded = true;
+    if (this.backTimer) {
+      clearTimeout(this.backTimer);
+      this.backTimer = null;
+    }
+  },
+
   onPlace(e) { this.setData({ place: e.detail.value }); },
   onDate(e) {
     this.dateEdited = true;
@@ -359,7 +367,8 @@ Page({
     const usage = photoUtil.storageUsage();
     const selectedBytes = this.estimateSelectedBytes();
     const safeLimit = 190 * 1024 * 1024;
-    if (usage.bytes + selectedBytes > safeLimit) {
+    // 只加了文字（没有新照片/视频）时不该被已有媒体占用卡住
+    if (selectedBytes > 0 && usage.bytes + selectedBytes > safeLimit) {
       const canCompress = (d.originalPhoto && d.photos.length > 0) ||
         (d.originalVideo && d.videos.length > 0);
       wx.showModal({
@@ -372,9 +381,20 @@ Page({
         success: (res) => {
           if (!res.confirm || !canCompress) return;
           const patch = {};
-          if (d.originalPhoto) patch.originalPhoto = false;
-          if (d.originalVideo) patch.originalVideo = false;
-          this.setData(patch);
+          // 与页面开关保持一致：只关掉本次确实选了媒体的原图选项，并写入本地设置
+          if (d.originalPhoto && d.photos.length > 0) {
+            patch.originalPhoto = false;
+            try {
+              wx.setStorageSync(PHOTO_ORIGINAL_KEY, false);
+            } catch (e) {}
+          }
+          if (d.originalVideo && d.videos.length > 0) {
+            patch.originalVideo = false;
+            try {
+              wx.setStorageSync(VIDEO_ORIGINAL_KEY, false);
+            } catch (e) {}
+          }
+          if (Object.keys(patch).length) this.setData(patch);
         }
       });
       return;
@@ -392,6 +412,7 @@ Page({
     });
     if (mediaTotal) wx.showLoading({ title: '保存 0/' + mediaTotal, mask: true });
     const progress = (current) => {
+      if (this.unloaded) return;
       if (mediaTotal) {
         wx.showLoading({ title: '保存 ' + Math.min(mediaTotal, current) + '/' + mediaTotal, mask: true });
       }
@@ -410,6 +431,7 @@ Page({
       removeSavedPhotos();
       for (let i = 0; i < savedVideos.length; i++) photoUtil.removeVideo(savedVideos[i]);
       if (mediaTotal) wx.hideLoading();
+      if (this.unloaded) return;
       this.setData({ saving: false, savingText: '' });
       wx.showModal({
         title: '旅程记录保存失败',
@@ -428,12 +450,15 @@ Page({
       });
       const lon = attribution.lon;
       const lat = attribution.lat;
+      let wrote = false;
       if (appendVisit) {
+        const nextPlace = d.place.trim();
+        const nextNote = d.note.trim();
         const patch = {
-          place: d.place.trim(),
+          place: nextPlace,
           provinceCode: attribution.provinceCode,
           prefecture: attribution.prefecture,
-          note: d.note.trim(),
+          note: nextNote,
           lon: lon,
           lat: lat,
           photos: (appendVisit.photos || []).concat(saved),
@@ -441,7 +466,16 @@ Page({
           photoThumbs: Object.assign({}, appendVisit.photoThumbs || {}, savedThumbs)
         };
         if (!this.invalidStoredDate || this.dateEdited) patch.date = d.date;
-        store.update(appendVisit.id, patch);
+        const dateChanged = patch.date !== undefined && patch.date !== String(appendVisit.date || '');
+        // 点了「保存补充」却没加媒体也没改文字时不要写回，避免把未改动的示例旅程变成用户数据
+        const changed = saved.length > 0 || savedVideos.length > 0 ||
+          nextPlace !== String(appendVisit.place || '').trim() ||
+          nextNote !== String(appendVisit.note || '').trim() ||
+          dateChanged;
+        if (changed) {
+          store.update(appendVisit.id, patch);
+          wrote = true;
+        }
       } else {
         store.add({
           id: visitId,
@@ -460,17 +494,20 @@ Page({
           photoThumbs: savedThumbs,
           createdAt: Date.now()
         });
+        wrote = true;
       }
-      if (!store.lastWriteOk()) {
+      if (wrote && !store.lastWriteOk()) {
         failPersist();
         return;
       }
       // 成功到返回上一页之间（含无媒体时的同步保存）不允许再次提交
       this.submitted = true;
       if (mediaTotal) wx.hideLoading();
+      if (this.unloaded) return;
       this.setData({ saving: false, savingText: '' });
       wx.showToast({ title: appendVisit ? '补充成功' : '点亮成功', icon: 'success', duration: 600 });
-      setTimeout(() => {
+      this.backTimer = setTimeout(() => {
+        this.backTimer = null;
         wx.navigateBack({
           fail: () => wx.switchTab({ url: '/pages/china/index' })
         });
@@ -480,6 +517,7 @@ Page({
       removeSavedPhotos();
       for (let i = 0; i < savedVideos.length; i++) photoUtil.removeVideo(savedVideos[i]);
       if (mediaTotal) wx.hideLoading();
+      if (this.unloaded) return;
       this.setData({ saving: false, savingText: '' });
       wx.showModal({
         title: '媒体保存失败',
@@ -492,7 +530,7 @@ Page({
         finish();
         return;
       }
-      this.setData({ savingText: '保存视频 ' + (vi + 1) + ' / ' + videoTotal });
+      if (!this.unloaded) this.setData({ savingText: '保存视频 ' + (vi + 1) + ' / ' + videoTotal });
       progress(photoTotal + vi + 1);
       const video = d.videos[vi];
       photoUtil.saveVideo(video.tempFilePath, video.thumbTempFilePath, visitId, vi, !d.originalVideo)
@@ -512,7 +550,7 @@ Page({
         stepVideos(0);
         return;
       }
-      this.setData({ savingText: '保存照片 ' + (i + 1) + ' / ' + photoTotal });
+      if (!this.unloaded) this.setData({ savingText: '保存照片 ' + (i + 1) + ' / ' + photoTotal });
       progress(i + 1);
       photoUtil.savePhotoSet(d.photos[i], visitId, i, !d.originalPhoto)
         .then((photo) => {
