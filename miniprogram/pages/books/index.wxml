@@ -18,16 +18,16 @@
   </view>
 
   <scroll-view class="province-filter" scroll-x="{{true}}" wx:if="{{provinces.length > 1}}">
-    <view class="province-chip {{filterProvince === 'all' ? 'active' : ''}}" data-code="all" bindtap="selectProvince" aria-role="button">全部 {{allCount}}</view>
+    <view class="province-chip {{filterProvince === 'all' ? 'active' : ''}}" data-code="all" bindtap="selectProvince" aria-role="button" aria-label="全部 {{allCount}} 本{{filterProvince === 'all' ? '，当前已选' : ''}}">全部 {{allCount}}</view>
     <view class="province-chip {{filterProvince === item.code ? 'active' : ''}}" wx:for="{{provinces}}" wx:key="code"
-      data-code="{{item.code}}" bindtap="selectProvince" aria-role="button" aria-label="筛选 {{item.name}}，{{item.count}} 本">{{item.name}} {{item.count}}</view>
+      data-code="{{item.code}}" bindtap="selectProvince" aria-role="button" aria-label="筛选 {{item.name}}，{{item.count}} 本{{filterProvince === item.code ? '，当前已选' : ''}}">{{item.name}} {{item.count}}</view>
   </scroll-view>
 
   <view class="sort-row" wx:if="{{allCount}}">
     <text class="sort-label">排序</text>
-    <view class="sort-pill {{sortMode === 'recent' ? 'active' : ''}}" data-mode="recent" bindtap="selectSort" aria-role="button">最近</view>
-    <view class="sort-pill {{sortMode === 'media' ? 'active' : ''}}" data-mode="media" bindtap="selectSort" aria-role="button">照片多</view>
-    <view class="sort-pill {{sortMode === 'province' ? 'active' : ''}}" data-mode="province" bindtap="selectSort" aria-role="button">按省份</view>
+    <view class="sort-pill {{sortMode === 'recent' ? 'active' : ''}}" data-mode="recent" bindtap="selectSort" aria-role="button" aria-label="最近{{sortMode === 'recent' ? '，当前已选' : ''}}">最近</view>
+    <view class="sort-pill {{sortMode === 'media' ? 'active' : ''}}" data-mode="media" bindtap="selectSort" aria-role="button" aria-label="照片多{{sortMode === 'media' ? '，当前已选' : ''}}">照片多</view>
+    <view class="sort-pill {{sortMode === 'province' ? 'active' : ''}}" data-mode="province" bindtap="selectSort" aria-role="button" aria-label="按省份{{sortMode === 'province' ? '，当前已选' : ''}}">按省份</view>
   </view>
 
   <view class="book-grid" wx:if="{{books.length}}">

@@ -93,6 +93,25 @@ for (const wxml of wxmlFiles) {
 }
 check('view/text tap targets declare aria-role="button" or aria-label', plainTextButtons.length === 0, plainTextButtons.join(', '));
 
+// —— 2c. 带 active 选中态的标签 / 胶囊 / 缩略图切换项，读屏标签必须播报当前选中 ——
+const silentActive = [];
+for (const wxml of wxmlFiles) {
+  const tpl = fs.readFileSync(wxml, 'utf8');
+  tagRe.lastIndex = 0;
+  let match;
+  while ((match = tagRe.exec(tpl))) {
+    const attrs = match[2] || '';
+    if (!/\b(?:bindtap|catchtap)\s*=/.test(attrs)) continue;
+    const classMatch = /\bclass="([^"]*)"/.exec(attrs);
+    if (!classMatch || !/\?\s*'active'\s*:/.test(classMatch[1])) continue;
+    const label = /\baria-label\s*=\s*"([^"]*)"/.exec(attrs);
+    if (label && /已选|当前/.test(label[1])) continue;
+    const handlerPath = /\b(?:bindtap|catchtap)\s*=\s*"([^"]*)"/.exec(attrs);
+    silentActive.push(path.relative(ROOT, wxml) + ':' + (handlerPath ? handlerPath[1] : match[1]));
+  }
+}
+check('active-state tap targets announce selection in aria-label', silentActive.length === 0, silentActive.join(', '));
+
 // —— 3. 关键读屏标签覆盖：日历日期格、照片卡片、旅程卡片、小书卡片带上动态朗读文本 ——
 const requiredLabels = [
   ['pages/add/index.wxml', 'aria-label="移除第 {{index + 1}} 张照片"'],
@@ -116,6 +135,13 @@ const requiredLabels = [
   ['pages/journeys/index.wxml', "aria-label=\"{{item}} 年{{activeYear === item ? '，当前已选' : ''}}\""],
   ['packageCity/pages/city/index.wxml', "aria-label=\"精选 {{favoriteCount}} 张照片{{activeFilter === 'favorites' ? '，当前已选' : ''}}\""],
   ['pages/calendar/index.wxml', "aria-label=\"{{item}} 年{{activeYear === item ? '，当前已选' : ''}}\""],
+  ['packageCity/pages/city/index.wxml', "aria-label=\"显示全部区县{{!activeDistrict ? '，当前已选' : ''}}\""],
+  ['packageCity/pages/city/index.wxml', "aria-label=\"筛选区县 {{item}}{{activeDistrict === item ? '，当前已选' : ''}}\""],
+  ['pages/books/index.wxml', "aria-label=\"全部 {{allCount}} 本{{filterProvince === 'all' ? '，当前已选' : ''}}\""],
+  ['pages/books/index.wxml', "aria-label=\"筛选 {{item.name}}，{{item.count}} 本{{filterProvince === item.code ? '，当前已选' : ''}}\""],
+  ['pages/books/index.wxml', "aria-label=\"按省份{{sortMode === 'province' ? '，当前已选' : ''}}\""],
+  ['pages/province/index.wxml', "aria-label=\"筛选{{item.name}}，{{item.count}} 个城市{{activeDirection === item.id ? '，当前已选' : ''}}\""],
+  ['pages/flipbook/index.wxml', "aria-label=\"跳转到第 {{item.pageIndex + 1}} 页{{index === item.pageIndex ? '，当前页' : ''}}\""],
   // 首页与我的页的文字按钮读屏角色
   ['pages/china/index.wxml', 'class="add-cta" bindtap="goAdd" aria-role="button"'],
   ['pages/me/index.wxml', 'bindtap="exportAllMedia" aria-role="button"'],
