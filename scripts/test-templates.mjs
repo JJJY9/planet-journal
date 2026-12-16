@@ -84,7 +84,15 @@ const requiredLabels = [
   ['pages/calendar/index.wxml', "aria-label=\"{{day.day ? day.date + (day.count ?"],
   ['pages/province/index.wxml', "aria-label=\"{{item.name}}，{{item.visited ? '去过，' + item.photoCount"],
   ['pages/insights/index.wxml', 'aria-label="{{year.year}} 年'],
-  ['pages/profile/index.wxml', 'aria-label="更换头像"']
+  ['pages/profile/index.wxml', 'aria-label="更换头像"'],
+  ['pages/add/index.wxml', 'aria-label="城市或地点"'],
+  ['pages/add/index.wxml', 'aria-label="日期"'],
+  ['pages/add/index.wxml', 'aria-label="一句话备注（可选）"'],
+  ['pages/edit/index.wxml', 'aria-label="城市或地点"'],
+  ['pages/edit/index.wxml', 'aria-label="日期"'],
+  ['pages/edit/index.wxml', 'aria-label="一句话备注（可选）"'],
+  // 首页地图页脚与画布左下角一致，同时标注审图号与数据来源
+  ['components/china-map/index.wxml', "审图号 ' + reviewNumber + ' · ' + (source || '天地图')"]
 ];
 for (const pair of requiredLabels) {
   const file = path.join(ROOT, pair[0]);

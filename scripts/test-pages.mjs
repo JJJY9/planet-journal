@@ -391,13 +391,13 @@ const flipPage = instantiate(flipbookConfig);
 flipPage.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
 const flipPhotos = flipPage.data.pages.filter((p) => p.type !== 'cover' && p.type !== 'end');
 check('flipbook sorts valid dates first and hides malformed dates',
-  flipPhotos.length === 3 && flipPhotos[0].date === '2025-08-12' && flipPhotos[1].date === '' && flipPhotos[2].date === '',
+  flipPhotos.length === 3 && flipPhotos[0].date === '2025.08.12' && flipPhotos[1].date === '' && flipPhotos[2].date === '',
   JSON.stringify(flipPhotos.map((p) => p.date)));
 const flipFiltered = instantiate(flipbookConfig);
 flipFiltered.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', filterYear: '2025' });
 const filteredPhotos = flipFiltered.data.pages.filter((p) => p.type !== 'cover' && p.type !== 'end');
 check('flipbook filterYear ignores malformed dates',
-  filteredPhotos.length === 1 && filteredPhotos[0].date === '2025-08-12',
+  filteredPhotos.length === 1 && filteredPhotos[0].date === '2025.08.12',
   JSON.stringify(filteredPhotos.map((p) => p.date)));
 check('flipbook cover prefers valid-date visit over later malformed dates',
   flipPage.data.pages[0].type === 'cover' &&

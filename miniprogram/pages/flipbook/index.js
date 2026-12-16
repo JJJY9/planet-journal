@@ -195,7 +195,7 @@ Page({
           src: src,
           thumb: photoUtil.resolvePhotoPath(rawThumb) || src,
           raw: ordered[j],
-          date: validDate || '',
+          date: validDate ? flipbookUtil.dateLabel(validDate) : '',
           place: visit.place || q.place,
           note: visit.note || '',
           visitId: visit.id || ''
@@ -216,7 +216,7 @@ Page({
           durationText: Math.round(Number(video.duration) || 0) > 0
             ? flipbookUtil.formatDuration(video.duration)
             : '',
-          date: validDate || '',
+          date: validDate ? flipbookUtil.dateLabel(validDate) : '',
           place: visit.place || q.place,
           note: visit.note || '',
           visitId: visit.id || ''
