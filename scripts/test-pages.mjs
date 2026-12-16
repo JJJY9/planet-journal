@@ -398,6 +398,20 @@ check('highlights groups bare-year stored dates under undated year',
   highlightsBareYear.data.groups.map((g) => g.year).join(',') === '2024,未记录年份',
   JSON.stringify(highlightsBareYear.data.groups.map((g) => g.year)));
 
+// 同一张照片被两段旅程共用（示例占位图、恢复备份后的同一路径）时，精选列表的 wx:key 不能重复
+storage[store.KEY] = [
+  { id: 'hk1', countryId: '156', countryZh: '中国', place: '厦门', date: '2025-05-01', photos: ['local://photos/shared.jpg'], favorites: ['local://photos/shared.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'hk2', countryId: '156', countryZh: '中国', place: '青岛', date: '2025-06-01', photos: ['local://photos/shared.jpg'], favorites: ['local://photos/shared.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const highlightsShared = instantiate(highlightsConfig);
+highlightsShared.onShow();
+const sharedItems = highlightsShared.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+const sharedKeys = sharedItems.map((item) => item.key);
+check('highlights list keys stay unique when two journeys share one favorite photo path',
+  sharedItems.length === 2 && new Set(sharedKeys).size === 2 &&
+    sharedItems.every((item) => item.key === String(item.visitId) + '|' + item.path),
+  JSON.stringify(sharedKeys));
+
 storage[store.KEY] = [
   { id: 'cy-bare', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025', photos: [], videos: [], createdAt: 3 },
   { id: 'cy-ok', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2023-06-01', photos: [], videos: [], createdAt: 2 }
@@ -1813,6 +1827,13 @@ hubeiProvince.selectDirection({ currentTarget: { dataset: { id: 'all' } } });
 check('province all-direction filtered count equals total city count',
   hubeiProvince.data.filteredCount === hubeiProvince.data.cityTotal,
   JSON.stringify({ filteredCount: hubeiProvince.data.filteredCount, cityTotal: hubeiProvince.data.cityTotal }));
+
+// —— 省份页省直辖县级单位卡片光晕阴影依赖模板里的 region.glow，页面数据必须下发 ——
+const regionUtil = require('../miniprogram/utils/china.js');
+check('province page provides region glow used by direct-administered unit cards',
+  hubeiProvince.data.region.glow === regionUtil.regionOf('12').glow && /^rgba\(/.test(hubeiProvince.data.region.glow) &&
+    provinceConfig.data.region.glow === regionUtil.regionOf('22').glow,
+  JSON.stringify({ loaded: hubeiProvince.data.region.glow, fallback: provinceConfig.data.region.glow }));
 
 // —— 省份页：省份不存在时的自动返回定时器随卸载清理 ——
 const badProvinceKeep = instantiate(provinceConfig);
