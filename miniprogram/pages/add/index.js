@@ -76,7 +76,8 @@ Page({
     }
 
     let appendVisit = null;
-    let date = this.data.date;
+    // 默认日期在每次打开页面时现取今天，不能沿用模块加载时算好的值（小程序后台常驻跨过零点会停在昨天）
+    let date = today();
     let note = '';
     if (options.visitId) {
       appendVisit = store.get(decode(options.visitId));

@@ -93,6 +93,19 @@ function yearMonth(date) {
   return date ? date.replace(/-/g, '.').slice(0, 7) : '';
 }
 
+const MUNICIPALITY_CODES = ['22', '28', '23', '33'];
+
+// 城市海报副标题：直辖市（含全称「北京市」）显示「中国」；地点本身就是省份名或港澳台名时
+// 显示对应的省级名称（浙江、香港特别行政区），不能跟着直辖市规则写成「中国」
+function citySubtitle(province, cityPlace, fallback) {
+  if (!province) return fallback || '';
+  if (province.name !== cityPlace) return province.name;
+  if (MUNICIPALITY_CODES.indexOf(province.code) >= 0) return '中国';
+  if (province.code === 'HK') return '香港特别行政区';
+  if (province.code === 'MO') return '澳门特别行政区';
+  return province.name;
+}
+
 // 海报优先用精选照片，不够再按旅程时间补足，最后才用视频封面
 function pickPhotos(visits, limit) {
   const out = [];
@@ -248,7 +261,7 @@ Page({
       prefectures.find((p) => p.name === place) || null;
     const cityPlace = prefecture ? prefecture.name : place;
     // 直辖市全称链接（北京市）也要与短名（北京）一样显示「中国」，而不是「北京 · 日期」
-    const countryZh = province ? (province.name === cityPlace ? '中国' : province.name) : decode(options.countryZh);
+    const countryZh = citySubtitle(province, cityPlace, decode(options.countryZh));
     let raw;
     if (prefecture) {
       raw = source.filter((visit) => {

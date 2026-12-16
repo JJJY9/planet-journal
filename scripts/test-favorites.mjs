@@ -73,6 +73,18 @@ check(
   favorites.pick([protoVisit], 2).join(',') === '__proto__,toString',
   favorites.pick([protoVisit], 2).join(',')
 );
+// 恢复备份带来的重复精选路径：取消时一次全部移除，统计与排序只算一次
+const dupVisit = { photos: ['a', 'b', 'c'], favorites: ['a', 'a', 'b', 'b'] };
+check(
+  'toggle removes every duplicate copy',
+  favorites.toggle(dupVisit, 'a').join(',') === 'b,b' && !favorites.has({ photos: ['a'], favorites: favorites.toggle(dupVisit, 'a') }, 'a'),
+  favorites.toggle(dupVisit, 'a').join(',')
+);
+check(
+  'prune and count dedupe repeated favorites',
+  favorites.prune(dupVisit).join(',') === 'a,b' && favorites.count([dupVisit]) === 2,
+  favorites.prune(dupVisit).join(',')
+);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

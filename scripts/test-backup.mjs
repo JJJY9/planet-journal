@@ -301,6 +301,32 @@ check(
     remoteVisit.videos[0].duration === 5,
   JSON.stringify({ missing: remoteCleaned.missingVideos, videos: remoteVisit.videos })
 );
+// 早于「精选」功能的旧备份没有 favorites 字段：归一化与剔除缺失媒体后都保持缺省，
+// 不凭空补出空数组，避免未改动的旧世界版示例被当成「清空过精选」改动
+const oldParsed = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [{ id: 'seed-jp-kyoto', countryId: '392', place: '京都', date: '2025-08-12', photos: ['/images/seed/bamboo.jpg'] }]
+}));
+const oldCleaned = backup.stripMissingMedia(oldParsed.visits, photoUtil.pathExists);
+check(
+  'old backup without favorites keeps the field absent',
+  oldParsed.ok && oldParsed.visits.length === 1 &&
+    !Object.prototype.hasOwnProperty.call(oldParsed.visits[0], 'favorites') &&
+    !Object.prototype.hasOwnProperty.call(oldCleaned.visits[0], 'favorites'),
+  JSON.stringify({ parsed: oldParsed.visits[0].favorites, cleaned: oldCleaned.visits[0].favorites })
+);
+const clearedFavParsed = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [{ id: 'seed-jp-kyoto', countryId: '392', place: '京都', date: '2025-08-12', photos: ['/images/seed/bamboo.jpg'], favorites: [] }]
+}));
+check(
+  'explicitly cleared favorites stays an empty array',
+  Object.prototype.hasOwnProperty.call(clearedFavParsed.visits[0], 'favorites') &&
+    Array.isArray(clearedFavParsed.visits[0].favorites) && clearedFavParsed.visits[0].favorites.length === 0,
+  JSON.stringify(clearedFavParsed.visits[0].favorites)
+);
 delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

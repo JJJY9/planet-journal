@@ -422,6 +422,42 @@ storage[store.KEY] = [
 ];
 check('china demo is left alone', store.all().length === 1 && store.all()[0].id === 'seed-cn-beijing');
 
+// 恢复旧世界版备份（早于精选功能，没有 favorites 字段）：未改动的旧示例不会顶掉本机中国版示例，
+// 也不会被误判成用户自己的旅程
+delete storage[store.KEY];
+store.ensureSeed();
+const legacyKyotoNoFav = copy(LEGACY_KYOTO);
+delete legacyKyotoNoFav.favorites;
+const mergedLegacy = store.merge([legacyKyotoNoFav, copy(LEGACY_BEIJING)], { replaceUntouchedSeeds: true });
+const afterLegacyMerge = store.all();
+check(
+  'restoring untouched legacy backup seeds does not replace or adopt them',
+  mergedLegacy.replaced === 0 && mergedLegacy.skipped === 1 && mergedLegacy.added === 1 &&
+    afterLegacyMerge.length === 10 &&
+    !afterLegacyMerge.some((v) => v.convertedFromSeed) &&
+    store.ownVisits(afterLegacyMerge).length === 0 &&
+    store.get('seed-cn-beijing').note === '故宫与胡同' &&
+    !afterLegacyMerge.some((v) => v.place === '京都'),
+  JSON.stringify({ mergedLegacy: mergedLegacy, after: afterLegacyMerge.map((v) => v.id) })
+);
+
+// 旧世界版只剩一条未改动的 seed-cn-beijing（与中国版同 id）：也要认出是旧示例并换成中国版示例
+storage[store.KEY] = [copy(LEGACY_BEIJING)];
+const droppedOnlyBeijing = store.ensureSeed();
+const migratedOnlyBeijing = store.all();
+check(
+  'sole untouched legacy beijing seed still migrates',
+  migratedOnlyBeijing.length === 10 &&
+    migratedOnlyBeijing.filter((v) => v.id === 'seed-cn-beijing').length === 1 &&
+    store.get('seed-cn-beijing').note === '故宫与胡同' &&
+    store.isUntouchedSeed(store.get('seed-cn-beijing')) &&
+    !migratedOnlyBeijing.some((v) => v.convertedFromSeed) &&
+    store.ownVisits(migratedOnlyBeijing).length === 0 &&
+    Array.isArray(droppedOnlyBeijing) && droppedOnlyBeijing.length === 1 &&
+    droppedOnlyBeijing[0].id === 'seed-cn-beijing',
+  JSON.stringify(migratedOnlyBeijing.map((v) => v.id))
+);
+
 delete storage[store.KEY];
 check('storedVisits does not seed demo data', store.storedVisits().length === 0 && storage[store.KEY] === undefined);
 storage[store.KEY] = [{ id: 'only-mine', countryId: '156', place: '杭州', date: '2025-01-01', photos: [], createdAt: 1 }];

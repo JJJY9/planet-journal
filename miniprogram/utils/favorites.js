@@ -11,16 +11,24 @@ function has(visit, path) {
 function toggle(visit, path) {
   const next = list(visit).slice();
   if (!path) return next;
-  const index = next.indexOf(path);
-  if (index >= 0) next.splice(index, 1);
-  else next.push(path);
+  if (next.indexOf(path) >= 0) return next.filter((item) => item !== path);
+  next.push(path);
   return next;
 }
 
-// 只保留仍然存在的照片，删除照片或恢复备份后调用
+// 只保留仍然存在的照片，删除照片或恢复备份后调用；重复路径只保留一次
 function prune(visit) {
   const photos = (visit && visit.photos) || [];
-  return list(visit).filter((path) => photos.indexOf(path) >= 0);
+  const favorites = list(visit);
+  const out = [];
+  const seen = Object.create(null);
+  for (let i = 0; i < favorites.length; i++) {
+    const path = favorites[i];
+    if (seen[path] || photos.indexOf(path) < 0) continue;
+    seen[path] = true;
+    out.push(path);
+  }
+  return out;
 }
 
 function count(visits) {

@@ -350,7 +350,12 @@ function ensureSeed() {
   }
   // 世界版示例的 id 不是 seed-cn-*；升级到中国限定版时清掉未改动的旧示例，保留用户自己的旅程。
   // 用户在旧示例上补过的照片/备注/精选属于用户数据，转成自己的旅程保留，不再随旧示例一起丢弃。
-  const hasWorldSeed = current.some((v) => isSeed(v) && !isChinaSeed(v));
+  // 世界版的 seed-cn-beijing 与中国版同 id：只剩它一条时也要凭「与旧基线一致」认出是旧示例。
+  const hasWorldSeed = current.some((v) => {
+    if (!isSeed(v)) return false;
+    if (!isChinaSeed(v)) return true;
+    return LEGACY_SEED.some((item) => item.id === v.id) && !legacySeedTouched(v);
+  });
   if (!hasWorldSeed) return [];
   const dropped = [];
   const next = [];
@@ -448,7 +453,7 @@ function merge(incoming, options) {
     if (seen[visit.id]) {
       const at = index[visit.id];
       if (opts.replaceUntouchedSeeds && at !== undefined &&
-          isUntouchedSeed(next[at]) && !isUntouchedSeed(visit)) {
+          isUntouchedSeed(next[at]) && !isUntouchedSeed(visit) && !isUntouchedLegacySeed(visit)) {
         next[at] = visit;
         replaced++;
         continue;
@@ -498,6 +503,13 @@ function isSeedPhoto(path) {
 // 纯示例：用户没有改动过的示例旅程，清除示例会删除它
 function isUntouchedSeed(visit) {
   return isSeed(visit) && !seedTouched(visit);
+}
+
+// 旧世界版里未改动的示例（含与中国版同 id 的 seed-cn-beijing）：升级时会丢弃换成中国版示例，
+// 恢复旧备份时不能拿它顶掉本机未改动的中国版示例
+function isUntouchedLegacySeed(visit) {
+  if (!isSeed(visit)) return false;
+  return LEGACY_SEED.some((item) => item.id === visit.id) && !legacySeedTouched(visit);
 }
 
 // 用户旅程：自己添加的，加上在示例基础上改过的（与 removeSeeds 保留口径一致）
