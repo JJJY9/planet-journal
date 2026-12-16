@@ -392,5 +392,187 @@ check('province-map hint anchored right to avoid overlap with review number',
   reviewAtLeft && /right\s*:/.test(provinceHintCss) && /text-align\s*:\s*right/.test(provinceHintCss) && !/left\s*:\s*0\s*;/.test(provinceHintCss),
   provinceHintCss);
 
+// —— 组件销毁（detached）后不再执行挂起的定时器与异步回调 ——
+const realSetTimeout = global.setTimeout;
+const realClearTimeout = global.clearTimeout;
+let fakeTimers = [];
+function useFakeTimers() {
+  fakeTimers = [];
+  global.setTimeout = (fn, ms) => {
+    const timer = { fn, ms, cleared: false };
+    fakeTimers.push(timer);
+    return timer;
+  };
+  global.clearTimeout = (timer) => {
+    if (timer) timer.cleared = true;
+  };
+}
+function restoreTimers() {
+  global.setTimeout = realSetTimeout;
+  global.clearTimeout = realClearTimeout;
+}
+function fakeCanvas() {
+  const images = [];
+  return {
+    width: 0,
+    height: 0,
+    images,
+    getContext() { return { setTransform() {} }; },
+    createImage() {
+      const img = { src: '', onload: null, onerror: null };
+      images.push(img);
+      return img;
+    }
+  };
+}
+function selectorQuery(canvas) {
+  return () => {
+    const q = {
+      select() { return q; },
+      fields() { return q; },
+      boundingClientRect(cb) { cb({ left: 0, top: 0 }); return q; },
+      exec(cb) {
+        if (cb) cb(canvas ? [{ node: canvas, width: 200, height: 160 }] : [null]);
+      }
+    };
+    return q;
+  };
+}
+
+const chinaDef = loadComponent('../miniprogram/components/china-map/index.js');
+const provinceDef = loadComponent('../miniprogram/components/province-map/index.js');
+const cityDef = loadComponent('../miniprogram/components/city-map/index.js');
+for (const [label, def] of [['china-map', chinaDef], ['province-map', provinceDef], ['city-map', cityDef]]) {
+  check(label + ' defines detached lifetime', !!def.lifetimes && typeof def.lifetimes.detached === 'function');
+}
+
+useFakeTimers();
+let exportCalls = 0;
+global.wx = {
+  vibrateShort() {},
+  getWindowInfo() { return { pixelRatio: 2 }; },
+  canvasToTempFilePath() { exportCalls++; }
+};
+
+// china-map：导出分享图与失败重试定时器随销毁清理
+const cmExport = makeInstance(chinaDef);
+cmExport.canvas = {};
+cmExport.scheduleExport();
+check('china-map schedules export after draw', fakeTimers.length === 1 && fakeTimers[0].ms === 300 && !fakeTimers[0].cleared);
+chinaDef.lifetimes.detached.call(cmExport);
+check('china-map detached clears pending export timer',
+  fakeTimers[0].cleared === true && cmExport.disposed === true && cmExport.exportTimer === null);
+cmExport.scheduleExport();
+cmExport.exportMapImage();
+check('china-map does not export after detach', fakeTimers.length === 1 && exportCalls === 0);
+
+useFakeTimers();
+let pendingFail = null;
+global.wx.canvasToTempFilePath = (opts) => { pendingFail = opts; };
+const cmRetry = makeInstance(chinaDef);
+cmRetry.canvas = {};
+cmRetry.exportMapImage();
+pendingFail.fail();
+check('china-map schedules export retry on failure', fakeTimers.length === 1 && fakeTimers[0].ms === 600 && cmRetry.exportTimer === fakeTimers[0]);
+chinaDef.lifetimes.detached.call(cmRetry);
+check('china-map detached clears export retry timer', fakeTimers[0].cleared === true);
+pendingFail.fail();
+check('china-map failure callback after detach schedules nothing', fakeTimers.length === 1);
+
+// china-map：initCanvas 重试定时器与销毁后的 draw
+useFakeTimers();
+const cmInit = makeInstance(chinaDef);
+cmInit.createSelectorQuery = selectorQuery(null);
+cmInit.initCanvas();
+check('china-map schedules init retry when canvas unavailable', fakeTimers.length === 1 && fakeTimers[0].ms === 120 && cmInit.retryTimer === fakeTimers[0]);
+chinaDef.lifetimes.detached.call(cmInit);
+check('china-map detached clears init retry timer', fakeTimers[0].cleared === true);
+let cmQueried = 0;
+const cmDetached = makeInstance(chinaDef);
+cmDetached.createSelectorQuery = () => { cmQueried++; return selectorQuery(null)(); };
+chinaDef.lifetimes.detached.call(cmDetached);
+cmDetached.initCanvas();
+check('china-map initCanvas does nothing after detach', cmQueried === 0 && fakeTimers.length === 1);
+let cmCleared = 0;
+const cmDraw = makeInstance(chinaDef);
+cmDraw.ctx = { clearRect() { cmCleared++; } };
+cmDraw.width = 100;
+cmDraw.height = 100;
+chinaDef.lifetimes.detached.call(cmDraw);
+cmDraw.draw();
+check('china-map draw is a no-op after detach', cmCleared === 0);
+
+// province-map：初始化延迟重绘、纹理加载定时器与销毁后的回调
+useFakeTimers();
+const pmCanvas = fakeCanvas();
+const pmInit = makeInstance(provinceDef);
+pmInit.setData = (patch) => Object.assign(pmInit.data, patch);
+let pmDraws = 0;
+pmInit.draw = () => { pmDraws++; };
+pmInit.createSelectorQuery = selectorQuery(pmCanvas);
+pmInit.initCanvas();
+check('province-map initCanvas arms delayed redraw and loads low texture',
+  fakeTimers.length === 1 && fakeTimers[0].ms === 120 && pmInit.redrawTimer === fakeTimers[0] && pmCanvas.images.length === 1);
+provinceDef.lifetimes.detached.call(pmInit);
+check('province-map detached clears delayed redraw timer', fakeTimers[0].cleared === true && pmInit.redrawTimer === null);
+pmCanvas.images[0].onload();
+check('province-map texture callback after detach does nothing',
+  fakeTimers.length === 1 && pmDraws === 1 && pmInit.lowTexture === undefined);
+
+useFakeTimers();
+const pmCanvas2 = fakeCanvas();
+const pmTex = makeInstance(provinceDef);
+pmTex.draw = () => {};
+pmTex.loadTexture(pmCanvas2, '/images/cn-texture-low.jpg', true);
+pmCanvas2.images[0].onload();
+check('province-map low texture onload schedules high texture',
+  fakeTimers.length === 1 && fakeTimers[0].ms === 220 && pmTex.textureTimer === fakeTimers[0]);
+provinceDef.lifetimes.detached.call(pmTex);
+check('province-map detached clears texture timer', fakeTimers[0].cleared === true && pmTex.textureTimer === null);
+pmTex.loadTexture(pmCanvas2, '/images/cn-texture-low.jpg', true);
+check('province-map loadTexture ignores calls after detach', pmCanvas2.images.length === 1);
+pmCanvas2.images[0].onerror();
+check('province-map onerror after detach schedules nothing', fakeTimers.length === 1);
+
+// city-map：初始化重试与纹理加载定时器随销毁清理
+useFakeTimers();
+const cityCanvas = fakeCanvas();
+const cityInst = makeInstance(cityDef);
+cityInst.setData = (patch) => Object.assign(cityInst.data, patch);
+cityInst.draw = () => {};
+cityInst.createSelectorQuery = selectorQuery(cityCanvas);
+cityInst.initCanvas();
+check('city-map initCanvas loads low texture', cityCanvas.images.length === 1 && cityCanvas.images[0].src === '/images/cn-texture-low.jpg');
+cityCanvas.images[0].onload();
+check('city-map low texture onload schedules high texture',
+  fakeTimers.length === 1 && fakeTimers[0].ms === 180 && cityInst.textureTimer === fakeTimers[0]);
+cityDef.lifetimes.detached.call(cityInst);
+check('city-map detached clears texture timer', fakeTimers[0].cleared === true && cityInst.textureTimer === null);
+cityCanvas.images[0].onload();
+check('city-map texture callback after detach schedules nothing', fakeTimers.length === 1);
+
+useFakeTimers();
+const cityRetry = makeInstance(cityDef);
+cityRetry.createSelectorQuery = selectorQuery(null);
+cityRetry.initCanvas();
+check('city-map schedules init retry when canvas unavailable', fakeTimers.length === 1 && cityRetry.retryTimer === fakeTimers[0]);
+cityDef.lifetimes.detached.call(cityRetry);
+check('city-map detached clears init retry timer', fakeTimers[0].cleared === true);
+let cityQueried = 0;
+const cityDetached = makeInstance(cityDef);
+cityDetached.createSelectorQuery = () => { cityQueried++; return selectorQuery(null)(); };
+cityDef.lifetimes.detached.call(cityDetached);
+cityDetached.initCanvas();
+check('city-map initCanvas does nothing after detach', cityQueried === 0 && fakeTimers.length === 1);
+let cityCleared = 0;
+const cityDraw = makeInstance(cityDef);
+cityDraw.ctx = { clearRect() { cityCleared++; } };
+cityDraw.width = 100;
+cityDraw.height = 100;
+cityDef.lifetimes.detached.call(cityDraw);
+cityDraw.draw();
+check('city-map draw is a no-op after detach', cityCleared === 0);
+restoreTimers();
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
