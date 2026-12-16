@@ -1004,6 +1004,32 @@ check('flipbook resolves full prefecture name in shared link',
   fullNameFlip.data.totalPhotos === 1 && fullNameFlip.data.pages.length === 3,
   JSON.stringify({ pref: fullNameFlip.prefectureName, place: fullNameFlip.data.place, pages: fullNameFlip.data.pages.length }));
 
+// —— 海报城市模式：分享/深链里的「杭州市」「恩施州」等全称与别名也要归位到地级市，不再显示 0 段旅程 ——
+storage[store.KEY] = [
+  { id: 'pf1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/pf1/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 },
+  { id: 'pf2', countryId: '156', countryZh: '中国', place: '利川', date: '2025-07-01',
+    photos: ['local://photos/pf2/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+const fullNamePoster = instantiate(posterConfig);
+fullNamePoster.onLoad({ countryId: '156', place: '杭州市', countryZh: '中国', provinceCode: '02' });
+check('poster resolves full prefecture name in shared link',
+  fullNamePoster.data.guest === false && fullNamePoster.data.place === '杭州' &&
+  fullNamePoster.data.tripCount === 1 && fullNamePoster.data.photoCount === 1,
+  JSON.stringify({ place: fullNamePoster.data.place, trips: fullNamePoster.data.tripCount, photos: fullNamePoster.data.photoCount }));
+const aliasPoster = instantiate(posterConfig);
+aliasPoster.onLoad({ countryId: '156', place: '恩施州', countryZh: '中国', provinceCode: '12' });
+check('poster resolves prefecture alias and includes its districts',
+  aliasPoster.data.guest === false && aliasPoster.data.place === '恩施' &&
+  aliasPoster.data.tripCount === 1 && aliasPoster.data.photoCount === 1,
+  JSON.stringify({ place: aliasPoster.data.place, trips: aliasPoster.data.tripCount, photos: aliasPoster.data.photoCount }));
+const guestFullNamePoster = instantiate(posterConfig);
+storage[store.KEY] = [];
+guestFullNamePoster.onLoad({ countryId: '156', place: '湘西土家族苗族自治州', countryZh: '中国', provinceCode: '11', from: 'share' });
+check('guest poster shows short prefecture name for full-name link',
+  guestFullNamePoster.data.guest === true && guestFullNamePoster.data.place === '湘西',
+  JSON.stringify({ guest: guestFullNamePoster.data.guest, place: guestFullNamePoster.data.place }));
+
 // —— 翻页手账：没有时长的视频不再显示误导性的 0:00 ——
 storage[store.KEY] = [
   { id: 'gv', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',

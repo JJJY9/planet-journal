@@ -196,7 +196,11 @@ Page({
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
     const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
-    const prefecture = prefectures.find((p) => p.name === place) || null;
+    // 与翻页手账/城市页共用一套解析：分享/深链里的「杭州市」「恩施州」「湘西土家族苗族自治州」
+    // 「喀什地区」等全称与简称别名也要能归位到地级市，不能只认数据里的短名
+    const prefecture = chinaUtil.prefectureByName(provinceCode, place) ||
+      prefectures.find((p) => p.name === place) || null;
+    const cityPlace = prefecture ? prefecture.name : place;
     let raw;
     if (prefecture) {
       raw = source.filter((visit) => {
@@ -238,7 +242,7 @@ Page({
         mode: 'city',
         guest: true,
         guestFromShare: this.fromShare,
-        place: place,
+        place: cityPlace,
         countryZh: countryZh,
         hint: '',
         author: '',
@@ -276,7 +280,7 @@ Page({
     this.photoUrls = photos;
     this.setData({
       mode: 'city',
-      place: place,
+      place: cityPlace,
       countryZh: countryZh,
       tripCount: raw.length,
       photoCount: (raw.reduce((sum, v) => sum + (v.photos || []).length, 0)),
