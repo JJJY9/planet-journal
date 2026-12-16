@@ -140,6 +140,25 @@ const invalidProfile = backup.parseBackup(JSON.stringify({
   profile: { name: '', avatar: 42 }
 }));
 check('invalid profile ignored', invalidProfile.ok && invalidProfile.profile === null);
+const dirtyNameProfile = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: { bad: true }, avatar: 'local://avatar/profile/a.jpg' }
+}));
+check('non-string profile name is ignored instead of becoming [object Object]',
+  dirtyNameProfile.ok && dirtyNameProfile.profile && dirtyNameProfile.profile.name === '' &&
+    dirtyNameProfile.profile.avatar === 'local://avatar/profile/a.jpg',
+  JSON.stringify(dirtyNameProfile.profile));
+const blankNameProfile = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '   ', avatar: 'local://avatar/profile/a.jpg' }
+}));
+check('whitespace-only profile name is parsed as empty',
+  blankNameProfile.ok && blankNameProfile.profile && blankNameProfile.profile.name === '',
+  JSON.stringify(blankNameProfile.profile));
 
 const cleaned = backup.stripMissingMedia([
   {
