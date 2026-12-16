@@ -29,13 +29,10 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     const provinceCode = province ? province.code : '';
     let pref = null;
     if (provinceCode) {
-      const stored = String(visit.prefecture || '').trim();
-      if (stored) pref = prefectureOf(provinceCode, stored);
-      if (!pref) pref = prefectureOf(provinceCode, String(visit.place || '').trim());
-      if (!pref) {
-        const resolved = chinaUtil.prefectureForVisit(visit);
-        if (resolved && resolved.code === provinceCode) pref = prefectureOf(provinceCode, resolved.name);
-      }
+      // 与省份页、城市页、统计共用 prefectureForVisit：它会把只填省名（浙江、台湾省）的旅程
+      // 判为不属于任何地级市，不能让旧记录残留的 prefecture 字段在小书里凭空造出一本空书
+      const resolved = chinaUtil.prefectureForVisit(visit);
+      if (resolved && resolved.code === provinceCode) pref = prefectureOf(provinceCode, resolved.name);
     }
     // 境外/未归类书名去掉首尾空白：封面键、翻页手账路径与最近翻看校验都按 trim 后的书名比对
     const name = pref ? pref.name : (String(visit.place || '').trim() || '旅行');

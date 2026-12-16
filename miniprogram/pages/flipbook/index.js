@@ -724,7 +724,10 @@ Page({
 
   restoreBookCover() {
     if (this.fromShare || !this.bookKey) return;
-    bookCover.set(this.bookKey, '');
+    if (!bookCover.set(this.bookKey, '')) {
+      wx.showToast({ title: '封面保存失败', icon: 'none' });
+      return;
+    }
     this.load({ keepIndex: true });
     wx.showToast({ title: '已恢复默认封面', icon: 'none' });
   },

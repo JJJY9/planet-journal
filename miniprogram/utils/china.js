@@ -813,6 +813,7 @@ module.exports = {
   searchPlaceText,
   prefectureStats,
   prefectureForVisit,
+  isProvinceOnlyPlace,
   prefectureByName,
   prefectureForPlace,
   visitInPrefecture,

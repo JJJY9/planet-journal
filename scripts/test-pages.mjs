@@ -3193,6 +3193,46 @@ await new Promise((resolve) => setTimeout(resolve, 10));
 check('flipbook share sheet does not open after unload',
   shareMenuCalls.length === 0, JSON.stringify(shareMenuCalls.length));
 
+// —— 只填省名的旅程带残留地级市字段：按省份名打开城市页仍能看到旅程；按残留城市打开则不显示 ——
+storage[store.KEY] = [{
+  id: 'province-only-city', countryId: '156', countryZh: '中国', place: '浙江', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/pc1.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+const provinceOnlyCity = instantiate(cityConfig);
+provinceOnlyCity.onLoad({ countryId: '156', place: encodeURIComponent('浙江'), countryZh: encodeURIComponent('中国'), provinceCode: '02', prefecture: encodeURIComponent('杭州') });
+provinceOnlyCity.onShow();
+check('city page opened by province-only visit ignores stale prefecture and lists the visit',
+  provinceOnlyCity.data.place === '浙江' && !provinceOnlyCity.prefecture &&
+    provinceOnlyCity.data.visits.length === 1 && provinceOnlyCity.data.visits[0].id === 'province-only-city',
+  JSON.stringify({ place: provinceOnlyCity.data.place, pref: provinceOnlyCity.prefecture && provinceOnlyCity.prefecture.name, visits: provinceOnlyCity.data.visits.length }));
+const stalePrefCity = instantiate(cityConfig);
+stalePrefCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02', prefecture: encodeURIComponent('杭州') });
+stalePrefCity.onShow();
+check('stale prefecture visit does not show up in that city page',
+  stalePrefCity.data.visits.length === 0,
+  JSON.stringify(stalePrefCity.data.visits.length));
+
+// —— 恢复默认封面写入本地存储失败时如实提示，不能假装已恢复 ——
+storage['pj_book_covers_v1'] = { '02|杭州': 'local://photos/hc1.jpg' };
+const coverRestoreFlip = instantiate(flipbookConfig);
+coverRestoreFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const origCoverSetStorage = wx.setStorageSync;
+wx.setStorageSync = () => { throw new Error('quota exceeded'); };
+const coverToastBefore = toasts.length;
+coverRestoreFlip.restoreBookCover();
+wx.setStorageSync = origCoverSetStorage;
+check('flipbook restore cover reports failure and keeps override when storage write fails',
+  toasts.length === coverToastBefore + 1 && toasts[toasts.length - 1].title === '封面保存失败' &&
+    storage['pj_book_covers_v1']['02|杭州'] === 'local://photos/hc1.jpg',
+  JSON.stringify({ toast: toasts[toasts.length - 1] && toasts[toasts.length - 1].title, covers: storage['pj_book_covers_v1'] }));
+const coverSuccessBefore = toasts.length;
+coverRestoreFlip.restoreBookCover();
+check('flipbook restore cover clears override when storage write succeeds',
+  !storage['pj_book_covers_v1']['02|杭州'] &&
+    toasts[toasts.length - 1].title === '已恢复默认封面' && toasts.length === coverSuccessBefore + 1,
+  JSON.stringify({ toast: toasts[toasts.length - 1] && toasts[toasts.length - 1].title, covers: storage['pj_book_covers_v1'] }));
+delete storage['pj_book_covers_v1'];
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;

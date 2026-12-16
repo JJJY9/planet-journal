@@ -98,7 +98,10 @@ Page({
     const region = province ? chinaUtil.regionOf(province.code) : (provinceCode ? chinaUtil.regionOf(provinceCode) : null);
     const prefectures = provinceCode && prefectureData[provinceCode] ? prefectureData[provinceCode] : [];
     // 数据里存“杭州”，旅程里常是“杭州市”或区县全名，统一按全称归一。
-    const prefecture = (storedPref ? chinaUtil.prefectureByName(provinceCode, storedPref) : null) ||
+    // 只填省名的旅程（浙江、台湾省）即使旧记录残留地级市字段也不能按那座城市打开，
+    // 否则 load() 里 visitInPrefecture 会把这段旅程过滤掉，页面落进空相册。
+    const provinceOnly = !!(province && chinaUtil.isProvinceOnlyPlace(province, place));
+    const prefecture = (!provinceOnly && storedPref ? chinaUtil.prefectureByName(provinceCode, storedPref) : null) ||
       chinaUtil.prefectureByName(provinceCode, place) || null;
     const cityPlace = prefecture ? prefecture.name : place;
     let initialDistrict = '';
