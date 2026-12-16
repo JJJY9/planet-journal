@@ -119,6 +119,7 @@ function cancelPrivacyForGate(gate) {
       gate.hidePrivacy();
     } catch (e) {}
   }
+  if (cancel.length) privacyUtil.noteGateCancelled(cancel.length);
   for (let i = 0; i < cancel.length; i++) settleEntry(cancel[i], 'disagree');
   return cancel.length;
 }

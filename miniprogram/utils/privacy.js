@@ -141,6 +141,31 @@ function openContract() {
   fallbackPrivacyPage();
 }
 
+// 页面离开导致挂起的授权被取消时，相关接口会立刻以「隐私未授权」失败；
+// 记下取消次数，让 explain 静默消费一次，避免在用户已经离开的页面弹提示。
+const CANCEL_GRACE_MS = 2000;
+let cancelledAt = [];
+
+function pruneCancelled(now) {
+  cancelledAt = cancelledAt.filter((ts) => now - ts <= CANCEL_GRACE_MS);
+}
+
+function noteGateCancelled(count) {
+  const n = Number(count) || 0;
+  if (n <= 0) return;
+  const now = Date.now();
+  pruneCancelled(now);
+  for (let i = 0; i < n; i++) cancelledAt.push(now);
+}
+
+function consumeCancelled() {
+  const now = Date.now();
+  pruneCancelled(now);
+  if (!cancelledAt.length) return false;
+  cancelledAt.shift();
+  return true;
+}
+
 // 返回 true 表示已处理隐私拒绝，调用方不要再弹普通权限提示
 function explain(err) {
   if (isPrivacyMissing(err)) {
@@ -153,6 +178,7 @@ function explain(err) {
     return true;
   }
   if (!isPrivacyDenied(err)) return false;
+  if (consumeCancelled()) return true;
   wx.showModal({
     title: '需要同意隐私保护',
     content: '使用相册、相机或保存到相册前，需要先同意《用户隐私保护指引》。如果刚才选择了「暂不使用」，请稍等片刻再重试并选择「同意并继续」。',
@@ -216,6 +242,7 @@ module.exports = {
   ensureAuthorized,
   consumePendingHint,
   clearPendingHints,
+  noteGateCancelled,
   openContract,
   explain
 };

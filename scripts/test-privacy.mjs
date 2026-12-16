@@ -112,6 +112,76 @@ calls.navigate = null;
 privacy.openContract();
 check('missing contract api falls back to privacy page', calls.navigate && calls.navigate.url === '/pages/privacy/index');
 
+// 页面离开时取消挂起的隐私授权：接口随即以隐私未授权失败时静默收尾，不在目标页弹同意弹窗。
+let appConfig = null;
+global.App = (config) => {
+  appConfig = config;
+};
+const gate = {
+  shown: null,
+  hidden: 0,
+  showPrivacy(referrer) {
+    this.shown = referrer;
+  },
+  hidePrivacy() {
+    this.hidden++;
+  }
+};
+global.getCurrentPages = () => [{ route: 'pages/me/index', selectComponent: () => gate }];
+require('../miniprogram/app.js');
+check(
+  'app privacy handlers registered',
+  !!appConfig && typeof appConfig.handlePrivacyNeed === 'function' && typeof appConfig.cancelPrivacyForGate === 'function'
+);
+
+const settled = [];
+appConfig.handlePrivacyNeed((res) => settled.push(res), { referrer: 'saveImageToPhotosAlbum' });
+check('privacy gate shown for pending request', gate.shown === 'saveImageToPhotosAlbum');
+const cancelled = appConfig.cancelPrivacyForGate(gate);
+check(
+  'leaving page cancels pending request as disagree',
+  cancelled === 1 && settled.length === 2 && settled[settled.length - 1].event === 'disagree' && gate.hidden === 1
+);
+calls.modal = null;
+const handledCancel = privacy.explain({ errMsg: 'saveImageToPhotosAlbum:fail privacy permission is not authorized', errno: 104 });
+check('cancelled request failure handled silently', handledCancel === true && calls.modal === null);
+
+calls.modal = null;
+const nextDenial = privacy.explain({ errMsg: 'saveImageToPhotosAlbum:fail privacy permission is not authorized', errno: 104 });
+check('next real privacy denial explains again', nextDenial === true && !!calls.modal && calls.modal.title === '需要同意隐私保护');
+
+// 用户主动点「暂不使用」不是离页取消，仍要弹说明。
+const rejected = [];
+appConfig.handlePrivacyNeed((res) => rejected.push(res), { referrer: 'chooseMedia' });
+appConfig.settlePrivacy('disagree');
+check('explicit reject settled as disagree', rejected.length === 2 && rejected[rejected.length - 1].event === 'disagree');
+calls.modal = null;
+check(
+  'explicit reject still explains',
+  privacy.explain({ errMsg: 'chooseMedia:fail privacy permission is not authorized', errno: 104 }) === true &&
+    !!calls.modal &&
+    calls.modal.title === '需要同意隐私保护'
+);
+
+// 多个挂起请求一并取消时，只静默对应次数。
+const multi = [];
+const gate2 = { hidden: 0, showPrivacy() {}, hidePrivacy() { this.hidden++; } };
+global.getCurrentPages = () => [{ route: 'pages/me/index', selectComponent: () => gate2 }];
+appConfig.handlePrivacyNeed((res) => multi.push(res), { referrer: 'saveImageToPhotosAlbum' });
+appConfig.handlePrivacyNeed((res) => multi.push(res), { referrer: 'chooseMedia' });
+appConfig.cancelPrivacyForGate(gate2);
+const disagreed = multi.filter((res) => res.event === 'disagree');
+check('two pending requests both cancelled', disagreed.length === 2 && gate2.hidden === 1);
+calls.modal = null;
+privacy.explain({ errno: 104 });
+privacy.explain({ errno: 104 });
+check('two cancellations swallow two failures', calls.modal === null);
+calls.modal = null;
+privacy.explain({ errno: 104 });
+check('third failure after cancellations shows modal', !!calls.modal && calls.modal.title === '需要同意隐私保护');
+
+global.getCurrentPages = () => [{ route: 'pages/add/index' }];
+
 // check-privacy 扫描器：识别敏感 API 的各种别名写法，防止守卫被绕过。
 const { scanWxAccess, intersectApis } = await import('../scripts/lib/privacy-scan.mjs');
 const hasApi = (src, name) => scanWxAccess(src).members.has(name);
