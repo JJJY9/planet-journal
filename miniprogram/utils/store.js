@@ -505,6 +505,16 @@ function ownVisits(list) {
   return (list || []).filter((visit) => visit && (!isSeed(visit) || seedTouched(visit)));
 }
 
+// 分享进入的访客视图：只读本机已存数据、不播种示例；访客在本机记录了自己的旅程（自有旅程数比进入时增加）后
+// 退出访客视图，示例与统计照常显示，与首页/护照/我的页面口径一致。host 为页面实例，会复位 host.fromShare。
+function guestShareActive(host) {
+  if (!host || !host.fromShare) return false;
+  const ownCount = ownVisits(storedVisits()).length;
+  if (host.guestOwnCount === undefined) host.guestOwnCount = ownCount;
+  else if (ownCount > host.guestOwnCount) host.fromShare = false;
+  return !!host.fromShare;
+}
+
 // 备份归一化、取消精选等操作会补出 provinceCode: ''、favorites: []、photoNotes: {} 这类空字段；
 // 它们与基线里缺省同义，不能因此把未改动的示例判成用户改过
 function isEmptyValue(value) {
@@ -660,6 +670,7 @@ module.exports = {
   isSeedPhoto,
   realVisits,
   ownVisits,
+  guestShareActive,
   countryKey,
   byCountry,
   byPlace,

@@ -427,6 +427,22 @@ check('storedVisits does not seed demo data', store.storedVisits().length === 0 
 storage[store.KEY] = [{ id: 'only-mine', countryId: '156', place: '杭州', date: '2025-01-01', photos: [], createdAt: 1 }];
 check('storedVisits reads local visits', store.storedVisits().length === 1 && store.storedVisits()[0].id === 'only-mine');
 
+// 访客视图退出判定：只有本机自有旅程数比进入时增加才复位 fromShare
+delete storage[store.KEY];
+const guestHost = { fromShare: true };
+check('guest share stays active without own journey',
+  store.guestShareActive(guestHost) === true && guestHost.fromShare === true &&
+    guestHost.guestOwnCount === 0 && storage[store.KEY] === undefined,
+  JSON.stringify(guestHost));
+store.add({ id: 'mine-guest', countryId: '156', place: '南京', date: '2025-09-01', photos: [], createdAt: 1 });
+check('guest share ends after recording own journey',
+  store.guestShareActive(guestHost) === false && guestHost.fromShare === false,
+  JSON.stringify(guestHost));
+const normalHost = { fromShare: false };
+check('non-guest host is untouched',
+  store.guestShareActive(normalHost) === false && normalHost.guestOwnCount === undefined,
+  JSON.stringify(normalHost));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

@@ -137,6 +137,7 @@ Page({
   },
 
   load(showAllOverride) {
+    this.fromShare = store.guestShareActive(this);
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、把示例显示成已点亮；
     // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
     const allVisits = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();

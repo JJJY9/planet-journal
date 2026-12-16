@@ -31,6 +31,7 @@ Page({
   },
 
   load() {
+    this.fromShare = store.guestShareActive(this);
     const visits = this.readVisits();
     const years = calendarUtil.availableYears(visits);
     const current = Number(this.data.activeYear);

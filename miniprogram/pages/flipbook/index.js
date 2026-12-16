@@ -131,6 +131,7 @@ Page({
     this.bookKey = isYear
       ? bookCover.keyForYear(this.year)
       : (isMonth ? bookCover.keyForMonth(this.month) : (bookName ? bookCover.keyForBook(q.countryId || '156', provinceCode, bookName) : ''));
+    this.fromShare = store.guestShareActive(this);
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储；
     // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
     const source = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
