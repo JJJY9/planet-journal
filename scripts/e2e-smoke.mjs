@@ -2,9 +2,10 @@
 // 前置：开发者工具已打开本项目，并执行过
 //   "D:\software\WX web\微信web开发者工具\cli.bat" auto --project "D:\Code\app" --auto-port 9422
 // 用法：
-//   node scripts/e2e-smoke.mjs                 # 全量巡检
+//   node scripts/e2e-smoke.mjs                 # 全量巡检（关键流程缺元素算失败）
 //   node scripts/e2e-smoke.mjs --shots .tmp/e2e # 额外保存截图
 //   node scripts/e2e-smoke.mjs --ws ws://127.0.0.1:9422
+//   node scripts/e2e-smoke.mjs --allow-skip    # 空数据环境下允许关键流程缺元素时跳过
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +20,7 @@ function argValue(name) {
 }
 const WS = argValue('--ws') || process.env.AUTO_WS || 'ws://127.0.0.1:9422';
 const SHOTS = argValue('--shots');
+const ALLOW_SKIP = args.indexOf('--allow-skip') >= 0;
 
 const PROVINCE_CODES = [
   '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12',
@@ -53,6 +55,7 @@ const KNOWN_NOISE = [/routeDone with a webviewId .* is not found/, /^\{\}$/, /^\
 let failures = 0;
 let consoleErrors = [];
 let visited = 0;
+let skipped = 0;
 let currentRoute = '';
 
 function check(name, cond, detail) {
@@ -62,6 +65,16 @@ function check(name, cond, detail) {
     failures++;
     console.log('FAIL ' + name + (detail ? ' — ' + detail : ''));
   }
+}
+
+// 关键流程缺元素多半是模板类名或数据回归，默认按失败处理，避免烟测静默绿；空数据环境才传 --allow-skip
+function skipFlow(name, reason) {
+  if (ALLOW_SKIP) {
+    skipped++;
+    console.log('skip ' + name + ' — ' + reason);
+    return;
+  }
+  check(name, false, reason);
 }
 
 function noteError(message) {
@@ -171,7 +184,7 @@ async function main() {
     await shot(mp, 'flipbook');
     visited++;
   } else {
-    console.log('skip open first book — no book cards');
+    skipFlow('open first book', 'no .book-card elements');
   }
 
   // 流程 2：省份方位筛选
@@ -184,7 +197,7 @@ async function main() {
     const after = (await page.data()).activeDirection;
     check('province direction filter', after !== before, before + ' -> ' + after);
   } else {
-    console.log('skip direction filter — no chips');
+    skipFlow('province direction filter', 'no .direction-chip elements');
   }
 
   // 流程 3：城市页区县筛选
@@ -202,13 +215,13 @@ async function main() {
       await page.waitFor(500);
     }
   } else {
-    console.log('skip district filter — no chips');
+    skipFlow('city district filter', 'no .district-chip elements');
   }
 
   // 回到首页
   await open(mp, '/pages/china/index', 1500);
 
-  console.log('\nvisited ' + visited + ' routes, console errors ' + consoleErrors.length + ', failures ' + failures);
+  console.log('\nvisited ' + visited + ' routes, console errors ' + consoleErrors.length + ', failures ' + failures + ', skipped ' + skipped);
   if (consoleErrors.length) {
     console.log('\nconsole errors:');
     for (const line of consoleErrors.slice(0, 20)) console.log('  ' + line);
