@@ -93,7 +93,7 @@ Page({
     });
     let demoCount = 0;
     for (let i = 0; i < allVisits.length; i++) {
-      if (store.isSeed(allVisits[i])) demoCount++;
+      if (store.isUntouchedSeed(allVisits[i])) demoCount++;
     }
     this.setData({
       provinces: provinces,

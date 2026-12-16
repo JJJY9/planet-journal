@@ -85,7 +85,7 @@ Page({
         lon: v.lon,
         lat: v.lat,
         year: year,
-        isDemo: store.isSeed(v),
+        isDemo: store.isUntouchedSeed(v),
         searchText: (place + ' ' + regionSearch + ' ' + (v.note || '') + ' ' + date).toLowerCase()
       });
     }

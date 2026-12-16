@@ -287,6 +287,21 @@ function realVisits(list) {
   return (list || []).filter((visit) => visit && !isSeed(visit));
 }
 
+// 包内示例占位图，不是用户媒体
+function isSeedPhoto(path) {
+  return typeof path === 'string' && path.indexOf('/images/seed/') === 0;
+}
+
+// 纯示例：用户没有改动过的示例旅程，清除示例会删除它
+function isUntouchedSeed(visit) {
+  return isSeed(visit) && !seedTouched(visit);
+}
+
+// 用户旅程：自己添加的，加上在示例基础上改过的（与 removeSeeds 保留口径一致）
+function ownVisits(list) {
+  return (list || []).filter((visit) => visit && (!isSeed(visit) || seedTouched(visit)));
+}
+
 function sameValue(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
@@ -422,7 +437,10 @@ module.exports = {
   clear,
   removeSeeds,
   isSeed,
+  isUntouchedSeed,
+  isSeedPhoto,
   realVisits,
+  ownVisits,
   countryKey,
   byCountry,
   byPlace,

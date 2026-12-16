@@ -70,7 +70,7 @@ Page({
     const books = booksUtil.buildBooks(visits, () => '');
     let demoCount = 0;
     for (let i = 0; i < visits.length; i++) {
-      if (store.isSeed(visits[i])) demoCount++;
+      if (store.isUntouchedSeed(visits[i])) demoCount++;
     }
     const storageRank = [];
     for (let i = 0; i < visits.length; i++) {
@@ -254,20 +254,24 @@ Page({
   },
 
   resetDemo() {
-    const real = store.realVisits(store.all());
+    // 与「清除示例」口径一致：编辑过的示例旅程属于用户数据，重置会一并删除，要如实提示
+    const own = store.ownVisits(store.all());
     let photos = 0;
     let videos = 0;
-    for (let i = 0; i < real.length; i++) {
-      photos += (real[i].photos || []).length;
-      videos += (real[i].videos || []).length;
+    for (let i = 0; i < own.length; i++) {
+      const list = own[i].photos || [];
+      for (let j = 0; j < list.length; j++) {
+        if (!store.isSeedPhoto(list[j])) photos++;
+      }
+      videos += (own[i].videos || []).length;
     }
-    const hasReal = real.length > 0;
+    const hasOwn = own.length > 0;
     wx.showModal({
-      title: hasReal ? '重置会删除你的旅程' : '重置演示数据',
-      content: hasReal
-        ? '将删除你添加的 ' + real.length + ' 段旅程（含备注）、' + photos + ' 张照片、' + videos + ' 段视频，并恢复示例数据，无法恢复。建议先到「备份与恢复」导出备份。'
+      title: hasOwn ? '重置会删除你的旅程' : '重置演示数据',
+      content: hasOwn
+        ? '将删除你添加或编辑过的 ' + own.length + ' 段旅程（含备注）、' + photos + ' 张照片、' + videos + ' 段视频，并恢复示例数据，无法恢复。建议先到「备份与恢复」导出备份。'
         : '会恢复 10 段示例旅程，并清理本地媒体。',
-      confirmText: hasReal ? '仍要重置' : '重置',
+      confirmText: hasOwn ? '仍要重置' : '重置',
       confirmColor: '#D92B14',
       success: (res) => {
         if (!res.confirm) return;
@@ -312,14 +316,15 @@ Page({
     if (this.exporting) return;
     this.exporting = true;
     const release = () => { this.exporting = false; };
-    // 示例旅程的图片是包内占位图，不导出到用户相册。
-    const visits = store.realVisits(store.all());
+    // 示例旅程的图片是包内占位图，不导出到用户相册；在示例里补充的照片/视频属于用户媒体，照常导出
+    const visits = store.ownVisits(store.all());
     const jobs = [];
     let photoCount = 0;
     let videoCount = 0;
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
       for (let j = 0; j < (v.photos || []).length; j++) {
+        if (store.isSeedPhoto(v.photos[j])) continue;
         jobs.push({ path: v.photos[j], kind: 'image' });
         photoCount++;
       }

@@ -32,11 +32,11 @@ Page({
 
   startFresh() {
     if (this.data.starting) return;
-    const real = store.realVisits(store.all());
+    const real = store.ownVisits(store.all());
     if (real.length) {
       wx.showModal({
         title: '已有自己的旅程',
-        content: '你已有 ' + real.length + ' 段自己添加的旅程。为保护数据，这里只会清除示例旅程，保留你的全部旅程、备注和媒体。',
+        content: '你已有 ' + real.length + ' 段自己添加或编辑过的旅程。为保护数据，这里只会清除示例旅程，保留你的全部旅程、备注和媒体。',
         confirmText: '清除示例',
         cancelText: '取消',
         success: (res) => {
