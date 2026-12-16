@@ -367,6 +367,15 @@ check(
     store.get('seed-cn-beijing').note === '故宫与胡同'
 );
 check('migration keeps real visit on top', migrated[0].id === 'mine', migrated[0].id);
+// 未改动的旧世界版示例不是用户数据：访客只读/清除示例等口径都不能把它们当成本机自有旅程
+const touchedLegacyNyc = Object.assign(copy(LEGACY_NYC), { note: '我在纽约看百老汇' });
+check(
+  'untouched legacy seeds are never own visits',
+  store.ownVisits([copy(LEGACY_KYOTO), copy(LEGACY_BEIJING), copy(LEGACY_NYC)]).length === 0 &&
+    store.ownVisits([touchedLegacyNyc, copy(LEGACY_BEIJING)]).length === 1 &&
+    store.ownVisits([touchedLegacyNyc])[0].id === 'seed-us-nyc',
+  JSON.stringify(store.ownVisits([copy(LEGACY_KYOTO), touchedLegacyNyc]).map((v) => v.id))
+);
 
 // 用户改过的旧版北京示例（与中国版同 id）：转成自己的旅程保留，中国版新示例照常补上
 storage[store.KEY] = [

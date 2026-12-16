@@ -894,6 +894,13 @@ Page({
   },
 
   onShareAppMessage() {
+    if (this.data.invalidLink) {
+      // 失效链接页转发出去的也应该让对方看到「链接已失效」，而不是拼出参数全空的城市海报链接
+      return {
+        title: '星球手账 · 旅行海报',
+        path: '/pages/poster/index?year=invalid&from=share'
+      };
+    }
     const q = this.query || {};
     if (this.data.mode === 'month') {
       return {

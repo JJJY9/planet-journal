@@ -1234,6 +1234,11 @@ badMonthPoster.onLoad({ month: '2025-13' });
 check('invalid month poster shows invalid link view',
   badMonthPoster.data.guest === true && badMonthPoster.data.invalidLink === true,
   JSON.stringify({ guest: badMonthPoster.data.guest, invalid: badMonthPoster.data.invalidLink }));
+const badPosterShare = badYearPoster.onShareAppMessage();
+check('invalid link poster shares a link that also opens as invalid',
+  !!badPosterShare && badPosterShare.path.indexOf('year=invalid') >= 0 &&
+    badPosterShare.path.indexOf('countryId=') < 0,
+  JSON.stringify(badPosterShare && badPosterShare.path));
 const validYearPoster = instantiate(posterConfig);
 validYearPoster.onLoad({ year: '2025', from: 'share' });
 check('valid guest year poster is not marked invalid',
@@ -1880,6 +1885,23 @@ check('add page unload clears pending back timer',
   hadBackTimer && unloadAdd.backTimer === null && unloadAdd.unloaded === true,
   JSON.stringify({ hadBackTimer, backTimer: unloadAdd.backTimer, unloaded: unloadAdd.unloaded }));
 
+// 选照片/视频期间离开页面：晚到的选择器回调不再更新已卸载页面，也不再弹权限或失败提示
+const latePickAdd = instantiate(addConfig);
+latePickAdd.onLoad({});
+latePickAdd.onUnload();
+const lateAddModals = modals.length;
+const lateAddToasts = toasts.length;
+latePickAdd.handleMediaFail({ errMsg: 'chooseMedia:fail auth deny' });
+let lateChoose = null;
+wx.chooseMedia = (opts) => { lateChoose = opts; };
+latePickAdd.pickPhotos(3);
+if (lateChoose && lateChoose.success) lateChoose.success({ tempFiles: [{ tempFilePath: '/tmp/late-photo.jpg' }] });
+if (lateChoose && lateChoose.fail) lateChoose.fail({ errMsg: 'chooseMedia:fail auth deny' });
+delete wx.chooseMedia;
+check('add page picker callbacks after unload do not update page or prompt',
+  modals.length === lateAddModals && toasts.length === lateAddToasts && latePickAdd.data.photos.length === 0,
+  JSON.stringify({ modals: modals.length - lateAddModals, toasts: toasts.length - lateAddToasts, photos: latePickAdd.data.photos }));
+
 // —— 城市页：地级市名（长沙）不算去过同名区县（长沙县），已访问区县标签与区县筛选一致 ——
 storage[store.KEY] = [
   { id: 'cs-city-only', countryId: '156', countryZh: '中国', place: '长沙', date: '2025-08-12',
@@ -2102,6 +2124,25 @@ check('backup restore rejects avatar path in photo directory and keeps current a
     crossAvatarModal && crossAvatarModal.content.indexOf('备份头像不在本机') >= 0,
   JSON.stringify({ profile: storage[profileUtilForBackup.KEY], unlinked: restoreFs.unlinked, modal: crossAvatarModal && crossAvatarModal.content }));
 
+// —— 本机旧头像是旧版本恢复留下的照片路径时，恢复新头像不能把那段旅程的照片文件删掉 ——
+restoreFs.existing.push('/userdata/avatar/profile/next.jpg');
+restoreFs.unlinked.length = 0;
+storage[store.KEY] = [];
+storage[profileUtilForBackup.KEY] = { name: '阿旅', avatar: 'local://photos/visit-old/0.jpg' };
+restoreFs.backupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '阿旅', avatar: 'local://avatar/profile/next.jpg' }
+});
+const legacyPhotoAvatarBackup = instantiate(backupConfig);
+legacyPhotoAvatarBackup.readBackup('/tmp/legacy-photo-avatar.json');
+check('backup restore only deletes old avatar when it is an avatar directory file',
+  storage[profileUtilForBackup.KEY] &&
+    storage[profileUtilForBackup.KEY].avatar === 'local://avatar/profile/next.jpg' &&
+    restoreFs.unlinked.length === 0,
+  JSON.stringify({ profile: storage[profileUtilForBackup.KEY], unlinked: restoreFs.unlinked }));
+
 // —— 备份导出：离开备份页后分享/复制回调才返回，不再弹提示或写回已卸载页面 ——
 const exportFs = { written: '' };
 const exportFsObj = () => ({
@@ -2145,6 +2186,22 @@ check('backup export clipboard fallback success after unload skips copied modal'
   JSON.stringify({ clip: !!clipOpts, modals: modals.length - bkFallbackModals, toasts: toasts.length - bkFallbackToasts }));
 delete wx.setClipboardData;
 delete storage['pj_last_backup'];
+// 选择备份文件期间离开备份页：晚到的成功/失败回调不再读取恢复或弹提示
+let chooseFileOpts = null;
+wx.chooseMessageFile = (opts) => { chooseFileOpts = opts; };
+const bkImportModals = modals.length;
+const bkImportToasts = toasts.length;
+storage[store.KEY] = [];
+const importUnloadPage = instantiate(backupConfig);
+importUnloadPage.onShow();
+importUnloadPage.importBackup();
+importUnloadPage.onUnload();
+if (chooseFileOpts && chooseFileOpts.success) chooseFileOpts.success({ tempFiles: [{ path: '/tmp/late-backup.json' }] });
+if (chooseFileOpts && chooseFileOpts.fail) chooseFileOpts.fail({ errMsg: 'chooseMessageFile:fail auth deny' });
+delete wx.chooseMessageFile;
+check('backup import callbacks after unload do not restore or prompt',
+  !!chooseFileOpts && modals.length === bkImportModals && toasts.length === bkImportToasts,
+  JSON.stringify({ modals: modals.length - bkImportModals, toasts: toasts.length - bkImportToasts }));
 wx.getFileSystemManager = origGetFs;
 
 // —— 全部旅程搜索：地点只记区县时搜地级市/省份全称也能命中，自治州支持短名与「X州」 ——
@@ -2315,6 +2372,20 @@ check('failed profile save without old avatar still removes orphan new avatar',
     storage[profileUtil.KEY].avatar === '',
   JSON.stringify({ unlinked: profileFs.unlinked, stored: storage[profileUtil.KEY] }));
 wx.setStorageSync = origProfileSetStorage;
+// 旧头像路径不是 avatar/ 目录文件（旧版本/损坏数据留下的照片路径）时，更换头像不删除原文件
+profileFs.unlinked.length = 0;
+storage[profileUtil.KEY] = { name: '阿旅', avatar: 'local://photos/visit-old/0.jpg' };
+const profileLegacyAvatar = instantiate(profileConfig);
+profileLegacyAvatar.onLoad({});
+profileLegacyAvatar.onChooseAvatar({ detail: { avatarUrl: '/tmp/new-avatar-3.png' } });
+profileLegacyAvatar.save();
+await new Promise((resolve) => setTimeout(resolve, 60));
+check('profile save does not delete old non-avatar file when replacing avatar',
+  profileFs.unlinked.length === 0 &&
+    storage[profileUtil.KEY].avatar.indexOf('local://avatar/profile/') === 0 &&
+    profileLegacyAvatar.data.avatarRaw === storage[profileUtil.KEY].avatar,
+  JSON.stringify({ unlinked: profileFs.unlinked, stored: storage[profileUtil.KEY] }));
+profileLegacyAvatar.onUnload();
 wx.getFileSystemManager = origProfileFs;
 
 // —— 照片备注 / 缩略图映射：恢复备份带来的 __proto__ 照片路径在写备注、删除、批量删除与补充照片时不丢键 ——

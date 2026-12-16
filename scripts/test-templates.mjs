@@ -142,7 +142,7 @@ const requiredLabels = [
   ['pages/edit/index.wxml', 'aria-label="日期"'],
   ['pages/edit/index.wxml', 'aria-label="一句话备注（可选）"'],
   // 年份 / 筛选标签向读屏播报当前选中状态
-  ['pages/journeys/index.wxml', "aria-label=\"{{item}} 年{{activeYear === item ? '，当前已选' : ''}}\""],
+  ['pages/journeys/index.wxml', "aria-label=\"{{item === '未标日期' ? item : item + ' 年'}}{{activeYear === item ? '，当前已选' : ''}}\""],
   ['packageCity/pages/city/index.wxml', "aria-label=\"精选 {{favoriteCount}} 张照片{{activeFilter === 'favorites' ? '，当前已选' : ''}}\""],
   ['pages/calendar/index.wxml', "aria-label=\"{{item}} 年{{activeYear === item ? '，当前已选' : ''}}\""],
   ['packageCity/pages/city/index.wxml', "aria-label=\"显示全部区县{{!activeDistrict ? '，当前已选' : ''}}\""],
@@ -155,10 +155,12 @@ const requiredLabels = [
   // 首页与我的页的文字按钮读屏角色
   ['pages/china/index.wxml', 'class="add-cta" bindtap="goAdd" aria-role="button"'],
   ['pages/me/index.wxml', 'bindtap="exportAllMedia" aria-role="button"'],
+  ['pages/me/index.wxml', 'aria-label="编辑个人资料，当前昵称 {{profileName}}，{{level}}"'],
   ['pages/welcome/index.wxml', 'class="skip" bindtap="skip" aria-role="button"'],
   // 首页地图页脚与画布左下角一致，同时标注审图号与数据来源
   ['components/china-map/index.wxml', "审图号 ' + reviewNumber + ' · ' + (source || '天地图')"],
-  // 城市页地图来源文字必须是完整的模板表达式，读屏标签之外还要有可见的审图号标注
+  // 省份页、城市页地图来源文字必须是完整的模板表达式，读屏标签之外还要有可见的审图号标注
+  ['pages/province/index.wxml', "aria-label=\"{{mapReviewNumber ? '审图号 ' + mapReviewNumber + ' · ' + mapSource : '地图边界 · 审图号待填'}}，查看地图数据说明\""],
   ['packageCity/pages/city/index.wxml', "审图号 ' + mapReviewNumber + ' · ' + mapSource : '城市/区县边界 · 非标准地图'}}"]
 ];
 for (const pair of requiredLabels) {

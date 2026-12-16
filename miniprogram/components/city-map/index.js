@@ -30,45 +30,6 @@ function shortName(name) {
   return districtUtil.baseDistrict(name);
 }
 
-function boundsOf(points) {
-  let minLon = 999;
-  let maxLon = -999;
-  let minLat = 999;
-  let maxLat = -999;
-  for (const point of points) {
-    if (!point || point.length < 2) continue;
-    if (point[0] < minLon) minLon = point[0];
-    if (point[0] > maxLon) maxLon = point[0];
-    if (point[1] < minLat) minLat = point[1];
-    if (point[1] > maxLat) maxLat = point[1];
-  }
-  if (minLon > maxLon) return null;
-  // 小城市（澳门、香港）用固定 0.5° 取景会缩成一个点，按自身跨度自适应。
-  const rawMinSpan = Math.min(maxLon - minLon, maxLat - minLat);
-  const pad = Math.min(0.12, Math.max(0.006, rawMinSpan * 0.06 + 0.006));
-  minLon -= pad;
-  maxLon += pad;
-  minLat -= pad;
-  maxLat += pad;
-  const minSpan = Math.min(0.5, Math.max(0.12, rawMinSpan * 1.8));
-  const cx = (minLon + maxLon) / 2;
-  const cy = (minLat + maxLat) / 2;
-  if (maxLon - minLon < minSpan) {
-    minLon = cx - minSpan / 2;
-    maxLon = cx + minSpan / 2;
-  }
-  if (maxLat - minLat < minSpan) {
-    minLat = cy - minSpan / 2;
-    maxLat = cy + minSpan / 2;
-  }
-  return {
-    lonMin: Math.max(NATIONAL.lonMin, minLon),
-    lonMax: Math.min(NATIONAL.lonMax, maxLon),
-    latMin: Math.max(NATIONAL.latMin, minLat),
-    latMax: Math.min(NATIONAL.latMax, maxLat)
-  };
-}
-
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -238,7 +199,7 @@ Component({
       }
       const boundsInput = boundaryPoints.length ? boundaryPoints.concat(points) : points.slice();
       for (let i = 0; i < districtPoints.length; i++) boundsInput.push(districtPoints[i]);
-      const bounds = boundsOf(boundsInput);
+      const bounds = mapUtil.cityBoundsOf(boundsInput);
       if (!bounds) return;
       const view = mapUtil.makeView(bounds, w, h, 14);
       const boundaryPaths = boundary.map((ring) => {
@@ -306,11 +267,23 @@ Component({
       if (texture) {
         const imageW = texture.width;
         const imageH = texture.height;
-        const sx = (bounds.lonMin - NATIONAL.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
-        const sy = (NATIONAL.latMax - bounds.latMax) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
-        const sw = (bounds.lonMax - bounds.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
-        const sh = (bounds.latMax - bounds.latMin) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
-        ctx.drawImage(texture, sx, sy, sw, sh, rectX, rectY, mapW, mapH);
+        // 装饰底纹只覆盖全国主图范围（NATIONAL）；取景向南超出 17.5°N（三沙）时只采样重叠部分，
+        // 超出部分保留背景渐变，不能把越界的源矩形整块交给 drawImage。
+        const texLonMin = Math.max(bounds.lonMin, NATIONAL.lonMin);
+        const texLonMax = Math.min(bounds.lonMax, NATIONAL.lonMax);
+        const texLatMin = Math.max(bounds.latMin, NATIONAL.latMin);
+        const texLatMax = Math.min(bounds.latMax, NATIONAL.latMax);
+        if (texLonMax > texLonMin && texLatMax > texLatMin) {
+          const sx = (texLonMin - NATIONAL.lonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
+          const sy = (NATIONAL.latMax - texLatMax) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
+          const sw = (texLonMax - texLonMin) / (NATIONAL.lonMax - NATIONAL.lonMin) * imageW;
+          const sh = (texLatMax - texLatMin) / (NATIONAL.latMax - NATIONAL.latMin) * imageH;
+          const dx = rectX + (texLonMin - bounds.lonMin) / (bounds.lonMax - bounds.lonMin) * mapW;
+          const dy = rectY + (bounds.latMax - texLatMax) / (bounds.latMax - bounds.latMin) * mapH;
+          const dw = (texLonMax - texLonMin) / (bounds.lonMax - bounds.lonMin) * mapW;
+          const dh = (texLatMax - texLatMin) / (bounds.latMax - bounds.latMin) * mapH;
+          ctx.drawImage(texture, sx, sy, sw, sh, dx, dy, dw, dh);
+        }
         const shade = ctx.createLinearGradient(0, rectY, 0, rectY + mapH);
         shade.addColorStop(0, 'rgba(7, 12, 30, 0.18)');
         shade.addColorStop(0.55, 'rgba(7, 12, 30, 0)');
