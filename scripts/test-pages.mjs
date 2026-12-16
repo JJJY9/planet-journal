@@ -1336,5 +1336,113 @@ check('highlights cityCount merges district/short city names and skips unclassif
   cityHighlightPage.data.cityCount === 2 && cityHighlightPage.data.total === 4,
   JSON.stringify({ cityCount: cityHighlightPage.data.cityCount, total: cityHighlightPage.data.total }));
 
+// —— 个人资料页：返回定时器随卸载清理、成功后拦截重复提交、保存失败只清理本次新复制进来的头像 ——
+const profileUtil = require('../miniprogram/utils/profile.js');
+require('../miniprogram/pages/profile/index.js');
+const profileConfig = capturedPages.pop();
+const profileFs = { copied: [], unlinked: [] };
+const origProfileFs = wx.getFileSystemManager;
+wx.getFileSystemManager = () => ({
+  mkdirSync() {},
+  accessSync() {},
+  statSync() { return { size: 0, isDirectory: false }; },
+  copyFile(opts) {
+    profileFs.copied.push(opts.destPath);
+    if (opts.success) opts.success({});
+  },
+  unlink(opts) {
+    profileFs.unlinked.push(opts.filePath);
+    if (opts.success) opts.success();
+  },
+  rmdirSync() {}
+});
+const origProfileSetStorage = wx.setStorageSync;
+
+// 先等前面测试里排队的返回定时器全部触发，避免干扰下面的导航计数
+await new Promise((resolve) => setTimeout(resolve, 800));
+storage[profileUtil.KEY] = { name: '阿旅', avatar: '' };
+const profileKeep = instantiate(profileConfig);
+profileKeep.onLoad({});
+profileKeep.setData({ name: '小星' });
+profileKeep.save();
+const profileDrop = instantiate(profileConfig);
+profileDrop.onLoad({});
+profileDrop.setData({ name: '离页' });
+profileDrop.save();
+await new Promise((resolve) => setTimeout(resolve, 40));
+const keepHadTimer = !!profileKeep.backTimer;
+const dropHadTimer = !!profileDrop.backTimer;
+check('profile save writes storage and schedules back timer',
+  keepHadTimer && dropHadTimer && storage[profileUtil.KEY].name === '离页' && profileDrop.submitted === true,
+  JSON.stringify({ keepHadTimer, dropHadTimer, stored: storage[profileUtil.KEY] }));
+profileKeep.setData({ name: '重复提交' });
+profileKeep.doSave();
+check('profile save blocks duplicate submit after success',
+  profileKeep.submitted === true && storage[profileUtil.KEY].name === '离页',
+  JSON.stringify({ submitted: profileKeep.submitted, stored: storage[profileUtil.KEY] }));
+const navBeforeProfile = backNavs.length;
+profileDrop.onUnload();
+check('profile unload clears pending back timer',
+  profileDrop.backTimer === null && profileDrop.unloaded === true,
+  JSON.stringify({ backTimer: profileDrop.backTimer, unloaded: profileDrop.unloaded }));
+await new Promise((resolve) => setTimeout(resolve, 700));
+check('unloaded profile page does not navigate back again',
+  backNavs.length === navBeforeProfile + 1,
+  JSON.stringify({ added: backNavs.length - navBeforeProfile }));
+
+// 保存失败：新头像清理掉、旧头像保留；原本没有头像时也不能留下孤儿文件
+wx.setStorageSync = function (key, value) {
+  if (key === profileUtil.KEY) throw new Error('quota exceeded');
+  return origProfileSetStorage(key, value);
+};
+profileFs.unlinked.length = 0;
+storage[profileUtil.KEY] = { name: '阿旅', avatar: 'local://avatar/profile/0_old.png' };
+const profileFail = instantiate(profileConfig);
+profileFail.onLoad({});
+profileFail.onChooseAvatar({ detail: { avatarUrl: '/tmp/new-avatar.png' } });
+profileFail.save();
+await new Promise((resolve) => setTimeout(resolve, 60));
+const profileFailModal = modals[modals.length - 1];
+check('failed profile save removes new avatar and keeps old avatar',
+  profileFs.unlinked.length === 1 &&
+    profileFs.unlinked[0].indexOf('/userdata/avatar/profile/0_') === 0 &&
+    profileFs.unlinked[0] !== '/userdata/avatar/profile/0_old.png' &&
+    storage[profileUtil.KEY].avatar === 'local://avatar/profile/0_old.png' &&
+    profileFail.data.avatarRaw === 'local://avatar/profile/0_old.png' &&
+    profileFailModal && profileFailModal.title === '保存失败',
+  JSON.stringify({ unlinked: profileFs.unlinked, stored: storage[profileUtil.KEY], modal: profileFailModal && profileFailModal.title }));
+
+profileFs.unlinked.length = 0;
+storage[profileUtil.KEY] = { name: '阿旅', avatar: '' };
+const profileFailFresh = instantiate(profileConfig);
+profileFailFresh.onLoad({});
+profileFailFresh.onChooseAvatar({ detail: { avatarUrl: '/tmp/new-avatar-2.png' } });
+profileFailFresh.save();
+await new Promise((resolve) => setTimeout(resolve, 60));
+check('failed profile save without old avatar still removes orphan new avatar',
+  profileFs.unlinked.length === 1 && profileFs.unlinked[0].indexOf('/userdata/avatar/profile/0_') === 0 &&
+    storage[profileUtil.KEY].avatar === '',
+  JSON.stringify({ unlinked: profileFs.unlinked, stored: storage[profileUtil.KEY] }));
+wx.setStorageSync = origProfileSetStorage;
+wx.getFileSystemManager = origProfileFs;
+
+// —— 省份页：省份不存在时的自动返回定时器随卸载清理 ——
+const badProvinceKeep = instantiate(provinceConfig);
+badProvinceKeep.onLoad({ code: 'XX' });
+badProvinceKeep.onShow();
+const badProvinceDrop = instantiate(provinceConfig);
+badProvinceDrop.onLoad({ code: 'XX' });
+badProvinceDrop.onShow();
+const badProvinceDropHadTimer = !!badProvinceDrop.backTimer;
+const navBeforeProvince = backNavs.length;
+badProvinceDrop.onUnload();
+check('province unload clears pending back timer',
+  badProvinceDropHadTimer && badProvinceDrop.backTimer === null && badProvinceDrop.unloaded === true,
+  JSON.stringify({ hadTimer: badProvinceDropHadTimer, backTimer: badProvinceDrop.backTimer, unloaded: badProvinceDrop.unloaded }));
+await new Promise((resolve) => setTimeout(resolve, 700));
+check('only the still-open invalid province page navigates back',
+  backNavs.length === navBeforeProvince + 1,
+  JSON.stringify({ added: backNavs.length - navBeforeProvince }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

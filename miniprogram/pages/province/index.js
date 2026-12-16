@@ -127,6 +127,14 @@ Page({
     if (this.code) this.load();
   },
 
+  onUnload() {
+    this.unloaded = true;
+    if (this.backTimer) {
+      clearTimeout(this.backTimer);
+      this.backTimer = null;
+    }
+  },
+
   load(showAllOverride) {
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、把示例显示成已点亮
     const allVisits = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
@@ -134,7 +142,13 @@ Page({
     const province = stats.provinces.find((p) => p.code === this.code);
     if (!province) {
       wx.showToast({ title: '省份不存在', icon: 'none' });
-      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) }), 600);
+      if (!this.backTimer) {
+        this.backTimer = setTimeout(() => {
+          this.backTimer = null;
+          if (this.unloaded) return;
+          wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
+        }, 600);
+      }
       return;
     }
     const region = chinaUtil.regionOf(province.code);
