@@ -574,8 +574,8 @@ Page({
           const existing = (raw.photos || []).filter((path) => remove[path]).length;
           if (!existing) continue;
           const photos = (raw.photos || []).filter((path) => !remove[path]);
-          const notes = Object.assign({}, raw.photoNotes || {});
-          const thumbs = Object.assign({}, raw.photoThumbs || {});
+          const notes = photoUtil.copyMediaMap(raw.photoNotes);
+          const thumbs = photoUtil.copyMediaMap(raw.photoThumbs);
           const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
           const cover = raw.cover && photos.indexOf(raw.cover) >= 0 ? raw.cover : '';
           const removedThumbs = [];
@@ -779,7 +779,7 @@ Page({
     const raw = store.get(visit.id);
     if (!raw || !raw.photos || !raw.photos[photo.rawIndex]) return;
     const path = raw.photos[photo.rawIndex];
-    const notes = Object.assign({}, raw.photoNotes || {});
+    const notes = photoUtil.copyMediaMap(raw.photoNotes);
     wx.showModal({
       title: '照片备注',
       editable: true,
@@ -860,8 +860,8 @@ Page({
         } else {
           const photos = (raw.photos || []).slice();
           const removed = photos.splice(rawIndex, 1)[0];
-          const notes = Object.assign({}, raw.photoNotes || {});
-          const thumbs = Object.assign({}, raw.photoThumbs || {});
+          const notes = photoUtil.copyMediaMap(raw.photoNotes);
+          const thumbs = photoUtil.copyMediaMap(raw.photoThumbs);
           const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
           const cover = raw.cover && photos.indexOf(raw.cover) >= 0 ? raw.cover : '';
           const removedThumb = ownText(thumbs, removed);

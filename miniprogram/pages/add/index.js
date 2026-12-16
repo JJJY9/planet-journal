@@ -463,7 +463,7 @@ Page({
           lat: lat,
           photos: (appendVisit.photos || []).concat(saved),
           videos: (appendVisit.videos || []).concat(savedVideos),
-          photoThumbs: Object.assign({}, appendVisit.photoThumbs || {}, savedThumbs)
+          photoThumbs: photoUtil.copyMediaMap(appendVisit.photoThumbs, savedThumbs)
         };
         if (!this.invalidStoredDate || this.dateEdited) patch.date = d.date;
         const dateChanged = patch.date !== undefined && patch.date !== String(appendVisit.date || '');

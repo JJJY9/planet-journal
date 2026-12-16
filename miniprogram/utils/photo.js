@@ -496,6 +496,23 @@ function removePhoto(path) {
   removeFile(path);
 }
 
+// 复制照片备注 / 缩略图映射：键是照片路径，可能是 __proto__ 等原型键。
+// 不能用 Object.assign({}, map) 复制（赋值 __proto__ 会改原型而不是建自有属性，键被悄悄丢掉），
+// 统一用无原型对象承接；多个来源按顺序后者覆盖前者。
+function copyMediaMap() {
+  const out = Object.create(null);
+  for (let i = 0; i < arguments.length; i++) {
+    const source = arguments[i];
+    if (!source || typeof source !== 'object') continue;
+    const keys = Object.keys(source);
+    for (let j = 0; j < keys.length; j++) {
+      const value = source[keys[j]];
+      if (typeof value === 'string' && value) out[keys[j]] = value;
+    }
+  }
+  return out;
+}
+
 function removeVideo(video) {
   if (!video) return;
   removeFile(video.src);
@@ -677,5 +694,6 @@ module.exports = {
   saveVideo,
   removePhoto,
   removeVideo,
+  copyMediaMap,
   cleanupVisitMedia
 };
