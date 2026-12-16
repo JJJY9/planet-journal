@@ -520,9 +520,12 @@ function isUntouchedLegacySeed(visit) {
   return LEGACY_SEED.some((item) => item.id === visit.id) && !legacySeedTouched(visit);
 }
 
-// 用户旅程：自己添加的，加上在示例基础上改过的（与 removeSeeds 保留口径一致）
+// 用户旅程：自己添加的，加上在示例基础上改过的（与 removeSeeds 保留口径一致）；
+// 未改动的旧世界版示例不算用户数据——seedTouched 对当前 SEED 里没有的旧 id 一律返回 true，
+// 不确定时要用 legacy 基线再判一次，否则访客只读会把这些旧示例当成本机自有旅程
 function ownVisits(list) {
-  return (list || []).filter((visit) => visit && (!isSeed(visit) || seedTouched(visit)));
+  return (list || []).filter((visit) => visit &&
+    (!isSeed(visit) || (seedTouched(visit) && !isUntouchedLegacySeed(visit))));
 }
 
 // 分享进入的访客视图：只读本机已存数据、不播种示例；访客在本机记录了自己的旅程（自有旅程数比进入时增加）后

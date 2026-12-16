@@ -181,7 +181,7 @@ Page({
       content: '用于选择旅行照片和视频。媒体只复制到小程序本机，不会上传云端。',
       confirmText: '继续',
       success: (res) => {
-        if (!res.confirm) return;
+        if (this.unloaded || !res.confirm) return;
         onboarding.markMediaPrimer();
         callback();
       }
@@ -209,11 +209,13 @@ Page({
       // 始终拿原图：关闭「照片原图」时由保存流程统一压缩到长边 1600，避免选择器先压一次导致开关失效。
       sizeType: ['original'],
       success: (res) => {
+        if (this.unloaded) return;
         const added = (res.tempFiles || []).map((f) => f.tempFilePath);
         const photos = this.data.photos.concat(added).slice(0, this.data.photoLimit);
         this.setData({ photos });
       },
       fail: (err) => {
+        if (this.unloaded) return;
         this.handleMediaFail(err);
       }
     });
@@ -249,6 +251,7 @@ Page({
       maxDuration: MAX_VIDEO_DURATION,
       camera: 'back',
       success: (res) => {
+        if (this.unloaded) return;
         const accepted = [];
         let rejected = 0;
         let totalSize = Number(currentSize) || 0;
@@ -285,12 +288,14 @@ Page({
         }
       },
       fail: (err) => {
+        if (this.unloaded) return;
         this.handleMediaFail(err);
       }
     });
   },
 
   handleMediaFail(err) {
+    if (this.unloaded) return;
     if (privacyUtil.explain(err)) return;
     const msg = (err && err.errMsg) || '';
     if (msg.indexOf('cancel') >= 0) return;
@@ -380,7 +385,7 @@ Page({
         confirmText: canCompress ? '关闭原图' : '知道了',
         showCancel: canCompress,
         success: (res) => {
-          if (!res.confirm || !canCompress) return;
+          if (this.unloaded || !res.confirm || !canCompress) return;
           const patch = {};
           // 与页面开关保持一致：只关掉本次确实选了媒体的原图选项，并写入本地设置
           if (d.originalPhoto && d.photos.length > 0) {

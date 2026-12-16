@@ -101,6 +101,50 @@ function hitArea(areas, x, y) {
   return poly;
 }
 
+// 城市地图取景：按城市/区县轮廓自适应跨度，并限制在可展示的经纬度范围内。
+// 南界放宽到南海诸岛底界（INSET_BOUNDS.latMin）：三沙市管辖范围一直到约 4°N，
+// 若按全国主图的 17.5°N 裁剪，南沙区会被整块裁掉、西沙/南沙中心点也落在画布外。
+const CITY_BOUNDS = { lonMin: BOUNDS.lonMin, lonMax: BOUNDS.lonMax, latMin: INSET_BOUNDS.latMin, latMax: BOUNDS.latMax };
+
+function cityBoundsOf(points) {
+  let minLon = 999;
+  let maxLon = -999;
+  let minLat = 999;
+  let maxLat = -999;
+  for (const point of points) {
+    if (!point || point.length < 2) continue;
+    if (point[0] < minLon) minLon = point[0];
+    if (point[0] > maxLon) maxLon = point[0];
+    if (point[1] < minLat) minLat = point[1];
+    if (point[1] > maxLat) maxLat = point[1];
+  }
+  if (minLon > maxLon) return null;
+  // 小城市（澳门、香港）用固定 0.5° 取景会缩成一个点，按自身跨度自适应。
+  const rawMinSpan = Math.min(maxLon - minLon, maxLat - minLat);
+  const pad = Math.min(0.12, Math.max(0.006, rawMinSpan * 0.06 + 0.006));
+  minLon -= pad;
+  maxLon += pad;
+  minLat -= pad;
+  maxLat += pad;
+  const minSpan = Math.min(0.5, Math.max(0.12, rawMinSpan * 1.8));
+  const cx = (minLon + maxLon) / 2;
+  const cy = (minLat + maxLat) / 2;
+  if (maxLon - minLon < minSpan) {
+    minLon = cx - minSpan / 2;
+    maxLon = cx + minSpan / 2;
+  }
+  if (maxLat - minLat < minSpan) {
+    minLat = cy - minSpan / 2;
+    maxLat = cy + minSpan / 2;
+  }
+  return {
+    lonMin: Math.max(CITY_BOUNDS.lonMin, minLon),
+    lonMax: Math.min(CITY_BOUNDS.lonMax, maxLon),
+    latMin: Math.max(CITY_BOUNDS.latMin, minLat),
+    latMax: Math.min(CITY_BOUNDS.latMax, maxLat)
+  };
+}
+
 const DIRECTIONS = [
   { id: 'north', name: '北部', short: '北', angle: 90 },
   { id: 'northeast', name: '东北部', short: '东北', angle: 45 },
@@ -228,6 +272,7 @@ module.exports = {
   pointInRing,
   pointInPaths,
   hitArea,
+  cityBoundsOf,
   pickCityOnTap,
   hitCity,
   touchPoint,

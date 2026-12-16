@@ -781,8 +781,9 @@ function searchPlaceText(visit) {
     if (text && terms.indexOf(text) < 0) terms.push(text);
   };
   add(v.place);
-  add(v.prefecture);
   const province = provinceForVisit(v);
+  // 只填省名的旅程（浙江 + 残留 prefecture 杭州）不能把残留地级市带进搜索文本，与统计/城市页口径一致
+  if (!province || !isProvinceOnlyPlace(province, v.place)) add(v.prefecture);
   if (province) {
     add(province.name);
     add(SPECIAL_FULL_NAMES[province.code] || PROVINCE_FULL_NAMES[province.code] || (province.name + '省'));

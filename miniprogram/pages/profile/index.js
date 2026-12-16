@@ -1,6 +1,7 @@
 const profileUtil = require('../../utils/profile');
 const photoUtil = require('../../utils/photo');
 const privacyUtil = require('../../utils/privacy');
+const backupUtil = require('../../utils/backup');
 
 Page({
   data: {
@@ -87,7 +88,8 @@ Page({
         });
         return;
       }
-      if (oldAvatar && oldAvatar !== avatar) photoUtil.removePhoto(oldAvatar);
+      // 旧头像路径可能是旧版本/损坏数据留下的照片路径，只有 avatar/ 目录里的文件才能删
+      if (oldAvatar && oldAvatar !== avatar && backupUtil.isAvatarPath(oldAvatar)) photoUtil.removePhoto(oldAvatar);
       // 成功到返回上一页之间不允许再次提交
       this.submitted = true;
       if (this.unloaded) return;

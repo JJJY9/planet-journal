@@ -714,6 +714,10 @@ check('searchPlaceText adds 地区/盟 aliases',
 const searchHk = china.searchPlaceText({ countryId: '156', place: '香港', provinceCode: 'HK', prefecture: '香港' });
 check('searchPlaceText does not invent city suffixes for HK/MO',
   searchHk.indexOf('香港市') < 0 && searchHk.indexOf('香港特别行政区') >= 0, searchHk);
+// 只填省名（浙江）的旅程即使旧记录残留 prefecture 字段，搜索文本也不能带上那座地级市
+const searchProvinceOnly = china.searchPlaceText({ countryId: '156', place: '浙江', provinceCode: '02', prefecture: '杭州' });
+check('searchPlaceText ignores stale prefecture for province-only visit',
+  searchProvinceOnly.indexOf('杭州') < 0 && searchProvinceOnly.indexOf('浙江') >= 0, searchProvinceOnly);
 
 // 港澳全称与英文别名也要归到城市，不能只归到省级
 const hkMoCases = [

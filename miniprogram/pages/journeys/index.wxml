@@ -13,7 +13,7 @@
 
   <scroll-view class="year-tabs" scroll-x="{{true}}">
     <view class="year-tab {{activeYear === 'all' ? 'active' : ''}}" data-year="all" bindtap="selectYear" aria-role="button" aria-label="全部年份{{activeYear === 'all' ? '，当前已选' : ''}}">全部</view>
-    <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this" data-year="{{item}}" bindtap="selectYear" aria-role="button" aria-label="{{item}} 年{{activeYear === item ? '，当前已选' : ''}}">{{item}}</view>
+    <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this" data-year="{{item}}" bindtap="selectYear" aria-role="button" aria-label="{{item === '未标日期' ? item : item + ' 年'}}{{activeYear === item ? '，当前已选' : ''}}">{{item}}</view>
   </scroll-view>
 
   <view class="add" bindtap="goAdd" aria-role="button">＋ 点亮新旅程</view>

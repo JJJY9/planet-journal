@@ -574,5 +574,18 @@ cityDraw.draw();
 check('city-map draw is a no-op after detach', cityCleared === 0);
 restoreTimers();
 
+// —— 城市地图取景：三沙市管辖到南沙群岛（约 4°N），不能被全国主图 17.5°N 的南界裁掉 ——
+const sanshaBounds = map.cityBoundsOf([[112.335, 16.833], [112.887, 9.546], [114.5, 3.9], [117.8, 11.5]]);
+check('city bounds keep south china sea districts below national main-map latMin',
+  !!sanshaBounds && sanshaBounds.latMin < 4 && sanshaBounds.latMin >= map.INSET_BOUNDS.latMin &&
+    sanshaBounds.latMax >= 16.9 && sanshaBounds.lonMin <= 112.3 && sanshaBounds.lonMax >= 117.8,
+  JSON.stringify(sanshaBounds));
+const hangzhouBounds = map.cityBoundsOf([[119.5, 29.5], [120.7, 30.6]]);
+check('city bounds for ordinary city stay within national main-map bounds',
+  !!hangzhouBounds && hangzhouBounds.latMin > 17.5 && hangzhouBounds.latMax < 54 &&
+    hangzhouBounds.lonMin > 73 && hangzhouBounds.lonMax < 135.5 &&
+    hangzhouBounds.latMin < 29.5 && hangzhouBounds.latMax > 30.6,
+  JSON.stringify(hangzhouBounds));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

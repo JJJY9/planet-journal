@@ -166,6 +166,7 @@ Page({
       type: 'file',
       extension: ['json'],
       success: (res) => {
+        if (this.unloaded) return;
         const file = res.tempFiles && res.tempFiles[0];
         if (!file || !file.path) {
           this.setData({ importing: false });
@@ -174,6 +175,7 @@ Page({
         this.readBackup(file.path);
       },
       fail: (err) => {
+        if (this.unloaded) return;
         this.setData({ importing: false });
         if (privacyUtil.explain(err)) return;
         const msg = (err && err.errMsg) || '';
@@ -185,6 +187,7 @@ Page({
   },
 
   readBackup(path) {
+    if (this.unloaded) return;
     let text = '';
     try {
       text = wx.getFileSystemManager().readFileSync(path, 'utf8');
@@ -258,7 +261,11 @@ Page({
           profileNotice = '个人资料写入失败，昵称与头像未恢复';
         } else {
           profileNotice = nextNotice;
-          if (oldProfile.avatar && oldProfile.avatar !== nextAvatar) photoUtil.removePhoto(oldProfile.avatar);
+          // 旧头像只在确实位于 avatar/ 目录时才删：旧版本恢复或损坏数据可能留下照片路径，
+          // 直接 removePhoto 会把某段旅程的照片文件删掉
+          if (oldProfile.avatar && oldProfile.avatar !== nextAvatar && backupUtil.isAvatarPath(oldProfile.avatar)) {
+            photoUtil.removePhoto(oldProfile.avatar);
+          }
         }
       }
     }

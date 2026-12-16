@@ -1,5 +1,5 @@
 <view class="me">
-  <view class="profile" bindtap="openProfile" aria-role="button" aria-label="编辑个人资料，当前昵称 {{profileName}}">
+  <view class="profile" bindtap="openProfile" aria-role="button" aria-label="编辑个人资料，当前昵称 {{profileName}}，{{level}}">
     <image class="avatar avatar-img" wx:if="{{profileAvatar}}" src="{{profileAvatar}}" mode="aspectFill" />
     <view class="avatar" wx:else>{{profileInitial}}</view>
     <view class="who">
