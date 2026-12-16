@@ -473,12 +473,18 @@ check('plain options stats ignore prototype keys',
 // 年份提取只认 1900–2100 的四位年份，恢复备份里的异常日期不能混进年度报告与护照。
 const yearCases = [
   ['2024-05-01', '2024'],
+  ['2024-05-01T08:30:00', '2024'],
   [2024, '2024'],
+  ['2025', '2025'],
   ['2100-01-01', '2100'],
   ['1899-12-31', ''],
   ['202', ''],
   ['abcd', ''],
   ['202x-01-01', ''],
+  ['2025x-01-01', ''],
+  ['2024-02-30', ''],
+  ['2024-13-01', ''],
+  ['2024-05', ''],
   ['', ''],
   [null, '']
 ];
@@ -489,13 +495,24 @@ const messyYears = china.visitYears([
   { date: 'abcd' },
   { date: '2023-12-01' },
   { date: '2024-01-01' },
-  { date: '202x-01-01' },
+  { date: '202202-01-01' },
+  { date: '2022x-01-01' },
+  { date: '2022-02-30' },
+  { date: '2021-13-01' },
   { date: '1899-01-01' },
   { date: '' },
   null
 ]);
 check('visitYears filters invalid dates and sorts descending', messyYears.join(',') === '2024,2023', JSON.stringify(messyYears));
 check('visitYears tolerates non-array input', china.visitYears(null).length === 0);
+const badStampYears = china.stampList([
+  { countryId: '156', place: '北京', date: '2024-02-30' },
+  { countryId: '156', place: '杭州', date: '2023x-01-01' }
+]);
+const badStampYearsText = badStampYears.map((s) => s.code + ':' + s.year).join(',');
+check('stampList ignores malformed dates as stamp year',
+  badStampYears.length === 2 && badStampYears.every((s) => s.year === ''),
+  badStampYearsText);
 const messyStamps = china.stampList([
   { countryId: '156', place: '北京', date: 'abcd' },
   { countryId: '156', place: '北京', date: '2024-05-01' },

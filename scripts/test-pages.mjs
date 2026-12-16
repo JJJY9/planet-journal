@@ -249,7 +249,10 @@ storage[store.KEY] = [
   { id: 'y2', countryId: '156', countryZh: '中国', place: '北京', date: 'abcd', photos: [], videos: [], createdAt: 3 },
   { id: 'y3', countryId: '156', countryZh: '中国', place: '成都', date: '2023-12-01', photos: [], videos: [], createdAt: 2 },
   { id: 'y4', countryId: '156', countryZh: '中国', place: '西安', date: '202x-01-01', photos: [], videos: [], createdAt: 1 },
-  { id: 'y5', countryId: '156', countryZh: '中国', place: '南京', date: '1899-01-01', photos: [], videos: [], createdAt: 0 }
+  { id: 'y5', countryId: '156', countryZh: '中国', place: '南京', date: '1899-01-01', photos: [], videos: [], createdAt: 0 },
+  { id: 'y6', countryId: '156', countryZh: '中国', place: '苏州', date: '2025-02-30', photos: [], videos: [], createdAt: 5 },
+  { id: 'y7', countryId: '156', countryZh: '中国', place: '无锡', date: '2025x-01-01', photos: [], videos: [], createdAt: 6 },
+  { id: 'y8', countryId: '156', countryZh: '中国', place: '常州', date: '2025-13-01', photos: [], videos: [], createdAt: 7 }
 ];
 const mePage = instantiate(meConfig);
 mePage.onShow();
@@ -294,6 +297,18 @@ guestPassport.goChina();
 check('leaving guest clears share flag', guestPassport.fromShare === false);
 guestPassport.onShow();
 check('passport after leaving guest shows normal view', guestPassport.data.guest === false, String(guestPassport.data.guest));
+storage[store.KEY] = [
+  { id: 'py1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-02-30', photos: [], videos: [], createdAt: 3 },
+  { id: 'py2', countryId: '156', countryZh: '中国', place: '北京', date: '2025x-01-01', photos: [], videos: [], createdAt: 2 },
+  { id: 'py3', countryId: '156', countryZh: '中国', place: '成都', date: '2023-11-05', photos: [], videos: [], createdAt: 1 }
+];
+const passportBadYear = instantiate(passportConfig);
+passportBadYear.onLoad({});
+passportBadYear.onShow();
+check('passport sinceYear ignores malformed dates',
+  passportBadYear.data.sinceYear === '2023' &&
+    passportBadYear.data.stamps.every((s) => s.year === '—' || s.year === '2023'),
+  JSON.stringify({ sinceYear: passportBadYear.data.sinceYear, stamps: passportBadYear.data.stamps.map((s) => s.code + ':' + s.year) }));
 
 // —— 欢迎页「先看看示例」：选过「从空白开始」后应恢复示例，又不覆盖用户自己的旅程 ——
 require('../miniprogram/pages/welcome/index.js');
@@ -346,6 +361,17 @@ const badHighlight = highlightItems.find((item) => item.visitId === 'd-abc');
 check('highlights hide malformed date text',
   highlightItems.length === 2 && validHighlight.dateText === '2025.08.12' && badHighlight.dateText === '',
   JSON.stringify(highlightItems.map((item) => item.visitId + ':' + item.dateText)));
+storage[store.KEY] = [
+  { id: 'hy1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025x-01-01', photos: ['local://photos/h1.jpg'], favorites: ['local://photos/h1.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'hy2', countryId: '156', countryZh: '中国', place: '北京', date: '2024-02-30', photos: ['local://photos/h2.jpg'], favorites: ['local://photos/h2.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const highlightsBadYear = instantiate(highlightsConfig);
+highlightsBadYear.onShow();
+check('highlights groups malformed dates under undated year',
+  highlightsBadYear.data.groups.length === 1 &&
+    highlightsBadYear.data.groups[0].year === '未记录年份' &&
+    highlightsBadYear.data.groups[0].count === 2,
+  JSON.stringify(highlightsBadYear.data.groups.map((g) => g.year + ':' + g.count)));
 
 require('../miniprogram/pages/poster/index.js');
 const posterConfig = capturedPages.pop();
@@ -1267,6 +1293,24 @@ check('guest empty branch clears stale visited districts',
   beforeGuestReset.indexOf('西湖区') >= 0 && guestResetCity.data.guest === true &&
     guestResetCity.data.visitedDistricts.length === 0,
   JSON.stringify({ before: beforeGuestReset, after: guestResetCity.data.visitedDistricts, guest: guestResetCity.data.guest }));
+
+// —— 城市页年份筛选：异常日期不产生年份选项，也不被年份筛选命中 ——
+storage[store.KEY] = [
+  { id: 'cy1', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025x-01-01', photos: [], videos: [], createdAt: 3 },
+  { id: 'cy2', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2024-02-30', photos: [], videos: [], createdAt: 2 },
+  { id: 'cy3', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2023-06-01', photos: [], videos: [], createdAt: 1 }
+];
+const cityBadYear = instantiate(cityConfig);
+cityBadYear.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+cityBadYear.onShow();
+check('city year tabs ignore malformed dates',
+  JSON.stringify(cityBadYear.data.years) === JSON.stringify(['2023']) && cityBadYear.data.visits.length === 3,
+  JSON.stringify({ years: cityBadYear.data.years, visits: cityBadYear.data.visits.length }));
+cityBadYear.setData({ activeYear: '2025' });
+cityBadYear.load(true);
+check('city year filter ignores malformed dates',
+  cityBadYear.data.activeYear === 'all',
+  JSON.stringify(cityBadYear.data.activeYear));
 
 // —— 恢复备份：新设备上的未改动示例被备份里改过的示例替换 ——
 storage[store.KEY] = [];
