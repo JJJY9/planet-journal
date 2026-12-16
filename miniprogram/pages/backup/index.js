@@ -209,30 +209,42 @@ Page({
     let profileNotice = '';
     if (parsed.profile) {
       const oldProfile = profileUtil.getProfile();
-      const legacyDefault = parsed.profile.name === profileUtil.DEFAULT_NAME && !parsed.profile.avatar;
+      const backupName = parsed.profile.name || '';
+      const backupAvatar = parsed.profile.avatar || '';
+      const legacyDefault = backupName === profileUtil.DEFAULT_NAME && !backupAvatar;
       if (legacyDefault && oldProfile.saved) {
         // 旧版备份默认会写入未修改的「旅行者」，不要覆盖当前自定义资料
         profileNotice = '备份没有自定义资料，已保留当前昵称与头像';
       } else {
-        const backupAvatar = parsed.profile.avatar || '';
-        const avatarExists = !!backupAvatar && photoUtil.pathExists(backupAvatar);
+        // 头像只认本机用户目录里的文件：包内图片、远程地址或任意字符串都不是能恢复的头像，
+        // 当作存在会写入裂图路径并删掉当前头像文件
+        const avatarExists = !!backupAvatar && backupAvatar.indexOf(photoUtil.LOCAL_PREFIX) === 0 &&
+          photoUtil.pathExists(backupAvatar);
+        // 备份里没有昵称（只带头像或脏数据）时保留当前昵称，不用默认「旅行者」覆盖
+        const restoreName = backupName || oldProfile.name;
         let nextAvatar = '';
         let nextNotice = '';
         if (avatarExists) {
           nextAvatar = backupAvatar;
-          nextNotice = '个人资料已恢复';
+          nextNotice = backupName ? '个人资料已恢复' : '头像已恢复；备份没有昵称，已保留当前昵称';
         } else if (backupAvatar) {
           // 备份头像文件不在这台设备上，保留当前头像，避免误删
           nextAvatar = oldProfile.avatar || '';
-          nextNotice = nextAvatar
-            ? '昵称已恢复；备份头像不在本机，已保留当前头像'
-            : '昵称已恢复；备份头像不在本机，需要重新选择';
+          if (backupName) {
+            nextNotice = nextAvatar
+              ? '昵称已恢复；备份头像不在本机，已保留当前头像'
+              : '昵称已恢复；备份头像不在本机，需要重新选择';
+          } else {
+            nextNotice = nextAvatar
+              ? '备份头像不在本机，已保留当前昵称与头像'
+              : '备份头像不在本机，已保留当前昵称，需要重新选择头像';
+          }
         } else {
           // 旧备份可能没有头像字段；保留当前头像，避免误删
           nextAvatar = oldProfile.avatar || '';
           nextNotice = nextAvatar ? '昵称已恢复；备份没有头像，已保留当前头像' : '个人资料已恢复';
         }
-        const savedProfile = profileUtil.saveProfile({ name: parsed.profile.name, avatar: nextAvatar });
+        const savedProfile = profileUtil.saveProfile({ name: restoreName, avatar: nextAvatar });
         if (!savedProfile.saved) {
           // 资料写入失败时如实提示，也不删除旧头像文件
           profileNotice = '个人资料写入失败，昵称与头像未恢复';

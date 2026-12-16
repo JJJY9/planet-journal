@@ -817,6 +817,34 @@ check('edit foreign visit keeps coordinates when place changes',
   JSON.stringify(foreignStored && { place: foreignStored.place, lon: foreignStored.lon, lat: foreignStored.lat }));
 foreignEdit.onUnload();
 
+// —— 补充旅程：地点锁定时沿用原归属与坐标，不把境外遗留旅程/未归类地点的经纬度清空 ——
+storage[store.KEY] = [
+  { id: 'append-foreign', countryId: '392', countryZh: '日本', place: '京都', date: '2024-04-01', note: '岚山', lon: 135.7681, lat: 35.0116, provinceCode: '', prefecture: '', photos: [], videos: [], createdAt: 1 },
+  { id: 'append-unmapped', countryId: '156', countryZh: '中国', place: '老家', date: '2024-05-01', note: '', lon: 120.5, lat: 30.2, provinceCode: '', prefecture: '', photos: [], videos: [], createdAt: 2 }
+];
+const foreignAppend = instantiate(addConfig);
+foreignAppend.onLoad({ visitId: 'append-foreign' });
+foreignAppend.setData({ note: '补一句' });
+foreignAppend.save();
+const unmappedAppend = instantiate(addConfig);
+unmappedAppend.onLoad({ visitId: 'append-unmapped' });
+unmappedAppend.setData({ note: '补一句' });
+unmappedAppend.save();
+const foreignAppendStored = (storage[store.KEY] || []).find((v) => v.id === 'append-foreign');
+const unmappedAppendStored = (storage[store.KEY] || []).find((v) => v.id === 'append-unmapped');
+check('append mode keeps foreign legacy label, coordinates and empty province fields',
+  foreignAppend.data.countryLabel === '日本' &&
+    foreignAppendStored && foreignAppendStored.note === '补一句' &&
+    foreignAppendStored.lon === 135.7681 && foreignAppendStored.lat === 35.0116 &&
+    foreignAppendStored.provinceCode === '' && foreignAppendStored.prefecture === '',
+  JSON.stringify({ label: foreignAppend.data.countryLabel, stored: foreignAppendStored }));
+check('append mode keeps unclassified domestic visit coordinates',
+  unmappedAppendStored && unmappedAppendStored.note === '补一句' &&
+    unmappedAppendStored.lon === 120.5 && unmappedAppendStored.lat === 30.2,
+  JSON.stringify(unmappedAppendStored));
+foreignAppend.onUnload();
+unmappedAppend.onUnload();
+
 // —— 我的页导出全部媒体：连点只走一条导出流程 ——
 storage[store.KEY] = [
   { id: 'm1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['local://photos/a.jpg'], videos: [], createdAt: 1 }
@@ -1463,6 +1491,59 @@ check('backup restore reports profile write failure honestly',
     profileWriteFailModal.content.indexOf('昵称已恢复') < 0,
   JSON.stringify(profileWriteFailModal && profileWriteFailModal.content));
 
+// —— 备份恢复：脏昵称/非本机头像路径不覆盖现有资料、不删当前头像 ——
+const profileUtilForBackup = require('../miniprogram/utils/profile.js');
+const restoreFs = { unlinked: [], existing: ['/userdata/avatar/profile/new.jpg'] };
+restoreFs.fs = () => ({
+  readFileSync() { return restoreFs.backupText; },
+  accessSync(p) {
+    if (restoreFs.existing.indexOf(p) < 0) throw new Error('no such file');
+  },
+  unlink(opts) {
+    if (opts && opts.filePath) restoreFs.unlinked.push(opts.filePath);
+    if (opts && opts.success) opts.success();
+  }
+});
+wx.getFileSystemManager = restoreFs.fs;
+storage[store.KEY] = [];
+storage[profileUtilForBackup.KEY] = { name: '阿旅', avatar: 'local://avatar/profile/old.jpg' };
+restoreFs.backupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: { bad: true }, avatar: 'local://avatar/profile/new.jpg' }
+});
+const dirtyNameBackup = instantiate(backupConfig);
+dirtyNameBackup.readBackup('/tmp/dirty-profile.json');
+const dirtyNameModal = modals[modals.length - 1];
+check('backup restore keeps current nickname when backup name is not a string',
+  storage[profileUtilForBackup.KEY] &&
+    storage[profileUtilForBackup.KEY].name === '阿旅' &&
+    storage[profileUtilForBackup.KEY].avatar === 'local://avatar/profile/new.jpg' &&
+    dirtyNameModal && dirtyNameModal.content.indexOf('已保留当前昵称') >= 0,
+  JSON.stringify({ profile: storage[profileUtilForBackup.KEY], modal: dirtyNameModal && dirtyNameModal.content }));
+
+restoreFs.unlinked.length = 0;
+storage[store.KEY] = [];
+storage[profileUtilForBackup.KEY] = { name: '阿旅', avatar: 'local://avatar/profile/old.jpg' };
+restoreFs.backupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '备份昵称', avatar: '__proto__' }
+});
+const junkAvatarBackup = instantiate(backupConfig);
+junkAvatarBackup.readBackup('/tmp/junk-avatar.json');
+const junkAvatarModal = modals[modals.length - 1];
+check('backup restore ignores non-local avatar path and keeps current avatar file',
+  storage[profileUtilForBackup.KEY] &&
+    storage[profileUtilForBackup.KEY].name === '备份昵称' &&
+    storage[profileUtilForBackup.KEY].avatar === 'local://avatar/profile/old.jpg' &&
+    restoreFs.unlinked.length === 0 &&
+    junkAvatarModal && junkAvatarModal.content.indexOf('备份头像不在本机') >= 0,
+  JSON.stringify({ profile: storage[profileUtilForBackup.KEY], unlinked: restoreFs.unlinked, modal: junkAvatarModal && junkAvatarModal.content }));
+wx.getFileSystemManager = origGetFs;
+
 // —— 全部旅程搜索：地点只记区县时搜地级市/省份全称也能命中，自治州支持短名与「X州」 ——
 storage[store.KEY] = [
   { id: 'sq1', countryId: '156', countryZh: '中国', place: '西湖区', provinceCode: '02', prefecture: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 3 },
@@ -1750,6 +1831,18 @@ await new Promise((resolve) => setTimeout(resolve, 700));
 check('only the still-open invalid province page navigates back',
   backNavs.length === navBeforeProvince + 1,
   JSON.stringify({ added: backNavs.length - navBeforeProvince }));
+
+// —— 省份页：缺少 code 参数时不留空白页，提示省份不存在并安排返回 ——
+const noCodeProvince = instantiate(provinceConfig);
+noCodeProvince.onLoad({});
+noCodeProvince.onShow();
+const noCodeProvinceToast = toasts[toasts.length - 1];
+const noCodeProvinceHadTimer = !!noCodeProvince.backTimer;
+noCodeProvince.onUnload();
+check('province page without code shows not-found toast and schedules back',
+  noCodeProvinceToast && noCodeProvinceToast.title === '省份不存在' && noCodeProvinceHadTimer &&
+    noCodeProvince.backTimer === null,
+  JSON.stringify({ toast: noCodeProvinceToast && noCodeProvinceToast.title, hadTimer: noCodeProvinceHadTimer }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

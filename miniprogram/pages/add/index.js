@@ -126,7 +126,7 @@ Page({
       place: place || this.data.place,
       date: date,
       note: note,
-      countryLabel: this.country.zh,
+      countryLabel: appendVisit ? (appendVisit.countryZh || this.country.zh) : this.country.zh,
       originalPhoto: originalPhoto,
       originalVideo: originalVideo,
       batchLimit: photoUtil.chooseBatchLimit(),
@@ -440,19 +440,44 @@ Page({
       });
     };
     const finish = () => {
-      const attribution = chinaUtil.resolveVisitAttribution({
-        countryId: country.id,
-        place: d.place.trim(),
-        provinceCode: this.provinceCode || (appendVisit && appendVisit.provinceCode) || '',
-        prefecture: this.prefecture || (appendVisit && appendVisit.prefecture) || '',
-        lon: this.coords ? this.coords.lon : null,
-        lat: this.coords ? this.coords.lat : null
-      });
+      const nextPlace = d.place.trim();
+      let attribution;
+      if (appendVisit) {
+        const appendCountryId = String(appendVisit.countryId || '');
+        const domestic = appendCountryId === '' || appendCountryId === '156' || appendCountryId === '158';
+        if (domestic && nextPlace !== String(appendVisit.place || '').trim()) {
+          attribution = chinaUtil.resolveVisitAttribution({
+            countryId: appendCountryId,
+            place: nextPlace,
+            provinceCode: this.provinceCode || appendVisit.provinceCode || '',
+            prefecture: this.prefecture || appendVisit.prefecture || '',
+            lon: this.coords ? this.coords.lon : null,
+            lat: this.coords ? this.coords.lat : null
+          });
+        } else {
+          // 补充模式地点输入框锁定，境外/未归类旅程也不参与中国省份归属：沿用原归属与坐标，
+          // 不能按新旅程重新解析，否则未归类的国内地点或境外遗留旅程会被清成 null
+          attribution = {
+            provinceCode: appendVisit.provinceCode || '',
+            prefecture: appendVisit.prefecture || '',
+            lon: appendVisit.lon != null ? appendVisit.lon : null,
+            lat: appendVisit.lat != null ? appendVisit.lat : null
+          };
+        }
+      } else {
+        attribution = chinaUtil.resolveVisitAttribution({
+          countryId: country.id,
+          place: nextPlace,
+          provinceCode: this.provinceCode || '',
+          prefecture: this.prefecture || '',
+          lon: this.coords ? this.coords.lon : null,
+          lat: this.coords ? this.coords.lat : null
+        });
+      }
       const lon = attribution.lon;
       const lat = attribution.lat;
       let wrote = false;
       if (appendVisit) {
-        const nextPlace = d.place.trim();
         const nextNote = d.note.trim();
         const patch = {
           place: nextPlace,

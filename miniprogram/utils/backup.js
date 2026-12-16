@@ -76,8 +76,10 @@ function normalizeVisit(visit) {
 function normalizeProfile(profile) {
   if (!profile || typeof profile !== 'object') return null;
   if (profile.saved === false) return null;
-  // 与 profile.normalizeName 一致按字符截断，避免把 emoji 截成半个代理对
-  const name = Array.from(String(profile.name || '').trim()).slice(0, 12).join('');
+  // 与 profile.normalizeName 一致按字符截断，避免把 emoji 截成半个代理对；
+  // 昵称只认字符串，对象/数字等脏值不能变成 "[object Object]" 覆盖现有昵称
+  const rawName = typeof profile.name === 'string' ? profile.name.trim() : '';
+  const name = Array.from(rawName).slice(0, 12).join('');
   const avatar = typeof profile.avatar === 'string' ? profile.avatar : '';
   if (!name && !avatar) return null;
   return { name: name, avatar: avatar };

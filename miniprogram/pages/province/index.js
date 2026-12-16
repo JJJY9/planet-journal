@@ -124,7 +124,8 @@ Page({
   },
 
   onShow() {
-    if (this.code) this.load();
+    // 缺少 code 时也走 load()，由它提示「省份不存在」并自动返回，不再留下空白页
+    this.load();
   },
 
   onUnload() {
