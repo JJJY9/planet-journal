@@ -473,11 +473,17 @@ Page({
     try {
       wx.setStorageSync(THEME_KEY, theme);
     } catch (e) {}
-    this.posterPath = '';
+    this.invalidatePoster();
     if (this.ctx) {
       this.draw();
       setTimeout(() => this.exportPoster(), 80);
     }
+  },
+
+  // 清掉缓存图并让尚未返回的导出作废：旧主题/旧画面的导出结果晚到时不能覆盖新海报
+  invalidatePoster() {
+    this.posterPath = '';
+    this.exportSeq = (this.exportSeq || 0) + 1;
   },
 
   onUnload() {
@@ -534,7 +540,7 @@ Page({
           if (pending === 0) this.imagesPending = 0;
           this.draw();
           if (pending === 0) {
-            this.posterPath = '';
+            this.invalidatePoster();
             setTimeout(() => this.exportPoster(), 120);
           }
         };
@@ -542,7 +548,7 @@ Page({
           pending--;
           if (pending === 0) this.imagesPending = 0;
           if (pending === 0) {
-            this.posterPath = '';
+            this.invalidatePoster();
             setTimeout(() => this.exportPoster(), 120);
           }
         };
@@ -776,10 +782,11 @@ Page({
       if (callback) callback('');
       return;
     }
-    if (this.posterPath && callback) {
-      callback(this.posterPath);
+    if (this.posterPath) {
+      if (callback) callback(this.posterPath);
       return;
     }
+    const seq = this.exportSeq || 0;
     wx.canvasToTempFilePath({
       canvas: this.canvas,
       x: 0,
@@ -789,11 +796,20 @@ Page({
       destWidth: Math.round(this.width * this.dpr),
       destHeight: Math.round(this.height * this.dpr),
       success: (res) => {
+        if ((this.exportSeq || 0) !== seq) {
+          // 导出期间主题/画面已变，丢弃旧画面并按最新画面重新导出
+          if (callback) this.exportPoster(callback);
+          return;
+        }
         this.posterPath = res.tempFilePath;
         this.setData({ posterPath: this.posterPath });
         if (callback) callback(this.posterPath);
       },
       fail: () => {
+        if ((this.exportSeq || 0) !== seq) {
+          if (callback) this.exportPoster(callback);
+          return;
+        }
         if (callback) callback('');
         else wx.showToast({ title: '海报生成失败', icon: 'none' });
       }
