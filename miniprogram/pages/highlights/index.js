@@ -50,6 +50,10 @@ Page({
     this.load();
   },
 
+  onUnload() {
+    this.unloaded = true;
+  },
+
   load() {
     const visits = store.byDateDesc(store.all());
     const groups = [];
@@ -170,13 +174,13 @@ Page({
   saveAll() {
     if (this.data.saving || !this.items || !this.items.length) return;
     privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
-      if (!ok) return;
+      if (!ok || this.unloaded) return;
       wx.showModal({
         title: '保存全部精选',
         content: '将保存 ' + this.items.length + ' 张照片到手机相册。',
         confirmText: '保存',
         success: (res) => {
-          if (res.confirm) this.exportAll();
+          if (res.confirm && !this.unloaded) this.exportAll();
         }
       });
     });
@@ -191,10 +195,16 @@ Page({
     wx.showLoading({ title: '保存到相册', mask: true });
     const finish = () => {
       wx.hideLoading();
+      if (this.unloaded) return;
       this.setData({ saving: false });
       wx.showToast(toastUtil.batchResult(saved, failed, '张'));
     };
     const next = () => {
+      // 离开页面后停掉剩余照片的保存并收起全局加载框，不再写回已卸载页面
+      if (this.unloaded) {
+        wx.hideLoading();
+        return;
+      }
       if (index >= items.length) {
         finish();
         return;
@@ -217,6 +227,10 @@ Page({
             },
             fail: (err) => {
               photoUtil.cleanupAlbumFile(file);
+              if (this.unloaded) {
+                wx.hideLoading();
+                return;
+              }
               if (privacyUtil.explain(err)) {
                 wx.hideLoading();
                 this.setData({ saving: false });

@@ -573,23 +573,30 @@ Page({
       return;
     }
     privacyUtil.ensureAuthorized('saveVideoToPhotosAlbum').then((ok) => {
-      if (ok) this.doSaveVideo(page);
+      if (ok && !this.unloaded) this.doSaveVideo(page);
     });
   },
 
   doSaveVideo(page) {
     wx.showLoading({ title: '保存到相册', mask: true });
     photoUtil.prepareForAlbum(page.src, 'video').then((file) => {
+      if (this.unloaded) {
+        photoUtil.cleanupAlbumFile(file);
+        wx.hideLoading();
+        return;
+      }
       wx.saveVideoToPhotosAlbum({
         filePath: file.path,
         success: () => {
           photoUtil.cleanupAlbumFile(file);
           wx.hideLoading();
+          if (this.unloaded) return;
           wx.showToast({ title: '已保存到相册', icon: 'success' });
         },
         fail: (err) => {
           photoUtil.cleanupAlbumFile(file);
           wx.hideLoading();
+          if (this.unloaded) return;
           if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
           if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
@@ -608,6 +615,7 @@ Page({
       });
     }).catch(() => {
       wx.hideLoading();
+      if (this.unloaded) return;
       wx.showToast({ title: '视频暂时无法保存', icon: 'none' });
     });
   },
@@ -615,13 +623,18 @@ Page({
   saveCurrentPhoto(page) {
     if (!page || !page.src) return;
     privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
-      if (ok) this.doSavePhoto(page);
+      if (ok && !this.unloaded) this.doSavePhoto(page);
     });
   },
 
   doSavePhoto(page) {
     wx.showLoading({ title: '保存到相册', mask: true });
     photoUtil.prepareForAlbum(page.src, 'image').then((file) => {
+      if (this.unloaded) {
+        photoUtil.cleanupAlbumFile(file);
+        wx.hideLoading();
+        return;
+      }
       if (!wx.saveImageToPhotosAlbum) {
         photoUtil.cleanupAlbumFile(file);
         wx.hideLoading();
@@ -633,11 +646,13 @@ Page({
         success: () => {
           photoUtil.cleanupAlbumFile(file);
           wx.hideLoading();
+          if (this.unloaded) return;
           wx.showToast({ title: '已保存到相册', icon: 'success' });
         },
         fail: (err) => {
           photoUtil.cleanupAlbumFile(file);
           wx.hideLoading();
+          if (this.unloaded) return;
           if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
           if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
@@ -656,17 +671,24 @@ Page({
       });
     }).catch(() => {
       wx.hideLoading();
+      if (this.unloaded) return;
       wx.showToast({ title: '照片暂时无法保存', icon: 'none' });
     });
   },
 
   shareCurrentPhoto(page) {
     photoUtil.prepareForAlbum(page.src, 'image').then((file) => {
+      if (this.unloaded) {
+        photoUtil.cleanupAlbumFile(file);
+        return;
+      }
       wx.showShareImageMenu({
         path: file.path,
         complete: () => photoUtil.cleanupAlbumFile(file)
       });
-    }).catch(() => wx.showToast({ title: '照片暂时无法分享', icon: 'none' }));
+    }).catch(() => {
+      if (!this.unloaded) wx.showToast({ title: '照片暂时无法分享', icon: 'none' });
+    });
   },
 
   setBookCover(raw) {
@@ -853,6 +875,7 @@ Page({
   },
 
   onUnload() {
+    this.unloaded = true;
     if (this.flipTimer) clearTimeout(this.flipTimer);
     if (this.prevTimer) clearTimeout(this.prevTimer);
     if (this.dragTimer) clearTimeout(this.dragTimer);

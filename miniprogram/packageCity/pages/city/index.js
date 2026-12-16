@@ -177,6 +177,10 @@ Page({
     this.load();
   },
 
+  onUnload() {
+    this.unloaded = true;
+  },
+
   load(force) {
     const d = this.data;
     const loadKey = store.dataVersion() + '|' + d.activeYear + '|' + d.activeFilter + '|' + d.activeDistrict;
@@ -456,14 +460,13 @@ Page({
       return;
     }
     privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
-      if (!ok) return;
+      if (!ok || this.unloaded) return;
       wx.showModal({
         title: '保存到手机相册',
         content: '将保存选中的 ' + paths.length + ' 张照片。',
         confirmText: '保存',
         success: (res) => {
-          if (!res.confirm) return;
-          this.exportPhotos(paths);
+          if (res.confirm && !this.unloaded) this.exportPhotos(paths);
         }
       });
     });
@@ -476,9 +479,15 @@ Page({
     wx.showLoading({ title: '保存到相册', mask: true });
     const finish = () => {
       wx.hideLoading();
+      if (this.unloaded) return;
       wx.showToast(toastUtil.batchResult(saved, failed, '张'));
     };
     const next = () => {
+      // 离开页面后停掉剩余照片的保存并收起全局加载框，不再在别的页面弹提示
+      if (this.unloaded) {
+        wx.hideLoading();
+        return;
+      }
       if (index >= paths.length) {
         finish();
         return;
@@ -501,6 +510,10 @@ Page({
             },
             fail: (err) => {
               photoUtil.cleanupAlbumFile(file);
+              if (this.unloaded) {
+                wx.hideLoading();
+                return;
+              }
               if (privacyUtil.explain(err)) {
                 wx.hideLoading();
                 return;
@@ -646,11 +659,17 @@ Page({
           this.editPhotoNote(e);
         } else if (action === '分享照片') {
           photoUtil.prepareForAlbum(raw.photos[rawIndex], 'image').then((file) => {
+            if (this.unloaded) {
+              photoUtil.cleanupAlbumFile(file);
+              return;
+            }
             wx.showShareImageMenu({
               path: file.path,
               complete: () => photoUtil.cleanupAlbumFile(file)
             });
-          }).catch(() => wx.showToast({ title: '照片暂时无法分享', icon: 'none' }));
+          }).catch(() => {
+            if (!this.unloaded) wx.showToast({ title: '照片暂时无法分享', icon: 'none' });
+          });
         } else if (action === '删除照片') {
           this.removeMedia(e);
         }
@@ -947,22 +966,27 @@ Page({
       return;
     }
     privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
-      if (!ok) return;
+      if (!ok || this.unloaded) return;
       wx.showModal({
         title: '保存到手机相册',
         content: '将保存 ' + (raw.photos || []).length + ' 张照片、' + (raw.videos || []).length + ' 段视频。',
       confirmText: '保存',
       success: (res) => {
-        if (!res.confirm) return;
+        if (!res.confirm || this.unloaded) return;
         let index = 0;
         let saved = 0;
         let failed = 0;
         wx.showLoading({ title: '保存到相册', mask: true });
         const finish = () => {
           wx.hideLoading();
+          if (this.unloaded) return;
           wx.showToast(toastUtil.batchResult(saved, failed, '项'));
         };
         const next = () => {
+          if (this.unloaded) {
+            wx.hideLoading();
+            return;
+          }
           if (index >= jobs.length) {
             finish();
             return;
@@ -970,6 +994,11 @@ Page({
           const job = jobs[index++];
           photoUtil.prepareForAlbum(job.path, job.kind)
             .then((file) => {
+              if (this.unloaded) {
+                photoUtil.cleanupAlbumFile(file);
+                wx.hideLoading();
+                return;
+              }
               const api = job.kind === 'video' ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum;
               if (!api) {
                 photoUtil.cleanupAlbumFile(file);
@@ -986,6 +1015,10 @@ Page({
                 },
                 fail: (err) => {
                   photoUtil.cleanupAlbumFile(file);
+                  if (this.unloaded) {
+                    wx.hideLoading();
+                    return;
+                  }
                   if (privacyUtil.explain(err)) {
                     wx.hideLoading();
                     return;

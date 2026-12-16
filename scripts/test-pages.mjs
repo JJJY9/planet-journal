@@ -2226,5 +2226,179 @@ check('empty guest home has no memory card and does not seed',
   memoryEmptyGuest.data.memory === null && storage[store.KEY] === undefined,
   JSON.stringify({ memory: memoryEmptyGuest.data.memory, stored: storage[store.KEY] }));
 
+// —— 批量保存到相册（精选瞬间 / 城市页 / 翻页手账）：离开页面后停止剩余保存，晚到的回调不再弹提示或弹窗 ——
+const albumTestCalls = [];
+const albumLoading = { show: 0, hide: 0 };
+const origShowLoading = wx.showLoading;
+const origHideLoading = wx.hideLoading;
+wx.showLoading = () => { albumLoading.show++; };
+wx.hideLoading = () => { albumLoading.hide++; };
+wx.saveImageToPhotosAlbum = (opts) => { albumTestCalls.push(opts); };
+wx.saveVideoToPhotosAlbum = (opts) => { albumTestCalls.push(opts); };
+
+storage[store.KEY] = [{
+  id: 'hl-leave', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/h1.jpg', 'local://photos/h2.jpg', 'local://photos/h3.jpg'],
+  favorites: ['local://photos/h1.jpg', 'local://photos/h2.jpg', 'local://photos/h3.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 3
+}];
+const leaveHighlights = instantiate(highlightsConfig);
+leaveHighlights.onShow();
+const hlToasts = toasts.length;
+const hlModals = modals.length;
+const hlHideBefore = albumLoading.hide;
+const hlCallsBefore = albumTestCalls.length;
+leaveHighlights.exportAll();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const hlStarted = albumTestCalls.length - hlCallsBefore;
+leaveHighlights.onUnload();
+albumTestCalls[albumTestCalls.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('highlights album export stops after page unload',
+  hlStarted === 1 && albumTestCalls.length === hlCallsBefore + 1 &&
+    toasts.length === hlToasts && modals.length === hlModals && albumLoading.hide === hlHideBefore + 1,
+  JSON.stringify({ started: hlStarted, calls: albumTestCalls.length - hlCallsBefore,
+    toasts: toasts.length - hlToasts, modals: modals.length - hlModals, hides: albumLoading.hide - hlHideBefore }));
+
+const failHighlights = instantiate(highlightsConfig);
+failHighlights.onShow();
+failHighlights.exportAll();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const hlFailToasts = toasts.length;
+const hlFailModals = modals.length;
+failHighlights.onUnload();
+albumTestCalls[albumTestCalls.length - 1].fail({ errMsg: 'saveImageToPhotosAlbum:fail privacy permission is not authorized' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('highlights album failure after unload does not explain or toast',
+  toasts.length === hlFailToasts && modals.length === hlFailModals,
+  JSON.stringify({ toasts: toasts.length - hlFailToasts, modals: modals.length - hlFailModals }));
+
+let pendingPrivacy = null;
+wx.requirePrivacyAuthorize = (opts) => { pendingPrivacy = opts; };
+const privacyHighlights = instantiate(highlightsConfig);
+privacyHighlights.onShow();
+const hlPrivacyModals = modals.length;
+const hlPrivacyCalls = albumTestCalls.length;
+privacyHighlights.saveAll();
+privacyHighlights.onUnload();
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('highlights privacy authorization resolving after unload does not open modal or export',
+  modals.length === hlPrivacyModals && albumTestCalls.length === hlPrivacyCalls,
+  JSON.stringify({ modals: modals.length - hlPrivacyModals, calls: albumTestCalls.length - hlPrivacyCalls }));
+
+storage[store.KEY] = [{
+  id: 'city-leave', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/c1.jpg', 'local://photos/c2.jpg'], favorites: [],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+const leaveExportCity = instantiate(cityConfig);
+leaveExportCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+leaveExportCity.onShow();
+const cityExportToasts = toasts.length;
+const cityExportHideBefore = albumLoading.hide;
+const cityExportCallsBefore = albumTestCalls.length;
+leaveExportCity.exportPhotos(['local://photos/c1.jpg', 'local://photos/c2.jpg']);
+await new Promise((resolve) => setTimeout(resolve, 10));
+const cityExportStarted = albumTestCalls.length - cityExportCallsBefore;
+leaveExportCity.onUnload();
+albumTestCalls[albumTestCalls.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('city album export stops after page unload',
+  cityExportStarted === 1 && albumTestCalls.length === cityExportCallsBefore + 1 &&
+    toasts.length === cityExportToasts && albumLoading.hide === cityExportHideBefore + 1,
+  JSON.stringify({ started: cityExportStarted, calls: albumTestCalls.length - cityExportCallsBefore,
+    toasts: toasts.length - cityExportToasts, hides: albumLoading.hide - cityExportHideBefore }));
+
+pendingPrivacy = null;
+const privacyCity = instantiate(cityConfig);
+privacyCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+privacyCity.onShow();
+const cityPrivacyModals = modals.length;
+const cityPrivacyCalls = albumTestCalls.length;
+privacyCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+privacyCity.onUnload();
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('city privacy authorization resolving after unload does not open save modal',
+  modals.length === cityPrivacyModals && albumTestCalls.length === cityPrivacyCalls,
+  JSON.stringify({ modals: modals.length - cityPrivacyModals, calls: albumTestCalls.length - cityPrivacyCalls }));
+
+const leaveCityPhoto = instantiate(cityConfig);
+leaveCityPhoto.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+leaveCityPhoto.onShow();
+const cityPhotoModals = modals.length;
+const cityPhotoToasts = toasts.length;
+leaveCityPhoto.exportPhotos(['local://photos/c1.jpg']);
+await new Promise((resolve) => setTimeout(resolve, 10));
+leaveCityPhoto.onUnload();
+albumTestCalls[albumTestCalls.length - 1].fail({ errMsg: 'saveImageToPhotosAlbum:fail auth deny' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('city album failure after unload does not show permission modal or toast',
+  modals.length === cityPhotoModals && toasts.length === cityPhotoToasts,
+  JSON.stringify({ modals: modals.length - cityPhotoModals, toasts: toasts.length - cityPhotoToasts }));
+
+storage[store.KEY] = [{
+  id: 'flip-leave', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02',
+  date: '2025-08-12', photos: ['local://photos/f1.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+const leaveFlipSave = instantiate(flipbookConfig);
+leaveFlipSave.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const flipSaveToasts = toasts.length;
+const flipSaveHideBefore = albumLoading.hide;
+const flipSaveCallsBefore = albumTestCalls.length;
+leaveFlipSave.doSavePhoto({ src: 'local://photos/f1.jpg' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+const flipSaveStarted = albumTestCalls.length - flipSaveCallsBefore;
+leaveFlipSave.onUnload();
+albumTestCalls[albumTestCalls.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('flipbook album save finishing after unload does not toast',
+  flipSaveStarted === 1 && toasts.length === flipSaveToasts && albumLoading.hide === flipSaveHideBefore + 1,
+  JSON.stringify({ started: flipSaveStarted, toasts: toasts.length - flipSaveToasts,
+    hides: albumLoading.hide - flipSaveHideBefore }));
+
+const leaveFlipFail = instantiate(flipbookConfig);
+leaveFlipFail.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+leaveFlipFail.doSaveVideo({ src: 'local://videos/v1.mp4' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+const flipFailModals = modals.length;
+const flipFailToasts = toasts.length;
+leaveFlipFail.onUnload();
+albumTestCalls[albumTestCalls.length - 1].fail({ errMsg: 'saveVideoToPhotosAlbum:fail privacy permission is not authorized' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('flipbook video save failure after unload does not explain or toast',
+  modals.length === flipFailModals && toasts.length === flipFailToasts,
+  JSON.stringify({ modals: modals.length - flipFailModals, toasts: toasts.length - flipFailToasts }));
+
+pendingPrivacy = null;
+const privacyFlip = instantiate(flipbookConfig);
+privacyFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const flipPrivacyCalls = albumTestCalls.length;
+privacyFlip.saveCurrentPhoto({ src: 'local://photos/f1.jpg' });
+privacyFlip.onUnload();
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('flipbook privacy authorization resolving after unload does not start album save',
+  albumTestCalls.length === flipPrivacyCalls,
+  JSON.stringify({ calls: albumTestCalls.length - flipPrivacyCalls }));
+
+const shareMenuCalls = [];
+wx.showShareImageMenu = (opts) => { shareMenuCalls.push(opts); };
+const leaveFlipShare = instantiate(flipbookConfig);
+leaveFlipShare.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+leaveFlipShare.shareCurrentPhoto({ src: 'local://photos/f1.jpg' });
+leaveFlipShare.onUnload();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('flipbook share sheet does not open after unload',
+  shareMenuCalls.length === 0, JSON.stringify(shareMenuCalls.length));
+
+delete wx.showShareImageMenu;
+delete wx.requirePrivacyAuthorize;
+delete wx.saveImageToPhotosAlbum;
+delete wx.saveVideoToPhotosAlbum;
+wx.showLoading = origShowLoading;
+wx.hideLoading = origHideLoading;
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
