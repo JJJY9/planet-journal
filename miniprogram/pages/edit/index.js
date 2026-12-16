@@ -27,13 +27,20 @@ Page({
     const visit = id ? store.get(id) : null;
     if (!visit) {
       wx.showToast({ title: '旅程不存在', icon: 'none' });
-      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) }), 600);
+      this.backTimer = setTimeout(() => {
+        this.backTimer = null;
+        if (this.unloaded) return;
+        wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
+      }, 600);
       return;
     }
     this.visitId = visit.id;
     const photoCount = (visit.photos || []).length;
     const videoCount = (visit.videos || []).length;
     const province = chinaUtil.provinceForVisit(visit);
+    // 原旅程日期异常（恢复备份带来的 abcd 等）时日期选择器不预填，用户没改日期就不能把原值改写掉
+    this.invalidStoredDate = !chinaUtil.validDate(visit.date);
+    this.dateEdited = false;
     this.setData({
       place: visit.place || '',
       date: chinaUtil.validDate(visit.date),
@@ -46,11 +53,20 @@ Page({
     wx.setNavigationBarTitle({ title: '编辑旅程' });
   },
 
+  onUnload() {
+    this.unloaded = true;
+    if (this.backTimer) {
+      clearTimeout(this.backTimer);
+      this.backTimer = null;
+    }
+  },
+
   onPlace(e) {
     this.setData({ place: e.detail.value });
   },
 
   onDate(e) {
+    this.dateEdited = true;
     this.setData({ date: e.detail.value });
   },
 
@@ -59,18 +75,18 @@ Page({
   },
 
   save() {
+    if (!this.visitId || this.saving) return;
     const place = this.data.place.trim();
     if (!place) {
       wx.showToast({ title: '填一下城市或地点', icon: 'none' });
       return;
     }
-    if (!this.visitId || this.saving) return;
     const current = store.get(this.visitId) || {};
     const patch = {
       place: place,
-      date: this.data.date,
       note: this.data.note.trim()
     };
+    if (!this.invalidStoredDate || this.dateEdited) patch.date = this.data.date;
     if (place !== String(current.place || '').trim()) {
       const attribution = chinaUtil.resolveVisitAttribution({
         countryId: current.countryId,
@@ -97,7 +113,9 @@ Page({
       return;
     }
     wx.showToast({ title: '已保存', icon: 'success', duration: 600 });
-    setTimeout(() => {
+    this.backTimer = setTimeout(() => {
+      this.backTimer = null;
+      if (this.unloaded) return;
       wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
     }, 600);
   },

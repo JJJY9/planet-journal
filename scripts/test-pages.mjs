@@ -6,6 +6,7 @@ const storage = {};
 const toasts = [];
 const modals = [];
 const navUrls = [];
+const backNavs = [];
 globalThis.wx = {
   env: { USER_DATA_PATH: '/userdata' },
   getStorageSync(key) {
@@ -48,7 +49,9 @@ globalThis.wx = {
   navigateTo(opts) {
     if (opts && opts.url) navUrls.push(opts.url);
   },
-  navigateBack() {},
+  navigateBack(opts) {
+    backNavs.push(opts || {});
+  },
   switchTab() {},
   getWindowInfo() {
     return { windowWidth: 375, pixelRatio: 2 };
@@ -676,6 +679,54 @@ const savedToastsAfter = toasts.filter((t) => t.title === '已保存').length;
 check('edit page ignores double save',
   savedToastsAfter - savedToastsBefore === 1 && storage[store.KEY][0].place === '苏州',
   JSON.stringify({ delta: savedToastsAfter - savedToastsBefore, place: storage[store.KEY][0].place }));
+
+// —— 编辑页：异常日期不被静默清空，保存后的返回定时器随页面卸载清理 ——
+[quickAdd, badDateSave, fixedDateSave, doubleEdit].forEach((p) => p.onUnload && p.onUnload());
+const backBefore = backNavs.length;
+storage[store.KEY] = [
+  { id: 'edit-bad-date', countryId: '156', countryZh: '中国', place: '西安', date: 'abcd', note: '', photos: [], videos: [], createdAt: 1 }
+];
+const badDateEdit = instantiate(editConfig);
+badDateEdit.onLoad({ visitId: 'edit-bad-date' });
+badDateEdit.setData({ note: '补充备注' });
+badDateEdit.save();
+const badDateEditStored = (storage[store.KEY] || []).find((v) => v.id === 'edit-bad-date');
+check('edit save keeps malformed stored date unless user edits it',
+  badDateEditStored && badDateEditStored.date === 'abcd' && badDateEditStored.note === '补充备注',
+  JSON.stringify(badDateEditStored && { date: badDateEditStored.date, note: badDateEditStored.note }));
+badDateEdit.onUnload();
+
+const badDateFixed = instantiate(editConfig);
+badDateFixed.onLoad({ visitId: 'edit-bad-date' });
+badDateFixed.onDate({ detail: { value: '2025-05-01' } });
+badDateFixed.save();
+const badDateFixedStored = (storage[store.KEY] || []).find((v) => v.id === 'edit-bad-date');
+check('edit save writes picked date after malformed stored date',
+  badDateFixedStored && badDateFixedStored.date === '2025-05-01' && badDateFixedStored.note === '补充备注',
+  JSON.stringify(badDateFixedStored && { date: badDateFixedStored.date, note: badDateFixedStored.note }));
+badDateFixed.onUnload();
+
+const missingEdit = instantiate(editConfig);
+const toastsBeforeMissing = toasts.length;
+missingEdit.onLoad({ visitId: 'no-such-visit' });
+missingEdit.save();
+check('edit page with missing visit does not prompt for place',
+  toasts.length === toastsBeforeMissing + 1 && toasts[toasts.length - 1].title === '旅程不存在',
+  JSON.stringify(toasts.slice(toastsBeforeMissing).map((t) => t.title)));
+missingEdit.onUnload();
+
+await new Promise((resolve) => setTimeout(resolve, 700));
+check('unloaded edit page does not navigate back again',
+  backNavs.length === backBefore,
+  JSON.stringify(backNavs.length - backBefore));
+
+const liveEdit = instantiate(editConfig);
+liveEdit.onLoad({ visitId: 'edit-bad-date' });
+liveEdit.save();
+await new Promise((resolve) => setTimeout(resolve, 700));
+check('edit save navigates back once while page stays open',
+  backNavs.length === backBefore + 1,
+  JSON.stringify(backNavs.length - backBefore));
 
 // —— 我的页导出全部媒体：连点只走一条导出流程 ——
 storage[store.KEY] = [
