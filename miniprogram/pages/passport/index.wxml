@@ -15,8 +15,8 @@
       </view>
       <view class="guest-card-text">每一枚印章，都是一次出发。</view>
     </view>
-    <view class="guest-btn" bindtap="goChina">开始记录我的旅行</view>
-    <view class="guest-link" bindtap="openHelp">使用说明 ›</view>
+    <view class="guest-btn" bindtap="goChina" aria-role="button">开始记录我的旅行</view>
+    <view class="guest-link" bindtap="openHelp" aria-role="button">使用说明 ›</view>
   </view>
 </block>
 
@@ -71,14 +71,16 @@
       <text class="sec-sub">{{stats.countries}} / {{countryTotal}} 枚 · 未点亮的省份以幽灵章等待</text>
     </view>
     <view class="grid">
-      <view class="cell" wx:for="{{stamps}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina">
+      <view class="cell" wx:for="{{stamps}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina" aria-role="button"
+        aria-label="{{item.zh}}印章，{{item.year}}，点按查看中国足迹">
         <view class="stamp" style="border-color: {{item.color}}; color: {{item.color}}; transform: rotate({{item.rot}}deg);">
           <view class="stamp-ring"></view>
           <text class="stamp-zh">{{item.zh}}</text>
           <text class="stamp-year">{{item.year}}</text>
         </view>
       </view>
-      <view class="cell" wx:for="{{ghosts}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina">
+      <view class="cell" wx:for="{{ghosts}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina" aria-role="button"
+        aria-label="{{item.zh}}，未点亮，点按查看中国足迹">
         <view class="stamp ghost" style="transform: rotate({{item.rot}}deg);">
           <view class="stamp-ring"></view>
           <text class="stamp-zh">{{item.zh}}</text>
@@ -88,7 +90,7 @@
     </view>
   </view>
 
-  <view class="next" bindtap="goChina">
+  <view class="next" bindtap="goChina" aria-role="button">
     <view class="next-plus">＋</view>
     <view class="next-text">
       <view class="next-title">点亮下一个省份</view>

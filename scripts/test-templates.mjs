@@ -72,6 +72,27 @@ for (const wxml of wxmlFiles) {
 }
 check('icon-only tap targets declare aria-label', unlabeled.length === 0, unlabeled.join(', '));
 
+// —— 2b. view / text 模拟的文字按钮（bindtap / catchtap）必须有按钮角色或读屏标签，
+//       否则读屏只会读成普通文字，不会提示可点按 ——
+const plainTextButtons = [];
+for (const wxml of wxmlFiles) {
+  const tpl = fs.readFileSync(wxml, 'utf8');
+  tagRe.lastIndex = 0;
+  let match;
+  while ((match = tagRe.exec(tpl))) {
+    const tag = match[1].toLowerCase();
+    if (tag !== 'view' && tag !== 'text') continue;
+    const attrs = match[2] || '';
+    if (!/\b(?:bindtap|catchtap)\s*=/.test(attrs)) continue;
+    const role = /\baria-role\s*=\s*"([^"]*)"/.exec(attrs);
+    const label = /\baria-label\s*=\s*"([^"]*)"/.exec(attrs);
+    if ((role && role[1].trim()) || (label && label[1].trim())) continue;
+    const handlerPath = /\b(?:bindtap|catchtap)\s*=\s*"([^"]*)"/.exec(attrs);
+    plainTextButtons.push(path.relative(ROOT, wxml) + ':' + (handlerPath ? handlerPath[1] : tag));
+  }
+}
+check('view/text tap targets declare aria-role="button" or aria-label', plainTextButtons.length === 0, plainTextButtons.join(', '));
+
 // —— 3. 关键读屏标签覆盖：日历日期格、照片卡片、旅程卡片、小书卡片带上动态朗读文本 ——
 const requiredLabels = [
   ['pages/add/index.wxml', 'aria-label="移除第 {{index + 1}} 张照片"'],
@@ -91,6 +112,14 @@ const requiredLabels = [
   ['pages/edit/index.wxml', 'aria-label="城市或地点"'],
   ['pages/edit/index.wxml', 'aria-label="日期"'],
   ['pages/edit/index.wxml', 'aria-label="一句话备注（可选）"'],
+  // 年份 / 筛选标签向读屏播报当前选中状态
+  ['pages/journeys/index.wxml', "aria-label=\"{{item}} 年{{activeYear === item ? '，当前已选' : ''}}\""],
+  ['packageCity/pages/city/index.wxml', "aria-label=\"精选 {{favoriteCount}} 张照片{{activeFilter === 'favorites' ? '，当前已选' : ''}}\""],
+  ['pages/calendar/index.wxml', "aria-label=\"{{item}} 年{{activeYear === item ? '，当前已选' : ''}}\""],
+  // 首页与我的页的文字按钮读屏角色
+  ['pages/china/index.wxml', 'class="add-cta" bindtap="goAdd" aria-role="button"'],
+  ['pages/me/index.wxml', 'bindtap="exportAllMedia" aria-role="button"'],
+  ['pages/welcome/index.wxml', 'class="skip" bindtap="skip" aria-role="button"'],
   // 首页地图页脚与画布左下角一致，同时标注审图号与数据来源
   ['components/china-map/index.wxml', "审图号 ' + reviewNumber + ' · ' + (source || '天地图')"]
 ];

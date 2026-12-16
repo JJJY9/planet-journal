@@ -2,7 +2,7 @@
   <view class="glow"></view>
 
   <view class="brand"><view class="mark"></view><text>星球手账</text></view>
-  <view class="skip" bindtap="skip">跳过</view>
+  <view class="skip" bindtap="skip" aria-role="button">跳过</view>
 
   <view class="title">把去过的地方，<text class="title-line">收进一本会发光的手账。</text></view>
   <view class="sub">中国省份 · 3D 翻页手账 · 照片归类</view>
@@ -31,9 +31,9 @@
     </view>
   </view>
 
-  <view class="privacy">照片和视频只保存在本机，不上传云端 · <text class="link" bindtap="openPrivacy">隐私说明</text></view>
+  <view class="privacy">照片和视频只保存在本机，不上传云端 · <text class="link" bindtap="openPrivacy" aria-role="button">隐私说明</text></view>
 
   <button class="primary" bindtap="seeDemo">先看看示例</button>
-  <view class="ghost {{starting ? 'disabled' : ''}}" bindtap="startFresh">{{starting ? '正在清空…' : '从空白开始'}}</view>
-  <view class="help" bindtap="openHelp">查看完整使用说明 ›</view>
+  <view class="ghost {{starting ? 'disabled' : ''}}" bindtap="startFresh" aria-role="button">{{starting ? '正在清空…' : '从空白开始'}}</view>
+  <view class="help" bindtap="openHelp" aria-role="button">查看完整使用说明 ›</view>
 </view>

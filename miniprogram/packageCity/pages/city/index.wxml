@@ -17,7 +17,7 @@
   </view>
 
   <city-map id="city-map" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length || mapContext) && !selectMode}}" districts="{{districts}}" points="{{mapPoints}}" point-count="{{mapPointCount}}" boundary="{{mapBoundary}}" district-bounds="{{districtBounds}}" visited-districts="{{visitedDistricts}}" place="{{place}}" context="{{mapContext}}" active-district="{{activeDistrict}}" color="{{districtColor}}" review-number="{{mapReviewNumber}}" source="{{mapSource}}" bindselect="onMapDistrict" />
-  <view class="city-map-source" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length || mapContext) && !selectMode}}" bindtap="showMapInfo">{{mapReviewNumber ? '审图号 ' + mapReviewNumber + ' · ' + mapSource : '城市/区县边界 · 非标准地图'}}</view>
+  <view class="city-map-source" wx:if="{{mapEnabled && (mapPoints.length > 2 || mapBoundary.length || mapContext) && !selectMode}}" bindtap="showMapInfo" aria-role="button" aria-label="{{mapReviewNumber ? '审图号 ' + mapReviewNumber + ' · ' + mapSource : '城市/区县边界，非标准地图'}}，点按查看数据说明"> ? '审图号 ' + mapReviewNumber + ' · ' + mapSource : '城市/区县边界 · 非标准地图'}}</view>
   <view class="city-map-empty" wx:elif="{{mapEnabled && !selectMode}}">
     <view class="map-empty-contour"></view>
     <view class="map-empty-mark">◈</view>
@@ -58,20 +58,21 @@
   </block>
 
   <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{!selectMode && years.length > 1}}">
-    <view class="year-tab {{activeYear === 'all' ? 'active' : ''}}" data-year="all" bindtap="selectYear">全部</view>
-    <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this"
+    <view class="year-tab {{activeYear === 'all' ? 'active' : ''}}" data-year="all" bindtap="selectYear" aria-role="button" aria-label="全部年份{{activeYear === 'all' ? '，当前已选' : ''}}">全部</view>
+    <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this" aria-role="button"
+      aria-label="{{item}} 年{{activeYear === item ? '，当前已选' : ''}}"
       data-year="{{item}}" bindtap="selectYear">{{item}}</view>
   </scroll-view>
 
   <view class="filter-tabs" wx:if="{{!selectMode && favoriteCount}}">
-    <view class="filter-tab {{activeFilter === 'all' ? 'active' : ''}}" data-filter="all" bindtap="selectFilter">全部照片</view>
-    <view class="filter-tab {{activeFilter === 'favorites' ? 'active' : ''}}" data-filter="favorites" bindtap="selectFilter">♥ 精选 {{favoriteCount}}</view>
+    <view class="filter-tab {{activeFilter === 'all' ? 'active' : ''}}" data-filter="all" bindtap="selectFilter" aria-role="button" aria-label="全部照片{{activeFilter === 'all' ? '，当前已选' : ''}}">全部照片</view>
+    <view class="filter-tab {{activeFilter === 'favorites' ? 'active' : ''}}" data-filter="favorites" bindtap="selectFilter" aria-role="button" aria-label="精选 {{favoriteCount}} 张照片{{activeFilter === 'favorites' ? '，当前已选' : ''}}">♥ 精选 {{favoriteCount}}</view>
   </view>
 
   <view class="empty" wx:if="{{loaded && !visits.length}}">
     <view class="empty-title">{{guest ? '朋友分享了这座城市' : (activeDistrict ? activeDistrict + ' 还没有旅程' : '这里还没有旅程')}}</view>
     <view class="empty-sub">{{guest ? '点亮你自己的 ' + place + '，把第一次旅程收进星球。' : (activeDistrict ? '在这片城区记录一段旅程。' : '从一次照片或视频开始，点亮这座城市。')}}</view>
-    <view class="empty-btn" bindtap="goAdd">＋ {{guest ? '记录我的 ' + place : (activeDistrict ? '记录 ' + activeDistrict : '添加第一段旅程')}}</view>
+    <view class="empty-btn" bindtap="goAdd" aria-role="button">＋ {{guest ? '记录我的 ' + place : (activeDistrict ? '记录 ' + activeDistrict : '添加第一段旅程')}}</view>
   </view>
 
   <view class="visit" wx:for="{{visits}}" wx:for-item="visit" wx:for-index="vi" wx:key="id">

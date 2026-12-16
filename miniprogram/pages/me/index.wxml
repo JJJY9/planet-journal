@@ -1,5 +1,5 @@
 <view class="me">
-  <view class="profile" bindtap="openProfile">
+  <view class="profile" bindtap="openProfile" aria-role="button" aria-label="编辑个人资料，当前昵称 {{profileName}}">
     <image class="avatar avatar-img" wx:if="{{profileAvatar}}" src="{{profileAvatar}}" mode="aspectFill" />
     <view class="avatar" wx:else>{{profileInitial}}</view>
     <view class="who">
@@ -26,76 +26,77 @@
     <view class="storage-sub saved" wx:if="{{compressSavedText}}">照片 / 视频压缩已节省 {{compressSavedText}}</view>
     <view class="storage-top" wx:if="{{topStorage.length}}">
       <view class="storage-top-head">占用最多</view>
-      <view class="storage-top-row" wx:for="{{topStorage}}" wx:key="id" data-index="{{index}}" bindtap="openStorageCity">
+      <view class="storage-top-row" wx:for="{{topStorage}}" wx:key="id" data-index="{{index}}" bindtap="openStorageCity" aria-role="button"
+        aria-label="查看 {{item.place}} · {{item.countryZh}} 占用的媒体，{{item.sizeText}}">
         <text class="storage-top-place">{{item.place}} · {{item.countryZh}}</text>
         <text class="storage-top-size">{{item.sizeText}} ›</text>
       </view>
     </view>
-    <view class="storage-action" bindtap="exportAllMedia">导出全部媒体到手机相册 ›</view>
+    <view class="storage-action" bindtap="exportAllMedia" aria-role="button">导出全部媒体到手机相册 ›</view>
   </view>
 
   <view class="list">
-    <view class="row" bindtap="openJourneys">
+    <view class="row" bindtap="openJourneys" aria-role="button">
       <text class="row-title">全部旅程</text>
       <text class="row-sub">{{tripCount}} 段</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openBooks">
+    <view class="row" bindtap="openBooks" aria-role="button">
       <text class="row-title">我的小书</text>
       <text class="row-sub">{{bookCount ? bookCount + ' 本' : '还没有'}}</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openHighlights">
+    <view class="row" bindtap="openHighlights" aria-role="button">
       <text class="row-title">精选瞬间</text>
       <text class="row-sub">{{highlightCount ? highlightCount + ' 张' : '还没有'}}</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openBackup">
+    <view class="row" bindtap="openBackup" aria-role="button">
       <text class="row-title">备份与恢复</text>
       <text class="row-sub {{backupWarn ? 'warn' : ''}}">{{backupHint}}</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openInsights">
+    <view class="row" bindtap="openInsights" aria-role="button">
       <text class="row-title">旅行统计</text>
       <text class="row-sub">年度节奏</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openCalendar">
+    <view class="row" bindtap="openCalendar" aria-role="button">
       <text class="row-title">旅行日历</text>
       <text class="row-sub">按天回看</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openYearReport">
+    <view class="row" bindtap="openYearReport" aria-role="button">
       <text class="row-title">年度旅行报告</text>
       <text class="row-sub">{{reportYear}} · 查看</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="clearDemo" wx:if="{{demoCount}}">
+    <view class="row" bindtap="clearDemo" wx:if="{{demoCount}}" aria-role="button">
       <text class="row-title">清除示例旅程</text>
       <text class="row-sub">保留你的数据 · {{demoCount}} 段</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="resetDemo">
+    <view class="row" bindtap="resetDemo" aria-role="button">
       <text class="row-title">清空全部并恢复示例</text>
       <text class="row-sub">会删除你的旅程与媒体</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openHelp">
+    <view class="row" bindtap="openHelp" aria-role="button">
       <text class="row-title">使用说明</text>
       <text class="row-sub">手势、管理与备份</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openWelcome">
+    <view class="row" bindtap="openWelcome" aria-role="button">
       <text class="row-title">新手引导</text>
       <text class="row-sub">重新看一遍</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="openPrivacy">
+    <view class="row" bindtap="openPrivacy" aria-role="button">
       <text class="row-title">隐私说明</text>
       <text class="row-sub">照片只存本机</text>
       <text class="chev">›</text>
     </view>
-    <view class="row" bindtap="about">
+    <view class="row" bindtap="about" aria-role="button">
       <text class="row-title">关于星球手账</text>
       <text class="row-sub">v0.13</text>
       <text class="chev">›</text>
