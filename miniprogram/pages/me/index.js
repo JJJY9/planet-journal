@@ -8,6 +8,7 @@ const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const booksUtil = require('../../utils/books');
 const lastBook = require('../../utils/lastbook');
+const toastUtil = require('../../utils/toast');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
 
@@ -361,10 +362,7 @@ Page({
         const finish = () => {
           release();
           wx.hideLoading();
-          let title = '没有保存成功';
-          if (saved && failed) title = '已保存 ' + saved + ' 项，' + failed + ' 项失败';
-          else if (saved) title = '已保存 ' + saved + ' 项';
-          wx.showToast({ title: title, icon: saved ? 'success' : 'none' });
+          wx.showToast(toastUtil.batchResult(saved, failed, '项'));
         };
         const next = () => {
           if (index >= jobs.length) {
