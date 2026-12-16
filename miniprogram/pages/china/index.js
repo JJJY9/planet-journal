@@ -3,6 +3,8 @@ const photoUtil = require('../../utils/photo');
 const chinaUtil = require('../../utils/china');
 const config = require('../../utils/config');
 const onboarding = require('../../utils/onboarding');
+const favoritesUtil = require('../../utils/favorites');
+const memoryUtil = require('../../utils/memory');
 
 Page({
   data: {
@@ -21,6 +23,7 @@ Page({
     mapReviewNumber: config.MAP_REVIEW_NUMBER,
     mapSource: config.MAP_SOURCE,
     guestMap: false,
+    memory: null,
     loaded: false
   },
 
@@ -96,8 +99,10 @@ Page({
     for (let i = 0; i < allVisits.length; i++) {
       if (store.isUntouchedSeed(allVisits[i])) demoCount++;
     }
+    const memory = this.buildMemory(allVisits);
     this.setData({
       provinces: provinces,
+      memory: memory,
       visitedProvinceCount: stats.visitedProvinceCount,
       visitedCityCount: prefStats.visitedCityCount,
       provincePercent: Math.round((stats.visitedProvinceCount / chinaUtil.PROVINCE_TOTAL) * 100),
@@ -108,6 +113,74 @@ Page({
       guestMap: !!this.fromShare && allVisits.length === 0,
       demoOnly: demoCount > 0 && demoCount === allVisits.length,
       loaded: true
+    });
+  },
+
+  // 那年今日：找出与今天同月同日、往年的旅程，做成首页回忆卡片
+  buildMemory(visits) {
+    this.memoryVisit = null;
+    const match = memoryUtil.findOnThisDay(visits, new Date());
+    if (!match || !match.visit) return null;
+    const v = match.visit;
+    const province = chinaUtil.provinceForVisit(v);
+    const place = v.place || (province ? province.name : '那天的旅程');
+    let region = '';
+    if (province) region = province.name !== place ? province.name : '';
+    else region = v.countryZh || '';
+    let cover = '';
+    const ordered = favoritesUtil.order(v);
+    const thumbs = v.photoThumbs || {};
+    for (let i = 0; i < ordered.length; i++) {
+      // 照片路径可能是 constructor / __proto__ 等原型键，缩略图只认自有属性
+      const thumb = Object.prototype.hasOwnProperty.call(thumbs, ordered[i]) && typeof thumbs[ordered[i]] === 'string'
+        ? thumbs[ordered[i]]
+        : '';
+      const src = photoUtil.resolvePhotoPath(thumb || ordered[i]);
+      if (src) {
+        cover = src;
+        break;
+      }
+    }
+    if (!cover) {
+      const videos = v.videos || [];
+      for (let i = 0; i < videos.length; i++) {
+        const src = videos[i] && videos[i].thumb ? photoUtil.resolvePhotoPath(videos[i].thumb) : '';
+        if (src) {
+          cover = src;
+          break;
+        }
+      }
+    }
+    const photoCount = (v.photos || []).length;
+    const videoCount = (v.videos || []).length;
+    const parts = [];
+    if (photoCount) parts.push(photoCount + ' 张照片');
+    if (videoCount) parts.push(videoCount + ' 段视频');
+    this.memoryVisit = v;
+    return {
+      yearsAgo: match.yearsAgo,
+      dateText: match.dateText,
+      place: place,
+      region: region,
+      cover: cover,
+      note: String(v.note || '').trim(),
+      meta: parts.length ? parts.join(' · ') : '这天记下了一段旅程'
+    };
+  },
+
+  openMemory() {
+    const visit = this.memoryVisit;
+    if (!visit) return;
+    let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(visit.countryId || '') +
+      '&place=' + encodeURIComponent(visit.place || '') +
+      '&countryZh=' + encodeURIComponent(visit.countryZh || '') +
+      '&provinceCode=' + encodeURIComponent(visit.provinceCode || '') +
+      '&prefecture=' + encodeURIComponent(visit.prefecture || '');
+    if (visit.lon != null && visit.lat != null) url += '&lon=' + visit.lon + '&lat=' + visit.lat;
+    if (this.fromShare) url += '&from=share';
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '城市页暂时不可用', icon: 'none' })
     });
   },
 

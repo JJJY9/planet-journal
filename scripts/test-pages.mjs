@@ -2155,5 +2155,76 @@ check('shared visitor pages neither seeded nor rewrote local storage',
   JSON.stringify(storage[store.KEY]) === visitorStoredBefore && storage['pj_last_book_v1'] === undefined,
   JSON.stringify({ stored: storage[store.KEY], lastBook: storage['pj_last_book_v1'] }));
 
+// —— 首页「那年今日」回忆卡片：匹配同月同日的往年旅程，封面取自有缩略图，点击进城市页 ——
+function sameMonthDayAgo() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const md = pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  const yearsAgo = md === '02-29' ? 4 : 2;
+  return { yearsAgo, md, date: (now.getFullYear() - yearsAgo) + '-' + md };
+}
+const memoryDay = sameMonthDayAgo();
+const otherDate = '2001-' + (memoryDay.md === '01-01' ? '01-02' : '01-01');
+storage['pj_welcomed_v1'] = true;
+storage[store.KEY] = [
+  {
+    id: 'mem-1', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33', prefecture: '杭州',
+    date: memoryDay.date, note: '第一次看海', lon: 120.1551, lat: 30.2741,
+    photos: ['local://photos/sea.jpg'], photoThumbs: { 'local://photos/sea.jpg': 'local://photos/sea_t.jpg' },
+    videos: [{ src: 'local://videos/v1.mp4', thumb: '', duration: 12, size: 100 }], createdAt: 1
+  },
+  { id: 'mem-other', countryId: '156', countryZh: '中国', place: '苏州', provinceCode: '32', date: otherDate, photos: [], videos: [], createdAt: 2 }
+];
+const memoryHome = instantiate(chinaConfig);
+memoryHome.onLoad({});
+memoryHome.onShow();
+check('home shows on-this-day memory card with cover and meta',
+  !!memoryHome.data.memory && memoryHome.data.memory.yearsAgo === memoryDay.yearsAgo &&
+    memoryHome.data.memory.place === '杭州' && memoryHome.data.memory.region === '浙江' &&
+    memoryHome.data.memory.cover === '/userdata/photos/sea_t.jpg' &&
+    memoryHome.data.memory.meta === '1 张照片 · 1 段视频' && memoryHome.data.memory.note === '第一次看海',
+  JSON.stringify(memoryHome.data.memory));
+const beforeMemoryNav = navUrls.length;
+memoryHome.openMemory();
+check('home memory card opens city page without visitor flag for owner',
+  navUrls.length === beforeMemoryNav + 1 &&
+    navUrls[navUrls.length - 1].indexOf('place=' + encodeURIComponent('杭州')) >= 0 &&
+    navUrls[navUrls.length - 1].indexOf('from=share') < 0,
+  navUrls[navUrls.length - 1]);
+
+storage[store.KEY] = [{
+  id: 'mem-guest', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33',
+  date: memoryDay.date, photos: [], videos: [], createdAt: 1
+}];
+const memoryGuest = instantiate(chinaConfig);
+memoryGuest.onLoad({ from: 'share' });
+memoryGuest.onShow();
+const beforeMemoryGuestNav = navUrls.length;
+memoryGuest.openMemory();
+check('shared home shows own memory card and keeps visitor flag on tap',
+  !!memoryGuest.data.memory && memoryGuest.data.memory.meta === '这天记下了一段旅程' &&
+    navUrls.length === beforeMemoryGuestNav + 1 &&
+    navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  JSON.stringify({ memory: memoryGuest.data.memory, url: navUrls[navUrls.length - 1] }));
+
+storage[store.KEY] = [{
+  id: 'mem-none', countryId: '156', countryZh: '中国', place: '苏州', provinceCode: '32',
+  date: otherDate, photos: [], videos: [], createdAt: 1
+}];
+const memoryNone = instantiate(chinaConfig);
+memoryNone.onLoad({});
+memoryNone.onShow();
+check('home without a same-day journey has no memory card',
+  memoryNone.data.memory === null && memoryNone.data.loaded === true,
+  JSON.stringify(memoryNone.data.memory));
+
+delete storage[store.KEY];
+const memoryEmptyGuest = instantiate(chinaConfig);
+memoryEmptyGuest.onLoad({ from: 'share' });
+memoryEmptyGuest.onShow();
+check('empty guest home has no memory card and does not seed',
+  memoryEmptyGuest.data.memory === null && storage[store.KEY] === undefined,
+  JSON.stringify({ memory: memoryEmptyGuest.data.memory, stored: storage[store.KEY] }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
