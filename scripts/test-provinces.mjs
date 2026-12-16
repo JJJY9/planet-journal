@@ -755,5 +755,16 @@ check('municipality and city-named provinces still count as city',
     china.prefectureForVisit({ countryId: '156', place: '吉林' }).name === '吉林' &&
     china.prefectureForVisit({ countryId: '158', place: '台北', prefecture: '台北' }).name === '台北');
 
+check('isProvinceOnlyPlace exported for pages and books to share',
+  china.isProvinceOnlyPlace(china.provinceForVisit(staleZhejiang), '浙江') === true &&
+    china.isProvinceOnlyPlace(china.provinceForVisit(staleTw), '台湾省') === true &&
+    china.isProvinceOnlyPlace(china.provinceForVisit({ countryId: '156', place: '香港', provinceCode: 'HK' }), '香港') === false &&
+    china.isProvinceOnlyPlace(china.provinceForVisit({ countryId: '156', place: '北京' }), '北京') === false,
+  JSON.stringify({
+    zj: china.isProvinceOnlyPlace(china.provinceForVisit(staleZhejiang), '浙江'),
+    hk: china.isProvinceOnlyPlace(china.provinceForVisit({ countryId: '156', place: '香港', provinceCode: 'HK' }), '香港'),
+    bj: china.isProvinceOnlyPlace(china.provinceForVisit({ countryId: '156', place: '北京' }), '北京')
+  }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

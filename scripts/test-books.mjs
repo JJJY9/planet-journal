@@ -212,5 +212,22 @@ check('buildBooks skips null entries without crashing',
   Array.isArray(dirtyBooks) && dirtyBooks.length === 1 && dirtyBooks[0].name === '成都',
   JSON.stringify(dirtyBooks && dirtyBooks.map((b) => b.name)));
 
+// 只填省名的旅程即使旧记录残留地级市字段，也不能在城市小书里造出一本打开后是空的书
+const provinceOnlyBooks = books.buildBooks([
+  { id: 'pv1', countryId: '156', countryZh: '中国', place: '浙江', provinceCode: '02', prefecture: '杭州', date: '2025-08-12', photos: ['p'], videos: [] },
+  { id: 'pv2', countryId: '158', countryZh: '中国台湾省', place: '台湾省', provinceCode: 'TW', prefecture: '台北', date: '2025-08-13', photos: ['q'], videos: [] }
+], (visit) => 'cover-' + visit.id);
+check('province-only visits with stale prefecture stay out of city books',
+  provinceOnlyBooks.length === 2 &&
+    provinceOnlyBooks.some((b) => b.name === '浙江' && b.provinceCode === '02') &&
+    provinceOnlyBooks.some((b) => b.name === '台湾省' && b.provinceCode === 'TW') &&
+    !provinceOnlyBooks.some((b) => b.name === '杭州' || b.name === '台北'),
+  JSON.stringify(provinceOnlyBooks.map((b) => b.name)));
+check('books prefecture agrees with prefectureForVisit',
+  provinceOnlyBooks.every((b) => chinaUtil.prefectureForVisit(
+    b.name === '浙江' ? { countryId: '156', place: '浙江', provinceCode: '02', prefecture: '杭州' }
+      : { countryId: '158', place: '台湾省', provinceCode: 'TW', prefecture: '台北' }
+  ) === null));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
