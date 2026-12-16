@@ -297,24 +297,122 @@ check(
 store.clear();
 store.reset();
 
-// 世界版老示例升级：旧示例移除，真实旅程保留，中国示例补齐
+// 世界版老示例升级：未改动的旧示例移除，真实旅程保留，中国示例补齐
+const LEGACY_KYOTO = {
+  id: 'seed-jp-kyoto', countryId: '392', countryZh: '日本', countryEn: 'Japan', place: '京都',
+  date: '2025-08-12', note: '岚山与保津川', lon: 135.7681, lat: 35.0116,
+  photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg', '/images/seed/fields.jpg'],
+  favorites: ['/images/seed/bamboo.jpg'], createdAt: 1754966400000
+};
+const LEGACY_PARIS_V1 = {
+  id: 'seed-fr-paris', countryId: '250', countryZh: '法国', countryEn: 'France', place: '巴黎',
+  date: '2024-10-03', note: '塞纳河的黄昏', lon: 2.3522, lat: 48.8566, photos: [], createdAt: 1727913600000
+};
+const LEGACY_NYC = {
+  id: 'seed-us-nyc', countryId: '840', countryZh: '美国', countryEn: 'United States of America', place: '纽约',
+  date: '2019-10-01', note: '第一次看到曼哈顿', lon: -74.006, lat: 40.7128,
+  photos: ['/images/seed/nyc.jpg'], favorites: ['/images/seed/nyc.jpg'], createdAt: 1569888000000
+};
+const LEGACY_BEIJING = {
+  id: 'seed-cn-beijing', countryId: '156', countryZh: '中国', countryEn: 'China', place: '北京',
+  date: '2023-12-01', note: '从家出发', lon: 116.4074, lat: 39.9042, photos: [], createdAt: 1701388800000
+};
+const copy = (v) => JSON.parse(JSON.stringify(v));
+
 storage[store.KEY] = [
-  { id: 'seed-kyoto', countryId: '392', place: '京都', date: '2024-04-01', photos: [], createdAt: 2 },
-  { id: 'seed-paris', countryId: '250', place: '巴黎', date: '2024-03-01', photos: [], createdAt: 1 },
-  { id: 'seed-cn-beijing', countryId: '156', place: '北京', date: '2024-02-01', photos: [], createdAt: 1 },
+  copy(LEGACY_KYOTO),
+  copy(LEGACY_PARIS_V1),
+  Object.assign(copy(LEGACY_NYC), {
+    note: '我在纽约看百老汇',
+    photos: ['/images/seed/nyc.jpg', 'local://photos/nyc-street.jpg']
+  }),
+  copy(LEGACY_BEIJING),
   { id: 'mine', countryId: '156', place: '杭州', date: '2025-01-01', photos: [], createdAt: 1790000000000 }
 ];
+const droppedLegacy = store.ensureSeed();
 const migrated = store.all();
+const adopted = migrated.find((v) => v.convertedFromSeed);
 check(
   'world demo migrates to china demo',
-  migrated.length === 11 &&
-    !migrated.some((v) => v.id === 'seed-kyoto' || v.id === 'seed-paris') &&
+  migrated.length === 12 &&
+    adopted && adopted.id.indexOf('visit-') === 0 && adopted.note === '我在纽约看百老汇' &&
+    adopted.photos.length === 2 &&
+    !migrated.some((v) => ['seed-jp-kyoto', 'seed-fr-paris', 'seed-us-nyc'].indexOf(v.id) >= 0) &&
     migrated.filter((v) => v.id === 'seed-cn-beijing').length === 1 &&
     migrated.some((v) => v.id === 'mine') &&
     migrated.some((v) => v.id === 'seed-cn-lhasa'),
   JSON.stringify(migrated.map((v) => v.id))
 );
+check(
+  'untouched legacy seeds are reported dropped, edited one is not',
+  Array.isArray(droppedLegacy) && droppedLegacy.length === 3 &&
+    droppedLegacy.every((v) => v.id.indexOf('seed-us-nyc') !== 0) &&
+    droppedLegacy.some((v) => v.id === 'seed-jp-kyoto') &&
+    droppedLegacy.some((v) => v.id === 'seed-cn-beijing'),
+  JSON.stringify((droppedLegacy || []).map((v) => v.id))
+);
+check(
+  'edited legacy seed becomes an own visit',
+  store.ownVisits(migrated).length === 2 &&
+    store.ownVisits(migrated).some((v) => v.id === adopted.id) &&
+    store.isUntouchedSeed(store.get('seed-cn-beijing')) &&
+    store.get('seed-cn-beijing').note === '故宫与胡同'
+);
 check('migration keeps real visit on top', migrated[0].id === 'mine', migrated[0].id);
+
+// 用户改过的旧版北京示例（与中国版同 id）：转成自己的旅程保留，中国版新示例照常补上
+storage[store.KEY] = [
+  copy(LEGACY_KYOTO),
+  Object.assign(copy(LEGACY_BEIJING), { note: '在北海公园划船' })
+];
+store.ensureSeed();
+const afterEditedBeijing = store.all();
+const editedBeijing = afterEditedBeijing.find((v) => v.convertedFromSeed);
+check(
+  'edited legacy beijing seed is kept as own visit',
+  editedBeijing && editedBeijing.place === '北京' && editedBeijing.note === '在北海公园划船' &&
+    editedBeijing.id.indexOf('seed-') !== 0 &&
+    afterEditedBeijing.length === 11 &&
+    afterEditedBeijing.filter((v) => v.id === 'seed-cn-beijing').length === 1 &&
+    store.get('seed-cn-beijing').note === '故宫与胡同',
+  JSON.stringify(afterEditedBeijing.map((v) => [v.id, v.note]))
+);
+
+// 早期世界版示例没有 favorites 字段：缺省不算改动；用户清空精选后的空数组仍算改动
+const legacyKyotoV1 = copy(LEGACY_KYOTO);
+delete legacyKyotoV1.favorites;
+storage[store.KEY] = [
+  legacyKyotoV1,
+  Object.assign(copy(LEGACY_NYC), { favorites: [] })
+];
+store.ensureSeed();
+const afterV1 = store.all();
+const adoptedV1 = afterV1.filter((v) => v.convertedFromSeed);
+check(
+  'legacy seed without favorites key stays untouched, cleared favorites counts as edit',
+  afterV1.length === 11 &&
+    !afterV1.some((v) => v.id === 'seed-jp-kyoto') &&
+    adoptedV1.length === 1 && adoptedV1[0].place === '纽约' && adoptedV1[0].photos[0] === '/images/seed/nyc.jpg',
+  JSON.stringify(afterV1.map((v) => [v.id, v.convertedFromSeed || false]))
+);
+
+// 不在基线里的旧示例 id 仍按未改动移除；异常空记录不导致崩溃
+storage[store.KEY] = [
+  null,
+  { id: 'seed-kyoto', countryId: '392', place: '京都', date: '2024-04-01', photos: [], createdAt: 2 },
+  { id: 'seed-paris', countryId: '250', place: '巴黎', date: '2024-03-01', photos: [], createdAt: 1 },
+  { id: 'mine', countryId: '156', place: '杭州', date: '2025-01-01', photos: [], createdAt: 1790000000000 }
+];
+const migratedUnknown = store.all().filter((v) => v);
+check(
+  'unknown legacy seed ids are dropped',
+  migratedUnknown.length === 11 &&
+    !migratedUnknown.some((v) => v.id === 'seed-kyoto' || v.id === 'seed-paris') &&
+    !migratedUnknown.some((v) => v.convertedFromSeed) &&
+    migratedUnknown.some((v) => v.id === 'mine') &&
+    migratedUnknown.some((v) => v.id === 'seed-cn-lhasa'),
+  JSON.stringify(migratedUnknown.map((v) => v.id))
+);
 
 storage[store.KEY] = [];
 check('empty data is not reseeded', store.all().length === 0);
