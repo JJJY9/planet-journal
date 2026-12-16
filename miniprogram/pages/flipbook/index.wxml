@@ -60,7 +60,7 @@
       <view class="end-mark">✦</view>
       <view class="end-title">翻完了</view>
       <view class="end-sub">{{page.place}}</view>
-      <view class="end-meta">{{page.dateRange}} · {{page.photoCount}} 张照片<text wx:if="{{page.videoCount}}"> · {{page.videoCount}} 段视频</text></view>
+      <view class="end-meta"><text wx:if="{{page.dateRange}}">{{page.dateRange}} · </text>{{page.photoCount}} 张照片<text wx:if="{{page.videoCount}}"> · {{page.videoCount}} 段视频</text></view>
       <view class="end-rule"></view>
       <view class="end-hint">照片和故事都留在本机</view>
     </view>

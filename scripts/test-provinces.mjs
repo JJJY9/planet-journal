@@ -596,5 +596,38 @@ check('district match accepts city-prefixed full district names',
   !districtUtil.matchesDistrict('海城区', '城区') &&
   !districtUtil.matchesDistrict('杭州市西湖', '西湖区'));
 
+// 全部旅程搜索文本：正常保存的旅程只存地级市简称，搜「杭州市」「恩施州」「阿里地区」等全称也要命中
+const searchFull = china.searchPlaceText({ countryId: '156', place: '西湖区', provinceCode: '02', prefecture: '杭州' });
+check('searchPlaceText adds city full name for stored short prefecture',
+  searchFull.indexOf('杭州') >= 0 && searchFull.indexOf('杭州市') >= 0, searchFull);
+const searchZhou = china.searchPlaceText({ countryId: '156', place: '恩施', provinceCode: '12', prefecture: '恩施' });
+check('searchPlaceText adds X州 alias for stored autonomous prefecture short name',
+  searchZhou.indexOf('恩施州') >= 0, searchZhou);
+const searchRegion = china.searchPlaceText({ countryId: '156', place: '阿里', provinceCode: '14', prefecture: '阿里' });
+check('searchPlaceText adds 地区/盟 aliases',
+  searchRegion.indexOf('阿里地区') >= 0, searchRegion);
+const searchHk = china.searchPlaceText({ countryId: '156', place: '香港', provinceCode: 'HK', prefecture: '香港' });
+check('searchPlaceText does not invent city suffixes for HK/MO',
+  searchHk.indexOf('香港市') < 0 && searchHk.indexOf('香港特别行政区') >= 0, searchHk);
+
+// 港澳全称与英文别名也要归到城市，不能只归到省级
+const hkMoCases = [
+  ['香港特别行政区', 'HK', '香港'],
+  ['Hong Kong', 'HK', '香港'],
+  ['澳门特别行政区', 'MO', '澳门'],
+  ['Macao', 'MO', '澳门'],
+  ['Macau', 'MO', '澳门']
+];
+const hkMoBad = [];
+for (const [place, code, pref] of hkMoCases) {
+  const a = china.resolveVisitAttribution({ countryId: '156', place });
+  const f = china.prefectureForVisit({ countryId: '156', place });
+  if (a.provinceCode !== code || a.prefecture !== pref || !f || f.name !== pref) {
+    hkMoBad.push([place, a.provinceCode, a.prefecture, f && f.name]);
+  }
+}
+check('HK/MO full names and English aliases resolve to their city prefecture',
+  hkMoBad.length === 0, JSON.stringify(hkMoBad));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
