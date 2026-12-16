@@ -266,7 +266,7 @@ Page({
       directionOptions: directionOptions,
       activeDirection: activeDirection,
       activeDirectionName: activeOption.name,
-      filteredCount: filtered.length,
+      filteredCount: filtered.length + visibleDirectCities.length,
       mapCities: cities.concat(directCities).map((city) => ({
         name: city.name,
         lon: city.lon,
@@ -348,7 +348,7 @@ Page({
     this.setData({
       activeDirection: active,
       activeDirectionName: option.name,
-      filteredCount: filtered.length,
+      filteredCount: filtered.length + filteredDirect.length,
       visibleCities: visibleCities,
       visibleDirectCities: filteredDirect,
       visibleDirectVisited: filteredDirect.filter((c) => c.visited).length,
