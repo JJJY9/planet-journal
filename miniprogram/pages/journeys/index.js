@@ -40,8 +40,9 @@ Page({
   },
 
   load() {
-    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
-    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储；
+    // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
+    const source = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     // 恢复备份里的异常日期（abcd、202x-01-01）排到最后，不再按字符串字典序冒充最新旅程
     const list = source.slice().sort((a, b) => {
       const da = chinaUtil.validDate(a && a.date);

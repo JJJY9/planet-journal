@@ -5,6 +5,8 @@ function baseDistrict(name) {
   const raw = String(name || '').trim();
   if (!raw) return '';
   if (raw === '神农架林区') return '神农架';
+  // 浦东新区 / 滨海新区 / 六枝特区：简称去掉「新区」「特区」两个字；清新区这种三字区名仍只去一个「区」。
+  if (/(新区|特区)$/.test(raw) && raw.length >= 4) return stripEthnic(raw.slice(0, -2));
   return stripEthnic(raw.replace(/(自治县|自治旗|市辖区|市|县|区|旗)$/, ''));
 }
 

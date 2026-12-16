@@ -297,6 +297,14 @@ guestPassport.goChina();
 check('leaving guest clears share flag', guestPassport.fromShare === false);
 guestPassport.onShow();
 check('passport after leaving guest shows normal view', guestPassport.data.guest === false, String(guestPassport.data.guest));
+// 点印章/幽灵章走的 openChina 也要像 goChina 一样复位访客标记，否则 tab 常驻实例一直停在分享口径
+delete storage[store.KEY];
+const stampPassport = instantiate(passportConfig);
+stampPassport.onLoad({ from: 'share' });
+stampPassport.onShow();
+stampPassport.openChina();
+check('tapping stamp on shared passport clears share flag like goChina',
+  stampPassport.fromShare === false, String(stampPassport.fromShare));
 storage[store.KEY] = [
   { id: 'py1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-02-30', photos: [], videos: [], createdAt: 3 },
   { id: 'py2', countryId: '156', countryZh: '中国', place: '北京', date: '2025x-01-01', photos: [], videos: [], createdAt: 2 },
@@ -326,6 +334,22 @@ welcomeAgain.seeDemo();
 check('seeDemo keeps own journeys',
   Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 1 && storage[store.KEY][0].id === 'mine',
   JSON.stringify(storage[store.KEY]));
+// 本地存储写失败时「先看看示例」要如实提示，不能标记已看过引导并跳去空首页
+delete storage['pj_welcomed_v1'];
+storage[store.KEY] = [];
+const origWelcomeSetStorage = wx.setStorageSync;
+wx.setStorageSync = () => { throw new Error('storage full'); };
+const modalsBeforeSeeDemo = modals.length;
+const welcomeFull = instantiate(welcomeConfig);
+welcomeFull.seeDemo();
+wx.setStorageSync = origWelcomeSetStorage;
+check('seeDemo reports reset write failure without leaving empty home',
+  modals.length === modalsBeforeSeeDemo + 1 &&
+  modals[modals.length - 1].title === '示例加载失败' &&
+  Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 0 &&
+  storage['pj_welcomed_v1'] !== true,
+  JSON.stringify({ modal: modals[modals.length - 1] && modals[modals.length - 1].title,
+    stored: storage[store.KEY], welcomed: storage['pj_welcomed_v1'] }));
 
 // —— 异常日期残留：翻页手账、精选、海报、编辑页不再原样显示或按字典序混排 ——
 const datedVisits = [
@@ -1132,6 +1156,76 @@ check('poster saveToAlbum keeps lock while album write is pending',
   JSON.stringify({ calls: albumCalls.length, saving: lockPoster.data.saving }));
 albumCalls[0].success();
 check('poster saveToAlbum releases lock after save', lockPoster.data.saving === false);
+delete wx.saveImageToPhotosAlbum;
+
+// —— 海报页离开后：挂起的导出/预览/相册回调不再落回上一页，定时器随卸载清理 ——
+const leaveExportCalls = [];
+const leavePreviews = [];
+const leaveAlbumCalls = [];
+wx.canvasToTempFilePath = (opts) => { leaveExportCalls.push(opts); };
+wx.previewImage = (opts) => { leavePreviews.push(opts); };
+wx.saveImageToPhotosAlbum = (opts) => { leaveAlbumCalls.push(opts); };
+const leaveToastsBefore = toasts.length;
+const leavePoster = instantiate(posterConfig);
+leavePoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+leavePoster.canvas = {};
+leavePoster.ctx = fakeCtx;
+leavePoster.width = 375;
+leavePoster.height = 600;
+leavePoster.dpr = 2;
+leavePoster.images = [];
+leavePoster.previewPoster();
+const leaveExport = leaveExportCalls.pop();
+leavePoster.onUnload();
+leaveExport.success({ tempFilePath: 'late-preview.jpg' });
+check('poster export resolving after unload does not cache or preview',
+  !leavePoster.posterPath && leavePoster.data.posterPath === '' &&
+  leavePreviews.length === 0 && toasts.length === leaveToastsBefore,
+  JSON.stringify({ path: leavePoster.posterPath, previews: leavePreviews.length, toasts: toasts.length - leaveToastsBefore }));
+const leaveFailPoster = instantiate(posterConfig);
+leaveFailPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+leaveFailPoster.canvas = {};
+leaveFailPoster.ctx = fakeCtx;
+leaveFailPoster.width = 375;
+leaveFailPoster.height = 600;
+leaveFailPoster.dpr = 2;
+leaveFailPoster.images = [];
+leaveFailPoster.previewPoster();
+const leaveFail = leaveExportCalls.pop();
+leaveFailPoster.onUnload();
+leaveFail.fail({ errMsg: 'canvasToTempFilePath:fail' });
+check('poster export failure after unload does not toast or preview',
+  leavePreviews.length === 0 && toasts.length === leaveToastsBefore,
+  JSON.stringify({ previews: leavePreviews.length, toasts: toasts.length - leaveToastsBefore }));
+const leaveSavePoster = instantiate(posterConfig);
+leaveSavePoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+leaveSavePoster.canvas = {};
+leaveSavePoster.posterPath = 'cached.jpg';
+leaveSavePoster.saveToAlbum();
+const leaveAlbum = leaveAlbumCalls[leaveAlbumCalls.length - 1];
+leaveSavePoster.onUnload();
+leaveAlbum.success();
+check('poster album save finishing after unload does not toast',
+  leaveAlbumCalls.length === 1 && toasts.length === leaveToastsBefore,
+  JSON.stringify({ albumCalls: leaveAlbumCalls.length, toasts: toasts.length - leaveToastsBefore }));
+const timerPoster = instantiate(posterConfig);
+timerPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+timerPoster.canvas = {};
+timerPoster.ctx = fakeCtx;
+timerPoster.images = [];
+timerPoster.width = 375;
+timerPoster.height = 600;
+timerPoster.dpr = 2;
+timerPoster.setTheme({ currentTarget: { dataset: { theme: timerPoster.data.theme === 'paper' ? 'night' : 'paper' } } });
+const hadExportTimer = !!timerPoster.exportTimer;
+timerPoster.initTimer = setTimeout(() => {}, 10000);
+timerPoster.retryTimer = setTimeout(() => {}, 10000);
+timerPoster.onUnload();
+check('poster unload clears scheduled export and retry timers',
+  hadExportTimer && timerPoster.exportTimer === null && timerPoster.initTimer === null && timerPoster.retryTimer === null,
+  JSON.stringify({ had: hadExportTimer, exp: !!timerPoster.exportTimer, init: !!timerPoster.initTimer, retry: !!timerPoster.retryTimer }));
+delete wx.canvasToTempFilePath;
+delete wx.previewImage;
 delete wx.saveImageToPhotosAlbum;
 
 // —— 统计页年度行：这一年已有无媒体旅程时，弹窗说明真实原因并去全部旅程 ——
@@ -1980,6 +2074,86 @@ check('shared city flipbook stays in guest mode and hides demo seed',
     storage['pj_last_book_v1'] === undefined,
   JSON.stringify({ fromShare: shareCityFlip.data.fromShare, pages: shareCityFlip.data.pages.length,
     lastBook: storage['pj_last_book_v1'] }));
+
+// —— 访客只读口径：未改动的示例旅程照常隐藏，改过的示例旅程属于用户数据照常显示 ——
+delete storage['pj_last_book_v1'];
+const visitorUntouchedSeed = {
+  id: 'seed-cn-beijing', countryId: '156', countryZh: '中国', countryEn: 'China', place: '北京',
+  date: '2025-08-12', note: '故宫与胡同', lon: 116.4074, lat: 39.9042,
+  photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg', '/images/seed/fields.jpg'],
+  createdAt: 1754966400000
+};
+const visitorEditedSeed = Object.assign({}, visitorUntouchedSeed, { favorites: ['/images/seed/bamboo.jpg'] });
+storage[store.KEY] = [JSON.parse(JSON.stringify(visitorUntouchedSeed))];
+const visitorGuestJourneys = instantiate(journeysConfig);
+visitorGuestJourneys.onLoad({ from: 'share' });
+visitorGuestJourneys.onShow();
+check('shared journeys still hides untouched example journeys',
+  visitorGuestJourneys.data.total === 0 && visitorGuestJourneys.data.guest === true,
+  JSON.stringify({ total: visitorGuestJourneys.data.total, guest: visitorGuestJourneys.data.guest }));
+storage[store.KEY] = [JSON.parse(JSON.stringify(visitorEditedSeed))];
+const visitorStoredBefore = JSON.stringify(storage[store.KEY]);
+const visitorEditedJourneys = instantiate(journeysConfig);
+visitorEditedJourneys.onLoad({ from: 'share' });
+visitorEditedJourneys.onShow();
+check('shared journeys includes user-edited example journeys',
+  visitorEditedJourneys.data.total === 1 && visitorEditedJourneys.data.guest === false &&
+  visitorEditedJourneys.data.groups[0] && visitorEditedJourneys.data.groups[0].items[0].isDemo === false,
+  JSON.stringify({ total: visitorEditedJourneys.data.total, guest: visitorEditedJourneys.data.guest }));
+const visitorEditedChina = instantiate(chinaConfig);
+visitorEditedChina.onLoad({ from: 'share' });
+visitorEditedChina.onShow();
+check('shared china map counts user-edited example journeys',
+  visitorEditedChina.data.visitedProvinceCount === 1 && visitorEditedChina.data.visitedCityCount === 1,
+  JSON.stringify({ provinces: visitorEditedChina.data.visitedProvinceCount, cities: visitorEditedChina.data.visitedCityCount }));
+const visitorEditedCalendar = instantiate(calendarConfig);
+visitorEditedCalendar.onLoad({ from: 'share' });
+visitorEditedCalendar.onShow();
+check('shared calendar shows user-edited example journeys',
+  visitorEditedCalendar.data.hasData === true && visitorEditedCalendar.data.years.join(',') === '2025',
+  JSON.stringify({ hasData: visitorEditedCalendar.data.hasData, years: visitorEditedCalendar.data.years }));
+const visitorEditedBooks = instantiate(booksConfig);
+visitorEditedBooks.onLoad({ from: 'share' });
+visitorEditedBooks.onShow();
+check('shared books shelf shows user-edited example journeys',
+  visitorEditedBooks.data.allCount === 1 && visitorEditedBooks.data.books[0] && visitorEditedBooks.data.books[0].name === '北京',
+  JSON.stringify({ allCount: visitorEditedBooks.data.allCount, names: visitorEditedBooks.data.books.map((b) => b.name) }));
+const visitorEditedInsights = instantiate(insightsConfig);
+visitorEditedInsights.onLoad({ from: 'share' });
+visitorEditedInsights.onShow();
+check('shared insights counts user-edited example journeys',
+  visitorEditedInsights.data.stats.journeys === 1 && visitorEditedInsights.data.hasData === true,
+  JSON.stringify({ journeys: visitorEditedInsights.data.stats.journeys, hasData: visitorEditedInsights.data.hasData }));
+const visitorEditedCity = instantiate(cityConfig);
+visitorEditedCity.onLoad({ countryId: '156', place: '北京', countryZh: '中国', provinceCode: '22', from: 'share' });
+visitorEditedCity.onShow();
+check('shared city page shows user-edited example journeys',
+  visitorEditedCity.data.guest === false && visitorEditedCity.data.visits.length === 1,
+  JSON.stringify({ guest: visitorEditedCity.data.guest, visits: visitorEditedCity.data.visits.length }));
+const visitorEditedFlip = instantiate(flipbookConfig);
+visitorEditedFlip.onLoad({ countryId: '156', place: '北京', countryZh: '中国', provinceCode: '22', from: 'share' });
+check('shared flipbook shows user-edited example journeys without saving last book',
+  visitorEditedFlip.data.pages.length === 5 && storage['pj_last_book_v1'] === undefined,
+  JSON.stringify({ pages: visitorEditedFlip.data.pages.length, lastBook: storage['pj_last_book_v1'] }));
+const visitorEditedPoster = instantiate(posterConfig);
+visitorEditedPoster.onLoad({ countryId: '156', place: '北京', countryZh: '中国', provinceCode: '22', from: 'share' });
+check('shared poster counts user-edited example journeys',
+  visitorEditedPoster.data.guest === false && visitorEditedPoster.data.tripCount === 1,
+  JSON.stringify({ guest: visitorEditedPoster.data.guest, tripCount: visitorEditedPoster.data.tripCount }));
+const visitorEditedProvince = instantiate(provinceConfig);
+visitorEditedProvince.onLoad({ code: '22', from: 'share' });
+visitorEditedProvince.onShow();
+check('shared province page shows user-edited example journeys',
+  visitorEditedProvince.data.visitedCityCount === 1, JSON.stringify({ visitedCityCount: visitorEditedProvince.data.visitedCityCount }));
+const visitorEditedPassport = instantiate(passportConfig);
+visitorEditedPassport.onLoad({ from: 'share' });
+visitorEditedPassport.onShow();
+check('shared passport shows user-edited example journeys',
+  visitorEditedPassport.data.guest === false && visitorEditedPassport.data.stats.countries === 1,
+  JSON.stringify({ guest: visitorEditedPassport.data.guest, countries: visitorEditedPassport.data.stats.countries }));
+check('shared visitor pages neither seeded nor rewrote local storage',
+  JSON.stringify(storage[store.KEY]) === visitorStoredBefore && storage['pj_last_book_v1'] === undefined,
+  JSON.stringify({ stored: storage[store.KEY], lastBook: storage['pj_last_book_v1'] }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -38,7 +38,8 @@ Page({
   onShow() {
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
     const allVisits = this.fromShare ? store.storedVisits() : store.all();
-    const visits = this.fromShare ? store.realVisits(allVisits) : allVisits;
+    // 访客只读本机已存数据且不把未改动的示例算进来；在示例上补过照片/改过备注的属于用户数据，照常显示
+    const visits = this.fromShare ? store.ownVisits(allVisits) : allVisits;
     const china = chinaUtil.buildStats(visits);
     const prefStats = chinaUtil.prefectureStats(visits);
     const base = store.stats(visits);
@@ -93,7 +94,7 @@ Page({
   },
 
   openChina() {
-    wx.switchTab({ url: '/pages/china/index' });
+    this.goChina();
   },
 
   goChina() {

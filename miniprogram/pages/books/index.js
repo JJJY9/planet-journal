@@ -50,8 +50,9 @@ Page({
   },
 
   load() {
-    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
-    const visits = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储；
+    // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
+    const visits = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     const allBooks = booksUtil.buildBooks(visits, coverOf, (book) => {
       const raw = bookCover.get(book.key);
       if (!raw || book.photoPaths.indexOf(raw) < 0) return '';

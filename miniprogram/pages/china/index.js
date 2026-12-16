@@ -60,7 +60,8 @@ Page({
   },
 
   load() {
-    const allVisits = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+    // 访客只读本机已存数据（不播种示例）；未改动的示例不算，改过的示例旅程属于用户数据
+    const allVisits = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     const stats = chinaUtil.buildStats(allVisits);
     const prefStats = chinaUtil.prefectureStats(allVisits);
     const visitedCities = chinaUtil.visitedPrefectures(allVisits);
