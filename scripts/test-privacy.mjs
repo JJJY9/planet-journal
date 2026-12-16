@@ -82,6 +82,43 @@ check('explain does not touch modal for cancel', (() => {
   return privacy.explain({ errMsg: 'chooseMedia:fail cancel' }) === false && calls.modal === null;
 })());
 
+// 拒绝后的说明文案按实际触发动作来写，不再一律说「相册、相机或保存到相册」
+check(
+  'explain copy for save image names the action',
+  privacy.deniedContent('', { errMsg: 'saveImageToPhotosAlbum:fail privacy permission is not authorized', errno: 104 }).indexOf('把图片保存到相册') >= 0
+);
+check(
+  'explain copy for backup file names the action',
+  privacy.deniedContent('', { errMsg: 'chooseMessageFile:fail privacy permission is not authorized' }).indexOf('选择备份文件') >= 0
+);
+check(
+  'explain copy uses hint when error has no api name',
+  privacy.deniedContent('nickname', { errno: 104 }).indexOf('填写昵称') >= 0 &&
+    privacy.deniedContent('nickname', { errno: 104 }).indexOf('相册、相机或保存到相册前') < 0
+);
+check(
+  'explain copy uses hint for avatar',
+  privacy.deniedContent('chooseAvatar', { errno: 104 }).indexOf('选择头像') >= 0
+);
+check(
+  'explain copy falls back to generic list',
+  privacy.deniedContent('', { errno: 104 }).indexOf('选择照片或视频、保存到相册') >= 0
+);
+calls.modal = null;
+privacy.explain({ errno: 104 }, 'input.nickname');
+check(
+  'explain modal content uses passed hint',
+  !!calls.modal && calls.modal.content.indexOf('填写昵称') >= 0 && calls.modal.content.indexOf('相册、相机或保存到相册前') < 0,
+  calls.modal && calls.modal.content
+);
+calls.modal = null;
+privacy.explain({ errMsg: 'saveImageToPhotosAlbum:fail privacy permission is not authorized', errno: 104 });
+check(
+  'explain modal content infers action from api error',
+  !!calls.modal && calls.modal.content.indexOf('把图片保存到相册') >= 0,
+  calls.modal && calls.modal.content
+);
+
 delete wx.requirePrivacyAuthorize;
 calls.modal = null;
 check('ensureAuthorized without api resolves true', (await privacy.ensureAuthorized()) === true);
@@ -95,6 +132,14 @@ wx.requirePrivacyAuthorize = (opts) => {
 calls.modal = null;
 check('ensureAuthorized denial resolves false', (await privacy.ensureAuthorized()) === false);
 check('ensureAuthorized denial explains', calls.modal && calls.modal.title === '需要同意隐私保护');
+calls.modal = null;
+check(
+  'ensureAuthorized denial keeps hint for copy',
+  (await privacy.ensureAuthorized('nickname')) === false &&
+    !!calls.modal &&
+    calls.modal.content.indexOf('填写昵称') >= 0,
+  calls.modal && calls.modal.content
+);
 wx.requirePrivacyAuthorize = (opts) => {
   if (opts.fail) opts.fail({ errno: 112 });
 };
@@ -181,6 +226,51 @@ privacy.explain({ errno: 104 });
 check('third failure after cancellations shows modal', !!calls.modal && calls.modal.title === '需要同意隐私保护');
 
 global.getCurrentPages = () => [{ route: 'pages/add/index' }];
+
+// 隐私门点「暂不使用」不再额外弹 toast：说明弹窗已按动作给出文案
+let gateDef = null;
+global.Component = (options) => {
+  gateDef = options;
+};
+require('../miniprogram/components/privacy-gate/index.js');
+delete global.Component;
+const gateSettled = [];
+global.getApp = () => ({
+  settlePrivacy(event) {
+    gateSettled.push(event);
+  }
+});
+const makeGate = () => {
+  const inst = {
+    data: Object.assign({}, gateDef.data),
+    setData(patch) {
+      Object.assign(this.data, patch);
+    },
+    triggerEvent() {}
+  };
+  Object.keys(gateDef.methods).forEach((name) => {
+    inst[name] = gateDef.methods[name];
+  });
+  return inst;
+};
+const nicknameGate = makeGate();
+calls.toast = null;
+nicknameGate.showPrivacy('nickname');
+nicknameGate.handleReject();
+check(
+  'gate reject settles disagree without duplicate toast',
+  gateSettled[0] === 'disagree' && calls.toast === null && !!gateDef,
+  JSON.stringify({ settled: gateSettled, toast: calls.toast })
+);
+const avatarGate = makeGate();
+calls.toast = null;
+avatarGate.showPrivacy('chooseAvatar');
+avatarGate.handleReject();
+check(
+  'avatar gate reject also skips toast',
+  gateSettled[1] === 'disagree' && calls.toast === null,
+  JSON.stringify({ settled: gateSettled, toast: calls.toast })
+);
 
 // check-privacy 扫描器：识别敏感 API 的各种别名写法，防止守卫被绕过。
 const { scanWxAccess, intersectApis } = await import('../scripts/lib/privacy-scan.mjs');

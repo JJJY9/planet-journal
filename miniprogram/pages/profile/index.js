@@ -39,7 +39,7 @@ Page({
 
   onChooseAvatarError(e) {
     const err = (e && e.detail) || {};
-    if (privacyUtil.explain(err)) return;
+    if (privacyUtil.explain(err, 'chooseAvatar')) return;
     wx.showToast({ title: '头像选择失败，请重试', icon: 'none' });
   },
 
