@@ -544,6 +544,23 @@ function provinceForVisit(visit) {
     }
   }
   const storedPref = String(visit.prefecture || '').trim();
+  const provinceNameCode = PROVINCE_CODE_BY_NAME[place];
+  // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
+  const prefNameCode = PREFECTURE_NAME_PROVINCE[place];
+  // 海南州与海南省同名：无明确省份时按省名理解；从海南州城市页添加时按已记录省份。
+  // 地名本身是省份名/全称（海南、上海、浙江省）时以地名为准，不被编辑前的旧省份编码绑住，
+  // 也不被旧地级市的区县别名抢先命中（天津「河北区」改成「河北」应归河北省）。
+  if (explicitProvince && prefNameCode && provinceNameCode) {
+    if (prefNameCode === explicitProvince.code) return explicitProvince;
+  }
+  if (provinceNameCode) {
+    return {
+      code: provinceNameCode,
+      name: own(PROVINCES.names, provinceNameCode) || place,
+      countryId: '156',
+      countryZh: '中国'
+    };
+  }
   if (explicitProvince && storedPref) {
     const explicitIndex = PREFECTURE_INDEX[explicitProvince.code];
     if (explicitIndex) {
@@ -556,24 +573,8 @@ function provinceForVisit(visit) {
       }
     }
   }
-  const provinceNameCode = PROVINCE_CODE_BY_NAME[place];
-  // 全名优先：甘南、兴安、双河等既是地级/直辖单位，也容易被同名区县误伤。
-  const prefNameCode = PREFECTURE_NAME_PROVINCE[place];
-  // 海南州与海南省同名：无明确省份时按省名理解；从海南州城市页添加时按已记录省份。
-  // 地名本身是省份名/全称（海南、上海、浙江省）时以地名为准，不被编辑前的旧省份编码绑住。
   // 其余情况继续走地级市全称、区县别名与港澳台别名解析，最后才回退到旧的省份编码：
   // 编辑旅程把「杭州」改成「苏州市」「天河区」「湘西土家族苗族自治州」「台北市」时才能换到新省份。
-  if (explicitProvince && prefNameCode && provinceNameCode) {
-    if (prefNameCode === explicitProvince.code) return explicitProvince;
-  }
-  if (provinceNameCode) {
-    return {
-      code: provinceNameCode,
-      name: own(PROVINCES.names, provinceNameCode) || place,
-      countryId: '156',
-      countryZh: '中国'
-    };
-  }
   if (prefNameCode) {
     if (SPECIAL_BY_CODE[prefNameCode]) return SPECIAL_BY_CODE[prefNameCode];
     return {
@@ -673,7 +674,8 @@ function visitYears(visits) {
   const seen = Object.create(null);
   const list = visits || [];
   for (let i = 0; i < list.length; i++) {
-    const year = validYear(list[i] && list[i].date);
+    const date = validDate(list[i] && list[i].date);
+    const year = date ? date.slice(0, 4) : '';
     if (year) seen[year] = true;
   }
   return Object.keys(seen).sort().reverse();
@@ -685,7 +687,8 @@ function stampList(visits) {
   for (let i = 0; i < list.length; i++) {
     const p = provinceForVisit(list[i]);
     if (!p) continue;
-    const year = validYear(list[i] && list[i].date);
+    const date = validDate(list[i] && list[i].date);
+    const year = date ? date.slice(0, 4) : '';
     if (!map[p.code]) map[p.code] = { code: p.code, name: p.name, year: year };
     else if (year > map[p.code].year) map[p.code].year = year;
   }
