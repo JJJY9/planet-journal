@@ -55,6 +55,20 @@ check('district unrelated does not match', !districtUtil.matchesDistrict('成都
 check('visited districts prefer exact names', districtUtil.visitedDistrictsFor(['西湖区', '和田市'], ['西湖区', '和田市', '和田县']).join(',') === '西湖区,和田市');
 check('visited districts do not guess ambiguous names', districtUtil.visitedDistrictsFor(['和田'], ['和田市', '和田县']).length === 0);
 check('visited districts allow unique short name', districtUtil.visitedDistrictsFor(['西湖'], ['西湖区', '余杭区']).join(',') === '西湖区');
+check('city-level place does not match same-named county district',
+  !districtUtil.matchesDistrict('长沙', '长沙县', '长沙') &&
+  !districtUtil.matchesDistrict('大理', '大理市', '大理') &&
+  !districtUtil.matchesDistrict('喀什', '喀什市', '喀什') &&
+  districtUtil.matchesDistrict('长沙县', '长沙县', '长沙') &&
+  districtUtil.matchesDistrict('大理市', '大理市', '大理'),
+  ['长沙', '大理', '喀什'].map((v) => v + ':' + districtUtil.matchesDistrict(v, v === '长沙' ? '长沙县' : v + '市', v)).join(','));
+check('visited districts skip city-level place when city known',
+  districtUtil.visitedDistrictsFor(['长沙'], ['芙蓉区', '长沙县', '浏阳市'], '长沙').length === 0 &&
+  districtUtil.visitedDistrictsFor(['长沙', '长沙县'], ['芙蓉区', '长沙县', '浏阳市'], '长沙').join(',') === '长沙县');
+check('city context keeps short district names working',
+  districtUtil.matchesDistrict('西湖', '西湖区', '杭州') &&
+  districtUtil.matchesDistrict('长沙县', '长沙县') &&
+  districtUtil.matchesDistrict('长沙', '长沙县'));
 check('prefecture lookup', books.prefectureOf('04', '昆山').name === '苏州');
 const duplicateVisit = { countryId: '156', place: '市中区', provinceCode: '32', date: '2025-01-01', photos: ['z'], videos: [] };
 const duplicateBook = books.buildBooks([duplicateVisit], () => 'cover')[0];

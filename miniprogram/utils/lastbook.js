@@ -70,7 +70,7 @@ function isValid(resume, books, visits) {
   return list.some((visit) => {
     if (!hasMedia(visit) || !belongsToBook(visit, place, country)) return false;
     if (query.filterYear && chinaUtil.validDate(visit && visit.date).slice(0, 4) !== query.filterYear) return false;
-    if (query.district && !districtUtil.matchesDistrict(visit.place, query.district)) return false;
+    if (query.district && !districtUtil.matchesDistrict(visit.place, query.district, place)) return false;
     return true;
   });
 }

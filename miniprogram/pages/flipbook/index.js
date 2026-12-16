@@ -156,7 +156,7 @@ Page({
       visits = visits.filter((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 4) === q.filterYear);
     }
     if (q.district) {
-      visits = visits.filter((visit) => districtUtil.matchesDistrict(visit.place, q.district));
+      visits = visits.filter((visit) => districtUtil.matchesDistrict(visit.place, q.district, this.prefectureName));
     }
     // 按旅行日期从早到晚排；异常日期排到最后，不被字符串字典序混进书页中间
     visits = visits.slice().sort((a, b) => {

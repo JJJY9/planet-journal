@@ -1171,6 +1171,52 @@ check('add page unload clears pending back timer',
   hadBackTimer && unloadAdd.backTimer === null && unloadAdd.unloaded === true,
   JSON.stringify({ hadBackTimer, backTimer: unloadAdd.backTimer, unloaded: unloadAdd.unloaded }));
 
+// —— 城市页：地级市名（长沙）不算去过同名区县（长沙县），已访问区县标签与区县筛选一致 ——
+storage[store.KEY] = [
+  { id: 'cs-city-only', countryId: '156', countryZh: '中国', place: '长沙', date: '2025-08-12',
+    photos: ['local://photos/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+const csOnly = instantiate(cityConfig);
+csOnly.onLoad({ countryId: '156', place: '长沙', countryZh: '中国', provinceCode: '43' });
+csOnly.onShow();
+check('city-level 长沙 visit does not light up 长沙县 chip',
+  csOnly.data.visitedDistricts.length === 0 && csOnly.data.visits.length === 1,
+  JSON.stringify({ visited: csOnly.data.visitedDistricts, visits: csOnly.data.visits.length }));
+csOnly.setDistrict('长沙县');
+check('长沙县 filter yields empty state for city-level visit only',
+  csOnly.data.visits.length === 0, String(csOnly.data.visits.length));
+
+storage[store.KEY] = [
+  { id: 'cs-city', countryId: '156', countryZh: '中国', place: '长沙', date: '2025-08-12',
+    photos: ['local://photos/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'cs-county', countryId: '156', countryZh: '中国', place: '长沙县', date: '2025-08-11',
+    photos: ['local://photos/b.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const csPage = instantiate(cityConfig);
+csPage.onLoad({ countryId: '156', place: '长沙', countryZh: '中国', provinceCode: '43' });
+csPage.onShow();
+csPage.setDistrict('长沙县');
+check('filtering by 长沙县 drops city-level 长沙 visit',
+  csPage.data.visits.length === 1 && csPage.data.visits[0].id === 'cs-county' &&
+    csPage.data.activeDistrict === '长沙县',
+  JSON.stringify(csPage.data.visits.map((v) => v.id)));
+
+// —— 城市页访客空分支：本地旅程删空后不残留已访问区县 ——
+storage[store.KEY] = [
+  { id: 'guest-reset', countryId: '156', countryZh: '中国', place: '西湖区', provinceCode: '02', prefecture: '杭州', date: '2025-08-12',
+    photos: ['local://photos/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+const guestResetCity = instantiate(cityConfig);
+guestResetCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', from: 'share' });
+guestResetCity.onShow();
+const beforeGuestReset = guestResetCity.data.visitedDistricts.slice();
+store.remove('guest-reset');
+guestResetCity.onShow();
+check('guest empty branch clears stale visited districts',
+  beforeGuestReset.indexOf('西湖区') >= 0 && guestResetCity.data.guest === true &&
+    guestResetCity.data.visitedDistricts.length === 0,
+  JSON.stringify({ before: beforeGuestReset, after: guestResetCity.data.visitedDistricts, guest: guestResetCity.data.guest }));
+
 // —— 恢复备份：新设备上的未改动示例被备份里改过的示例替换 ——
 storage[store.KEY] = [];
 store.reset();
