@@ -33,6 +33,19 @@
     <text class="demo-action" bindtap="clearDemo">{{demoOnly ? '开始我的星球' : '清除示例'}}</text>
   </view>
 
+  <view class="memory-card" wx:if="{{loaded && memory}}" bindtap="openMemory" aria-role="button"
+    aria-label="{{memory.yearsAgo}} 年前的今天在{{memory.place}}，查看当天旅程">
+    <image class="memory-cover" wx:if="{{memory.cover}}" src="{{memory.cover}}" mode="aspectFill" />
+    <view class="memory-cover memory-cover-ph" wx:else>✦</view>
+    <view class="memory-body">
+      <view class="memory-eyebrow">那年今日 · {{memory.dateText}}</view>
+      <view class="memory-title">{{memory.yearsAgo}} 年前的今天 · {{memory.place}}</view>
+      <view class="memory-sub">{{memory.region ? memory.region + ' · ' : ''}}{{memory.meta}}</view>
+      <view class="memory-note" wx:if="{{memory.note}}">{{memory.note}}</view>
+    </view>
+    <view class="memory-go">回忆 ›</view>
+  </view>
+
   <view class="banner" wx:if="{{!visitedProvinceCount}}">
     <view class="banner-title">{{guestMap ? '朋友分享了 TA 的足迹地图' : '从第一座城市开始'}}</view>
     <view class="banner-sub">{{guestMap ? '记录你自己的旅程，点亮属于你的星球。' : '点亮省份后，这里会出现你的中国足迹。'}}</view>
