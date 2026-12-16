@@ -74,8 +74,13 @@ function instantiate(config) {
   });
   page.setData = function (patch, cb) {
     Object.keys(patch).forEach((key) => {
-      if (key.indexOf('.') >= 0 || key.indexOf('[') >= 0) throw new Error('unsupported setData path: ' + key);
-      this.data[key] = patch[key];
+      const parts = key.replace(/\[(\d+)\]/g, '.$1').split('.');
+      let target = this.data;
+      for (let i = 0; i < parts.length - 1; i++) {
+        target = target == null ? null : target[parts[i]];
+      }
+      if (target == null) throw new Error('unsupported setData path: ' + key);
+      target[parts[parts.length - 1]] = patch[key];
     });
     if (cb) cb();
   };
@@ -717,6 +722,141 @@ check('city page keeps compound city+district visit under auto-selected district
   cityCompound.data.activeDistrict === '西湖区' && cityCompound.data.visits.length === 1 &&
   cityCompound.data.place === '杭州',
   JSON.stringify({ district: cityCompound.data.activeDistrict, visits: cityCompound.data.visits.length, place: cityCompound.data.place }));
+
+// —— 城市页：精选筛选下前移/后移按当前可见的相邻照片判断与交换 ——
+const sheets = [];
+const origActionSheet = wx.showActionSheet;
+wx.showActionSheet = (opts) => { sheets.push(opts.itemList); };
+
+storage[store.KEY] = [
+  { id: 'fav-actions', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/a.jpg', 'local://photos/c.jpg', 'local://photos/mid.jpg'],
+    favorites: ['local://photos/a.jpg', 'local://photos/c.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const favActions = instantiate(cityConfig);
+favActions.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', filter: 'favorites' });
+favActions.onShow();
+favActions.photoOrderActions({ currentTarget: { dataset: { vindex: 0, index: 1 } } });
+const favSheet = sheets[sheets.length - 1] || [];
+check('favorites filter hides move-down for last visible favorite',
+  favActions.data.visits[0].photos.length === 2 &&
+    favSheet.indexOf('前移一张') >= 0 && favSheet.indexOf('后移一张') < 0 && favSheet.indexOf('设为封面') >= 0,
+  JSON.stringify(favSheet));
+
+storage[store.KEY] = [
+  { id: 'fav-move', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/a.jpg', 'local://photos/mid.jpg', 'local://photos/c.jpg'],
+    favorites: ['local://photos/a.jpg', 'local://photos/c.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const favMove = instantiate(cityConfig);
+favMove.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', filter: 'favorites' });
+favMove.onShow();
+favMove.movePhoto({ currentTarget: { dataset: { vindex: 0, index: 0 } } }, '后移一张');
+const favMoved = (storage[store.KEY] || [])[0];
+check('favorites filter moves photo past hidden non-favorite',
+  favMoved && JSON.stringify(favMoved.photos) ===
+    JSON.stringify(['local://photos/c.jpg', 'local://photos/mid.jpg', 'local://photos/a.jpg']),
+  favMoved && JSON.stringify(favMoved.photos));
+
+// —— 城市页：raw.cover 不在首位时，第一张照片也能设为封面 ——
+storage[store.KEY] = [
+  { id: 'cover-way', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/a.jpg', 'local://photos/b.jpg'], cover: 'local://photos/b.jpg',
+    favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const coverPage = instantiate(cityConfig);
+coverPage.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+coverPage.onShow();
+coverPage.photoOrderActions({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+const coverSheet = sheets[sheets.length - 1] || [];
+check('first photo can be set as cover when stored cover is elsewhere',
+  coverSheet.indexOf('设为封面') >= 0, JSON.stringify(coverSheet));
+coverPage.setPhotoCover({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+const coverStored = (storage[store.KEY] || [])[0];
+check('setting first photo as cover writes cover field',
+  coverStored && coverStored.cover === 'local://photos/a.jpg',
+  coverStored && coverStored.cover);
+coverPage.photoOrderActions({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+const coverAgainSheet = sheets[sheets.length - 1] || [];
+check('first photo that is already cover does not offer set-cover again',
+  coverAgainSheet.indexOf('设为封面') < 0, JSON.stringify(coverAgainSheet));
+wx.showActionSheet = origActionSheet;
+
+// —— 城市页批量选择：退出/失败后不残留选中态，部分失败提示准确 ——
+const selectVisits = () => [
+  { id: 'sel-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/a.jpg', 'local://photos/b.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'sel-2', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-11',
+    photos: ['local://photos/c.jpg', 'local://photos/d.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const allUnselected = (page) => (page.data.visits || []).every((visit) =>
+  (visit.photos || []).every((photo) => !photo.selected));
+
+storage[store.KEY] = selectVisits();
+const residueCity = instantiate(cityConfig);
+residueCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+residueCity.onShow();
+residueCity.enterSelectMode();
+residueCity.onPhotoTap({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+residueCity.onShow();
+check('reselecting after leaving select mode clears stale selected flags',
+  residueCity.data.selectMode === false && residueCity.data.selectionCount === 0 && allUnselected(residueCity),
+  JSON.stringify({ selectMode: residueCity.data.selectMode, count: residueCity.data.selectionCount,
+    flags: residueCity.data.visits.map((v) => v.photos.map((p) => p.selected)) }));
+residueCity.enterSelectMode();
+check('entering select mode starts with no photo selected',
+  residueCity.data.selectMode === true && residueCity.data.selectionCount === 0 && allUnselected(residueCity));
+
+const origSetStorage = wx.setStorageSync;
+let writesLeft = -1;
+wx.setStorageSync = function (key, value) {
+  if (writesLeft === 0) throw new Error('quota exceeded');
+  if (writesLeft > 0) writesLeft--;
+  return origSetStorage.call(wx, key, value);
+};
+
+storage[store.KEY] = selectVisits();
+const partialCity = instantiate(cityConfig);
+partialCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+partialCity.onShow();
+partialCity.enterSelectMode();
+partialCity.onPhotoTap({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+partialCity.onPhotoTap({ currentTarget: { dataset: { vindex: 1, index: 0 } } });
+writesLeft = 1;
+const partialModalsBefore = modals.length;
+partialCity.deleteSelected();
+const partialModal = modals[modals.length - 1];
+const afterPartial = storage[store.KEY] || [];
+const partialFirst = afterPartial.find((v) => v.id === 'sel-1');
+const partialSecond = afterPartial.find((v) => v.id === 'sel-2');
+check('partial batch delete reports removed and failed counts accurately',
+  modals.length === partialModalsBefore + 2 && partialModal.title === '部分照片未删除' &&
+    partialModal.content.indexOf('已删除 1 张') >= 0 && partialModal.content.indexOf('其余 1 张') >= 0,
+  JSON.stringify(partialModal && { title: partialModal.title, content: partialModal.content }));
+check('partial batch delete keeps failed visit untouched',
+  partialFirst && partialFirst.photos.length === 1 && partialFirst.photos[0] === 'local://photos/b.jpg' &&
+    partialSecond && partialSecond.photos.length === 2,
+  JSON.stringify({ first: partialFirst && partialFirst.photos, second: partialSecond && partialSecond.photos }));
+check('partial batch delete clears selection state',
+  partialCity.data.selectMode === false && partialCity.data.selectionCount === 0 && allUnselected(partialCity),
+  JSON.stringify(partialCity.data.visits.map((v) => v.photos.map((p) => p.selected))));
+
+storage[store.KEY] = selectVisits();
+const allFailCity = instantiate(cityConfig);
+allFailCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+allFailCity.onShow();
+allFailCity.enterSelectMode();
+allFailCity.onPhotoTap({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+writesLeft = 0;
+allFailCity.deleteSelected();
+const allFailModal = modals[modals.length - 1];
+check('failed batch delete keeps reject modal and clears selection state',
+  allFailModal && allFailModal.title === '操作未保存' &&
+    allFailCity.data.selectMode === false && allFailCity.data.selectionCount === 0 && allUnselected(allFailCity),
+  JSON.stringify({ title: allFailModal && allFailModal.title, selectMode: allFailCity.data.selectMode,
+    flags: allFailCity.data.visits.map((v) => v.photos.map((p) => p.selected)) }));
+writesLeft = -1;
+wx.setStorageSync = origSetStorage;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
