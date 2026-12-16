@@ -919,6 +919,23 @@ check('month poster aggregates prototype-key country and city',
   protoMonthPoster.data.note === '最常出现：constructor',
   JSON.stringify({ note: protoMonthPoster.data.note, photoCount: protoMonthPoster.data.photoCount }));
 
+// —— 年度/月度海报「最常出现」按 国家/省份 + 城市 计数：异国同名城市不再合并 ——
+storage[store.KEY] = [
+  { id: 'sc1', countryId: '392', countryZh: '日本', place: '京都', date: '2025-05-01', photos: ['local://photos/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 3 },
+  { id: 'sc2', countryId: '124', countryZh: '加拿大', place: '维多利亚', date: '2025-04-01', photos: ['local://photos/b.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'sc3', countryId: '690', countryZh: '塞舌尔', place: '维多利亚', date: '2025-03-01', photos: ['local://photos/c.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const sameNameYearPoster = instantiate(posterConfig);
+sameNameYearPoster.onLoad({ year: '2025' });
+check('year poster keeps same-named cities in different countries separate',
+  sameNameYearPoster.data.note === '最常出现：京都' &&
+    sameNameYearPoster.data.dateText === '3 个省份 · 3 座城市',
+  JSON.stringify({ note: sameNameYearPoster.data.note, dateText: sameNameYearPoster.data.dateText }));
+const sameNameMonthPoster = instantiate(posterConfig);
+sameNameMonthPoster.onLoad({ month: '2025-04' });
+check('month poster counts cities per country', sameNameMonthPoster.data.tripCount === 1 && sameNameMonthPoster.data.note === '最常出现：维多利亚',
+  JSON.stringify({ note: sameNameMonthPoster.data.note }));
+
 // —— 海报切换主题后清掉旧主题的缓存图，避免分享仍带旧图 ——
 const themePoster = instantiate(posterConfig);
 themePoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });

@@ -84,6 +84,48 @@ for (const H of [469, 631]) {
   check('layout scales with height ' + H, ok);
 }
 
+// 统计行列位置：1~2 位数保持基准版面，三位数及以上数字与标签、后续列不重叠且不超出画布
+const baseCols = poster.statsColumns({ photo: 12, video: 3, trip: 1 }, 1);
+check('stats columns keep baseline offsets for 1-2 digit counts',
+  baseCols.photoLabel === 30 && baseCols.videoValue === 92 && baseCols.videoLabel === 112 &&
+  baseCols.tripValue === 186 && baseCols.tripLabel === 206,
+  JSON.stringify(baseCols));
+let colsOk = true;
+let colsDetail = '';
+for (const scale of [400 / 550, 1, 700 / 550]) {
+  const s = scale;
+  const pad = 34 * s;
+  const W = 351 * s;
+  const valueW = (n) => String(n).length * 10.5 * s;
+  const labelW = 33 * s;
+  const gap = 3 * s;
+  for (const photo of [8, 120, 1500, 12000]) {
+    for (const video of [2, 105, 1020]) {
+      for (const trip of [7, 365, 2026]) {
+        const cols = poster.statsColumns({ photo: photo, video: video, trip: trip }, s);
+        const tag = 'scale=' + s.toFixed(2) + ' ' + photo + '/' + video + '/' + trip;
+        const ok = cols.photoLabel >= valueW(photo) + gap &&
+          cols.videoValue >= cols.photoLabel + labelW + gap &&
+          cols.videoLabel >= cols.videoValue + valueW(video) + gap &&
+          cols.tripValue >= cols.videoLabel + labelW + gap &&
+          cols.tripLabel >= cols.tripValue + valueW(trip) + gap &&
+          pad + cols.tripLabel + labelW <= pad + W - pad + 0.01;
+        if (!ok && colsOk) {
+          colsOk = false;
+          colsDetail = tag + ' ' + JSON.stringify(cols);
+        }
+      }
+    }
+  }
+}
+check('stats columns do not overlap for 1-5 digit counts (all sizes)', colsOk, colsDetail);
+const threeDigit = poster.statsColumns({ photo: 120, video: 105, trip: 365 }, 1);
+check('three-digit stats shift labels right of old fixed offsets',
+  threeDigit.videoLabel > 112 && threeDigit.tripLabel > 206 && threeDigit.photoLabel > 30,
+  JSON.stringify(threeDigit));
+const fallbackCols = poster.statsColumns(null, 0);
+check('stats columns tolerate empty input', fallbackCols.photoLabel === 30 && fallbackCols.tripLabel === 206, JSON.stringify(fallbackCols));
+
 // 边界入参不抛错
 const fallback = poster.layout(351, 0, null);
 check('invalid height falls back to design height', fallback.scale === 1);

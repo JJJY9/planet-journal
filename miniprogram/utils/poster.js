@@ -6,6 +6,32 @@ function r2(value) {
   return Math.round(value * 100) / 100;
 }
 
+function digits(value) {
+  return String(Math.max(0, Math.floor(Number(value) || 0))).length;
+}
+
+// 统计行三段（照片/视频/旅程）的横向位置：数字位数变多时标签与后面的列依次右移，
+// 三位数及以上的照片/视频/旅程数不再与右侧文字重叠；1~2 位数保持基准版面不变。
+function statsColumns(counts, scale) {
+  const s = Number(scale) > 0 ? Number(scale) : 1;
+  const px = (value) => r2(value * s);
+  const c = counts || {};
+  const valueWidth = (n) => px(digits(n) <= 2 ? 20 : digits(n) * 10.5 + 6);
+  const labelWidth = px(34);
+  const photoLabel = Math.max(px(30), valueWidth(c.photo));
+  const videoValue = Math.max(px(92), r2(photoLabel + labelWidth + px(16)));
+  const videoLabel = r2(videoValue + Math.max(px(20), valueWidth(c.video)));
+  const tripValue = Math.max(px(186), r2(videoLabel + labelWidth + px(18)));
+  const tripLabel = r2(tripValue + Math.max(px(20), valueWidth(c.trip)));
+  return {
+    photoLabel: photoLabel,
+    videoValue: videoValue,
+    videoLabel: videoLabel,
+    tripValue: tripValue,
+    tripLabel: tripLabel
+  };
+}
+
 function layout(W, H, opts) {
   opts = opts || {};
   const extras = Math.max(0, Math.min(2, Math.floor(Number(opts.extras) || 0)));
@@ -29,14 +55,7 @@ function layout(W, H, opts) {
   const statsY = px(158);
   const statsSize = px(18);
   const statsSubSize = px(11);
-  const statOffsets = {
-    photoLabel: px(30),
-    photoLabelWide: px(42),
-    videoValue: px(92),
-    videoLabel: px(112),
-    tripValue: px(186),
-    tripLabel: px(206)
-  };
+  const statOffsets = statsColumns({}, s);
 
   const photoX = pad;
   const photoY = px(196);
@@ -129,4 +148,4 @@ function layout(W, H, opts) {
   };
 }
 
-module.exports = { layout: layout, DESIGN_HEIGHT: DESIGN_HEIGHT };
+module.exports = { layout: layout, statsColumns: statsColumns, DESIGN_HEIGHT: DESIGN_HEIGHT };
