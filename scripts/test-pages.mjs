@@ -1331,6 +1331,59 @@ check('second finger touchend does not flip page while first finger stays down',
   multiFlip.data.index === multiIndexBefore && multiFlip.touchStart !== null,
   JSON.stringify({ index: multiFlip.data.index, touchStart: multiFlip.touchStart }));
 
+// 主手指先抬起、另一根手指仍在屏上：仍是多指手势，不能当成单击翻页
+const multiLift = instantiate(flipbookConfig);
+multiLift.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const liftIndexBefore = multiLift.data.index;
+multiLift.touchStart = { x: 100, y: 100 };
+multiLift.touchId = 1;
+multiLift.touchMoved = false;
+multiLift.onTouchEnd({
+  changedTouches: [{ identifier: 1, clientX: 100, clientY: 100 }],
+  touches: [{ identifier: 2, clientX: 120, clientY: 100 }]
+});
+check('first finger touchend while another finger stays down does not flip page',
+  multiLift.data.index === liftIndexBefore && multiLift.touchStart === null && multiLift.touchId === null,
+  JSON.stringify({ index: multiLift.data.index, touchStart: multiLift.touchStart, touchId: multiLift.touchId }));
+
+// 第二根手指按下时取消当前点按跟踪，主手指随后抬起也不翻页
+const multiStart = instantiate(flipbookConfig);
+multiStart.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const startIndexBefore = multiStart.data.index;
+multiStart.onTouchStart({ touches: [{ identifier: 1, clientX: 100, clientY: 100 }] });
+const trackedAfterFirst = multiStart.touchStart !== null;
+multiStart.onTouchStart({
+  touches: [{ identifier: 1, clientX: 100, clientY: 100 }, { identifier: 2, clientX: 140, clientY: 110 }]
+});
+multiStart.onTouchEnd({
+  changedTouches: [{ identifier: 1, clientX: 100, clientY: 100 }],
+  touches: [{ identifier: 2, clientX: 140, clientY: 110 }]
+});
+check('second finger touchstart cancels tap tracking and lifting first finger does not flip',
+  trackedAfterFirst && multiStart.data.index === startIndexBefore && multiStart.touchStart === null &&
+    multiStart.touchId === null,
+  JSON.stringify({ trackedAfterFirst: trackedAfterFirst, index: multiStart.data.index,
+    touchStart: multiStart.touchStart, touchId: multiStart.touchId }));
+
+// 第二根手指按下时，进行中的拖动会弹回而不是被抬起的手指导致翻页
+const multiDrag = instantiate(flipbookConfig);
+multiDrag.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const dragIndexBefore = multiDrag.data.index;
+multiDrag.onTouchStart({ touches: [{ identifier: 1, clientX: 200, clientY: 100 }] });
+multiDrag.onTouchMove({ touches: [{ identifier: 1, clientX: 160, clientY: 100 }] });
+const dragStarted = multiDrag.dragging === true;
+multiDrag.onTouchStart({
+  touches: [{ identifier: 1, clientX: 160, clientY: 100 }, { identifier: 2, clientX: 120, clientY: 100 }]
+});
+multiDrag.onTouchEnd({
+  changedTouches: [{ identifier: 1, clientX: 160, clientY: 100 }],
+  touches: [{ identifier: 2, clientX: 120, clientY: 100 }]
+});
+check('second finger touchstart cancels in-progress drag without flipping page',
+  dragStarted && multiDrag.data.index === dragIndexBefore && multiDrag.dragging === false && multiDrag.touchStart === null,
+  JSON.stringify({ dragStarted: dragStarted, index: multiDrag.data.index, dragging: multiDrag.dragging }));
+if (multiDrag.dragTimer) clearTimeout(multiDrag.dragTimer);
+
 // —— 翻页手账：访客结束时返回不跳进会播种示例数据的页面 ——
 const origNavigateBack = wx.navigateBack;
 const origSwitchTab = wx.switchTab;

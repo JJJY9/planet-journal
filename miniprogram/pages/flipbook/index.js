@@ -324,8 +324,18 @@ Page({
 
   onTouchStart(e) {
     this.stopAuto();
+    const touches = (e && e.touches) || [];
+    // 双指按下（缩放或误触）时取消已开始的点按/拖动跟踪，避免之后任一根手指抬起被当成单击翻页
+    if (touches.length > 1) {
+      this.lastTouchAt = Date.now();
+      this.touchStart = null;
+      this.touchId = null;
+      this.touchMoved = false;
+      if (this.dragging) this.finishDrag(true);
+      return;
+    }
     if (this.dragging || this.dragSettling || this.touchStart) return;
-    const touch = e.touches && e.touches[0];
+    const touch = touches[0];
     if (!touch) return;
     this.touchId = touch.identifier != null ? touch.identifier : 0;
     this.touchStart = { x: touch.clientX, y: touch.clientY };
@@ -439,6 +449,16 @@ Page({
         this.touchMoved = false;
         if (this.dragging) this.finishDrag(true);
       }
+      return;
+    }
+    // 按下的手指先抬起而其他手指还在屏幕上，仍是多指手势：取消跟踪，不当作单击/滑动翻页
+    if (((e && e.touches) || []).length) {
+      const draggingNow = this.dragging;
+      this.lastTouchAt = Date.now();
+      this.touchStart = null;
+      this.touchId = null;
+      this.touchMoved = false;
+      if (draggingNow) this.finishDrag(true);
       return;
     }
     const dx = touch.clientX - this.touchStart.x;
