@@ -98,6 +98,17 @@ Component({
   lifetimes: {
     ready() {
       this.initCanvas();
+    },
+    detached() {
+      // 组件销毁后不再执行挂起的重试、延迟重绘与纹理加载定时器
+      this.disposed = true;
+      if (this.retryTimer) clearTimeout(this.retryTimer);
+      if (this.redrawTimer) clearTimeout(this.redrawTimer);
+      if (this.textureTimer) clearTimeout(this.textureTimer);
+      this.retryTimer = null;
+      this.redrawTimer = null;
+      this.textureTimer = null;
+      this.tapStart = null;
     }
   },
 
@@ -116,15 +127,16 @@ Component({
 
   methods: {
     initCanvas() {
-      if (this.ctx) return;
+      if (this.ctx || this.disposed) return;
       this.createSelectorQuery()
         .select('#province-canvas')
         .fields({ node: true, size: true })
         .exec((res) => {
+          if (this.disposed) return;
           const info = res && res[0];
           if (!info || !info.node || !info.width || !info.height) {
             this.retry = (this.retry || 0) + 1;
-            if (this.retry < 4) setTimeout(() => this.initCanvas(), 120);
+            if (this.retry < 4) this.retryTimer = setTimeout(() => this.initCanvas(), 120);
             return;
           }
           const dpr = (wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : wx.getSystemInfoSync().pixelRatio) || 2;
@@ -146,34 +158,38 @@ Component({
           this.setData({ ready: true });
           this.loadTexture(canvas, '/images/cn-texture-low.jpg', true);
           this.draw();
-          setTimeout(() => {
+          this.redrawTimer = setTimeout(() => {
             if (this.ctx) this.draw();
           }, 120);
         });
     },
 
     loadTexture(canvas, src, isLow) {
+      if (this.disposed) return;
       const img = canvas.createImage();
       img.onload = () => {
+        if (this.disposed) return;
         if (isLow) {
           this.lowTexture = img;
           this.draw();
-          setTimeout(() => this.loadTexture(canvas, '/images/cn-texture.jpg', false), 220);
+          this.textureTimer = setTimeout(() => this.loadTexture(canvas, '/images/cn-texture.jpg', false), 220);
         } else {
           this.highTexture = img;
           this.draw();
         }
       };
       img.onerror = () => {
+        if (this.disposed) return;
         if (isLow) this.lowTexture = null;
         else this.highTexture = null;
         this.draw();
-        if (isLow) setTimeout(() => this.loadTexture(canvas, '/images/cn-texture.jpg', false), 220);
+        if (isLow) this.textureTimer = setTimeout(() => this.loadTexture(canvas, '/images/cn-texture.jpg', false), 220);
       };
       img.src = src;
     },
 
     draw() {
+      if (this.disposed) return;
       const ctx = this.ctx;
       if (!ctx || !this.width || !this.height) return;
       const w = this.width;

@@ -73,6 +73,15 @@ Component({
   lifetimes: {
     ready() {
       this.initCanvas();
+    },
+    detached() {
+      // 组件销毁后不再执行挂起的重试/导出定时器与异步回调
+      this.disposed = true;
+      if (this.exportTimer) clearTimeout(this.exportTimer);
+      if (this.retryTimer) clearTimeout(this.retryTimer);
+      this.exportTimer = null;
+      this.retryTimer = null;
+      this.tapStart = null;
     }
   },
 
@@ -84,15 +93,16 @@ Component({
 
   methods: {
     initCanvas() {
-      if (this.ctx) return;
+      if (this.ctx || this.disposed) return;
       this.createSelectorQuery()
         .select('#china-map')
         .fields({ node: true, size: true })
         .exec((res) => {
+          if (this.disposed) return;
           const info = res && res[0];
           if (!info || !info.node || !info.width || !info.height) {
             this.initRetry = (this.initRetry || 0) + 1;
-            if (this.initRetry < 4) setTimeout(() => this.initCanvas(), 120);
+            if (this.initRetry < 4) this.retryTimer = setTimeout(() => this.initCanvas(), 120);
             return;
           }
           const dpr = (wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : wx.getSystemInfoSync().pixelRatio) || 2;
@@ -117,6 +127,7 @@ Component({
     },
 
     draw() {
+      if (this.disposed) return;
       const ctx = this.ctx;
       if (!ctx || !this.width || !this.height) return;
       const w = this.width;
@@ -226,6 +237,7 @@ Component({
     },
 
     scheduleExport() {
+      if (this.disposed) return;
       if (!this.canvas || typeof wx.canvasToTempFilePath !== 'function') return;
       // 地图内容已经变化，旧分享图立即失效，避免分享到上一版。
       this.mapImage = '';
@@ -235,7 +247,7 @@ Component({
     },
 
     exportMapImage() {
-      if (!this.canvas) return;
+      if (this.disposed || !this.canvas) return;
       if (this.exporting) {
         this.exportPending = true;
         return;
@@ -247,18 +259,20 @@ Component({
           fileType: 'jpg',
           quality: 0.9,
           success: (res) => {
-            this.mapImage = res.tempFilePath;
             this.exporting = false;
+            if (this.disposed) return;
+            this.mapImage = res.tempFilePath;
             if (this.exportPending) {
               this.exportPending = false;
-              setTimeout(() => this.exportMapImage(), 0);
+              this.exportTimer = setTimeout(() => this.exportMapImage(), 0);
             }
           },
           fail: () => {
             this.exporting = false;
+            if (this.disposed) return;
             this.exportTries = (this.exportTries || 0) + 1;
             if (this.exportTries <= 2) {
-              setTimeout(() => this.exportMapImage(), 600);
+              this.exportTimer = setTimeout(() => this.exportMapImage(), 600);
             }
           }
         });

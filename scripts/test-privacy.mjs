@@ -272,6 +272,28 @@ check(
   JSON.stringify({ settled: gateSettled, toast: calls.toast })
 );
 
+// 隐私门销毁后，隐私设置查询回调不再 setData。
+let pendingContract = null;
+global.wx.getPrivacySetting = (opts) => {
+  pendingContract = opts;
+};
+const contractGate = makeGate();
+let contractSetData = 0;
+contractGate.setData = function (patch) {
+  contractSetData++;
+  Object.assign(this.data, patch);
+};
+contractGate.showPrivacy('chooseMedia');
+check('gate requests privacy contract name', !!pendingContract && gateDef.lifetimes && typeof gateDef.lifetimes.detached === 'function');
+contractSetData = 0;
+gateDef.lifetimes.detached.call(contractGate);
+pendingContract.success({ privacyContractName: '星球手账隐私保护指引' });
+check(
+  'gate ignores privacy setting callback after detach',
+  contractSetData === 0 && contractGate.data.contractName === '用户隐私保护指引',
+  JSON.stringify({ calls: contractSetData, name: contractGate.data.contractName })
+);
+
 // check-privacy 扫描器：识别敏感 API 的各种别名写法，防止守卫被绕过。
 const { scanWxAccess, intersectApis } = await import('../scripts/lib/privacy-scan.mjs');
 const hasApi = (src, name) => scanWxAccess(src).members.has(name);

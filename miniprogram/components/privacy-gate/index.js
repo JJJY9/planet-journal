@@ -10,6 +10,7 @@ Component({
 
   lifetimes: {
     detached() {
+      this.disposed = true;
       // 页面销毁时只拒绝属于本组件的挂起请求，避免接口永久 pending
       try {
         const app = getApp();
@@ -42,6 +43,7 @@ Component({
       if (typeof wx.getPrivacySetting !== 'function') return;
       wx.getPrivacySetting({
         success: (res) => {
+          if (this.disposed) return;
           if (res && res.privacyContractName) {
             this.setData({ contractName: privacyUtil.contractTitle(res.privacyContractName) });
           }
