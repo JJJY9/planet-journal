@@ -1033,6 +1033,7 @@ Page({
     if (d.activeYear && d.activeYear !== 'all') url += '&filterYear=' + encodeURIComponent(d.activeYear);
     if (d.activeDistrict) url += '&district=' + encodeURIComponent(d.activeDistrict);
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
+    if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '翻页手账暂时不可用', icon: 'none' })
@@ -1088,6 +1089,7 @@ Page({
     if (d.activeYear && d.activeYear !== 'all') url += '&filterYear=' + encodeURIComponent(d.activeYear);
     if (d.activeDistrict) url += '&district=' + encodeURIComponent(d.activeDistrict);
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
+    if (this.fromShare) url += '&from=share';
     wx.navigateTo({ url: url });
   },
 
