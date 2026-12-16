@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
+const toastUtil = require('../../utils/toast');
 
 function yearOf(date) {
   // 仅接受完整日期取年份，与旅程列表/日历/统计一致；裸年份（筛选参数）不算记录年份
@@ -191,10 +192,7 @@ Page({
     const finish = () => {
       wx.hideLoading();
       this.setData({ saving: false });
-      let title = '没有保存成功';
-      if (saved && failed) title = '已保存 ' + saved + ' 张，' + failed + ' 张失败';
-      else if (saved) title = '已保存 ' + saved + ' 张';
-      wx.showToast({ title: title, icon: saved ? 'success' : 'none' });
+      wx.showToast(toastUtil.batchResult(saved, failed, '张'));
     };
     const next = () => {
       if (index >= items.length) {

@@ -92,19 +92,75 @@ for (const pair of requiredLabels) {
   check('aria label present: ' + pair[0] + ' (' + pair[1].slice(0, 28) + ')', src.indexOf(pair[1]) >= 0);
 }
 
-// —— 4. showToast 使用 success 图标时标题最多 7 个汉字，超长会被微信省略 ——
+// 读取 showToast 对象字面量里某个属性的表达式（到顶层逗号或右花括号为止）
+function propertyExpr(body, name) {
+  const re = new RegExp('\\b' + name + '\\s*:');
+  const m = re.exec(body);
+  if (!m) return '';
+  let out = '';
+  let quote = '';
+  let depth = 0;
+  for (let i = m.index + m[0].length; i < body.length; i++) {
+    const ch = body[i];
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && i + 1 < body.length) {
+        i++;
+        out += body[i];
+      } else if (ch === quote) {
+        quote = '';
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') depth++;
+    if (ch === ')' || ch === ']' || ch === '}') {
+      if (depth === 0) break;
+      depth--;
+    }
+    if (ch === ',' && depth === 0) break;
+    out += ch;
+  }
+  return out.trim();
+}
+
+// 标题是字符串字面量或两个字面量分支的三元表达式时长度可静态确定；含拼接/变量返回 null
+function staticTitleLiterals(expr) {
+  const direct = /^'([^']*)'$/.exec(expr);
+  if (direct) return [direct[1]];
+  const ternary = /^[\s\S]*\?\s*'([^']*)'\s*:\s*'([^']*)'$/.exec(expr);
+  if (ternary) return [ternary[1], ternary[2]];
+  return null;
+}
+
+// —— 4. showToast 使用 success 图标时标题最多 7 个汉字，超长会被微信省略；
+//       标题是动态拼接的也无法保证长度，这类提示要改走 utils/toast 生成 ——
 const longToasts = [];
-const toastRe = /showToast\(\{\s*title:\s*'([^']*)'[^}]*?icon:\s*'success'/g;
+const toastRe = /showToast\(\{([\s\S]*?)\}\)/g;
 for (const jsFile of listFiles(ROOT, []).filter((file) => file.endsWith('.js'))) {
   const src = fs.readFileSync(jsFile, 'utf8');
   toastRe.lastIndex = 0;
   let match;
   while ((match = toastRe.exec(src))) {
-    const length = Array.from(match[1]).length;
-    if (length > 7) longToasts.push(path.relative(ROOT, jsFile) + ':' + match[1] + '(' + length + ')');
+    const body = match[1];
+    const iconExpr = propertyExpr(body, 'icon');
+    if (iconExpr.indexOf("'success'") < 0) continue;
+    const literals = staticTitleLiterals(propertyExpr(body, 'title'));
+    if (!literals) {
+      longToasts.push(path.relative(ROOT, jsFile) + ':dynamic(' + propertyExpr(body, 'title').slice(0, 30) + ')');
+      continue;
+    }
+    for (const literal of literals) {
+      const length = Array.from(literal).length;
+      if (length > 7) longToasts.push(path.relative(ROOT, jsFile) + ':' + literal + '(' + length + ')');
+    }
   }
 }
-check('literal success toast titles fit in 7 chars', longToasts.length === 0, longToasts.join(', '));
+check('success toast titles are short literals', longToasts.length === 0, longToasts.join(', '));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

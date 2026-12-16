@@ -8,6 +8,7 @@ const prefectureData = require('../../../data/cn-prefectures');
 const districtUtil = require('../../../utils/districts');
 const config = require('../../../utils/config');
 const districtBoundsData = require('../../data/district-bounds');
+const toastUtil = require('../../../utils/toast');
 
 const DEG = Math.PI / 180;
 
@@ -474,10 +475,7 @@ Page({
     wx.showLoading({ title: '保存到相册', mask: true });
     const finish = () => {
       wx.hideLoading();
-      let title = '没有保存成功';
-      if (saved && failed) title = '已保存 ' + saved + ' 张，' + failed + ' 张失败';
-      else if (saved) title = '已保存 ' + saved + ' 张';
-      wx.showToast({ title: title, icon: saved ? 'success' : 'none' });
+      wx.showToast(toastUtil.batchResult(saved, failed, '张'));
     };
     const next = () => {
       if (index >= paths.length) {
@@ -614,7 +612,7 @@ Page({
           wx.showToast({ title: '照片已不存在', icon: 'none' });
           return;
         }
-        wx.showToast({ title: '已删除 ' + removedCount + ' 张', icon: 'success' });
+        wx.showToast(toastUtil.success('已删除 ' + removedCount + ' 张'));
       }
     });
   },
@@ -961,11 +959,7 @@ Page({
         wx.showLoading({ title: '保存到相册', mask: true });
         const finish = () => {
           wx.hideLoading();
-          let title = '没有保存成功';
-          if (saved && failed) title = '已保存 ' + saved + ' 项，' + failed + ' 项失败';
-          else if (saved) title = '已保存 ' + saved + ' 项';
-          if (saved) wx.showToast({ title: title, icon: 'success' });
-          else wx.showToast({ title: title, icon: 'none' });
+          wx.showToast(toastUtil.batchResult(saved, failed, '项'));
         };
         const next = () => {
           if (index >= jobs.length) {

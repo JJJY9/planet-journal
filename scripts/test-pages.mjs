@@ -923,6 +923,25 @@ check('exportAllMedia exports media added to edited demo journeys, skipping plac
 delete wx.saveImageToPhotosAlbum;
 delete wx.saveVideoToPhotosAlbum;
 
+// —— 导出部分失败时：混合结果提示用普通图标完整显示，不用会被截断的 success 图标 ——
+wx.saveImageToPhotosAlbum = (opts) => {
+  opts.success();
+};
+wx.saveVideoToPhotosAlbum = (opts) => {
+  opts.fail({ errMsg: 'saveVideoToPhotosAlbum:fail some error' });
+};
+const toastsBeforeMixed = toasts.length;
+const exportMixed = instantiate(meConfig);
+exportMixed.exportAllMedia();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const mixedToasts = toasts.slice(toastsBeforeMixed);
+const mixedToast = mixedToasts[mixedToasts.length - 1];
+check('exportAllMedia partial failure toast is not truncated',
+  mixedToast && mixedToast.title === '已保存1项，1项失败' && mixedToast.icon === 'none',
+  JSON.stringify(mixedToast));
+delete wx.saveImageToPhotosAlbum;
+delete wx.saveVideoToPhotosAlbum;
+
 store.reset();
 const cleanChina = instantiate(chinaConfig);
 cleanChina.onShow();
