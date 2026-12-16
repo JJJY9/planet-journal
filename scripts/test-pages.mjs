@@ -387,6 +387,32 @@ check('highlights groups malformed dates under undated year',
     highlightsBadYear.data.groups[0].count === 2,
   JSON.stringify(highlightsBadYear.data.groups.map((g) => g.year + ':' + g.count)));
 
+// 裸年份存储日期（恢复备份带来的 date: "2025"）在精选与城市页也不被当作记录年份
+storage[store.KEY] = [
+  { id: 'hy-bare', countryId: '156', countryZh: '中国', place: '杭州', date: '2025', photos: ['local://photos/bare.jpg'], favorites: ['local://photos/bare.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'hy-year', countryId: '156', countryZh: '中国', place: '北京', date: '2024-05-01', photos: ['local://photos/year.jpg'], favorites: ['local://photos/year.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const highlightsBareYear = instantiate(highlightsConfig);
+highlightsBareYear.onShow();
+check('highlights groups bare-year stored dates under undated year',
+  highlightsBareYear.data.groups.map((g) => g.year).join(',') === '2024,未记录年份',
+  JSON.stringify(highlightsBareYear.data.groups.map((g) => g.year)));
+
+storage[store.KEY] = [
+  { id: 'cy-bare', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025', photos: [], videos: [], createdAt: 3 },
+  { id: 'cy-ok', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2023-06-01', photos: [], videos: [], createdAt: 2 }
+];
+const cityBareYear = instantiate(cityConfig);
+cityBareYear.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+cityBareYear.onShow();
+check('city year tabs ignore bare-year stored dates',
+  JSON.stringify(cityBareYear.data.years) === JSON.stringify(['2023']) && cityBareYear.data.visits.length === 2,
+  JSON.stringify({ years: cityBareYear.data.years, visits: cityBareYear.data.visits.length }));
+cityBareYear.setData({ activeYear: '2025' });
+cityBareYear.load(true);
+check('city year filter ignores bare-year stored dates', cityBareYear.data.activeYear === 'all',
+  JSON.stringify(cityBareYear.data.activeYear));
+
 require('../miniprogram/pages/poster/index.js');
 const posterConfig = capturedPages.pop();
 storage[store.KEY] = JSON.parse(JSON.stringify(datedVisits));
@@ -395,6 +421,15 @@ posterPage.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', prov
 check('poster date range ignores malformed dates',
   posterPage.data.dateText === '2025.08' && posterPage.data.tripCount === 3,
   JSON.stringify({ dateText: posterPage.data.dateText, tripCount: posterPage.data.tripCount }));
+// 直辖市全称分享链接（北京市）与短名（北京）副标题口径一致，都显示「中国」
+storage[store.KEY] = [
+  { id: 'bj-poster', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12', photos: ['local://photos/bj.jpg'], videos: [], createdAt: 1 }
+];
+const posterBeijingFull = instantiate(posterConfig);
+posterBeijingFull.onLoad({ countryId: '156', place: '北京市', provinceCode: '22' });
+check('poster municipality full name keeps 中国 subtitle',
+  posterBeijingFull.data.place === '北京' && posterBeijingFull.data.countryZh === '中国' && posterBeijingFull.data.tripCount === 1,
+  JSON.stringify({ place: posterBeijingFull.data.place, countryZh: posterBeijingFull.data.countryZh, tripCount: posterBeijingFull.data.tripCount }));
 
 // —— 访客从分享打开城市页/翻页手账/海报：只读本机已存数据，不在对方设备播种示例 ——
 delete storage[store.KEY];
@@ -767,6 +802,20 @@ await new Promise((resolve) => setTimeout(resolve, 700));
 check('edit save navigates back once while page stays open',
   backNavs.length === backBefore + 1,
   JSON.stringify(backNavs.length - backBefore));
+
+// —— 编辑页：世界版遗留境外旅程改地点时保留原经纬度，不把坐标清成 null ——
+storage[store.KEY] = [
+  { id: 'edit-foreign', countryId: '392', countryZh: '日本', place: '京都', date: '2024-04-01', note: '', lon: 135.7681, lat: 35.0116, provinceCode: '', prefecture: '', photos: [], videos: [], createdAt: 1 }
+];
+const foreignEdit = instantiate(editConfig);
+foreignEdit.onLoad({ visitId: 'edit-foreign' });
+foreignEdit.setData({ place: '京都市' });
+foreignEdit.save();
+const foreignStored = (storage[store.KEY] || []).find((v) => v.id === 'edit-foreign');
+check('edit foreign visit keeps coordinates when place changes',
+  foreignStored && foreignStored.place === '京都市' && foreignStored.lon === 135.7681 && foreignStored.lat === 35.0116,
+  JSON.stringify(foreignStored && { place: foreignStored.place, lon: foreignStored.lon, lat: foreignStored.lat }));
+foreignEdit.onUnload();
 
 // —— 我的页导出全部媒体：连点只走一条导出流程 ——
 storage[store.KEY] = [
@@ -1389,6 +1438,30 @@ check('backup restore replaces untouched demo with edited demo',
   JSON.stringify({ note: restoredSeed && restoredSeed.note,
     modal: restoreModal && { title: restoreModal.title, content: restoreModal.content } }));
 wx.getFileSystemManager = origGetFs;
+
+// —— 备份恢复：个人资料写入失败时如实提示，不谎报已恢复 ——
+const profileFailBackupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '备份昵称', avatar: '' }
+});
+wx.getFileSystemManager = () => ({ readFileSync() { return profileFailBackupText; } });
+const origSetStorageSync = wx.setStorageSync;
+wx.setStorageSync = function (key, value) {
+  if (key === 'pj_profile') throw new Error('storage full');
+  return origSetStorageSync(key, value);
+};
+const backupProfileFail = instantiate(backupConfig);
+backupProfileFail.readBackup('/tmp/backup-profile-fail.json');
+wx.setStorageSync = origSetStorageSync;
+wx.getFileSystemManager = origGetFs;
+const profileWriteFailModal = modals[modals.length - 1];
+check('backup restore reports profile write failure honestly',
+  profileWriteFailModal && profileWriteFailModal.content.indexOf('个人资料写入失败') >= 0 &&
+    profileWriteFailModal.content.indexOf('个人资料已恢复') < 0 &&
+    profileWriteFailModal.content.indexOf('昵称已恢复') < 0,
+  JSON.stringify(profileWriteFailModal && profileWriteFailModal.content));
 
 // —— 全部旅程搜索：地点只记区县时搜地级市/省份全称也能命中，自治州支持短名与「X州」 ——
 storage[store.KEY] = [

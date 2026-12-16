@@ -21,9 +21,10 @@ function normalizeVisit(visit) {
   const photos = stringList(visit.photos);
   const favorites = stringList(visit.favorites).filter((path) => photos.indexOf(path) >= 0);
   const cover = typeof visit.cover === 'string' && photos.indexOf(visit.cover) >= 0 ? visit.cover : '';
-  const notes = {};
+  // 照片路径可能是 __proto__ 等原型键，用无原型对象承接备注与缩略图
+  const notes = Object.create(null);
   const rawNotes = visit.photoNotes || {};
-  const thumbs = {};
+  const thumbs = Object.create(null);
   const rawThumbs = visit.photoThumbs || {};
   for (let i = 0; i < photos.length; i++) {
     const note = own(rawNotes, photos[i]);

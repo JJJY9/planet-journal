@@ -522,6 +522,23 @@ const bjStamp = messyStamps.find((s) => s.name === '北京');
 const hzStamp = messyStamps.find((s) => s.name === '浙江');
 check('stampList ignores invalid year when picking latest', bjStamp && bjStamp.year === '2024', JSON.stringify(bjStamp));
 check('stampList leaves year empty when only invalid dates', hzStamp && hzStamp.year === '', JSON.stringify(hzStamp));
+// 存储日期里的裸年份（"2025"）不是完整日期，与日历/统计保持一致，不产生年份或印章年份
+const bareYearYears = china.visitYears([{ date: '2025' }, { date: '2024-05-01' }, { date: 2023 }]);
+check('visitYears ignores bare-year stored dates', bareYearYears.join(',') === '2024', JSON.stringify(bareYearYears));
+const bareYearStamps = china.stampList([{ countryId: '156', place: '北京', date: '2025' }]);
+check('stampList ignores bare-year stored dates', bareYearStamps.length === 1 && bareYearStamps[0].year === '', JSON.stringify(bareYearStamps));
+
+// 省份简称/全称优先于旧地级市的区县别名：天津河北区改成「河北」应归河北省，而不是留在天津
+const hebeiFromTianjin = china.provinceForVisit({ countryId: '156', place: '河北', provinceCode: '28', prefecture: '天津' });
+check('province name beats stale prefecture district alias',
+  hebeiFromTianjin && hebeiFromTianjin.code === '10' && hebeiFromTianjin.name === '河北',
+  JSON.stringify(hebeiFromTianjin));
+const hebeiAttr = china.resolveVisitAttribution({
+  countryId: '156', place: '河北', provinceCode: '28', prefecture: '天津', lon: 117.2, lat: 39.1
+});
+check('stale prefecture alias no longer keeps old province or coords',
+  hebeiAttr.provinceCode === '10' && hebeiAttr.prefecture === '' && hebeiAttr.lon === null && hebeiAttr.lat === null,
+  JSON.stringify(hebeiAttr));
 
 // 完整日期严格校验：异常月份、不存在的日期、紧贴的非法尾字符都拒绝
 const dateCases = [

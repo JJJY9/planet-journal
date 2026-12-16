@@ -241,7 +241,7 @@ Page({
     const activeYear = d.activeYear === 'all' || years.indexOf(d.activeYear) >= 0 ? d.activeYear : 'all';
     const yearRaw = activeYear === 'all'
       ? scoped
-      : scoped.filter((v) => chinaUtil.validYear(v.date) === activeYear);
+      : scoped.filter((v) => chinaUtil.validDate(v && v.date).slice(0, 4) === activeYear);
     let favoriteCount = 0;
     let totalPhotos = 0;
     let totalVideos = 0;

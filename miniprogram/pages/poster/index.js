@@ -190,7 +190,6 @@ Page({
     const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
     const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place, provinceCode: explicitProvince });
     const provinceCode = explicitProvince || (province ? province.code : '');
-    const countryZh = province ? (province.name === place ? '中国' : province.name) : decode(options.countryZh);
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
@@ -201,6 +200,8 @@ Page({
     const prefecture = chinaUtil.prefectureByName(provinceCode, place) ||
       prefectures.find((p) => p.name === place) || null;
     const cityPlace = prefecture ? prefecture.name : place;
+    // 直辖市全称链接（北京市）也要与短名（北京）一样显示「中国」，而不是「北京 · 日期」
+    const countryZh = province ? (province.name === cityPlace ? '中国' : province.name) : decode(options.countryZh);
     let raw;
     if (prefecture) {
       raw = source.filter((visit) => {

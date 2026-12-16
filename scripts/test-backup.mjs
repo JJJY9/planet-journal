@@ -85,6 +85,32 @@ check('duplicate and invalid rows counted', dup.ok && dup.visits.length === 1 &&
 const newer = backup.parseBackup(JSON.stringify({ app: 'planet-journal', version: 99, visits: [] }));
 check('newer backup flagged', newer.ok && newer.newer === true);
 
+// 原型键照片路径（__proto__）的备注与缩略图不能在备份归一化时丢失
+const protoNotesSource = {
+  id: 'vp',
+  countryId: '156',
+  place: '杭州',
+  photos: ['__proto__'],
+  favorites: ['__proto__'],
+  photoNotes: JSON.parse('{"__proto__":"原型备注"}'),
+  photoThumbs: JSON.parse('{"__proto__":"local://photos/thumbs/vp.jpg"}')
+};
+const protoNotesPayload = backup.buildBackup([protoNotesSource], 0);
+const protoNotesVisit = protoNotesPayload.visits[0];
+check('proto photo notes/thumbs kept in backup',
+  Object.prototype.hasOwnProperty.call(protoNotesVisit.photoNotes, '__proto__') &&
+    protoNotesVisit.photoNotes['__proto__'] === '原型备注' &&
+    protoNotesVisit.photoThumbs['__proto__'] === 'local://photos/thumbs/vp.jpg',
+  JSON.stringify(protoNotesVisit.photoNotes) + '|' + JSON.stringify(protoNotesVisit.photoThumbs));
+const protoNotesParsed = backup.parseBackup(JSON.stringify(protoNotesPayload));
+const protoNotesRestored = protoNotesParsed.visits && protoNotesParsed.visits[0];
+check('proto photo notes/thumbs survive backup parse',
+  protoNotesParsed.ok && protoNotesRestored &&
+    Object.prototype.hasOwnProperty.call(protoNotesRestored.photoNotes, '__proto__') &&
+    protoNotesRestored.photoNotes['__proto__'] === '原型备注' &&
+    protoNotesRestored.photoThumbs['__proto__'] === 'local://photos/thumbs/vp.jpg',
+  JSON.stringify(protoNotesRestored && protoNotesRestored.photoNotes));
+
 const protoBackup = backup.parseBackup(JSON.stringify({
   app: 'planet-journal',
   version: 1,

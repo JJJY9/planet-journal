@@ -217,25 +217,28 @@ Page({
         const backupAvatar = parsed.profile.avatar || '';
         const avatarExists = !!backupAvatar && photoUtil.pathExists(backupAvatar);
         let nextAvatar = '';
+        let nextNotice = '';
         if (avatarExists) {
           nextAvatar = backupAvatar;
-          profileNotice = '个人资料已恢复';
+          nextNotice = '个人资料已恢复';
         } else if (backupAvatar) {
           // 备份头像文件不在这台设备上，保留当前头像，避免误删
           nextAvatar = oldProfile.avatar || '';
-          profileNotice = nextAvatar
+          nextNotice = nextAvatar
             ? '昵称已恢复；备份头像不在本机，已保留当前头像'
             : '昵称已恢复；备份头像不在本机，需要重新选择';
         } else {
           // 旧备份可能没有头像字段；保留当前头像，避免误删
           nextAvatar = oldProfile.avatar || '';
-          profileNotice = nextAvatar ? '昵称已恢复；备份没有头像，已保留当前头像' : '个人资料已恢复';
+          nextNotice = nextAvatar ? '昵称已恢复；备份没有头像，已保留当前头像' : '个人资料已恢复';
         }
-        profileUtil.saveProfile({ name: parsed.profile.name, avatar: nextAvatar });
-        const afterProfile = profileUtil.getProfile();
-        // 只有新资料确实写入成功，才删除旧头像文件
-        if (oldProfile.avatar && oldProfile.avatar !== nextAvatar && afterProfile.avatar !== oldProfile.avatar) {
-          photoUtil.removePhoto(oldProfile.avatar);
+        const savedProfile = profileUtil.saveProfile({ name: parsed.profile.name, avatar: nextAvatar });
+        if (!savedProfile.saved) {
+          // 资料写入失败时如实提示，也不删除旧头像文件
+          profileNotice = '个人资料写入失败，昵称与头像未恢复';
+        } else {
+          profileNotice = nextNotice;
+          if (oldProfile.avatar && oldProfile.avatar !== nextAvatar) photoUtil.removePhoto(oldProfile.avatar);
         }
       }
     }

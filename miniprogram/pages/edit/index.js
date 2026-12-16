@@ -87,7 +87,10 @@ Page({
       note: this.data.note.trim()
     };
     if (!this.invalidStoredDate || this.dateEdited) patch.date = this.data.date;
-    if (place !== String(current.place || '').trim()) {
+    const countryId = String(current.countryId || '');
+    // 世界版遗留的境外旅程没有中国省份归属，改地点时不能把原经纬度清成 null
+    const domestic = countryId === '' || countryId === '156' || countryId === '158';
+    if (domestic && place !== String(current.place || '').trim()) {
       const attribution = chinaUtil.resolveVisitAttribution({
         countryId: current.countryId,
         place: place,

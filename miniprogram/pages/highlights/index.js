@@ -5,7 +5,9 @@ const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 
 function yearOf(date) {
-  return chinaUtil.validYear(date) || '未记录年份';
+  // 仅接受完整日期取年份，与旅程列表/日历/统计一致；裸年份（筛选参数）不算记录年份
+  const valid = chinaUtil.validDate(date);
+  return valid ? valid.slice(0, 4) : '未记录年份';
 }
 
 function dateText(date) {
