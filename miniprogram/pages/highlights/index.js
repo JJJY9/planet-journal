@@ -214,6 +214,11 @@ Page({
       const item = items[index++];
       photoUtil.prepareForAlbum(item.path, 'image')
         .then((file) => {
+          if (this.unloaded) {
+            photoUtil.cleanupAlbumFile(file);
+            wx.hideLoading();
+            return;
+          }
           if (!wx.saveImageToPhotosAlbum) {
             photoUtil.cleanupAlbumFile(file);
             failed++;
