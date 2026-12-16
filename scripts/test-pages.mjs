@@ -478,6 +478,156 @@ check('guest china page opens province page in visitor mode',
   navUrls.length === beforeProvinceNav + 1 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
   navUrls[navUrls.length - 1]);
 
+// —— 访客从分享打开小书/日历/统计/全部旅程：不播种示例，只读本机数据，访客身份沿导航传递 ——
+require('../miniprogram/pages/books/index.js');
+const booksConfig = capturedPages.pop();
+require('../miniprogram/pages/calendar/index.js');
+const calendarConfig = capturedPages.pop();
+require('../miniprogram/pages/insights/index.js');
+const insightsConfig = capturedPages.pop();
+
+delete storage[store.KEY];
+storage['pj_last_book_v1'] = { path: '/pages/flipbook/index?countryId=156&place=杭州', name: '杭州', cover: '', at: 1 };
+const guestBooks = instantiate(booksConfig);
+guestBooks.onLoad({ from: 'share' });
+guestBooks.onShow();
+check('guest books page does not seed local storage',
+  storage[store.KEY] === undefined && guestBooks.data.guest === true && guestBooks.data.books.length === 0,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestBooks.data.guest, books: guestBooks.data.books.length }));
+check('guest books page does not clear saved resume book',
+  !!storage['pj_last_book_v1'],
+  JSON.stringify(storage['pj_last_book_v1']));
+const booksShare = guestBooks.onShareAppMessage();
+const booksTimeline = guestBooks.onShareTimeline();
+check('books share carries visitor mode',
+  booksShare.path.indexOf('from=share') >= 0 && booksTimeline.query.indexOf('from=share') >= 0,
+  JSON.stringify({ path: booksShare.path, query: booksTimeline.query }));
+
+const guestCalendar = instantiate(calendarConfig);
+guestCalendar.onLoad({ from: 'share' });
+guestCalendar.onShow();
+check('guest calendar page does not seed local storage',
+  storage[store.KEY] === undefined && guestCalendar.data.guest === true &&
+    guestCalendar.data.hasData === false && guestCalendar.data.years.length === 0,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestCalendar.data.guest, years: guestCalendar.data.years }));
+const calendarShare = guestCalendar.onShareAppMessage();
+const calendarTimeline = guestCalendar.onShareTimeline();
+check('calendar share carries visitor mode',
+  calendarShare.path.indexOf('from=share') >= 0 && calendarTimeline.query.indexOf('from=share') >= 0,
+  JSON.stringify({ path: calendarShare.path, query: calendarTimeline.query }));
+const modalsBeforeGuestDay = modals.length;
+guestCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+check('guest calendar empty day does not offer adding from shared view',
+  modals.length === modalsBeforeGuestDay && toasts[toasts.length - 1] &&
+    toasts[toasts.length - 1].title === '这一天还没有旅程',
+  JSON.stringify(toasts[toasts.length - 1]));
+
+const guestInsights = instantiate(insightsConfig);
+guestInsights.onLoad({ from: 'share' });
+guestInsights.onShow();
+check('guest insights page does not seed local storage',
+  storage[store.KEY] === undefined && guestInsights.data.guest === true && guestInsights.data.hasData === false,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestInsights.data.guest, hasData: guestInsights.data.hasData }));
+const insightsShare = guestInsights.onShareAppMessage();
+const insightsTimeline = guestInsights.onShareTimeline();
+check('insights share carries visitor mode',
+  insightsShare.path.indexOf('from=share') >= 0 && insightsTimeline.query.indexOf('from=share') >= 0,
+  JSON.stringify({ path: insightsShare.path, query: insightsTimeline.query }));
+const beforeInsightsNav = navUrls.length;
+guestInsights.openJourneys();
+guestInsights.openCalendar();
+check('guest insights opens journeys and calendar in visitor mode',
+  navUrls.length === beforeInsightsNav + 2 &&
+    navUrls[navUrls.length - 2].indexOf('from=share') >= 0 &&
+    navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  JSON.stringify(navUrls.slice(beforeInsightsNav)));
+
+const guestJourneys = instantiate(journeysConfig);
+guestJourneys.onLoad({ from: 'share' });
+guestJourneys.onShow();
+check('guest journeys page does not seed local storage',
+  storage[store.KEY] === undefined && guestJourneys.data.guest === true &&
+    guestJourneys.data.readOnly === true && guestJourneys.data.groups.length === 0,
+  JSON.stringify({ stored: storage[store.KEY], guest: guestJourneys.data.guest, groups: guestJourneys.data.groups.length }));
+const journeysShare = guestJourneys.onShareAppMessage();
+const journeysTimeline = guestJourneys.onShareTimeline();
+check('journeys share carries visitor mode',
+  journeysShare.path.indexOf('from=share') >= 0 && journeysTimeline.query.indexOf('from=share') >= 0,
+  JSON.stringify({ path: journeysShare.path, query: journeysTimeline.query }));
+
+// 访客设备已有自己的旅程时，分享页只读展示本机数据，并把访客身份传到下一级页面
+const guestOwnVisit = { id: 'own-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/a.jpg'], videos: [], photoThumbs: {}, createdAt: 1 };
+storage[store.KEY] = [guestOwnVisit];
+const ownBooks = instantiate(booksConfig);
+ownBooks.onLoad({ from: 'share' });
+ownBooks.onShow();
+check('guest books page reads visits already on device',
+  ownBooks.data.books.length === 1 && ownBooks.data.guest === false,
+  JSON.stringify({ books: ownBooks.data.books.length, guest: ownBooks.data.guest }));
+const beforeBookNav = navUrls.length;
+ownBooks.openBook({ currentTarget: { dataset: { index: 0 } } });
+check('guest books page opens flipbook in visitor mode',
+  navUrls.length === beforeBookNav + 1 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  navUrls[navUrls.length - 1]);
+
+const ownCalendar = instantiate(calendarConfig);
+ownCalendar.onLoad({ from: 'share' });
+ownCalendar.onShow();
+check('guest calendar page reads visits already on device',
+  ownCalendar.data.hasData === true && ownCalendar.data.guest === false && ownCalendar.data.activeYear === 2025,
+  JSON.stringify({ hasData: ownCalendar.data.hasData, guest: ownCalendar.data.guest, year: ownCalendar.data.activeYear }));
+const beforeCalendarNav = navUrls.length;
+ownCalendar.openMonthPoster({ currentTarget: { dataset: { month: 8 } } });
+ownCalendar.openMonthBook({ currentTarget: { dataset: { month: 8 } } });
+ownCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+check('guest calendar opens poster, flipbook and city in visitor mode',
+  navUrls.length === beforeCalendarNav + 3 &&
+    navUrls[navUrls.length - 3].indexOf('month=2025-08') >= 0 && navUrls[navUrls.length - 3].indexOf('from=share') >= 0 &&
+    navUrls[navUrls.length - 2].indexOf('mode=month') >= 0 && navUrls[navUrls.length - 2].indexOf('from=share') >= 0 &&
+    navUrls[navUrls.length - 1].indexOf('/packageCity/pages/city/index') >= 0 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  JSON.stringify(navUrls.slice(beforeCalendarNav)));
+
+const ownInsights = instantiate(insightsConfig);
+ownInsights.onLoad({ from: 'share' });
+ownInsights.onShow();
+const beforeOwnInsightsNav = navUrls.length;
+ownInsights.openYearBook({ currentTarget: { dataset: { year: 2025 } } });
+check('guest insights opens year flipbook in visitor mode',
+  ownInsights.data.hasData === true && ownInsights.data.guest === false &&
+    navUrls.length === beforeOwnInsightsNav + 1 &&
+    navUrls[navUrls.length - 1].indexOf('mode=year&year=2025') >= 0 &&
+    navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  JSON.stringify({ hasData: ownInsights.data.hasData, url: navUrls[navUrls.length - 1] }));
+
+const ownJourneys = instantiate(journeysConfig);
+ownJourneys.onLoad({ from: 'share' });
+ownJourneys.onShow();
+const beforeOwnJourneysNav = navUrls.length;
+ownJourneys.openVisit({ currentTarget: { dataset: {
+  country: '156', place: '杭州', countryZh: '中国', provinceCode: '02', prefecture: '杭州', lon: 120.1551, lat: 30.2741 } } });
+check('guest journeys opens city page in visitor mode',
+  ownJourneys.data.readOnly === true && ownJourneys.data.guest === false &&
+    navUrls.length === beforeOwnJourneysNav + 1 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
+  navUrls[navUrls.length - 1]);
+const toastsBeforeEdit = toasts.length;
+ownJourneys.editTrip({ currentTarget: { dataset: { id: 'own-1' } } });
+check('guest journeys refuses edit',
+  navUrls.length === beforeOwnJourneysNav + 1 && toasts.length === toastsBeforeEdit + 1 &&
+    toasts[toasts.length - 1].title.indexOf('只读') >= 0,
+  JSON.stringify(toasts[toasts.length - 1]));
+
+// 正常进入（非分享）仍会播种示例并展示示例数据
+delete storage[store.KEY];
+const normalJourneys = instantiate(journeysConfig);
+normalJourneys.onLoad({});
+normalJourneys.onShow();
+check('normal journeys page still seeds demo visits',
+  Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 10 &&
+    normalJourneys.data.readOnly === false && normalJourneys.data.guest === false,
+  JSON.stringify({ stored: Array.isArray(storage[store.KEY]) ? storage[store.KEY].length : storage[store.KEY],
+    readOnly: normalJourneys.data.readOnly }));
+
 // —— 保存防重复提交：无媒体的添加页第一次点击后立即完成，连点不能再写一条旅程 ——
 storage[store.KEY] = [];
 const quickAdd = instantiate(addConfig);
@@ -702,8 +852,6 @@ check('poster saveToAlbum releases lock after save', lockPoster.data.saving === 
 delete wx.saveImageToPhotosAlbum;
 
 // —— 统计页年度行：这一年已有无媒体旅程时，弹窗说明真实原因并去全部旅程 ——
-require('../miniprogram/pages/insights/index.js');
-const insightsConfig = capturedPages.pop();
 storage[store.KEY] = [
   { id: 'ins1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
 ];

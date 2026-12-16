@@ -2,6 +2,7 @@
   <view class="intro">
     <view class="intro-title">旅行日历</view>
     <view class="intro-sub" wx:if="{{hasData}}">{{activeYear}} 年 · {{calendar.daysTraveled}} 天在路上 · {{calendar.journeys}} 段旅程</view>
+    <view class="intro-sub" wx:elif="{{guest}}">朋友分享了 TA 的旅行日历，记录你自己的出发吧。</view>
     <view class="intro-sub" wx:else>点亮过的日子，会在这里留下颜色。</view>
   </view>
 
@@ -47,8 +48,8 @@
 
   <view class="empty" wx:elif="{{loaded}}">
     <view class="empty-mark">✺</view>
-    <view class="empty-title">日历还是空的</view>
-    <view class="empty-sub">从一次出发开始，日期会慢慢亮起来。</view>
+    <view class="empty-title">{{guest ? '朋友分享了 TA 的旅行日历' : '日历还是空的'}}</view>
+    <view class="empty-sub">{{guest ? '旅程和照片只保存在分享者自己的手机里。记录一次出发，你的日历就会亮起来。' : '从一次出发开始，日期会慢慢亮起来。'}}</view>
     <view class="empty-btn" bindtap="goAdd">＋ 点亮新旅程</view>
   </view>
 

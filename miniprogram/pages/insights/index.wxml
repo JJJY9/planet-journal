@@ -3,6 +3,7 @@
     <view class="intro-title">旅行统计</view>
     <view class="intro-sub" wx:if="{{hasData && stats.firstDate}}">{{stats.firstDate}} — {{stats.lastDate}} · 跨越 {{stats.spanDays}} 天</view>
     <view class="intro-sub" wx:elif="{{hasData}}">共 {{stats.journeys}} 段旅程 · 点亮 {{stats.countries}} 个省份</view>
+    <view class="intro-sub" wx:elif="{{guest}}">朋友分享了 TA 的旅行统计，点亮一个地方就会长出你的节奏。</view>
     <view class="intro-sub" wx:else>还没有旅程数据，先去点亮一个地方。</view>
   </view>
 
@@ -87,8 +88,8 @@
 
   <view class="empty" wx:else>
     <view class="empty-mark">✺</view>
-    <view class="empty-title">还没有可以统计的旅程</view>
-    <view class="empty-sub">去中国足迹点亮一个地方，这里就会长出你的旅行节奏。</view>
+    <view class="empty-title">{{guest ? '朋友分享了 TA 的旅行统计' : '还没有可以统计的旅程'}}</view>
+    <view class="empty-sub">{{guest ? '旅程和照片只保存在分享者自己的手机里。去中国足迹点亮一个地方，这里就会长出你的旅行节奏。' : '去中国足迹点亮一个地方，这里就会长出你的旅行节奏。'}}</view>
     <view class="empty-btn" bindtap="goChina">去点亮第一座城市</view>
   </view>
 
