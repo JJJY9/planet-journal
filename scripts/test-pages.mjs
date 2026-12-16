@@ -1709,6 +1709,43 @@ check('backup restore replaces untouched demo with edited demo',
     modal: restoreModal && { title: restoreModal.title, content: restoreModal.content } }));
 wx.getFileSystemManager = origGetFs;
 
+// —— 备份恢复：远程地址 / 临时路径不算本机媒体，恢复时剔除，视频封面也校验 ——
+storage[store.KEY] = [];
+const remoteBackupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [{
+    id: 'remote-media-visit',
+    countryId: '156',
+    countryZh: '中国',
+    place: '杭州',
+    date: '2025-05-01',
+    photos: ['https://example.com/a.jpg', '/images/seed/coast.jpg'],
+    favorites: ['https://example.com/a.jpg'],
+    cover: 'https://example.com/a.jpg',
+    photoThumbs: { 'https://example.com/a.jpg': 'https://example.com/t.jpg', '/images/seed/coast.jpg': 'http://tmp/thumb.jpg' },
+    videos: [{ src: 'local://videos/remote-media-visit/a.mp4', thumb: 'https://example.com/p.jpg', duration: 3 }]
+  }]
+});
+wx.getFileSystemManager = () => ({ readFileSync() { return remoteBackupText; } });
+const remoteBackupPage = instantiate(backupConfig);
+remoteBackupPage.readBackup('/tmp/backup-remote.json');
+wx.getFileSystemManager = origGetFs;
+const restoredRemote = store.get('remote-media-visit');
+const remoteModal = modals[modals.length - 1];
+check('restore drops remote photo paths and keeps bundled/local media',
+  restoredRemote &&
+    JSON.stringify(restoredRemote.photos) === JSON.stringify(['/images/seed/coast.jpg']) &&
+    restoredRemote.cover === '' &&
+    restoredRemote.favorites.length === 0 &&
+    Object.keys(restoredRemote.photoThumbs).length === 0 &&
+    restoredRemote.videos.length === 1 && restoredRemote.videos[0].thumb === '',
+  JSON.stringify(restoredRemote && { photos: restoredRemote.photos, cover: restoredRemote.cover,
+    thumbs: restoredRemote.photoThumbs, videos: restoredRemote.videos }));
+check('restore modal counts dropped remote photo as missing',
+  remoteModal && remoteModal.title === '备份已恢复' && remoteModal.content.indexOf('有 1 张照片、0 段视频') >= 0,
+  JSON.stringify(remoteModal && { title: remoteModal.title, content: remoteModal.content }));
+
 // —— 备份恢复：个人资料写入失败时如实提示，不谎报已恢复 ——
 const profileFailBackupText = JSON.stringify({
   app: 'planet-journal',

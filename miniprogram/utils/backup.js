@@ -139,7 +139,15 @@ function parseBackup(text) {
   };
 }
 
-// 备份是在别的设备上生成时，local:// 文件不会跟过来；恢复前剔除，避免出现裂图
+// 备份是在别的设备上生成时，local:// 文件不会跟过来；恢复前剔除，避免出现裂图。
+// 照片/视频路径只接受小程序用户目录（local://）与包内示例图（/images/…）：
+// 远程地址、临时路径、原型键或其他任意字符串不是本机媒体，不能留在记录里让页面加载。
+function restorablePath(path, check) {
+  if (typeof path !== 'string' || !path) return false;
+  if (path.indexOf('local://') !== 0 && path.indexOf('/images/') !== 0) return false;
+  return check(path);
+}
+
 function stripMissingMedia(visits, exists) {
   const check = typeof exists === 'function' ? exists : () => true;
   let missingPhotos = 0;
@@ -152,11 +160,11 @@ function stripMissingMedia(visits, exists) {
     const keptNotes = Object.create(null);
     const keptThumbs = Object.create(null);
     visit.photos = (visit.photos || []).filter((path) => {
-      if (check(path)) {
+      if (restorablePath(path, check)) {
         const note = own(notes, path);
         const thumb = own(thumbs, path);
         if (typeof note === 'string' && note) keptNotes[path] = note;
-        if (typeof thumb === 'string' && thumb && check(thumb)) keptThumbs[path] = thumb;
+        if (typeof thumb === 'string' && thumb && restorablePath(thumb, check)) keptThumbs[path] = thumb;
         return true;
       }
       missingPhotos++;
@@ -164,11 +172,17 @@ function stripMissingMedia(visits, exists) {
     });
     visit.favorites = stringList(visit.favorites).filter((path) => visit.photos.indexOf(path) >= 0);
     visit.cover = typeof visit.cover === 'string' && visit.photos.indexOf(visit.cover) >= 0 ? visit.cover : '';
+    // 视频封面同样只保留本机可用的路径：无效封面清空，视频本身仍保留
     visit.videos = (visit.videos || []).filter((video) => {
-      if (video && check(video.src)) return true;
+      if (video && restorablePath(video.src, check)) return true;
       missingVideos++;
       return false;
-    });
+    }).map((video) => ({
+      src: video.src,
+      thumb: restorablePath(video.thumb, check) ? video.thumb : '',
+      duration: Number(video.duration) || 0,
+      size: Number(video.size) || 0
+    }));
     visit.photoNotes = keptNotes;
     visit.photoThumbs = keptThumbs;
     cleaned.push(visit);

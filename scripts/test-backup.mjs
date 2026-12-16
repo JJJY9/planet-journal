@@ -212,21 +212,23 @@ check('valid place kept as string', dirty.visits[0].place === '杭州', dirty.vi
 const dirtyExport = backup.buildBackup([{ id: 'v-x', countryId: '156', place: '杭州', note: 99, date: 2024 }], 0);
 check('export coerces non-string fields', dirtyExport.visits[0].note === '' && dirtyExport.visits[0].date === '', JSON.stringify(dirtyExport.visits[0]));
 
-// 照片路径本身是原型键时，不把 Object 原型上的属性当作备注/缩略图。
+// 照片路径本身是原型键时，恢复时当作无效路径剔除，也不把 Object 原型上的属性当作备注/缩略图。
 const protoClean = backup.stripMissingMedia([{
   id: 'vp',
   countryId: '156',
   place: '杭州',
   photos: ['constructor', '__proto__', 'local://photos/vp/ok.jpg'],
-  favorites: ['constructor', '__proto__'],
+  favorites: ['constructor', '__proto__', 'local://photos/vp/ok.jpg'],
   photoNotes: {},
   photoThumbs: {}
 }], () => true);
-check('prototype-key photo path kept without inherited notes',
-  protoClean.visits[0].photos.length === 3 &&
-  !Object.prototype.hasOwnProperty.call(protoClean.visits[0].photoNotes, 'constructor') &&
-  !Object.prototype.hasOwnProperty.call(protoClean.visits[0].photoThumbs, 'constructor'),
-  JSON.stringify(protoClean.visits[0]));
+check('prototype-key photo paths dropped on restore without inherited notes',
+  JSON.stringify(protoClean.visits[0].photos) === JSON.stringify(['local://photos/vp/ok.jpg']) &&
+  JSON.stringify(protoClean.visits[0].favorites) === JSON.stringify(['local://photos/vp/ok.jpg']) &&
+  protoClean.missingPhotos === 2 &&
+  Object.keys(protoClean.visits[0].photoNotes).length === 0 &&
+  Object.keys(protoClean.visits[0].photoThumbs).length === 0,
+  JSON.stringify(protoClean));
 
 // 昵称截断按字符而不是 UTF-16 码元，不能把 emoji 截成半个代理对
 const emojiName = 'a' + '😀'.repeat(6);
@@ -239,6 +241,67 @@ check('profile name truncates to 12 characters without splitting pairs',
   longEmojiBackup.profile && Array.from(longEmojiBackup.profile.name).length === 12 &&
   !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(longEmojiBackup.profile.name),
   JSON.stringify(longEmojiBackup.profile && longEmojiBackup.profile.name));
+
+// 恢复备份时用真实的 pathExists 校验媒体路径：远程图片地址、临时路径、原型键不再是「本机媒体」，
+// 视频封面也同样校验，避免恢复后在页面里加载远程资源
+global.wx = {
+  env: { USER_DATA_PATH: 'wxfile://usr' },
+  getFileSystemManager: () => ({
+    accessSync(path) {
+      if (path.indexOf('here') < 0) throw new Error('no such file');
+    }
+  })
+};
+const photoUtil = require('../miniprogram/utils/photo.js');
+const remoteCleaned = backup.stripMissingMedia([
+  {
+    id: 'vr',
+    countryId: '156',
+    place: '杭州',
+    photos: ['https://example.com/remote.jpg', 'http://tmp/tmp.jpg', 'constructor', '/images/seed/coast.jpg', 'local://photos/vr/here.jpg'],
+    favorites: ['https://example.com/remote.jpg', '/images/seed/coast.jpg'],
+    cover: 'https://example.com/remote.jpg',
+    photoNotes: { '/images/seed/coast.jpg': '西湖' },
+    photoThumbs: {
+      '/images/seed/coast.jpg': 'https://example.com/thumb.jpg',
+      'local://photos/vr/here.jpg': 'local://photos/thumbs/vr/here_thumb.jpg'
+    },
+    videos: [
+      { src: 'https://example.com/clip.mp4', thumb: '/images/seed/leaf.jpg' },
+      { src: 'local://videos/vr/here.mp4', thumb: 'https://example.com/clip.jpg', duration: 5, size: 100 }
+    ]
+  }
+], photoUtil.pathExists);
+const remoteVisit = remoteCleaned.visits[0];
+check(
+  'remote, temp and prototype photo paths dropped on restore',
+  JSON.stringify(remoteVisit.photos) === JSON.stringify(['/images/seed/coast.jpg', 'local://photos/vr/here.jpg']) &&
+    remoteCleaned.missingPhotos === 3,
+  JSON.stringify({ photos: remoteVisit.photos, missing: remoteCleaned.missingPhotos })
+);
+check(
+  'remote cover and favorites dropped on restore',
+  remoteVisit.cover === '' &&
+    JSON.stringify(remoteVisit.favorites) === JSON.stringify(['/images/seed/coast.jpg']),
+  JSON.stringify({ cover: remoteVisit.cover, favorites: remoteVisit.favorites })
+);
+check(
+  'remote photo thumbnail dropped while local thumbnail kept',
+  !Object.prototype.hasOwnProperty.call(remoteVisit.photoThumbs, '/images/seed/coast.jpg') &&
+    remoteVisit.photoThumbs['local://photos/vr/here.jpg'] === 'local://photos/thumbs/vr/here_thumb.jpg' &&
+    remoteVisit.photoNotes['/images/seed/coast.jpg'] === '西湖',
+  JSON.stringify(remoteVisit.photoThumbs)
+);
+check(
+  'remote video dropped and remote video thumb cleared',
+  remoteCleaned.missingVideos === 1 &&
+    remoteVisit.videos.length === 1 &&
+    remoteVisit.videos[0].src === 'local://videos/vr/here.mp4' &&
+    remoteVisit.videos[0].thumb === '' &&
+    remoteVisit.videos[0].duration === 5,
+  JSON.stringify({ missing: remoteCleaned.missingVideos, videos: remoteVisit.videos })
+);
+delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
