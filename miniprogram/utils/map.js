@@ -138,6 +138,41 @@ function directionOf(lon, lat, centerLon, centerLat) {
   return best;
 }
 
+// 首页地图点按后的城市光点命中：
+// - 落点在某个省份多边形内（code 非空）：只认该省的光点（14px），港澳容差圈附近则比较光点与港澳中心谁更近；
+// - 落点不在任何省份多边形内（code 为空）：厦门、东方、三沙等海岛城市的光点画在省界外，
+//   点在光点附近 9px 内仍应打开城市。
+const CITY_TAP_RADIUS = 14;
+const ANY_CITY_TAP_RADIUS = 9;
+
+function pickCityOnTap(points, code, x, y, tinyDist) {
+  const list = points || [];
+  let nearestAny = null;
+  let bestAny = ANY_CITY_TAP_RADIUS * ANY_CITY_TAP_RADIUS;
+  let nearestCode = null;
+  let bestCode = CITY_TAP_RADIUS * CITY_TAP_RADIUS;
+  for (let i = 0; i < list.length; i++) {
+    const point = list[i];
+    const dx = point.x - x;
+    const dy = point.y - y;
+    const dist = dx * dx + dy * dy;
+    if (dist < bestAny) {
+      bestAny = dist;
+      nearestAny = point;
+    }
+    if (code && point.code === code && dist < bestCode) {
+      bestCode = dist;
+      nearestCode = point;
+    }
+  }
+  if (!code) return nearestAny;
+  let city = nearestCode;
+  if ((code === 'HK' || code === 'MO') && nearestAny && nearestAny.code !== code) {
+    if (tinyDist == null || bestAny <= tinyDist) city = nearestAny;
+  }
+  return city;
+}
+
 function hitCity(areas, x, y) {
   const list = areas || [];
   let best = null;
@@ -193,6 +228,7 @@ module.exports = {
   pointInRing,
   pointInPaths,
   hitArea,
+  pickCityOnTap,
   hitCity,
   touchPoint,
   isTap,

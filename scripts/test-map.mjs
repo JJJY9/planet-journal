@@ -147,6 +147,34 @@ check('city hit by radius', map.hitCity(cityAreas, 12, 12).name === '成都', JS
 check('city miss outside radius', map.hitCity(cityAreas, 30, 30) === null);
 check('city empty safe', map.hitCity([], 1, 1) === null);
 
+// 珍珠点按：光点落在省界外（厦门、东方、三沙）时 code 为空，9px 内仍选中光点
+const tapDots = [
+  { x: 50, y: 50, code: '07', name: '厦门' },
+  { x: 90, y: 90, code: '31', name: '东方' }
+];
+check('dot outside polygons picked when tap misses any province', (map.pickCityOnTap(tapDots, null, 52, 53) || {}).name === '厦门', JSON.stringify(map.pickCityOnTap(tapDots, null, 52, 53)));
+check('dot outside polygons respects 9px radius', map.pickCityOnTap(tapDots, null, 62, 50) === null);
+check('empty dots safe when no province', map.pickCityOnTap([], null, 1, 1) === null);
+check('inside a province only same-province dots match', (map.pickCityOnTap(tapDots, '31', 91, 91) || {}).name === '东方' && map.pickCityOnTap(tapDots, '31', 50, 50) === null);
+check('inside a province picks nearest same-province dot within 14px', (map.pickCityOnTap(tapDots, '07', 60, 50) || {}).name === '厦门');
+check('HK/MO picks nearby dot only when closer than tiny center', (map.pickCityOnTap(tapDots, 'MO', 49, 50, 4) || {}).name === '厦门' && map.pickCityOnTap(tapDots, 'MO', 49, 50, 0) === null && (map.pickCityOnTap(tapDots, 'MO', 49, 50, null) || {}).name === '厦门');
+
+// 真实地图数据：厦门、东方、三沙的光点落在省界外，点按仍需命中城市光点
+const islandDots = [
+  ['07', '厦门'],
+  ['31', '东方'],
+  ['31', '三沙']
+].map(([code, name]) => {
+  const pref = (prefectures[code] || []).find((item) => item.name === name);
+  const p = atMap(pref.lon, pref.lat);
+  return { x: p[0], y: p[1], code: code, name: name };
+});
+for (const dot of islandDots) {
+  check(dot.name + ' dot sits outside province polygons', map.hitArea(realAreas, dot.x, dot.y) === null, map.hitArea(realAreas, dot.x, dot.y));
+  check(dot.name + ' dot still opens city when tapped', (map.pickCityOnTap(islandDots, null, dot.x, dot.y) || {}).name === dot.name);
+}
+check('sea tap far from island dots selects nothing', map.pickCityOnTap(islandDots, null, islandDots[0].x, islandDots[0].y + 40) === null);
+
 const terrainCodes = provinces.order.concat(['HK', 'MO', 'TW']);
 check('terrain covers 34 units', Object.keys(terrain.TERRAIN).length === 34, Object.keys(terrain.TERRAIN).length);
 check('every province has terrain tags and copy', terrainCodes.every((code) => {
@@ -331,6 +359,18 @@ chinaMap.events.length = 0;
 chinaMap.onTouchStart(start([50, 50]));
 chinaMap.onTouch(end([50, 50]));
 check('tap on tiny center keeps MO over nearby city dot', chinaMap.events.length === 1 && chinaMap.events[0].name === 'select' && chinaMap.events[0].detail.code === 'MO', JSON.stringify(chinaMap.events));
+
+// 海岛城市光点落在省界外：点按光点仍打开城市，点空白海面不触发
+chinaMap.hitAreas = [{ code: '07', paths: [[[0, 0], [20, 0], [20, 20], [0, 20]]] }];
+chinaMap.cityPoints = [{ x: 60, y: 60, code: '07', name: '厦门', lon: 118.09, lat: 24.48, countryId: '156', countryZh: '中国' }];
+chinaMap.events.length = 0;
+chinaMap.onTouchStart(start([60, 60]));
+chinaMap.onTouch(end([60, 60]));
+check('city dot outside province polygon opens city on tap', chinaMap.events.length === 1 && chinaMap.events[0].name === 'selectcity' && chinaMap.events[0].detail.name === '厦门', JSON.stringify(chinaMap.events));
+chinaMap.events.length = 0;
+chinaMap.onTouchStart(start([80, 80]));
+chinaMap.onTouch(end([80, 80]));
+check('sea tap away from dots triggers nothing', chinaMap.events.length === 0, JSON.stringify(chinaMap.events));
 for (const [label, file] of [
   ['china-map', 'miniprogram/components/china-map/index.js'],
   ['province-map', 'miniprogram/components/province-map/index.js'],
