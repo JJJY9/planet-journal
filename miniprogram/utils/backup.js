@@ -4,9 +4,18 @@ const APP_ID = 'planet-journal';
 const BACKUP_VERSION = 1;
 const LAST_BACKUP_KEY = 'pj_last_backup';
 
+// 去重并丢弃非字符串/空串：备份里重复的照片路径会让精选、日历和海报把同一张照片数两次
 function stringList(value) {
   if (!Array.isArray(value)) return [];
-  return value.filter((item) => typeof item === 'string' && item);
+  const out = [];
+  const seen = Object.create(null);
+  for (let i = 0; i < value.length; i++) {
+    const item = value[i];
+    if (typeof item !== 'string' || !item || seen[item]) continue;
+    seen[item] = true;
+    out.push(item);
+  }
+  return out;
 }
 
 function own(map, key) {
@@ -104,7 +113,8 @@ function buildBackup(visits, now, profile) {
 function parseBackup(text) {
   let data;
   try {
-    data = JSON.parse(text);
+    // 记事本等编辑器保存 UTF-8 可能带 BOM，JSON.parse 会把 BOM 当非法字符
+    data = JSON.parse(String(text == null ? '' : text).replace(/^\uFEFF/, ''));
   } catch (e) {
     return { ok: false, error: '不是有效的 JSON 备份文件' };
   }
@@ -142,12 +152,33 @@ function parseBackup(text) {
   };
 }
 
+// 本地照片/视频路径必须落在用户目录的固定子目录里，且不能带 .. 或反斜杠穿越；
+// 恢复后删除媒体时按路径 unlink，越界路径（如指向头像目录的「照片」）会误删别的文件。
+function safeLocalMediaPath(path) {
+  if (typeof path !== 'string' || path.indexOf('local://') !== 0) return false;
+  const rel = path.slice('local://'.length);
+  if (!rel || rel.indexOf('..') >= 0 || rel.indexOf('\\') >= 0) return false;
+  return rel.indexOf('photos/') === 0 || rel.indexOf('videos/') === 0;
+}
+
+// 头像只认用户目录 avatar/ 下的本地文件，防止手改/损坏的备份把某张旅程照片写成头像，
+// 之后更换头像时把照片文件删掉。
+function isAvatarPath(path) {
+  if (typeof path !== 'string' || path.indexOf('local://avatar/') !== 0) return false;
+  const rel = path.slice('local://'.length);
+  return rel.length > 'avatar/'.length && rel.indexOf('..') < 0 && rel.indexOf('\\') < 0;
+}
+
 // 备份是在别的设备上生成时，local:// 文件不会跟过来；恢复前剔除，避免出现裂图。
-// 照片/视频路径只接受小程序用户目录（local://）与包内示例图（/images/…）：
+// 照片/视频路径只接受小程序用户目录（local://photos/、local://videos/）与包内示例图（/images/…）：
 // 远程地址、临时路径、原型键或其他任意字符串不是本机媒体，不能留在记录里让页面加载。
 function restorablePath(path, check) {
   if (typeof path !== 'string' || !path) return false;
-  if (path.indexOf('local://') !== 0 && path.indexOf('/images/') !== 0) return false;
+  if (path.indexOf('local://') === 0) {
+    if (!safeLocalMediaPath(path)) return false;
+  } else if (path.indexOf('/images/') !== 0 || path.indexOf('..') >= 0 || path.indexOf('\\') >= 0) {
+    return false;
+  }
   return check(path);
 }
 
@@ -162,8 +193,11 @@ function stripMissingMedia(visits, exists) {
     const thumbs = visit.photoThumbs || {};
     const keptNotes = Object.create(null);
     const keptThumbs = Object.create(null);
+    const seenPhotos = Object.create(null);
     visit.photos = (visit.photos || []).filter((path) => {
+      if (seenPhotos[path]) return false;
       if (restorablePath(path, check)) {
+        seenPhotos[path] = true;
         const note = own(notes, path);
         const thumb = own(thumbs, path);
         if (typeof note === 'string' && note) keptNotes[path] = note;
@@ -205,5 +239,7 @@ module.exports = {
   LAST_BACKUP_KEY,
   buildBackup,
   parseBackup,
-  stripMissingMedia
+  stripMissingMedia,
+  restorablePath,
+  isAvatarPath
 };

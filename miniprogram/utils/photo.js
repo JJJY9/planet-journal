@@ -486,9 +486,26 @@ function removeFile(path) {
     if (!base) return;
     const fs = wx.getFileSystemManager();
     const full = base + '/' + path.slice(LOCAL_PREFIX.length);
-    unlink(fs, full);
-    delete sizeCache[full];
-    bumpMediaVersion();
+    // 容量缓存只在文件真正删掉后才失效：若在异步 unlink 发出前就失效，
+    // 同一同步栈里紧接着调用的 storageUsage() 会把还没删掉的文件重新算进新版本缓存，之后一直偏大
+    const dropCache = () => {
+      delete sizeCache[full];
+      bumpMediaVersion();
+    };
+    if (typeof fs.unlinkSync === 'function') {
+      try {
+        fs.unlinkSync(full);
+      } catch (e) {}
+      dropCache();
+      return;
+    }
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      dropCache();
+    };
+    fs.unlink({ filePath: full, success: done, fail: done });
   } catch (e) {}
 }
 

@@ -74,12 +74,15 @@ Page({
       const year = yearOf(v.date);
       let group = groupIndex[year];
       const photos = v.photos || [];
+      // 已存数据里可能有重复路径（旧备份原样导入），同一段旅程的同一张照片只列一次
+      const seenPaths = Object.create(null);
       for (let j = 0; j < photos.length; j++) {
         const path = photos[j];
-        if (!favoriteSet[path]) continue;
+        if (!favoriteSet[path] || seenPaths[path]) continue;
         if (!photoUtil.pathExists(path)) continue;
         const src = photoUtil.resolvePhotoPath(path);
         if (!src) continue;
+        seenPaths[path] = true;
         if (!group) {
           group = { year: year, count: 0, items: [] };
           groupIndex[year] = group;
@@ -99,6 +102,8 @@ Page({
           provinceCode: v.provinceCode || '',
           prefecture: v.prefecture || '',
           place: v.place || '旅行足迹',
+          // 没填地点的旅程用「旅行足迹」占位显示；跳转城市页必须用原始空地点，否则按占位名匹配不到这段旅程
+          rawPlace: typeof v.place === 'string' ? v.place : '',
           lon: v.lon,
           lat: v.lat,
           dateText: dateText(v.date),
@@ -161,8 +166,9 @@ Page({
   },
 
   openVisit(item) {
+    const place = item.rawPlace != null ? item.rawPlace : item.place;
     let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
-      '&place=' + encodeURIComponent(item.place) +
+      '&place=' + encodeURIComponent(place) +
       '&countryZh=' + encodeURIComponent(item.countryZh) +
       '&provinceCode=' + encodeURIComponent(item.provinceCode || '') +
       '&prefecture=' + encodeURIComponent(item.prefecture || '');

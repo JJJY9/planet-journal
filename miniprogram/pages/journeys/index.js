@@ -7,6 +7,20 @@ function monthText(date) {
   return date ? date.replace(/-/g, '.') : '';
 }
 
+// 搜索词若是日期（2025.08、2025.8.12、2025年8月 等界面显示风格），换成列表里有的 2025-08-12 形式再匹配
+function normalizeQuery(text) {
+  const q = String(text || '').trim().toLowerCase();
+  const match = /^(\d{4})\s*[.\-/年]\s*(\d{1,2})(?:\s*[.\-/月]\s*(\d{1,2})日?)?$/.exec(q);
+  if (!match) return q;
+  const year = match[1];
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return q;
+  if (match[3] == null) return year + '-' + String(month).padStart(2, '0');
+  const day = Number(match[3]);
+  if (day < 1 || day > 31) return q;
+  return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+
 // 照片路径可能是 constructor / __proto__ 等原型键（恢复备份带来），读缩略图只认自有属性。
 function ownText(map, key) {
   if (!map || typeof map !== 'object' || key === null || key === undefined) return '';
@@ -75,6 +89,7 @@ Page({
       const date = chinaUtil.validDate(v.date);
       const year = date.slice(0, 4) || '未标日期';
       const place = v.place || '旅行足迹';
+      const rawPlace = typeof v.place === 'string' ? v.place : '';
       const countryZh = v.countryZh || '';
       const province = chinaUtil.provinceForVisit(v);
       const region = province && province.name === place ? '' : (province ? province.name : countryZh);
@@ -87,6 +102,7 @@ Page({
         prefecture: v.prefecture || '',
         region: region,
         place: place,
+        rawPlace: rawPlace,
         date: monthText(date),
         note: v.note || '',
         cover: cover,
@@ -119,7 +135,7 @@ Page({
 
   render() {
     const entries = this.entries || [];
-    const q = String(this.data.query || '').trim().toLowerCase();
+    const q = normalizeQuery(this.data.query);
     const activeYear = this.data.activeYear;
     const groups = [];
     const byYear = {};

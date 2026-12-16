@@ -44,6 +44,10 @@ Page({
     });
   },
 
+  onUnload() {
+    this.unloaded = true;
+  },
+
   exportBackup() {
     if (this.data.exporting) return;
     const visits = store.all();
@@ -88,21 +92,23 @@ Page({
       try {
         wx.setStorageSync(LAST_BACKUP_KEY, Date.now());
       } catch (e) {}
-      this.onShow();
+      if (!this.unloaded) this.onShow();
     };
 
     const fallback = () => {
+      if (this.unloaded) return;
       wx.showModal({
         title: '分享不可用',
         content: '可以复制备份内容，粘贴保存到备忘录或电脑。',
         confirmText: '复制',
         cancelText: '取消',
         success: (res) => {
-          if (!res.confirm) return;
+          if (!res.confirm || this.unloaded) return;
           wx.setClipboardData({
             data: json,
             success: () => {
               remember();
+              if (this.unloaded) return;
               wx.showModal({
                 title: '已复制备份',
                 content: '备份内容已复制到剪贴板，可以粘贴保存到备忘录或电脑。',
@@ -110,6 +116,7 @@ Page({
               });
             },
             fail: (err) => {
+              if (this.unloaded) return;
               if (privacyUtil.explain(err)) return;
               wx.showModal({
                 title: '备份已生成',
@@ -133,10 +140,12 @@ Page({
       fileName: name,
       success: () => {
         remember();
+        if (this.unloaded) return;
         this.setData({ exporting: false });
         wx.showToast({ title: '备份已发送', icon: 'success' });
       },
       fail: (err) => {
+        if (this.unloaded) return;
         this.setData({ exporting: false });
         const msg = (err && err.errMsg) || '';
         if (msg.indexOf('cancel') >= 0) return;
@@ -216,10 +225,9 @@ Page({
         // 旧版备份默认会写入未修改的「旅行者」，不要覆盖当前自定义资料
         profileNotice = '备份没有自定义资料，已保留当前昵称与头像';
       } else {
-        // 头像只认本机用户目录里的文件：包内图片、远程地址或任意字符串都不是能恢复的头像，
-        // 当作存在会写入裂图路径并删掉当前头像文件
-        const avatarExists = !!backupAvatar && backupAvatar.indexOf(photoUtil.LOCAL_PREFIX) === 0 &&
-          photoUtil.pathExists(backupAvatar);
+        // 头像只认本机用户目录 avatar/ 下的文件：包内图片、远程地址、其他目录或任意字符串都不是能恢复的头像，
+        // 当作存在会写入裂图路径，之后更换头像还会把那个文件删掉
+        const avatarExists = backupUtil.isAvatarPath(backupAvatar) && photoUtil.pathExists(backupAvatar);
         // 备份里没有昵称（只带头像或脏数据）时保留当前昵称，不用默认「旅行者」覆盖
         const restoreName = backupName || oldProfile.name;
         let nextAvatar = '';

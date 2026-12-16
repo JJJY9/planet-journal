@@ -112,6 +112,16 @@ for (const wxml of wxmlFiles) {
 }
 check('active-state tap targets announce selection in aria-label', silentActive.length === 0, silentActive.join(', '));
 
+// —— 2d. 模板花括号必须成对：漏写的 {{ 或多余的 }} 会把表达式源码原样渲染到页面上 ——
+const unbalancedTpl = [];
+for (const wxml of wxmlFiles) {
+  const tpl = fs.readFileSync(wxml, 'utf8');
+  const open = (tpl.match(/\{\{/g) || []).length;
+  const close = (tpl.match(/\}\}/g) || []).length;
+  if (open !== close) unbalancedTpl.push(path.relative(ROOT, wxml) + ' (' + open + '/' + close + ')');
+}
+check('wxml mustache braces are balanced', unbalancedTpl.length === 0, unbalancedTpl.join(', '));
+
 // —— 3. 关键读屏标签覆盖：日历日期格、照片卡片、旅程卡片、小书卡片带上动态朗读文本 ——
 const requiredLabels = [
   ['pages/add/index.wxml', 'aria-label="移除第 {{index + 1}} 张照片"'],
@@ -147,7 +157,9 @@ const requiredLabels = [
   ['pages/me/index.wxml', 'bindtap="exportAllMedia" aria-role="button"'],
   ['pages/welcome/index.wxml', 'class="skip" bindtap="skip" aria-role="button"'],
   // 首页地图页脚与画布左下角一致，同时标注审图号与数据来源
-  ['components/china-map/index.wxml', "审图号 ' + reviewNumber + ' · ' + (source || '天地图')"]
+  ['components/china-map/index.wxml', "审图号 ' + reviewNumber + ' · ' + (source || '天地图')"],
+  // 城市页地图来源文字必须是完整的模板表达式，读屏标签之外还要有可见的审图号标注
+  ['packageCity/pages/city/index.wxml', "审图号 ' + mapReviewNumber + ' · ' + mapSource : '城市/区县边界 · 非标准地图'}}"]
 ];
 for (const pair of requiredLabels) {
   const file = path.join(ROOT, pair[0]);

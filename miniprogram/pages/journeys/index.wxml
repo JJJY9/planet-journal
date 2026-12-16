@@ -7,7 +7,7 @@
 
   <view class="search-bar">
     <text class="search-icon">⌕</text>
-    <input class="search-input" value="{{query}}" placeholder="搜索城市、省份或备注" placeholder-class="placeholder" bindinput="onInput" aria-label="搜索城市、省份或备注" />
+    <input class="search-input" value="{{query}}" placeholder="搜索城市、省份、日期或备注" placeholder-class="placeholder" bindinput="onInput" aria-label="搜索城市、省份、日期或备注" />
     <view class="search-clear" wx:if="{{query}}" bindtap="clearQuery" aria-role="button" aria-label="清除搜索">×</view>
   </view>
 
@@ -26,7 +26,7 @@
   <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:key="year">
     <view class="year">{{group.year}}</view>
     <view class="trip" wx:for="{{group.items}}" wx:for-item="trip" wx:key="id"
-      data-country="{{trip.countryId}}" data-place="{{trip.place}}" data-country-zh="{{trip.countryZh}}"
+      data-country="{{trip.countryId}}" data-place="{{trip.rawPlace}}" data-country-zh="{{trip.countryZh}}"
       data-province-code="{{trip.provinceCode}}" data-prefecture="{{trip.prefecture}}"
       data-lon="{{trip.lon}}" data-lat="{{trip.lat}}" bindtap="openVisit" aria-role="button"
       aria-label="{{trip.place}}{{trip.region ? '，' + trip.region : ''}}，{{trip.date}}{{trip.photoCount ? '，' + trip.photoCount + ' 张照片' : ''}}{{trip.videoCount ? '，' + trip.videoCount + ' 段视频' : ''}}{{trip.note ? '，' + trip.note : ''}}{{trip.isDemo ? '，示例旅程' : ''}}">
