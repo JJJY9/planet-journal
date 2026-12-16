@@ -1600,6 +1600,103 @@ check('failed profile save without old avatar still removes orphan new avatar',
 wx.setStorageSync = origProfileSetStorage;
 wx.getFileSystemManager = origProfileFs;
 
+// —— 照片备注 / 缩略图映射：恢复备份带来的 __proto__ 照片路径在写备注、删除、批量删除与补充照片时不丢键 ——
+const protoMediaVisit = () => ({
+  id: 'proto-media',
+  countryId: '156',
+  countryZh: '中国',
+  place: '杭州',
+  date: '2025-08-12',
+  photos: ['__proto__', 'local://photos/b.jpg'],
+  photoNotes: JSON.parse('{"__proto__":"旧备注","local://photos/b.jpg":"另一张"}'),
+  photoThumbs: JSON.parse('{"__proto__":"local://photos/t0.jpg","local://photos/b.jpg":"local://photos/tb.jpg"}'),
+  favorites: [],
+  videos: [],
+  createdAt: 2
+});
+const hasOwn = (obj, key) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
+const protoMapsPreserved = (visit) => visit &&
+  JSON.stringify(visit.photos) === JSON.stringify(['__proto__']) &&
+  hasOwn(visit.photoNotes, '__proto__') && visit.photoNotes['__proto__'] === '旧备注' &&
+  !hasOwn(visit.photoNotes, 'local://photos/b.jpg') &&
+  hasOwn(visit.photoThumbs, '__proto__') && visit.photoThumbs['__proto__'] === 'local://photos/t0.jpg' &&
+  !hasOwn(visit.photoThumbs, 'local://photos/b.jpg');
+
+const origEditableModal = wx.showModal;
+wx.showModal = (opts) => {
+  modals.push(opts);
+  if (opts && opts.success) opts.success({ confirm: true, content: opts.editable ? ' 新备注 ' : '' });
+};
+storage[store.KEY] = [protoMediaVisit()];
+const protoNotePage = instantiate(cityConfig);
+protoNotePage.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+protoNotePage.onShow();
+protoNotePage.editPhotoNote({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+wx.showModal = origEditableModal;
+const noteModal = modals[modals.length - 1];
+const noteStored = (storage[store.KEY] || [])[0];
+check('editPhotoNote reads existing note for prototype-key photo path',
+  noteModal && noteModal.editable && noteModal.content === '旧备注',
+  JSON.stringify(noteModal && { editable: noteModal.editable, content: noteModal.content }));
+check('editPhotoNote saves note on prototype-key photo path and keeps other maps',
+  noteStored && hasOwn(noteStored.photoNotes, '__proto__') && noteStored.photoNotes['__proto__'] === '新备注' &&
+    noteStored.photoNotes['local://photos/b.jpg'] === '另一张' &&
+    hasOwn(noteStored.photoThumbs, '__proto__') && noteStored.photoThumbs['__proto__'] === 'local://photos/t0.jpg' &&
+    noteStored.photoThumbs['local://photos/b.jpg'] === 'local://photos/tb.jpg',
+  JSON.stringify(noteStored && { notes: Object.keys(noteStored.photoNotes || {}), thumbs: Object.keys(noteStored.photoThumbs || {}) }));
+
+storage[store.KEY] = [protoMediaVisit()];
+const protoRemovePage = instantiate(cityConfig);
+protoRemovePage.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+protoRemovePage.onShow();
+protoRemovePage.removeMedia({ currentTarget: { dataset: { vindex: 0, index: 1 } } });
+const removedStored = (storage[store.KEY] || [])[0];
+check('removeMedia keeps prototype-key note/thumb entries when deleting another photo',
+  protoMapsPreserved(removedStored),
+  JSON.stringify(removedStored && { photos: removedStored.photos, notes: Object.keys(removedStored.photoNotes || {}), thumbs: Object.keys(removedStored.photoThumbs || {}) }));
+
+storage[store.KEY] = [protoMediaVisit()];
+const protoBatchPage = instantiate(cityConfig);
+protoBatchPage.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+protoBatchPage.onShow();
+protoBatchPage.enterSelectMode();
+protoBatchPage.onPhotoTap({ currentTarget: { dataset: { vindex: 0, index: 1 } } });
+protoBatchPage.deleteSelected();
+const batchStored = (storage[store.KEY] || [])[0];
+check('batch delete keeps prototype-key note/thumb entries when removing another photo',
+  protoMapsPreserved(batchStored),
+  JSON.stringify(batchStored && { photos: batchStored.photos, notes: Object.keys(batchStored.photoNotes || {}), thumbs: Object.keys(batchStored.photoThumbs || {}) }));
+
+storage[store.KEY] = [{
+  id: 'proto-append',
+  countryId: '156',
+  countryZh: '中国',
+  place: '杭州',
+  date: '2025-08-12',
+  photos: ['__proto__'],
+  photoNotes: JSON.parse('{"__proto__":"旧备注"}'),
+  photoThumbs: JSON.parse('{"__proto__":"local://photos/t0.jpg"}'),
+  favorites: [],
+  videos: [],
+  createdAt: 2
+}];
+const origSavePhotoSet = photoUtil.savePhotoSet;
+photoUtil.savePhotoSet = () => Promise.resolve({ src: 'local://photos/new/0.jpg', thumb: 'local://photos/new/0_thumb.jpg' });
+const protoAppend = instantiate(addConfig);
+protoAppend.onLoad({ visitId: encodeURIComponent('proto-append') });
+protoAppend.setData({ photos: ['/tmp/new-photo.jpg'] });
+protoAppend.save();
+await new Promise((resolve) => setTimeout(resolve, 20));
+protoAppend.onUnload();
+photoUtil.savePhotoSet = origSavePhotoSet;
+const appended = (storage[store.KEY] || [])[0];
+check('append mode keeps prototype-key thumb while merging new photo thumb',
+  appended && JSON.stringify(appended.photos) === JSON.stringify(['__proto__', 'local://photos/new/0.jpg']) &&
+    hasOwn(appended.photoThumbs, '__proto__') && appended.photoThumbs['__proto__'] === 'local://photos/t0.jpg' &&
+    appended.photoThumbs['local://photos/new/0.jpg'] === 'local://photos/new/0_thumb.jpg' &&
+    hasOwn(appended.photoNotes, '__proto__') && appended.photoNotes['__proto__'] === '旧备注',
+  JSON.stringify(appended && { photos: appended.photos, thumbs: Object.keys(appended.photoThumbs || {}) }));
+
 // —— 省份页方位筛选计数：省直辖县级单位也计入筛选后的城市数，与筛选 chip 计数一致 ——
 delete storage[store.KEY];
 const hubeiProvince = instantiate(provinceConfig);

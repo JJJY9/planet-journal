@@ -286,6 +286,23 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   const albumLocal = await photoUtil.prepareForAlbum('local://photos/392-123/0.jpg', 'image');
   check('user photo used directly for album export', albumLocal.temp === false && albumLocal.path === 'wxfile://usr/photos/392-123/0.jpg');
 
+  // —— copyMediaMap：照片路径是 __proto__ 等原型键时复制不能丢键 ——
+  const protoSource = JSON.parse('{"__proto__":"旧备注","local://photos/a.jpg":"备注","empty":""}');
+  const copied = photoUtil.copyMediaMap(protoSource, { 'local://photos/b.jpg': '后加' });
+  check('copyMediaMap keeps prototype-key entries as own properties',
+    Object.prototype.hasOwnProperty.call(copied, '__proto__') && copied['__proto__'] === '旧备注' &&
+      copied['local://photos/a.jpg'] === '备注' && copied['local://photos/b.jpg'] === '后加' &&
+      Object.getPrototypeOf(copied) === null,
+    JSON.stringify({ keys: Object.keys(copied) }));
+  check('copyMediaMap drops empty values and ignores invalid sources',
+    !Object.prototype.hasOwnProperty.call(copied, 'empty') &&
+      Object.keys(photoUtil.copyMediaMap(null, 'x', { a: 1 })).length === 0,
+    JSON.stringify(Object.keys(copied)));
+  const merged = photoUtil.copyMediaMap(copied, { 'local://photos/a.jpg': '新备注' });
+  check('copyMediaMap later source overrides without losing __proto__ key',
+    merged['local://photos/a.jpg'] === '新备注' && merged['__proto__'] === '旧备注',
+    JSON.stringify(merged));
+
   console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
   process.exit(failed ? 1 : 0);
 })();
