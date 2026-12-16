@@ -2722,6 +2722,35 @@ check('city album failure after unload does not show permission modal or toast',
   modals.length === cityPhotoModals && toasts.length === cityPhotoToasts,
   JSON.stringify({ modals: modals.length - cityPhotoModals, toasts: toasts.length - cityPhotoToasts }));
 
+// —— 城市页：准备相册临时文件期间离开页面，晚到的准备结果不再调用保存、清理临时文件并收起加载框 ——
+let pendingCityAlbumCopy = null;
+const cityPrepUnlinked = [];
+wx.getFileSystemManager = () => ({
+  mkdirSync() {},
+  accessSync() {},
+  statSync() { return { size: 0, isDirectory: false }; },
+  readdirSync() { return []; },
+  copyFile(opts) { pendingCityAlbumCopy = opts; },
+  unlink(opts) { cityPrepUnlinked.push(opts.filePath); if (opts.success) opts.success(); },
+  rmdirSync() {}
+});
+const prepCity = instantiate(cityConfig);
+prepCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+prepCity.onShow();
+prepCity.exportPhotos(['/images/seed/bamboo.jpg']);
+await new Promise((resolve) => setTimeout(resolve, 10));
+const pendingCityCopy = pendingCityAlbumCopy;
+const cityPrepCallsBefore = albumTestCalls.length;
+const cityPrepHideBefore = albumLoading.hide;
+prepCity.onUnload();
+pendingCityCopy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+wx.getFileSystemManager = origFsForPrepare;
+check('city unload while preparing album file skips save, cleans temp and hides loading',
+  !!pendingCityCopy && albumTestCalls.length === cityPrepCallsBefore && albumLoading.hide === cityPrepHideBefore + 1 &&
+    cityPrepUnlinked.length === 1 && cityPrepUnlinked[0].indexOf('/userdata/album-tmp/') === 0,
+  JSON.stringify({ calls: albumTestCalls.length - cityPrepCallsBefore, hides: albumLoading.hide - cityPrepHideBefore, unlinked: cityPrepUnlinked }));
+
 storage[store.KEY] = [{
   id: 'flip-leave', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02',
   date: '2025-08-12', photos: ['local://photos/f1.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
@@ -2815,6 +2844,45 @@ const videoMe = instantiate(meConfig);
 videoMe.exportAllMedia();
 check('me export videos only asks privacy with video copy',
   privacyUtil.consumePendingHint() === 'saveVideoToPhotosAlbum');
+
+// —— 我的页：隐私授权返回或批量导出途中离开页面，不再弹确认/提示，也不继续保存剩余媒体 ——
+storage[store.KEY] = [{
+  id: 'me-leave-privacy', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/m5.jpg'], videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const mePrivacyDrop = instantiate(meConfig);
+const mePrivacyModals = modals.length;
+const mePrivacyCalls = albumTestCalls.length;
+mePrivacyDrop.exportAllMedia();
+mePrivacyDrop.onUnload();
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('me privacy authorization resolving after unload does not open modal or export',
+  modals.length === mePrivacyModals && albumTestCalls.length === mePrivacyCalls,
+  JSON.stringify({ modals: modals.length - mePrivacyModals, calls: albumTestCalls.length - mePrivacyCalls }));
+
+storage[store.KEY] = [{
+  id: 'me-leave-export', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/m6.jpg', 'local://photos/m7.jpg'], videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const meExportDrop = instantiate(meConfig);
+const meExportToasts = toasts.length;
+const meExportHideBefore = albumLoading.hide;
+const meExportCallsBefore = albumTestCalls.length;
+meExportDrop.exportAllMedia();
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const meExportStarted = albumTestCalls.length - meExportCallsBefore;
+meExportDrop.onUnload();
+albumTestCalls[albumTestCalls.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('me export all stops after page unload',
+  meExportStarted === 1 && albumTestCalls.length === meExportCallsBefore + 1 &&
+    toasts.length === meExportToasts && albumLoading.hide === meExportHideBefore + 1,
+  JSON.stringify({ started: meExportStarted, calls: albumTestCalls.length - meExportCallsBefore,
+    toasts: toasts.length - meExportToasts, hides: albumLoading.hide - meExportHideBefore }));
 
 const shareMenuCalls = [];
 wx.showShareImageMenu = (opts) => { shareMenuCalls.push(opts); };
