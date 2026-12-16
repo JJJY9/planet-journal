@@ -23,6 +23,14 @@ Page({
     wx.setNavigationBarTitle({ title: '个人资料' });
   },
 
+  onUnload() {
+    this.unloaded = true;
+    if (this.backTimer) {
+      clearTimeout(this.backTimer);
+      this.backTimer = null;
+    }
+  },
+
   onChooseAvatar(e) {
     const url = e.detail && e.detail.avatarUrl;
     if (!url) return;
@@ -52,7 +60,7 @@ Page({
   },
 
   save() {
-    if (this.data.saving) return;
+    if (this.saving || this.submitted) return;
     privacyUtil.ensureAuthorized('nickname').then((ok) => {
       if (!ok) return;
       this.doSave();
@@ -60,15 +68,18 @@ Page({
   },
 
   doSave() {
-    if (this.data.saving) return;
+    if (this.saving || this.submitted || this.unloaded) return;
     const name = String(this.data.name || '').trim() || profileUtil.DEFAULT_NAME;
+    this.saving = true;
     this.setData({ saving: true });
-    const finish = (avatar, oldAvatar) => {
+    const finish = (avatar, oldAvatar, freshAvatar) => {
       const saved = profileUtil.saveProfile({ name: name, avatar: avatar });
-      this.setData({ saving: false });
       if (!saved.saved) {
-        // 资料没写成功时不要留下新头像文件或删掉旧头像。
-        if (oldAvatar && avatar && avatar !== oldAvatar) photoUtil.removePhoto(avatar);
+        // 资料没写成功时只清理这次刚复制进来的新头像，旧头像保持不动。
+        if (freshAvatar && avatar) photoUtil.removePhoto(avatar);
+        if (this.unloaded) return;
+        this.saving = false;
+        this.setData({ saving: false });
         wx.showModal({
           title: '保存失败',
           content: '本地存储写入失败，资料未保存。请清理微信存储空间后重试。',
@@ -77,17 +88,32 @@ Page({
         return;
       }
       if (oldAvatar && oldAvatar !== avatar) photoUtil.removePhoto(oldAvatar);
+      // 成功到返回上一页之间不允许再次提交
+      this.submitted = true;
+      if (this.unloaded) return;
+      this.setData({
+        saving: false,
+        avatar: avatar ? photoUtil.resolvePhotoPath(avatar) : '',
+        avatarRaw: avatar,
+        avatarTemp: '',
+        avatarRemoved: false,
+        initial: profileUtil.initialOf(saved.name)
+      });
       wx.showToast({ title: '资料已保存', icon: 'success', duration: 600 });
-      setTimeout(() => {
+      this.backTimer = setTimeout(() => {
+        this.backTimer = null;
+        if (this.unloaded) return;
         wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/me/index' }) });
       }, 600);
     };
     if (this.data.avatarTemp) {
       photoUtil.saveAvatar(this.data.avatarTemp)
         .then((rel) => {
-          finish(rel, this.data.avatarRaw);
+          finish(rel, this.data.avatarRaw, true);
         })
         .catch(() => {
+          if (this.unloaded) return;
+          this.saving = false;
           this.setData({ saving: false });
           wx.showToast({ title: '头像保存失败，请重试', icon: 'none' });
         });
