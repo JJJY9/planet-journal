@@ -39,6 +39,8 @@ function settleEntry(entry, event, buttonId) {
 // 只由 app.js 在 onLaunch 注册一次；所有页面共享这个回调
 function handlePrivacyNeed(resolve, eventInfo) {
   if (typeof resolve !== 'function') return;
+  // 有新的授权请求弹出说明离页取消留下的静默名额已过期，真实拒绝仍要弹提示
+  privacyUtil.clearCancelled();
   const entry = {
     resolve: resolve,
     referrer: (eventInfo && eventInfo.referrer) || privacyUtil.consumePendingHint() || '',

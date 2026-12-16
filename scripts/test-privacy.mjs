@@ -240,6 +240,30 @@ calls.modal = null;
 privacy.explain({ errno: 104 });
 check('third failure after cancellations shows modal', !!calls.modal && calls.modal.title === '需要同意隐私保护');
 
+// 离页取消留下的静默名额遇到新的授权请求即作废，紧接着的真实拒绝仍要弹说明
+privacy.noteGateCancelled(1);
+global.getCurrentPages = () => [{ route: 'pages/me/index', selectComponent: () => gate }];
+appConfig.handlePrivacyNeed(() => {}, { referrer: 'chooseMedia' });
+calls.modal = null;
+check(
+  'new privacy request clears stale cancel tokens',
+  privacy.explain({ errMsg: 'chooseMedia:fail privacy permission is not authorized', errno: 104 }) === true &&
+    !!calls.modal &&
+    calls.modal.title === '需要同意隐私保护'
+);
+appConfig.settlePrivacy('agree');
+privacy.noteGateCancelled(1);
+wx.requirePrivacyAuthorize = (opts) => {
+  if (opts.fail) opts.fail({ errMsg: 'privacy permission is not authorized', errno: 104 });
+};
+calls.modal = null;
+check(
+  'new ensureAuthorized clears stale cancel tokens',
+  (await privacy.ensureAuthorized('chooseMedia')) === false &&
+    !!calls.modal &&
+    calls.modal.title === '需要同意隐私保护'
+);
+
 global.getCurrentPages = () => [{ route: 'pages/add/index' }];
 
 // 隐私门点「暂不使用」不再额外弹 toast：说明弹窗已按动作给出文案

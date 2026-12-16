@@ -180,5 +180,22 @@ const onlyBad = books.buildBooks([
 check('books with only malformed dates fall back to newest createdAt cover',
   onlyBad.cover === 'cover-new', onlyBad.cover);
 
+// 境外书名去掉首尾空白：封面键、翻页手账查询与最近翻看校验都按同一书名比对
+const foreignBook = books.buildBooks([
+  { countryId: '392', countryZh: '日本', place: ' 东京 ', date: '2025-05-01', photos: ['a'], videos: [] }
+], () => 'cover')[0];
+check('foreign book name trimmed', foreignBook.name === '东京', foreignBook.name);
+check('foreign book key uses trimmed name', foreignBook.key === bookCover.keyForBook('392', '', '东京'), foreignBook.key);
+const blankNameBook = books.buildBooks([
+  { countryId: '392', countryZh: '日本', place: '   ', photos: ['a'], videos: [] }
+], () => 'cover')[0];
+check('blank place book falls back to 旅行', blankNameBook.name === '旅行', blankNameBook.name);
+check('resume matches trimmed foreign book with filter year',
+  lastBook.isValid(
+    { path: '/pages/flipbook/index?countryId=392&place=' + encodeURIComponent('东京') + '&filterYear=2025' },
+    [foreignBook],
+    [{ countryId: '392', place: ' 东京 ', date: '2025-05-01', photos: ['a'], videos: [] }]
+  ));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
