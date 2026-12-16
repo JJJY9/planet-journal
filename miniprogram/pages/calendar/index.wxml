@@ -8,7 +8,8 @@
 
   <view class="year-row">
     <scroll-view class="year-tabs" scroll-x="{{true}}" wx:if="{{years.length}}">
-      <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this"
+      <view class="year-tab {{activeYear === item ? 'active' : ''}}" wx:for="{{years}}" wx:key="*this" aria-role="button"
+        aria-label="{{item}} 年{{activeYear === item ? '，当前已选' : ''}}"
         data-year="{{item}}" bindtap="selectYear">{{item}}</view>
     </scroll-view>
     <view class="add-trip" bindtap="goAdd" aria-role="button">＋ 添加</view>
@@ -51,7 +52,7 @@
     <view class="empty-mark">✺</view>
     <view class="empty-title">{{guest ? '朋友分享了 TA 的旅行日历' : '日历还是空的'}}</view>
     <view class="empty-sub">{{guest ? '旅程和照片只保存在分享者自己的手机里。记录一次出发，你的日历就会亮起来。' : '从一次出发开始，日期会慢慢亮起来。'}}</view>
-    <view class="empty-btn" bindtap="goAdd">＋ 点亮新旅程</view>
+    <view class="empty-btn" bindtap="goAdd" aria-role="button">＋ 点亮新旅程</view>
   </view>
 
   <view class="motto">出发的日子，都值得被圈出来。</view>

@@ -30,7 +30,7 @@
 
   <view class="demo-note" wx:if="{{demoCount}}">
     <text class="demo-text">{{demoOnly ? '当前是 ' + demoCount + ' 段示例旅程' : '还包含 ' + demoCount + ' 段示例旅程'}}</text>
-    <text class="demo-action" bindtap="clearDemo">{{demoOnly ? '开始我的星球' : '清除示例'}}</text>
+    <text class="demo-action" bindtap="clearDemo" aria-role="button">{{demoOnly ? '开始我的星球' : '清除示例'}}</text>
   </view>
 
   <view class="memory-card" wx:if="{{loaded && memory}}" bindtap="openMemory" aria-role="button"
@@ -49,7 +49,7 @@
   <view class="banner" wx:if="{{!visitedProvinceCount}}">
     <view class="banner-title">{{guestMap ? '朋友分享了 TA 的足迹地图' : '从第一座城市开始'}}</view>
     <view class="banner-sub">{{guestMap ? '记录你自己的旅程，点亮属于你的星球。' : '点亮省份后，这里会出现你的中国足迹。'}}</view>
-    <view class="banner-btn" bindtap="goAdd">＋ 记录第一段旅程</view>
+    <view class="banner-btn" bindtap="goAdd" aria-role="button">＋ 记录第一段旅程</view>
   </view>
 
   <view class="grid">
@@ -75,6 +75,6 @@
 
   <view class="unknown" wx:if="{{unknownCount}}">另有 {{unknownCount}} 座手动添加的城市未归类</view>
 
-  <view class="add-cta" bindtap="goAdd">＋ 添加一段旅程</view>
+  <view class="add-cta" bindtap="goAdd" aria-role="button">＋ 添加一段旅程</view>
   <view class="motto"><text class="motto-dot"></text>去过的地方，都会发光。</view>
 </view>

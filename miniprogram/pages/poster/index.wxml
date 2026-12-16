@@ -11,8 +11,8 @@
         <view class="guest-card-sub">这张海报由朋友的本地照片生成，照片不会上传云端。你也可以把走过的城市收进自己的星球。</view>
       </view>
       <view class="guest-actions">
-        <view class="guest-btn" bindtap="startJourney">开始记录我的旅行</view>
-        <view class="guest-link" bindtap="openHelp">使用说明 ›</view>
+        <view class="guest-btn" bindtap="startJourney" aria-role="button">开始记录我的旅行</view>
+        <view class="guest-link" bindtap="openHelp" aria-role="button">使用说明 ›</view>
       </view>
     </view>
   </block>

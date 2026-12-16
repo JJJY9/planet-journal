@@ -14,7 +14,7 @@
     <view class="empty-heart">♥</view>
     <view class="empty-title">还没有精选照片</view>
     <view class="empty-sub">在城市相册长按照片，点「加入精选」。</view>
-    <view class="empty-btn" bindtap="goJourneys">去我的旅程</view>
+    <view class="empty-btn" bindtap="goJourneys" aria-role="button">去我的旅程</view>
   </view>
 
   <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:key="year">
