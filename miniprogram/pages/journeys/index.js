@@ -76,7 +76,6 @@ Page({
       const countryZh = v.countryZh || '';
       const province = chinaUtil.provinceForVisit(v);
       const region = province && province.name === place ? '' : (province ? province.name : countryZh);
-      const regionSearch = province ? province.name : countryZh;
       yearSet[year] = true;
       entries.push({
         id: v.id,
@@ -95,7 +94,7 @@ Page({
         lat: v.lat,
         year: year,
         isDemo: store.isUntouchedSeed(v),
-        searchText: (place + ' ' + regionSearch + ' ' + (v.note || '') + ' ' + date).toLowerCase()
+        searchText: (chinaUtil.searchPlaceText(v) + ' ' + (v.note || '') + ' ' + date).toLowerCase()
       });
     }
     this.entries = entries;
