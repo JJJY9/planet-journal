@@ -25,7 +25,14 @@ Page({
     total: 0,
     totalPhotos: 0,
     totalVideos: 0,
-    loaded: false
+    loaded: false,
+    guest: false,
+    readOnly: false
+  },
+
+  onLoad(options) {
+    options = options || {};
+    this.fromShare = options.from === 'share';
   },
 
   onShow() {
@@ -33,8 +40,10 @@ Page({
   },
 
   load() {
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
+    const source = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
     // 恢复备份里的异常日期（abcd、202x-01-01）排到最后，不再按字符串字典序冒充最新旅程
-    const list = store.all().slice().sort((a, b) => {
+    const list = source.slice().sort((a, b) => {
       const da = chinaUtil.validDate(a && a.date);
       const db = chinaUtil.validDate(b && b.date);
       if (da !== db) {
@@ -98,7 +107,12 @@ Page({
     });
     const currentYear = this.data.activeYear;
     const nextYear = currentYear === 'all' || yearSet[currentYear] ? currentYear : 'all';
-    this.setData({ years: years, activeYear: nextYear });
+    this.setData({
+      years: years,
+      activeYear: nextYear,
+      guest: !!this.fromShare && list.length === 0,
+      readOnly: !!this.fromShare
+    });
     this.render();
   },
 
@@ -163,6 +177,7 @@ Page({
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '') +
       '&prefecture=' + encodeURIComponent(d.prefecture || '');
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
+    if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '打开失败', icon: 'none' })
@@ -170,6 +185,10 @@ Page({
   },
 
   editTrip(e) {
+    if (this.fromShare) {
+      wx.showToast({ title: '分享页面只读，不能编辑', icon: 'none' });
+      return;
+    }
     const id = e.currentTarget.dataset.id;
     if (!id) return;
     wx.navigateTo({
@@ -185,13 +204,14 @@ Page({
   onShareAppMessage() {
     return {
       title: '旅行手账 · 一路收集的旅程',
-      path: '/pages/journeys/index'
+      path: '/pages/journeys/index?from=share'
     };
   },
 
   onShareTimeline() {
     return {
-      title: '旅行手账 · 一路收集的旅程'
+      title: '旅行手账 · 一路收集的旅程',
+      query: 'from=share'
     };
   }
 });

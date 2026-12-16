@@ -11,15 +11,26 @@ Page({
     calendar: null,
     weekdays: WEEKDAYS,
     hasData: false,
-    loaded: false
+    loaded: false,
+    guest: false
+  },
+
+  onLoad(options) {
+    options = options || {};
+    this.fromShare = options.from === 'share';
   },
 
   onShow() {
     this.load();
   },
 
+  // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
+  readVisits() {
+    return this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
+  },
+
   load() {
-    const visits = store.all();
+    const visits = this.readVisits();
     const years = calendarUtil.availableYears(visits);
     const current = Number(this.data.activeYear);
     const year = years.indexOf(current) >= 0 ? current : (years[0] || new Date().getFullYear());
@@ -28,7 +39,8 @@ Page({
       activeYear: year,
       calendar: calendarUtil.buildYearCalendar(visits, year),
       hasData: years.length > 0,
-      loaded: true
+      loaded: true,
+      guest: !!this.fromShare && visits.length === 0
     });
   },
 
@@ -37,7 +49,7 @@ Page({
     if (!year || year === this.data.activeYear) return;
     this.setData({
       activeYear: year,
-      calendar: calendarUtil.buildYearCalendar(store.all(), year)
+      calendar: calendarUtil.buildYearCalendar(this.readVisits(), year)
     });
   },
 
@@ -46,8 +58,9 @@ Page({
     const year = this.data.activeYear;
     if (!month || !year) return;
     const value = year + '-' + (month < 10 ? '0' + month : String(month));
+    const guest = this.fromShare ? '&from=share' : '';
     wx.navigateTo({
-      url: '/pages/poster/index?month=' + encodeURIComponent(value),
+      url: '/pages/poster/index?month=' + encodeURIComponent(value) + guest,
       fail: () => wx.showToast({ title: '月报暂时不可用', icon: 'none' })
     });
   },
@@ -57,8 +70,9 @@ Page({
     const year = this.data.activeYear;
     if (!month || !year) return;
     const value = year + '-' + (month < 10 ? '0' + month : String(month));
+    const guest = this.fromShare ? '&from=share' : '';
     wx.navigateTo({
-      url: '/pages/flipbook/index?mode=month&month=' + encodeURIComponent(value),
+      url: '/pages/flipbook/index?mode=month&month=' + encodeURIComponent(value) + guest,
       fail: () => wx.showToast({ title: '月度手账暂时不可用', icon: 'none' })
     });
   },
@@ -66,8 +80,12 @@ Page({
   openDay(e) {
     const date = e.currentTarget.dataset.date;
     if (!date) return;
-    const visits = calendarUtil.visitsOnDate(store.all(), date);
+    const visits = calendarUtil.visitsOnDate(this.readVisits(), date);
     if (!visits.length) {
+      if (this.fromShare) {
+        wx.showToast({ title: '这一天还没有旅程', icon: 'none' });
+        return;
+      }
       wx.showModal({
         title: date.replace(/-/g, '.'),
         content: '这一天还没有旅程，去添加一段？',
@@ -89,6 +107,7 @@ Page({
         '&provinceCode=' + encodeURIComponent(visit.provinceCode || '') +
         '&prefecture=' + encodeURIComponent(visit.prefecture || '');
       if (visit.lon != null && visit.lat != null) url += '&lon=' + visit.lon + '&lat=' + visit.lat;
+      if (this.fromShare) url += '&from=share';
       wx.navigateTo({
         url: url,
         fail: () => wx.showToast({ title: '打开失败', icon: 'none' })
@@ -109,7 +128,7 @@ Page({
       success: (res) => {
         if (res.tapIndex >= shown.length) {
           wx.navigateTo({
-            url: '/pages/journeys/index',
+            url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : ''),
             fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
           });
           return;
@@ -127,13 +146,14 @@ Page({
   onShareAppMessage() {
     return {
       title: '旅行日历 · 点亮出发的日子',
-      path: '/pages/calendar/index'
+      path: '/pages/calendar/index?from=share'
     };
   },
 
   onShareTimeline() {
     return {
-      title: '旅行日历 · 点亮出发的日子'
+      title: '旅行日历 · 点亮出发的日子',
+      query: 'from=share'
     };
   }
 });

@@ -36,7 +36,13 @@ Page({
     resume: null,
     totalPhotos: 0,
     totalVideos: 0,
-    loaded: false
+    loaded: false,
+    guest: false
+  },
+
+  onLoad(options) {
+    options = options || {};
+    this.fromShare = options.from === 'share';
   },
 
   onShow() {
@@ -44,7 +50,8 @@ Page({
   },
 
   load() {
-    const visits = store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
+    const visits = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
     const allBooks = booksUtil.buildBooks(visits, coverOf, (book) => {
       const raw = bookCover.get(book.key);
       if (!raw || book.photoPaths.indexOf(raw) < 0) return '';
@@ -70,14 +77,15 @@ Page({
     if (filterProvince !== 'all' && !provinceMap[filterProvince]) filterProvince = 'all';
     let resume = lastBook.get();
     if (!allBooks.length || !lastBook.isValid(resume, allBooks, visits)) {
-      lastBook.clear();
+      if (!this.fromShare) lastBook.clear();
       resume = null;
     }
     this.setData({
       allCount: allBooks.length,
       provinces: provinces,
       filterProvince: filterProvince,
-      resume: resume
+      resume: resume,
+      guest: !!this.fromShare && visits.length === 0
     }, () => this.applyView());
   },
 
@@ -118,8 +126,10 @@ Page({
   openResume() {
     const resume = this.data.resume;
     if (!resume || !resume.path) return;
+    let url = resume.path;
+    if (this.fromShare) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'from=share';
     wx.navigateTo({
-      url: resume.path,
+      url: url,
       fail: () => wx.showToast({ title: '这本小书暂时打不开', icon: 'none' })
     });
   },
@@ -136,6 +146,7 @@ Page({
       '&countryZh=' + encodeURIComponent(book.countryZh) +
       '&provinceCode=' + encodeURIComponent(book.provinceCode || '');
     if (book.lon != null && book.lat != null) url += '&lon=' + book.lon + '&lat=' + book.lat;
+    if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '小书暂时打不开', icon: 'none' })
@@ -152,11 +163,11 @@ Page({
   onShareAppMessage() {
     return {
       title: '我的翻页小书 · 把旅行翻成一本小书',
-      path: '/pages/books/index'
+      path: '/pages/books/index?from=share'
     };
   },
 
   onShareTimeline() {
-    return { title: '我的翻页小书 · 把旅行翻成一本小书' };
+    return { title: '我的翻页小书 · 把旅行翻成一本小书', query: 'from=share' };
   }
 });

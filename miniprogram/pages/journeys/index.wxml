@@ -19,8 +19,8 @@
   <view class="add" bindtap="goAdd">＋ 点亮新旅程</view>
 
   <view class="empty" wx:if="{{loaded && !groups.length}}">
-    <view class="empty-title">{{isFiltering ? '没有匹配的旅程' : '还没有旅程'}}</view>
-    <view class="empty-sub">{{isFiltering ? '换个城市、省份或年份试试。' : '从一张照片或一段视频开始吧。'}}</view>
+    <view class="empty-title">{{isFiltering ? '没有匹配的旅程' : (guest ? '朋友分享了 TA 的旅行手账' : '还没有旅程')}}</view>
+    <view class="empty-sub">{{isFiltering ? '换个城市、省份或年份试试。' : (guest ? '旅程和照片只保存在分享者自己的手机里。点亮第一段旅程，这里就会记下你的足迹。' : '从一张照片或一段视频开始吧。')}}</view>
   </view>
 
   <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:key="year">
@@ -36,7 +36,7 @@
         <view class="trip-sub">{{trip.date}}{{trip.photoCount ? ' · ' + trip.photoCount + ' 张照片' : ''}}{{trip.videoCount ? ' · ' + trip.videoCount + ' 段视频' : ''}}</view>
         <view class="trip-note" wx:if="{{trip.note}}">{{trip.note}}</view>
       </view>
-      <text class="trip-edit" data-id="{{trip.id}}" catchtap="editTrip">编辑</text>
+      <text class="trip-edit" wx:if="{{!readOnly}}" data-id="{{trip.id}}" catchtap="editTrip">编辑</text>
       <text class="chev">›</text>
     </view>
   </view>

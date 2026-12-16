@@ -5,21 +5,29 @@ Page({
   data: {
     stats: null,
     hasData: false,
-    peakText: '—'
+    peakText: '—',
+    guest: false
+  },
+
+  onLoad(options) {
+    options = options || {};
+    this.fromShare = options.from === 'share';
   },
 
   onShow() {
-    const visits = store.all();
+    // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
+    const visits = this.fromShare ? store.realVisits(store.storedVisits()) : store.all();
     const stats = insightsUtil.buildInsights(visits);
     this.setData({
       stats: stats,
       hasData: visits.length > 0,
-      peakText: stats.peakMonth ? stats.peakMonth + ' 月' : '—'
+      peakText: stats.peakMonth ? stats.peakMonth + ' 月' : '—',
+      guest: !!this.fromShare && visits.length === 0
     });
   },
 
   openJourneys() {
-    wx.navigateTo({ url: '/pages/journeys/index' });
+    wx.navigateTo({ url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : '') });
   },
 
   goChina() {
@@ -30,7 +38,7 @@ Page({
   },
 
   openCalendar() {
-    wx.navigateTo({ url: '/pages/calendar/index' });
+    wx.navigateTo({ url: '/pages/calendar/index' + (this.fromShare ? '?from=share' : '') });
   },
 
   openYearBook(e) {
@@ -46,30 +54,32 @@ Page({
         : '先添加一段发生在这一年的旅程，再回来翻开年度手账。';
       const open = (res) => {
         if (!res.confirm) return;
-        if (hasTrips) wx.navigateTo({ url: '/pages/journeys/index' });
+        if (hasTrips) wx.navigateTo({ url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : '') });
+        else if (this.fromShare) wx.switchTab({ url: '/pages/china/index' });
         else wx.navigateTo({ url: '/pages/add/index?date=' + year + '-01-01' });
       };
       wx.showModal({
         title: year + ' 年还没有照片',
         content: content,
-        confirmText: hasTrips ? '去全部旅程' : '去添加',
+        confirmText: hasTrips ? '去全部旅程' : (this.fromShare ? '去记录' : '去添加'),
         success: open
       });
       return;
     }
-    wx.navigateTo({ url: '/pages/flipbook/index?mode=year&year=' + year });
+    wx.navigateTo({ url: '/pages/flipbook/index?mode=year&year=' + year + (this.fromShare ? '&from=share' : '') });
   },
 
   onShareAppMessage() {
     return {
       title: '旅行统计 · 看看走过的地方',
-      path: '/pages/insights/index'
+      path: '/pages/insights/index?from=share'
     };
   },
 
   onShareTimeline() {
     return {
-      title: '旅行统计 · 看看走过的地方'
+      title: '旅行统计 · 看看走过的地方',
+      query: 'from=share'
     };
   }
 });
