@@ -1563,6 +1563,13 @@ await new Promise((resolve) => setTimeout(resolve, 700));
 check('unloaded profile page does not navigate back again',
   backNavs.length === navBeforeProfile + 1,
   JSON.stringify({ added: backNavs.length - navBeforeProfile }));
+// 头像选择失败原因若是隐私拒绝，按「选择头像」弹说明，而不是泛泛的头像失败提示
+profileKeep.onChooseAvatarError({ detail: { errno: 104 } });
+const avatarDeniedModal = modals[modals.length - 1];
+check('profile avatar privacy denial explains with avatar copy',
+  !!avatarDeniedModal && avatarDeniedModal.title === '需要同意隐私保护' &&
+    avatarDeniedModal.content.indexOf('选择头像') >= 0,
+  JSON.stringify(avatarDeniedModal && avatarDeniedModal.content));
 
 // 保存失败：新头像清理掉、旧头像保留；原本没有头像时也不能留下孤儿文件
 wx.setStorageSync = function (key, value) {

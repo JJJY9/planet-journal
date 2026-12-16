@@ -55,16 +55,11 @@ Component({
       else this.hidePrivacy();
     },
 
+    // 拒绝后不再额外弹 toast：接口会以隐私未授权失败，由 privacyUtil.explain 按动作弹出说明
     handleReject() {
-      const referrer = this.lastReferrer || '';
       const app = getApp();
       if (app && typeof app.settlePrivacy === 'function') app.settlePrivacy('disagree');
       else this.hidePrivacy();
-      if (referrer.indexOf('nickname') >= 0) {
-        wx.showToast({ title: '同意隐私保护后才能填写昵称', icon: 'none' });
-      } else if (referrer.indexOf('chooseAvatar') >= 0) {
-        wx.showToast({ title: '同意隐私保护后才能更换头像', icon: 'none' });
-      }
     },
 
     openContract() {

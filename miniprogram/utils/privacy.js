@@ -58,6 +58,36 @@ function descriptionFor(referrer) {
   return '需要使用相册与媒体能力。相关文件只保存在本机，不会上传云端。';
 }
 
+// 触发动作：优先用页面传入的 hint，其次从接口错误信息（xxx:fail ...）里推断
+function referrerFor(hint, err) {
+  if (hint) return String(hint);
+  const msg = messageOf(err);
+  if (!msg) return '';
+  const names = [
+    'saveImageToPhotosAlbum',
+    'saveVideoToPhotosAlbum',
+    'chooseMessageFile',
+    'chooseMedia',
+    'chooseAvatar',
+    'setClipboardData',
+    'nickname'
+  ];
+  for (let i = 0; i < names.length; i++) {
+    if (msg.indexOf(names[i]) >= 0) return names[i];
+  }
+  return '';
+}
+
+// 拒绝后的说明文案按实际触发动作来写，不再一律说「相册、相机或保存到相册」
+function deniedContent(hint, err) {
+  const referrer = referrerFor(hint, err);
+  const tail = '可以点「查看指引」了解数据处理方式；之后再次操作并选择「同意并继续」即可继续。';
+  if (referrer) {
+    return '使用「' + actionFor(referrer) + '」前，需要先同意《用户隐私保护指引》。' + tail;
+  }
+  return '选择照片或视频、保存到相册、选择头像、导入备份或复制备份内容前，需要先同意《用户隐私保护指引》。' + tail;
+}
+
 function contractTitle(name) {
   const value = String(name || '')
     .trim()
@@ -167,7 +197,7 @@ function consumeCancelled() {
 }
 
 // 返回 true 表示已处理隐私拒绝，调用方不要再弹普通权限提示
-function explain(err) {
+function explain(err, hint) {
   if (isPrivacyMissing(err)) {
     wx.showModal({
       title: '功能暂不可用',
@@ -181,7 +211,7 @@ function explain(err) {
   if (consumeCancelled()) return true;
   wx.showModal({
     title: '需要同意隐私保护',
-    content: '使用相册、相机或保存到相册前，需要先同意《用户隐私保护指引》。如果刚才选择了「暂不使用」，请稍等片刻再重试并选择「同意并继续」。',
+    content: deniedContent(hint, err),
     confirmText: '查看指引',
     cancelText: '知道了',
     success: (res) => {
@@ -214,7 +244,7 @@ function ensureAuthorized(hint) {
       },
       fail: (err) => {
         drop();
-        if (!explain(err)) wx.showToast({ title: '暂时无法使用该功能', icon: 'none' });
+        if (!explain(err, token.hint)) wx.showToast({ title: '暂时无法使用该功能', icon: 'none' });
         resolve(false);
       }
     });
@@ -235,6 +265,7 @@ module.exports = {
   actionFor,
   descriptionFor,
   contractTitle,
+  deniedContent,
   customGateSupported,
   messageOf,
   isPrivacyMissing,
