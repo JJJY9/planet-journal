@@ -65,7 +65,8 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     for (let j = 0; j < photos.length; j++) book.photoPaths.push(photos[j]);
     const date = chinaUtil.validDate(visit.date);
     const cover = resolveCover ? (resolveCover(visit) || '') : '';
-    const coverStamp = date + '|' + String(Number(visit.createdAt) || 0).padStart(15, '0');
+    // 合法日期的封面永远优先；日期异常时退回按 createdAt 取最新
+    const coverStamp = (date ? '1' : '0') + date + '|' + String(Number(visit.createdAt) || 0).padStart(15, '0');
     if (cover && (!book.cover || coverStamp >= (book.coverStamp || ''))) {
       book.cover = cover;
       book.coverStamp = coverStamp;

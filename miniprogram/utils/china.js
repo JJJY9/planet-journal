@@ -112,6 +112,13 @@ function prefectureAliases(pref) {
   add(shortDistrict(pref.name));
   // 恩施州、延边州、伊犁州：自治州常见简称是短名加「州」，数据里存的是去掉「州」的短名。
   if (!/州$/.test(pref.name)) add(pref.name + '州');
+  // 港澳全称与英文别名（香港特别行政区、Hong Kong、澳门特别行政区、Macao、Macau）归到对应城市条目
+  for (let i = 0; i < SPECIALS.length; i++) {
+    const special = SPECIALS[i];
+    if ((special.code === 'HK' || special.code === 'MO') && special.name === pref.name) {
+      for (let j = 0; j < special.aliases.length; j++) add(special.aliases[j]);
+    }
+  }
   const districts = pref.districts || [];
   for (let i = 0; i < districts.length; i++) add(shortDistrict(districts[i]));
   return out;
@@ -728,9 +735,13 @@ function searchPlaceText(visit) {
   const pref = prefectureForVisit(v);
   if (pref) {
     add(pref.name);
-    // 自治州在数据里存短名（恩施、湘西），旅程记的是全名时补上「恩施州」这类常用简称。
-    if (/自治州/.test(String(v.place || '') + ' ' + String(v.prefecture || '')) && !/州$/.test(pref.name)) {
+    // 数据里地级单位只存简称（杭州、恩施、锡林郭勒），正常保存的旅程也存简称，
+    // 补上「杭州市」「恩施州」「阿里地区」「锡林郭勒盟」这类全称，搜全称才能命中。
+    if (pref.code !== 'HK' && pref.code !== 'MO') {
+      add(pref.name + '市');
       add(pref.name + '州');
+      add(pref.name + '地区');
+      add(pref.name + '盟');
     }
     const core = stripEthnic(pref.name.replace(/(自治州|地区|盟)$/, ''));
     if (core && core !== pref.name) add(core);

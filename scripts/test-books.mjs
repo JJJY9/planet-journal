@@ -165,5 +165,20 @@ check('books with only invalid dates have empty date range',
   JSON.stringify(messyBooks.slice(1).map((b) => b.dateRange)));
 check('invalid date visit still counted in book', messyBooks[1].photoCount === 1 && messyBooks[1].mediaCount === 1);
 
+// 异常日期旅程不能顶掉合法日期旅程成为默认封面（无论传入顺序）
+const coverA = { id: 'ca', countryId: '156', place: '杭州', date: '2025-01-01', createdAt: 1, photos: ['b'], videos: [] };
+const coverB = { id: 'cb', countryId: '156', place: '杭州', date: 'abcd', createdAt: 100, photos: ['a'], videos: [] };
+const coverOrder1 = books.buildBooks([coverA, coverB], (visit) => 'cover-' + visit.photos[0])[0];
+const coverOrder2 = books.buildBooks([coverB, coverA], (visit) => 'cover-' + visit.photos[0])[0];
+check('valid date cover beats malformed date cover in any order',
+  coverOrder1.cover === 'cover-b' && coverOrder2.cover === 'cover-b',
+  JSON.stringify([coverOrder1.cover, coverOrder2.cover]));
+const onlyBad = books.buildBooks([
+  { id: 'ob1', countryId: '156', place: '杭州', date: 'abcd', createdAt: 1, photos: ['old'], videos: [] },
+  { id: 'ob2', countryId: '156', place: '杭州', date: '2025-13-01', createdAt: 9, photos: ['new'], videos: [] }
+], (visit) => 'cover-' + visit.photos[0])[0];
+check('books with only malformed dates fall back to newest createdAt cover',
+  onlyBad.cover === 'cover-new', onlyBad.cover);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -349,6 +349,20 @@ const filteredPhotos = flipFiltered.data.pages.filter((p) => p.type !== 'cover' 
 check('flipbook filterYear ignores malformed dates',
   filteredPhotos.length === 1 && filteredPhotos[0].date === '2025-08-12',
   JSON.stringify(filteredPhotos.map((p) => p.date)));
+check('flipbook cover prefers valid-date visit over later malformed dates',
+  flipPage.data.pages[0].type === 'cover' &&
+    flipPage.data.pages[0].cover === flipPhotos[0].src &&
+    flipPage.data.pages[0].dateRange === '2025.08.12',
+  JSON.stringify({ cover: flipPage.data.pages[0].cover, first: flipPhotos[0].src, range: flipPage.data.pages[0].dateRange }));
+storage[store.KEY] = [
+  { id: 'only-bad-date', countryId: '156', countryZh: '中国', place: '杭州', date: 'abcd', note: '', photos: ['local://photos/only.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const flipOnlyBad = instantiate(flipbookConfig);
+flipOnlyBad.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const flipOnlyBadEnd = flipOnlyBad.data.pages[flipOnlyBad.data.pages.length - 1];
+check('flipbook with only malformed dates keeps fallback cover and empty date range',
+  flipOnlyBad.data.pages[0].cover !== '' && flipOnlyBadEnd.type === 'end' && flipOnlyBadEnd.dateRange === '',
+  JSON.stringify({ cover: flipOnlyBad.data.pages[0].cover, end: flipOnlyBadEnd }));
 
 require('../miniprogram/pages/highlights/index.js');
 const highlightsConfig = capturedPages.pop();
@@ -1335,7 +1349,7 @@ wx.getFileSystemManager = origGetFs;
 
 // —— 全部旅程搜索：地点只记区县时搜地级市/省份全称也能命中，自治州支持短名与「X州」 ——
 storage[store.KEY] = [
-  { id: 'sq1', countryId: '156', countryZh: '中国', place: '西湖区', provinceCode: '02', prefecture: '杭州市', date: '2025-08-12', photos: [], videos: [], createdAt: 3 },
+  { id: 'sq1', countryId: '156', countryZh: '中国', place: '西湖区', provinceCode: '02', prefecture: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 3 },
   { id: 'sq2', countryId: '156', countryZh: '中国', place: '恩施土家族苗族自治州', date: '2025-08-11', photos: [], videos: [], createdAt: 2 },
   { id: 'sq3', countryId: '156', countryZh: '中国', place: '苏州', date: '2025-08-10', note: '拙政园', photos: [], videos: [], createdAt: 1 }
 ];

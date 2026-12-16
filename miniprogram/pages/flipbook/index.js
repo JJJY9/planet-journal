@@ -173,6 +173,7 @@ Page({
     const media = [];
     const dates = [];
     let latestCover = '';
+    let undatedCover = '';
     for (let i = 0; i < visits.length; i++) {
       const visit = visits[i];
       const validDate = chinaUtil.validDate(visit.date);
@@ -220,12 +221,16 @@ Page({
         });
       }
       if (media.length > before && validDate) dates.push(validDate);
-      if (media.length > before && visitCover) latestCover = visitCover;
+      // 异常日期排在最后，不能顶掉合法日期旅程的封面；全都没有合法日期时才用它兜底
+      if (media.length > before && visitCover) {
+        if (validDate) latestCover = visitCover;
+        else undatedCover = visitCover;
+      }
     }
 
     const place = isYear ? (this.year ? this.year + ' 年' : '年度手账') : (isMonth ? monthTitle(this.month) : (this.prefectureName || q.place || '旅行手账'));
     const override = this.bookKey ? bookCover.get(this.bookKey) : '';
-    let cover = latestCover;
+    let cover = latestCover || undatedCover;
     if (override) {
       for (let i = 0; i < media.length; i++) {
         if (media[i].type === 'photo' && media[i].raw === override) {
