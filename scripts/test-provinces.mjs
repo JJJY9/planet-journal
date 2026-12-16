@@ -134,6 +134,33 @@ check('ambiguous district short name not guessed by old city map',
     china.provinceForVisit({ countryId: '156', place: '江北' }) === null);
 check('explicit province still disambiguates district short name',
   (() => { const p = china.provinceForVisit({ countryId: '156', place: '西湖', provinceCode: '02' }); return p && p.code === '02'; })());
+// 歧义简称被判为未归类后，buildStats 要把它列进 unknownCities（首页「未归类」提示），不能在统计里凭空消失
+const ambiguousStats = china.buildStats([
+  { countryId: '156', place: '西湖' },
+  { countryId: '156', place: '江北' }
+]);
+check('ambiguous district short names are reported as unknown cities',
+  ambiguousStats.visitedProvinceCount === 0 && ambiguousStats.visitedCityCount === 0 &&
+    ambiguousStats.unknownCities.indexOf('西湖') >= 0 && ambiguousStats.unknownCities.indexOf('江北') >= 0,
+  JSON.stringify({ prov: ambiguousStats.visitedProvinceCount, unknown: ambiguousStats.unknownCities }));
+const disambiguatedStats = china.buildStats([{ countryId: '156', place: '西湖', provinceCode: '02' }]);
+check('disambiguated district short name resolves and is not listed as unknown',
+  disambiguatedStats.visitedProvinceCount === 1 && disambiguatedStats.unknownCities.length === 0 &&
+    disambiguatedStats.provinces.find((p) => p.code === '02').touched,
+  JSON.stringify({ prov: disambiguatedStats.visitedProvinceCount, unknown: disambiguatedStats.unknownCities }));
+// 只填省级名称的台湾旅程只点亮省份，不能借主城兜底把台北点亮（与 prefectureStats 口径一致）
+const twOnlyStats = china.buildStats([{ countryId: '158', place: '台湾' }]);
+const twOnlyProv = twOnlyStats.provinces.find((p) => p.code === 'TW');
+check('province-only Taiwan visit lights province but no city',
+  twOnlyStats.visitedProvinceCount === 1 && twOnlyStats.visitedCityCount === 0 &&
+    twOnlyProv.touched === true && twOnlyProv.visited === 0 && twOnlyProv.cities.every((c) => !c.visited) &&
+    china.prefectureStats([{ countryId: '158', place: '台湾' }]).visitedCityCount === 0,
+  JSON.stringify({ prov: twOnlyStats.visitedProvinceCount, city: twOnlyStats.visitedCityCount, tw: twOnlyProv.visited }));
+const twFullStats = china.buildStats([{ countryId: '156', place: '台湾省' }]);
+check('Taiwan province full name also lights no city',
+  twFullStats.visitedProvinceCount === 1 && twFullStats.visitedCityCount === 0 &&
+    twFullStats.provinces.find((p) => p.code === 'TW').visited === 0,
+  JSON.stringify({ prov: twFullStats.visitedProvinceCount, city: twFullStats.visitedCityCount }));
 const hainan = china.provinceForVisit({ countryId: '156', place: '海南' });
 check('province name wins over same-name prefecture', hainan && hainan.name === '海南', JSON.stringify(hainan));
 const hainanPref = china.provinceForVisit({ countryId: '156', place: '海南', provinceCode: '06' });

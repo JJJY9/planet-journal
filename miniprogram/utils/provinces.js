@@ -121,11 +121,16 @@ function buildStats(visits, options) {
     const stats = cities.map((city) => toCity(city, places, countryId, special.countryZh || '', special.code, provinceByPlace, placeProvinces));
     let visited = 0;
     for (let j = 0; j < stats.length; j++) if (stats[j].visited) visited++;
-    const touched = visited > 0 || Object.keys(places).some((place) => {
+    const placeList = Object.keys(places);
+    const touched = visited > 0 || placeList.some((place) => {
       const set = own(placeProvinces, place);
       return set ? !!set[special.code] : own(provinceByPlace, place) === special.code;
     });
-    if (!visited && touched && stats.length) {
+    // 只填「台湾」「台湾省」这类省级名称的旅程只点亮省份，不能借主城兜底把台北点亮
+    const generic = special.provinceAliases || [];
+    const provinceOnly = generic.length > 0 && placeList.length > 0 &&
+      placeList.every((place) => generic.indexOf(place) >= 0);
+    if (!visited && touched && stats.length && !provinceOnly) {
       stats[0].visited = true;
       visited = 1;
     }
@@ -153,6 +158,12 @@ function buildStats(visits, options) {
   for (let i = 0; i < keys.length; i++) {
     const resolved = own(placeProvinces, keys[i]);
     if (resolved && Object.keys(resolved).length) continue;
+    // 调用方逐条给出归属结果（china.buildStats）时以它为准：歧义区县简称（西湖、江北）
+    // 已被 provinceForVisit 判为未归类，不能再被旧的省市映射表挡在未归类名单外
+    if (provinceByVisit) {
+      unknown[keys[i]] = true;
+      continue;
+    }
     if (!own(cityProvince, keys[i]) && !own(provinceByPlace, keys[i]) && !own(specialAliases, keys[i])) unknown[keys[i]] = true;
   }
 

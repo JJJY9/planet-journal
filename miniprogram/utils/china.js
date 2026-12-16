@@ -43,6 +43,8 @@ const SPECIALS = [
     countryId: '158',
     countryZh: '中国台湾省',
     aliases: TAIWAN_CITIES.map((city) => city.name).concat(['台湾', '台湾省', '中国台湾省']),
+    // 只点到省级名称的旅程不点亮任何城市（与 prefectureStats / 旅行统计口径一致）
+    provinceAliases: ['台湾', '台湾省', '中国台湾省'],
     cities: TAIWAN_CITIES
   }
 ];

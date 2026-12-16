@@ -298,7 +298,9 @@ const LEGACY_SEED = [
 function readRaw() {
   try {
     const value = wx.getStorageSync(KEY);
-    return Array.isArray(value) ? value : null;
+    if (!Array.isArray(value)) return null;
+    // 异常空记录（null 等非对象条目）直接忽略，避免统计、书架等读取字段时崩溃
+    return value.filter((visit) => visit && typeof visit === 'object');
   } catch (e) {
     return null;
   }
@@ -447,6 +449,12 @@ function merge(incoming, options) {
   for (let i = 0; i < items.length; i++) {
     const visit = items[i];
     if (!visit || !visit.id) {
+      skipped++;
+      continue;
+    }
+    // 未改动的旧世界版示例不是用户数据：升级时会随旧示例一起移除，
+    // 恢复时直接跳过，不计入「新增 N 段旅程」
+    if (isUntouchedLegacySeed(visit)) {
       skipped++;
       continue;
     }
@@ -651,6 +659,7 @@ function stats(list) {
   let videos = 0;
   for (let i = 0; i < list.length; i++) {
     const v = list[i];
+    if (!v) continue;
     const key = countryKey(v.countryId);
     countries[key] = true;
     cities[key + '|' + (v.place || '')] = true;
