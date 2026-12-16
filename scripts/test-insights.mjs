@@ -41,6 +41,33 @@ check('county city groups into prefecture city', countyMerge.cities === 1 && cou
 const unknownPlace = insights.buildInsights([{ countryId: '156', countryZh: '中国', place: '我的家乡', date: '2025-01-01', photos: ['x'] }]);
 check('unclassified Chinese place not counted as province/city', unknownPlace.journeys === 1 && unknownPlace.countries === 0 && unknownPlace.cities === 0 && unknownPlace.photos === 1, JSON.stringify(unknownPlace));
 check('China trips group by province', chinaProvinces.countries === 3 && chinaProvinces.cities === 3, JSON.stringify(chinaProvinces));
+const provinceOnly = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '浙江', date: '2025-01-01', photos: ['a'] },
+  { countryId: '156', countryZh: '中国', place: '浙江省', date: '2025-02-01' },
+  { countryId: '156', countryZh: '中国', place: '海南', date: '2025-03-01' },
+  { countryId: '158', countryZh: '中国台湾省', place: '台湾', date: '2025-04-01' }
+]);
+check('province-only Chinese places count as provinces but not cities',
+  provinceOnly.journeys === 4 && provinceOnly.countries === 3 && provinceOnly.cities === 0 &&
+    provinceOnly.topCities.length === 0 && provinceOnly.topCountries.length === 3 && provinceOnly.photos === 1,
+  JSON.stringify({ countries: provinceOnly.countries, cities: provinceOnly.cities, top: provinceOnly.topCities }));
+const foreignNoPlace = insights.buildInsights([
+  { countryId: '392', countryZh: '日本', place: '京都', date: '2025-01-01' },
+  { countryId: '392', countryZh: '日本', place: '', date: '2025-02-01' },
+  { countryId: '250', countryZh: '法国', place: '   ', date: '2025-03-01' }
+]);
+check('foreign trips without place count as country only, not city',
+  foreignNoPlace.countries === 2 && foreignNoPlace.cities === 1 &&
+    foreignNoPlace.topCities.length === 1 && foreignNoPlace.topCities[0].name === '京都' && foreignNoPlace.topCities[0].journeys === 1,
+  JSON.stringify(foreignNoPlace.topCities));
+const mixedProvinceOnly = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '浙江', date: '2025-01-01' },
+  { countryId: '156', countryZh: '中国', place: '杭州', date: '2025-02-01' }
+]);
+check('province-only trip does not add a city next to prefecture trip',
+  mixedProvinceOnly.countries === 1 && mixedProvinceOnly.cities === 1 &&
+    mixedProvinceOnly.topCities[0].name === '杭州' && mixedProvinceOnly.topCities[0].journeys === 1,
+  JSON.stringify(mixedProvinceOnly.topCities));
 check('media counts', stats.photos === 10 && stats.videos === 1, stats.photos + '/' + stats.videos);
 check('average photos', stats.averagePhotos === 2, stats.averagePhotos);
 check('date range', stats.firstDate === '2022.09.20' && stats.lastDate === '2025.08.15', stats.firstDate + '—' + stats.lastDate);

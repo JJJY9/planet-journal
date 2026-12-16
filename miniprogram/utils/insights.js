@@ -78,9 +78,7 @@ function buildInsights(visits) {
     }
     if (province) {
       const countryKey = province.code;
-      const cityKey = countryKey + '|' + (prefecture ? prefecture.name : (visit.place || ''));
       const countryName = province.name;
-      const cityName = prefecture ? prefecture.name : (visit.place || '未知城市');
       if (!countries[countryKey]) {
         countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
       }
@@ -89,18 +87,22 @@ function buildInsights(visits) {
       countries[countryKey].photos += photoCount;
       countries[countryKey].videos += videoCount;
 
-      if (!cities[cityKey]) {
-        cities[cityKey] = { name: cityName, journeys: 0, photos: 0, videos: 0, count: 0 };
+      // 只填了省名（浙江、海南、台湾）的旅程归属不到地级市，只计入省份，不算城市
+      if (prefecture) {
+        const cityKey = countryKey + '|' + prefecture.name;
+        if (!cities[cityKey]) {
+          cities[cityKey] = { name: prefecture.name, journeys: 0, photos: 0, videos: 0, count: 0 };
+        }
+        cities[cityKey].journeys++;
+        cities[cityKey].count++;
+        cities[cityKey].photos += photoCount;
+        cities[cityKey].videos += videoCount;
       }
-      cities[cityKey].journeys++;
-      cities[cityKey].count++;
-      cities[cityKey].photos += photoCount;
-      cities[cityKey].videos += videoCount;
     } else if (String(visit.countryId || '') !== '156' && String(visit.countryId || '') !== '158') {
       const countryKey = String(visit.countryId || '');
       const countryName = visit.countryZh || visit.countryEn || '未知国家';
-      const cityKey = countryKey + '|' + (visit.place || '');
-      const cityName = visit.place || '未知城市';
+      const place = String(visit.place || '').trim();
+      const cityKey = countryKey + '|' + place;
       if (!countries[countryKey]) {
         countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
       }
@@ -108,13 +110,15 @@ function buildInsights(visits) {
       countries[countryKey].count++;
       countries[countryKey].photos += photoCount;
       countries[countryKey].videos += videoCount;
-      if (!cities[cityKey]) {
-        cities[cityKey] = { name: cityName, journeys: 0, photos: 0, videos: 0, count: 0 };
+      if (place) {
+        if (!cities[cityKey]) {
+          cities[cityKey] = { name: place, journeys: 0, photos: 0, videos: 0, count: 0 };
+        }
+        cities[cityKey].journeys++;
+        cities[cityKey].count++;
+        cities[cityKey].photos += photoCount;
+        cities[cityKey].videos += videoCount;
       }
-      cities[cityKey].journeys++;
-      cities[cityKey].count++;
-      cities[cityKey].photos += photoCount;
-      cities[cityKey].videos += videoCount;
     }
 
     if (year) {

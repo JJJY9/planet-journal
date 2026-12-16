@@ -25,16 +25,18 @@ function ownText(map, key) {
 }
 
 // 精选城市数与旅行统计同一口径：国内按「省份 + 地级市」（区县/简称归到所在地级市，杭州与杭州市算一座），
-// 境外按「国家 + 地点」；归属不到省份的国内地名不算城市。
+// 只填省名归属不到地级市的国内旅程不算城市；境外按「国家 + 地点」，没填地点的不算城市。
 function cityKeyOf(v) {
   const province = chinaUtil.provinceForVisit(v);
   if (province) {
     const pref = chinaUtil.prefectureForVisit(v);
-    return province.code + '|' + (pref ? pref.name : String(v.place || ''));
+    return pref ? province.code + '|' + pref.name : '';
   }
   const countryId = String(v.countryId || '');
   if (countryId === '156' || countryId === '158') return '';
-  return countryId + '|' + String(v.place || '');
+  const place = String(v.place || '').trim();
+  if (!place) return '';
+  return countryId + '|' + place;
 }
 
 Page({
