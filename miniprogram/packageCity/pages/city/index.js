@@ -183,6 +183,7 @@ Page({
 
   load(force) {
     const d = this.data;
+    this.fromShare = store.guestShareActive(this);
     const loadKey = store.dataVersion() + '|' + d.activeYear + '|' + d.activeFilter + '|' + d.activeDistrict;
     if (!force && this.loadedOnce && this.lastLoadKey === loadKey) {
       if (d.selectMode) this.clearPhotoSelection({ selectMode: false });

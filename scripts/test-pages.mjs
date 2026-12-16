@@ -761,6 +761,153 @@ check('guest journeys refuses edit',
     toasts[toasts.length - 1].title.indexOf('只读') >= 0,
   JSON.stringify(toasts[toasts.length - 1]));
 
+// —— 访客在分享进入的页面里记录了自己的旅程后，各分享页都退出访客视图（不只首页） ——
+const guestOwnTrip = {
+  id: 'visit-guest-joined-page', countryId: '156', countryZh: '中国', place: '南京',
+  provinceCode: '32', prefecture: '南京', date: '2025-09-01', note: '',
+  photos: ['local://photos/guest-nanjing.jpg'], videos: [], createdAt: 1
+};
+delete storage[store.KEY];
+const joinedPassport = instantiate(passportConfig);
+joinedPassport.onLoad({ from: 'share' });
+joinedPassport.onShow();
+joinedPassport.onShow();
+check('guest passport stays in visitor mode before own journey',
+  joinedPassport.fromShare === true && joinedPassport.data.guest === true && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedPassport.fromShare, guest: joinedPassport.data.guest, stored: storage[store.KEY] }));
+store.add(guestOwnTrip);
+joinedPassport.onShow();
+check('guest passport leaves visitor mode after recording own journey',
+  joinedPassport.fromShare === false && joinedPassport.data.guest === false &&
+    joinedPassport.data.stats.countries === 11,
+  JSON.stringify({ fromShare: joinedPassport.fromShare, guest: joinedPassport.data.guest, stats: joinedPassport.data.stats }));
+
+delete storage[store.KEY];
+const joinedCalendar = instantiate(calendarConfig);
+joinedCalendar.onLoad({ from: 'share' });
+joinedCalendar.onShow();
+joinedCalendar.onShow();
+check('guest calendar stays in visitor mode before own journey',
+  joinedCalendar.fromShare === true && joinedCalendar.data.guest === true && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedCalendar.fromShare, guest: joinedCalendar.data.guest }));
+store.add(guestOwnTrip);
+joinedCalendar.onShow();
+const modalsBeforeJoinedDay = modals.length;
+const navBeforeJoinedDay = navUrls.length;
+joinedCalendar.openDay({ currentTarget: { dataset: { date: '2025-01-02' } } });
+check('guest calendar leaves visitor mode after recording own journey',
+  joinedCalendar.fromShare === false && joinedCalendar.data.guest === false &&
+    joinedCalendar.data.hasData === true && joinedCalendar.data.activeYear === 2025 &&
+    joinedCalendar.data.calendar.journeys === 2 &&
+    modals.length === modalsBeforeJoinedDay + 1 &&
+    navUrls.length === navBeforeJoinedDay + 1 &&
+    navUrls[navUrls.length - 1].indexOf('/pages/add/index?date=2025-01-02') === 0,
+  JSON.stringify({
+    fromShare: joinedCalendar.fromShare, guest: joinedCalendar.data.guest,
+    hasData: joinedCalendar.data.hasData, journeys: joinedCalendar.data.calendar && joinedCalendar.data.calendar.journeys,
+    nav: navUrls[navUrls.length - 1]
+  }));
+
+delete storage[store.KEY];
+const joinedJourneys = instantiate(journeysConfig);
+joinedJourneys.onLoad({ from: 'share' });
+joinedJourneys.onShow();
+joinedJourneys.onShow();
+check('guest journeys stays read-only before own journey',
+  joinedJourneys.fromShare === true && joinedJourneys.data.readOnly === true &&
+    joinedJourneys.data.guest === true && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedJourneys.fromShare, readOnly: joinedJourneys.data.readOnly, guest: joinedJourneys.data.guest }));
+store.add(guestOwnTrip);
+joinedJourneys.onShow();
+const navBeforeJoinedEdit = navUrls.length;
+const toastsBeforeJoinedEdit = toasts.length;
+joinedJourneys.editTrip({ currentTarget: { dataset: { id: guestOwnTrip.id } } });
+check('guest journeys leaves visitor mode after recording own journey',
+  joinedJourneys.fromShare === false && joinedJourneys.data.readOnly === false &&
+    joinedJourneys.data.guest === false && joinedJourneys.data.total === 11 &&
+    navUrls.length === navBeforeJoinedEdit + 1 && toasts.length === toastsBeforeJoinedEdit &&
+    navUrls[navUrls.length - 1].indexOf('/pages/edit/index?visitId=' + guestOwnTrip.id) === 0,
+  JSON.stringify({
+    fromShare: joinedJourneys.fromShare, readOnly: joinedJourneys.data.readOnly,
+    total: joinedJourneys.data.total, nav: navUrls[navUrls.length - 1]
+  }));
+
+delete storage[store.KEY];
+const joinedFlip = instantiate(flipbookConfig);
+joinedFlip.onLoad({ mode: 'year', year: '2025', from: 'share' });
+joinedFlip.onShow();
+check('guest flipbook stays in visitor mode before own journey',
+  joinedFlip.fromShare === true && joinedFlip.data.fromShare === true &&
+    joinedFlip.data.pages.length === 0 && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedFlip.fromShare, dataShare: joinedFlip.data.fromShare, pages: joinedFlip.data.pages.length }));
+store.add(guestOwnTrip);
+joinedFlip.onShow();
+check('guest flipbook leaves visitor mode after recording own journey',
+  joinedFlip.fromShare === false && joinedFlip.data.fromShare === false &&
+    joinedFlip.data.pages.length === 6 && joinedFlip.data.totalPhotos === 4,
+  JSON.stringify({
+    fromShare: joinedFlip.fromShare, dataShare: joinedFlip.data.fromShare,
+    pages: joinedFlip.data.pages.length, photos: joinedFlip.data.totalPhotos
+  }));
+
+delete storage[store.KEY];
+const joinedProvince = instantiate(provinceConfig);
+joinedProvince.onLoad({ code: '32', from: 'share' });
+joinedProvince.onShow();
+joinedProvince.onShow();
+check('guest province stays in visitor mode before own journey',
+  joinedProvince.fromShare === true && joinedProvince.data.visitedCityCount === 0 && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedProvince.fromShare, visited: joinedProvince.data.visitedCityCount }));
+store.add(guestOwnTrip);
+joinedProvince.onShow();
+check('guest province leaves visitor mode after recording own journey',
+  joinedProvince.fromShare === false && joinedProvince.data.visitedCityCount === 1,
+  JSON.stringify({ fromShare: joinedProvince.fromShare, visited: joinedProvince.data.visitedCityCount }));
+
+delete storage[store.KEY];
+const joinedCity = instantiate(cityConfig);
+joinedCity.onLoad({ countryId: '156', place: '南京', countryZh: '中国', provinceCode: '32', from: 'share' });
+joinedCity.onShow();
+joinedCity.onShow();
+check('guest city stays in visitor mode before own journey',
+  joinedCity.fromShare === true && joinedCity.data.guest === true &&
+    joinedCity.data.visits.length === 0 && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedCity.fromShare, guest: joinedCity.data.guest, visits: joinedCity.data.visits.length }));
+store.add(guestOwnTrip);
+joinedCity.onShow();
+check('guest city leaves visitor mode after recording own journey',
+  joinedCity.fromShare === false && joinedCity.data.guest === false && joinedCity.data.visits.length === 1,
+  JSON.stringify({ fromShare: joinedCity.fromShare, guest: joinedCity.data.guest, visits: joinedCity.data.visits.length }));
+
+delete storage[store.KEY];
+const joinedInsights = instantiate(insightsConfig);
+joinedInsights.onLoad({ from: 'share' });
+joinedInsights.onShow();
+joinedInsights.onShow();
+check('guest insights stays in visitor mode before own journey',
+  joinedInsights.fromShare === true && joinedInsights.data.guest === true && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedInsights.fromShare, guest: joinedInsights.data.guest }));
+store.add(guestOwnTrip);
+joinedInsights.onShow();
+check('guest insights leaves visitor mode after recording own journey',
+  joinedInsights.fromShare === false && joinedInsights.data.guest === false && joinedInsights.data.hasData === true,
+  JSON.stringify({ fromShare: joinedInsights.fromShare, guest: joinedInsights.data.guest, hasData: joinedInsights.data.hasData }));
+
+delete storage[store.KEY];
+const joinedBooks = instantiate(booksConfig);
+joinedBooks.onLoad({ from: 'share' });
+joinedBooks.onShow();
+joinedBooks.onShow();
+check('guest books stays in visitor mode before own journey',
+  joinedBooks.fromShare === true && joinedBooks.data.guest === true && storage[store.KEY] === undefined,
+  JSON.stringify({ fromShare: joinedBooks.fromShare, guest: joinedBooks.data.guest }));
+store.add(guestOwnTrip);
+joinedBooks.onShow();
+check('guest books leaves visitor mode after recording own journey',
+  joinedBooks.fromShare === false && joinedBooks.data.guest === false && joinedBooks.data.books.length === 11,
+  JSON.stringify({ fromShare: joinedBooks.fromShare, guest: joinedBooks.data.guest, books: joinedBooks.data.books.length }));
+delete storage[store.KEY];
+
 // 正常进入（非分享）仍会播种示例并展示示例数据
 delete storage[store.KEY];
 const normalJourneys = instantiate(journeysConfig);

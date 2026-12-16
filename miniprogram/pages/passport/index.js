@@ -36,6 +36,8 @@ Page({
   },
 
   onShow() {
+    // 访客在本机记录自己的旅程后退出访客视图（tab 常驻实例，不能一直停在分享口径）
+    this.fromShare = store.guestShareActive(this);
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储
     const allVisits = this.fromShare ? store.storedVisits() : store.all();
     // 访客只读本机已存数据且不把未改动的示例算进来；在示例上补过照片/改过备注的属于用户数据，照常显示
