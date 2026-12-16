@@ -157,6 +157,144 @@ const SEED = [
   }
 ];
 
+// 世界版（v0.1~v0.7）示例基线：升级到中国限定版时用来识别旧示例有没有被用户改过。
+// 早期版本没有 favorites 字段（后来才给京都/雷克雅未克/纽约补了精选），缺省 favorites 也算未改动。
+const LEGACY_SEED = [
+  {
+    id: 'seed-jp-kyoto',
+    countryId: '392',
+    countryZh: '日本',
+    countryEn: 'Japan',
+    place: '京都',
+    date: '2025-08-12',
+    note: '岚山与保津川',
+    lon: 135.7681,
+    lat: 35.0116,
+    photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg', '/images/seed/fields.jpg'],
+    favorites: ['/images/seed/bamboo.jpg'],
+    createdAt: 1754966400000
+  },
+  {
+    id: 'seed-fr-paris',
+    countryId: '250',
+    countryZh: '法国',
+    countryEn: 'France',
+    place: '巴黎',
+    date: '2024-10-03',
+    note: '塞纳河的黄昏',
+    lon: 2.3522,
+    lat: 48.8566,
+    photos: [],
+    createdAt: 1727913600000
+  },
+  {
+    id: 'seed-is-reykjavik',
+    countryId: '352',
+    countryZh: '冰岛',
+    countryEn: 'Iceland',
+    place: '雷克雅未克',
+    date: '2024-09-20',
+    note: '极光没有出现',
+    lon: -21.9426,
+    lat: 64.1466,
+    photos: ['/images/seed/coast.jpg'],
+    favorites: ['/images/seed/coast.jpg'],
+    createdAt: 1726790400000
+  },
+  {
+    id: 'seed-au-sydney',
+    countryId: '036',
+    countryZh: '澳大利亚',
+    countryEn: 'Australia',
+    place: '悉尼',
+    date: '2024-02-11',
+    note: '第一次在南半球过夏天',
+    lon: 151.2093,
+    lat: -33.8688,
+    photos: [],
+    createdAt: 1707609600000
+  },
+  {
+    id: 'seed-cn-beijing',
+    countryId: '156',
+    countryZh: '中国',
+    countryEn: 'China',
+    place: '北京',
+    date: '2023-12-01',
+    note: '从家出发',
+    lon: 116.4074,
+    lat: 39.9042,
+    photos: [],
+    createdAt: 1701388800000
+  },
+  {
+    id: 'seed-th-bangkok',
+    countryId: '764',
+    countryZh: '泰国',
+    countryEn: 'Thailand',
+    place: '曼谷',
+    date: '2023-05-18',
+    note: '雨季的第一天',
+    lon: 100.5018,
+    lat: 13.7563,
+    photos: [],
+    createdAt: 1684368000000
+  },
+  {
+    id: 'seed-it-rome',
+    countryId: '380',
+    countryZh: '意大利',
+    countryEn: 'Italy',
+    place: '罗马',
+    date: '2023-04-06',
+    note: '许愿池边的人潮',
+    lon: 12.4964,
+    lat: 41.9028,
+    photos: [],
+    createdAt: 1680739200000
+  },
+  {
+    id: 'seed-us-nyc',
+    countryId: '840',
+    countryZh: '美国',
+    countryEn: 'United States of America',
+    place: '纽约',
+    date: '2019-10-01',
+    note: '第一次看到曼哈顿',
+    lon: -74.006,
+    lat: 40.7128,
+    photos: ['/images/seed/nyc.jpg'],
+    favorites: ['/images/seed/nyc.jpg'],
+    createdAt: 1569888000000
+  },
+  {
+    id: 'seed-gb-london',
+    countryId: '826',
+    countryZh: '英国',
+    countryEn: 'United Kingdom',
+    place: '伦敦',
+    date: '2019-09-22',
+    note: '红色双层巴士',
+    lon: -0.1278,
+    lat: 51.5074,
+    photos: [],
+    createdAt: 1569110400000
+  },
+  {
+    id: 'seed-es-barcelona',
+    countryId: '724',
+    countryZh: '西班牙',
+    countryEn: 'Spain',
+    place: '巴塞罗那',
+    date: '2019-06-15',
+    note: '高迪的房子',
+    lon: 2.1686,
+    lat: 41.3874,
+    photos: [],
+    createdAt: 1560556800000
+  }
+];
+
 function readRaw() {
   try {
     const value = wx.getStorageSync(KEY);
@@ -170,18 +308,67 @@ function isChinaSeed(visit) {
   return isSeed(visit) && String(visit.id || '').indexOf('seed-cn-') === 0;
 }
 
+// 旧示例是否被用户改过（与对应世界版基线逐字段比对）；不在基线里的旧 id 仍按未改动移除
+function legacySeedTouched(visit) {
+  const base = LEGACY_SEED.find((item) => item.id === visit.id);
+  if (!base) return false;
+  const keys = {};
+  Object.keys(base).forEach((key) => { keys[key] = true; });
+  Object.keys(visit).forEach((key) => { keys[key] = true; });
+  const list = Object.keys(keys);
+  for (let i = 0; i < list.length; i++) {
+    const key = list[i];
+    if (key === 'id') continue;
+    // 早期世界版示例没有 favorites 字段：visit 里根本没有这个键时不算改动
+    if (key === 'favorites' && !Object.prototype.hasOwnProperty.call(visit, 'favorites')) continue;
+    if (!sameValue(visit[key], base[key])) return true;
+  }
+  return false;
+}
+
+// 迁移时判断一条示例是否被用户改过：中国版示例与中国版基线比；
+// 旧世界版也有 seed-cn-beijing 这个 id，要与新旧两条基线都比过才不算改动。
+function migratedSeedTouched(visit) {
+  if (!isChinaSeed(visit)) return legacySeedTouched(visit);
+  if (LEGACY_SEED.some((item) => item.id === visit.id)) {
+    return seedTouched(visit) && legacySeedTouched(visit);
+  }
+  return seedTouched(visit);
+}
+
+// 改过的示例转成用户自己的旅程（新 id，脱离 seed- 前缀），与「清除示例」保留口径一致
+function adoptSeed(visit, index) {
+  const id = 'visit-' + Date.now().toString(36) + '-' + index + '-' + Math.floor(Math.random() * 1e6).toString(36);
+  return Object.assign({}, visit, { id: id, convertedFromSeed: true });
+}
+
 function ensureSeed() {
   const current = readRaw();
   if (!current) {
     persist(SEED);
     return [];
   }
-  // 世界版示例的 id 不是 seed-cn-*；升级到中国限定版时清掉旧示例，保留用户自己的旅程
+  // 世界版示例的 id 不是 seed-cn-*；升级到中国限定版时清掉未改动的旧示例，保留用户自己的旅程。
+  // 用户在旧示例上补过的照片/备注/精选属于用户数据，转成自己的旅程保留，不再随旧示例一起丢弃。
   const hasWorldSeed = current.some((v) => isSeed(v) && !isChinaSeed(v));
   if (!hasWorldSeed) return [];
-  const dropped = current.filter((v) => isSeed(v) && !isChinaSeed(v));
-  const next = current.filter((v) => !isSeed(v)).concat(SEED);
-  next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+  const dropped = [];
+  const next = [];
+  for (let i = 0; i < current.length; i++) {
+    const visit = current[i];
+    if (!visit || typeof visit !== 'object') {
+      next.push(visit);
+      continue;
+    }
+    if (!isSeed(visit)) {
+      next.push(visit);
+      continue;
+    }
+    if (migratedSeedTouched(visit)) next.push(adoptSeed(visit, i));
+    else dropped.push(visit);
+  }
+  for (let i = 0; i < SEED.length; i++) next.push(SEED[i]);
+  next.sort((a, b) => (Number(b && b.createdAt) || 0) - (Number(a && a.createdAt) || 0));
   persist(next);
   return dropped;
 }
