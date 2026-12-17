@@ -318,6 +318,17 @@ check('journeys tolerates non-array videos and note without NaN',
   oddJourneys.data.totalVideos === 0 && (oddJourneys.entries || [])[0].videoCount === 0 &&
     (oddJourneys.entries || [])[0].note === '',
   JSON.stringify({ videos: oddJourneys.data.totalVideos, entry: (oddJourneys.entries || [])[0] }));
+// 异常存储里地点、国家名称不是字符串：显示与跳转参数不能出现 [object Object]
+storage[store.KEY] = [
+  { id: 'jweird', countryId: '392', countryZh: { bad: 1 }, place: { bad: 1 }, date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const weirdJourneys = instantiate(journeysConfig);
+weirdJourneys.onShow();
+const weirdEntry = (weirdJourneys.entries || [])[0] || {};
+check('journeys tolerates non-string place and countryZh',
+  weirdEntry.place === '旅行足迹' && weirdEntry.rawPlace === '' && weirdEntry.countryZh === '' &&
+    weirdEntry.region === '' && weirdEntry.countryId === '392',
+  JSON.stringify(weirdEntry));
 
 // —— 访客从分享打开护照：不播种示例、不改动本地存储；离开访客页后不再停留访客视图 ——
 require('../miniprogram/pages/passport/index.js');
@@ -459,6 +470,29 @@ check('flipbook resolves place over stale province code',
   flipStaleCode.data.pages.length === 3 && flipStaleCode.data.place === '杭州' && flipStaleCode.query.provinceCode === '02',
   JSON.stringify({ pages: flipStaleCode.data.pages.length, place: flipStaleCode.data.place, code: flipStaleCode.query.provinceCode }));
 
+// 分享/深链里坐标不是数字时按没有坐标处理，不把 NaN 带进匹配与转发链接；异常存储里非字符串备注不显示
+storage[store.KEY] = [
+  { id: 'flip-bad-coords', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', note: { bad: 1 }, photos: ['local://photos/flip.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const flipBadCoords = instantiate(flipbookConfig);
+flipBadCoords.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02', lon: 'abc', lat: 'def' });
+const flipBadPhotos = flipBadCoords.data.pages.filter((p) => p.type === 'photo');
+check('flipbook ignores non-finite coordinates and non-string note',
+  flipBadCoords.query.lon === null && flipBadCoords.query.lat === null &&
+    flipBadCoords.bookPath().indexOf('NaN') < 0 && flipBadCoords.shareQuery().indexOf('NaN') < 0 &&
+    flipBadPhotos.length === 1 && flipBadPhotos[0].note === '',
+  JSON.stringify({ query: flipBadCoords.query, path: flipBadCoords.bookPath(), note: flipBadPhotos[0] && flipBadPhotos[0].note }));
+// 异常存储里地点不是字符串：能按地级市归属进书，页面用书名兜底而不是展示 [object Object]
+storage[store.KEY] = [
+  { id: 'flip-odd-place', countryId: '156', countryZh: '中国', place: { bad: 1 }, provinceCode: '02', prefecture: '杭州', date: '2025-08-12', note: '', photos: ['local://photos/flip2.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const flipOddPlace = instantiate(flipbookConfig);
+flipOddPlace.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+const flipOddPhotos = flipOddPlace.data.pages.filter((p) => p.type === 'photo');
+check('flipbook falls back to book place when visit place is not a string',
+  flipOddPhotos.length === 1 && flipOddPhotos[0].place === '杭州',
+  JSON.stringify(flipOddPhotos.map((p) => p.place)));
+
 // 旧世界版境外小书的空状态「记录我的旅程」与城市页一致拦截，不能把境外地点静默存成中国旅程
 storage[store.KEY] = [];
 const flipForeignAdd = instantiate(flipbookConfig);
@@ -543,6 +577,23 @@ cityBareYear.load(true);
 check('city year filter ignores bare-year stored dates', cityBareYear.data.activeYear === 'all',
   JSON.stringify(cityBareYear.data.activeYear));
 
+// 异常省码（如 provinceCode=constructor）不能命中原型属性写进页面与转发链接
+const cityGarbageCode = instantiate(cityConfig);
+cityGarbageCode.onLoad({ countryId: '392', place: encodeURIComponent('东京'), countryZh: encodeURIComponent('日本'), provinceCode: 'constructor' });
+check('city ignores malformed provinceCode link param',
+  cityGarbageCode.data.provinceCode === '' && cityGarbageCode.data.place === '东京' && cityGarbageCode.data.region === '日本',
+  JSON.stringify({ code: cityGarbageCode.data.provinceCode, place: cityGarbageCode.data.place, region: cityGarbageCode.data.region }));
+// 异常存储里备注、国家名称不是字符串：页面不显示 [object Object]
+storage[store.KEY] = [
+  { id: 'city-odd-fields', countryId: '156', countryZh: { bad: 1 }, place: '杭州', note: { bad: 1 }, date: '2025-08-12', photos: ['local://photos/odd.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const cityOddFields = instantiate(cityConfig);
+cityOddFields.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02' });
+cityOddFields.onShow();
+check('city tolerates non-string note and countryZh',
+  cityOddFields.data.visits.length === 1 && cityOddFields.data.visits[0].note === '' && cityOddFields.data.countryZh === '',
+  JSON.stringify({ visits: cityOddFields.data.visits.length, note: cityOddFields.data.visits[0] && cityOddFields.data.visits[0].note, countryZh: cityOddFields.data.countryZh }));
+
 require('../miniprogram/pages/poster/index.js');
 const posterConfig = capturedPages.pop();
 storage[store.KEY] = JSON.parse(JSON.stringify(datedVisits));
@@ -572,6 +623,26 @@ posterHongKong.onLoad({ countryId: '156', place: '香港', provinceCode: 'HK' })
 check('poster province-name and HK places keep province subtitle',
   posterZhejiang.data.countryZh === '浙江' && posterHongKong.data.countryZh === '香港特别行政区',
   JSON.stringify({ zj: posterZhejiang.data.countryZh, hk: posterHongKong.data.countryZh }));
+// 分享/深链里坐标不是数字时按没有坐标处理，不把 NaN 带进转发链接；非字符串备注不写进海报
+storage[store.KEY] = [
+  { id: 'poster-bad-coords', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', note: { bad: 1 }, photos: ['local://photos/poster-odd.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const posterBadCoords = instantiate(posterConfig);
+posterBadCoords.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02', lon: 'abc', lat: 'def' });
+const posterBadShare = posterBadCoords.onShareAppMessage();
+check('poster ignores non-finite coordinates and non-string note',
+  posterBadCoords.query.lon === null && posterBadCoords.query.lat === null &&
+    posterBadShare.path.indexOf('NaN') < 0 && posterBadCoords.data.note === '',
+  JSON.stringify({ query: posterBadCoords.query, path: posterBadShare.path, note: posterBadCoords.data.note }));
+// 年度海报地名汇总：异常存储里地点不是字符串时不能把 [object Object] 当成城市计数
+storage[store.KEY] = [
+  { id: 'poster-odd-place', countryId: '392', countryZh: '日本', place: { bad: 1 }, date: '2025-04-01', photos: ['local://photos/tokyo.jpg'], videos: [], createdAt: 1 }
+];
+const posterOddPlace = instantiate(posterConfig);
+posterOddPlace.onLoad({ year: '2025' });
+check('year poster ignores non-string place in city summary',
+  posterOddPlace.data.dateText === '1 个省份 · 0 座城市' && posterOddPlace.data.note === '这一年，去过的地方都会发光。',
+  JSON.stringify({ dateText: posterOddPlace.data.dateText, note: posterOddPlace.data.note }));
 
 // —— 访客从分享打开城市页/翻页手账/海报：只读本机已存数据，不在对方设备播种示例 ——
 delete storage[store.KEY];

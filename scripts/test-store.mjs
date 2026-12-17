@@ -546,6 +546,17 @@ check('stats counts only valid media elements',
   dirtyElementStats.photos === 2 && dirtyElementStats.videos === 1,
   JSON.stringify(dirtyElementStats));
 
+// —— 异常存储里 id 是数字：get/update/remove 按字符串比对，与 merge 的对象键口径一致 ——
+storage[store.KEY] = [{ id: 123, countryId: '156', place: '苏州', date: '2025-01-01', photos: [], createdAt: 1 }];
+const numericById = store.get('123');
+check('get matches numeric stored id', !!numericById && numericById.place === '苏州', JSON.stringify(numericById));
+const numericUpdated = store.update('123', { note: '园林' });
+check('update matches numeric stored id',
+  !!numericUpdated && numericUpdated.note === '园林' && store.all()[0].note === '园林',
+  JSON.stringify(numericUpdated));
+const numericRemoved = store.remove('123');
+check('remove matches numeric stored id', !!numericRemoved && store.all().length === 0, JSON.stringify(numericRemoved));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

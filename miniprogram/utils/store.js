@@ -398,10 +398,16 @@ function add(visit) {
   return list;
 }
 
+// 异常存储/备份里 id 可能是数字：读写按字符串比对，与 merge() 以对象键去重的口径一致
+function sameId(a, b) {
+  if (a === null || a === undefined || b === null || b === undefined) return false;
+  return a === b || String(a) === String(b);
+}
+
 function get(id) {
   const list = all();
   for (let i = 0; i < list.length; i++) {
-    if (list[i].id === id) return list[i];
+    if (sameId(list[i].id, id)) return list[i];
   }
   return null;
 }
@@ -409,7 +415,7 @@ function get(id) {
 function remove(id) {
   const list = all();
   for (let i = 0; i < list.length; i++) {
-    if (list[i].id === id) {
+    if (sameId(list[i].id, id)) {
       const removed = list.splice(i, 1)[0];
       persist(list);
       return removed;
@@ -421,7 +427,7 @@ function remove(id) {
 function update(id, patch) {
   const list = all();
   for (let i = 0; i < list.length; i++) {
-    if (list[i].id === id) {
+    if (sameId(list[i].id, id)) {
       list[i] = Object.assign({}, list[i], patch);
       persist(list);
       return list[i];

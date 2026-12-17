@@ -99,18 +99,19 @@ Page({
       }
       const date = chinaUtil.validDate(v.date);
       const year = date.slice(0, 4) || '未标日期';
-      const place = v.place || '旅行足迹';
+      // 异常存储里地点/国家名称可能是对象或数字：只认字符串，显示与跳转参数不出现 [object Object]
       const rawPlace = typeof v.place === 'string' ? v.place : '';
-      const countryZh = v.countryZh || '';
+      const place = rawPlace || '旅行足迹';
+      const countryZh = typeof v.countryZh === 'string' ? v.countryZh : '';
       const province = chinaUtil.provinceForVisit(v);
       const region = province && province.name === place ? '' : (province ? province.name : countryZh);
       yearSet[year] = true;
       entries.push({
         id: v.id,
-        countryId: v.countryId,
+        countryId: v.countryId != null ? String(v.countryId) : '',
         countryZh: countryZh,
-        provinceCode: v.provinceCode || '',
-        prefecture: v.prefecture || '',
+        provinceCode: typeof v.provinceCode === 'string' ? v.provinceCode : '',
+        prefecture: typeof v.prefecture === 'string' ? v.prefecture : '',
         region: region,
         place: place,
         rawPlace: rawPlace,

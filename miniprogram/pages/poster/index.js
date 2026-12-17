@@ -98,6 +98,13 @@ function yearMonth(date) {
   return date ? date.replace(/-/g, '.').slice(0, 7) : '';
 }
 
+// 分享/深链里的坐标可能不是数字（如 "abc"）：非有限值按没有坐标处理，不把 NaN 带进匹配与转发链接
+function numOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 const MUNICIPALITY_CODES = ['22', '28', '23', '33'];
 
 // 城市海报副标题：直辖市（含全称「北京市」）显示「中国」；地点本身就是省份名或港澳台名时
@@ -162,7 +169,7 @@ function summarize(raw) {
     if (province || foreign) {
       const countryKey = province ? province.code : countryId;
       countries[countryKey] = true;
-      const cityName = prefecture ? prefecture.name : (province ? '' : String(v.place || '').trim());
+      const cityName = prefecture ? prefecture.name : (province ? '' : (typeof v.place === 'string' ? v.place.trim() : ''));
       if (cityName) {
         const cityKey = countryKey + '|' + cityName;
         cities[cityKey] = true;
@@ -257,8 +264,8 @@ Page({
     const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place, provinceCode: explicitProvince });
     // 与翻页手账/城市页同一口径：地名能明确归位时以解析结果为准，分享/深链里过期或错写的省码不能把海报过滤成空图
     const provinceCode = province ? province.code : (explicitProvince || '');
-    const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
-    const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
+    const lon = numOrNull(options.lon);
+    const lat = numOrNull(options.lat);
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储；
     // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
     const source = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
@@ -324,7 +331,7 @@ Page({
     const dates = [];
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
-      if (!note && v.note) note = v.note;
+      if (!note && typeof v.note === 'string' && v.note) note = v.note;
       videoCount += photoUtil.effectiveVideos(v.videos).length;
       const validDate = chinaUtil.validDate(v.date);
       if (validDate) dates.push(validDate);
