@@ -606,6 +606,36 @@ const badIdMerge = store.merge([
 ]);
 check('merge skips blank and non-string ids', badIdMerge.added === 0 && badIdMerge.skipped === 3 && store.all().length === 1, JSON.stringify(badIdMerge));
 
+// —— 国家编码口径统一：数值 0/NaN 与字符串 '0' 都按国内 156；不在基线里的旧示例 id 不算用户数据 ——
+check('countryKey treats numeric 0, NaN and string 0 as domestic',
+  store.countryKey(0) === '156' && store.countryKey('0') === '156' && store.countryKey(NaN) === '156' &&
+    store.countryKey('392') === '392' && store.countryKey('158') === '156',
+  JSON.stringify([store.countryKey(0), store.countryKey('0'), store.countryKey(NaN)]));
+check('byPlace folds numeric 0, NaN and string 0 countryId into domestic',
+  store.byPlace([
+    { id: 'bp-0', countryId: 0, place: '杭州' },
+    { id: 'bp-s0', countryId: '0', place: '杭州' },
+    { id: 'bp-nan', countryId: NaN, place: '杭州' }
+  ], '156', '杭州', null, null).length === 3,
+  JSON.stringify(store.byPlace([{ id: 'bp-0', countryId: 0, place: '杭州' }], '158', '杭州', null, null).map((v) => v.id)));
+const unknownSeedVisit = { id: 'seed-kyoto', countryId: '392', place: '京都', date: '2024-04-01', photos: [], videos: [], createdAt: 2 };
+check('unknown non-China legacy seed ids are not user data',
+  store.ownVisits([unknownSeedVisit]).length === 0 &&
+    store.ownVisits([{ id: 'seed-cn-new', place: '某地', date: '2025-01-01', photos: ['a'], videos: [] }]).length === 1,
+  JSON.stringify(store.ownVisits([unknownSeedVisit]).map((v) => v.id)));
+store.reset();
+const unknownSeedMerge = store.merge([
+  unknownSeedVisit,
+  { id: 'mine-seed-case', countryId: '156', place: '杭州', date: '2025-05-01', photos: [], createdAt: 1 }
+]);
+const afterUnknownSeedMerge = store.all();
+check('merge skips unknown legacy seed ids instead of adding then dropping them',
+  unknownSeedMerge.added === 1 && unknownSeedMerge.skipped === 1 &&
+    JSON.stringify(unknownSeedMerge.adopted) === JSON.stringify(['mine-seed-case']) &&
+    !afterUnknownSeedMerge.some((v) => v.id === 'seed-kyoto') &&
+    afterUnknownSeedMerge.some((v) => v.id === 'mine-seed-case'),
+  JSON.stringify({ result: unknownSeedMerge, ids: afterUnknownSeedMerge.map((v) => v.id) }));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

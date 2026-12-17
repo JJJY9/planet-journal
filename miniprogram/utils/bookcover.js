@@ -1,4 +1,5 @@
 // 小书封面覆盖：用户可以把书里的任意一张照片设为这本书的封面。
+const chinaUtil = require('./china');
 const KEY = 'pj_book_covers_v1';
 
 function keyForYear(year) {
@@ -15,7 +16,8 @@ function keyForPlace(provinceCode, name) {
 
 // 与「我的小书」书架的小书 key 保持一致：境外小书带国家编码前缀，中国及港澳台只带省份编码
 function keyForBook(countryId, provinceCode, name) {
-  const country = String(countryId || '') === '158' ? '156' : String(countryId || '');
+  const id = chinaUtil.countryCode(countryId);
+  const country = id === '158' ? '156' : id;
   return (country && country !== '156' ? country + '|' : '') + String(provinceCode || '') + '|' + String(name || '');
 }
 

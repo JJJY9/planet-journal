@@ -74,6 +74,11 @@ Page({
     this.saving = true;
     this.setData({ saving: true });
     const finish = (avatar, oldAvatar, freshAvatar) => {
+      // 复制头像期间离开页面：与本页其他离页守卫一致，不再写资料、不删旧头像，只清理这次刚复制的新头像
+      if (this.unloaded) {
+        if (freshAvatar && avatar) photoUtil.removePhoto(avatar);
+        return;
+      }
       const saved = profileUtil.saveProfile({ name: name, avatar: avatar });
       if (!saved.saved) {
         // 资料没写成功时只清理这次刚复制进来的新头像，旧头像保持不动。

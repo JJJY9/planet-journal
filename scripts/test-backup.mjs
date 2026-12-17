@@ -485,6 +485,35 @@ check(
     dirtyCountryRaw.visits[0].photoNotes['local://photos/dc/ok.jpg'] === '备注',
   JSON.stringify(dirtyCountryRaw.visits)
 );
+// —— 异常国家/省份编码：数值 0、NaN、'0' 按国内 156；数值省份编码转成字符串保留 ——
+const zeroCountryBuild = backup.buildBackup([
+  { id: 'zc-0', countryId: 0, countryZh: '中国', place: '杭州', provinceCode: 33, date: '2025-05-01', photos: ['local://photos/z.jpg'] },
+  { id: 'zc-nan', countryId: NaN, place: '苏州', date: '2025-05-02', photos: [] },
+  { id: 'zc-str', countryId: '0', place: '南京', date: '2025-05-03', photos: [] }
+], 0);
+check(
+  'buildBackup maps numeric 0/NaN and string 0 countryId to 156 and keeps numeric provinceCode',
+  zeroCountryBuild.visits.map((v) => v.countryId).join(',') === '156,156,156' &&
+    zeroCountryBuild.visits[0].provinceCode === '33' && zeroCountryBuild.visits[1].provinceCode === '',
+  JSON.stringify(zeroCountryBuild.visits.map((v) => [v.id, v.countryId, v.provinceCode]))
+);
+const zeroCountryRestored = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [
+    { id: 'zr-num', countryId: 0, place: '杭州', date: '2025-05-01' },
+    { id: 'zr-str', countryId: '0', place: '苏州', date: '2025-05-02' },
+    { id: 'zr-nan', countryId: null, place: '南京', provinceCode: 0, date: '2025-05-03' },
+    { id: 'zr-prov', countryId: '156', place: '某某镇', provinceCode: 33, date: '2025-05-04' }
+  ]
+}));
+check(
+  'parseBackup treats numeric 0/string 0 countryId as domestic 156 and keeps numeric provinceCode',
+  zeroCountryRestored.ok && zeroCountryRestored.visits.length === 4 &&
+    zeroCountryRestored.visits.map((v) => v.countryId).join(',') === '156,156,156,156' &&
+    zeroCountryRestored.visits[2].provinceCode === '' && zeroCountryRestored.visits[3].provinceCode === '33',
+  JSON.stringify(zeroCountryRestored.visits.map((v) => [v.id, v.countryId, v.provinceCode]))
+);
 delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

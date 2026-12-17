@@ -297,12 +297,17 @@ function mediaBytes(path) {
 
 // 有效媒体元素：只有非空字符串照片路径、带非空字符串 src 的视频对象才算一份媒体。
 // 异常存储的数组里可能混入 null/数字/字符串等脏条目，展示与统计统一按这里过滤，各处口径一致；
+// 同段旅程重复的照片路径只计一次（与精选瞬间/翻页手账/备份导出的去重口径一致），
 // 字段本身不是数组时按空列表计（与此前全链路兜底口径一致）。
 function effectivePhotos(value) {
   if (!Array.isArray(value)) return [];
   const out = [];
+  const seen = Object.create(null);
   for (let i = 0; i < value.length; i++) {
-    if (typeof value[i] === 'string' && value[i]) out.push(value[i]);
+    const item = value[i];
+    if (typeof item !== 'string' || !item || seen[item]) continue;
+    seen[item] = true;
+    out.push(item);
   }
   return out;
 }

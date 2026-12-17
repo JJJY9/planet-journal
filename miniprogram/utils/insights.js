@@ -20,7 +20,8 @@ function textOf(value) {
 }
 
 function idText(value) {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  // 数值 0/NaN 与 '0' 不是合法国家编码：留空串，按国内口径处理，与 store.countryKey 一致
+  return chinaUtil.countryCode(value);
 }
 
 function daysBetween(first, last) {

@@ -97,7 +97,7 @@ Page({
       note: textOf(this.data.note).trim()
     };
     if (!this.invalidStoredDate || this.dateEdited) patch.date = this.data.date;
-    const countryId = String(current.countryId || '');
+    const countryId = chinaUtil.countryCode(current.countryId);
     // 世界版遗留的境外旅程没有中国省份归属，改地点时不能把原经纬度清成 null
     const domestic = countryId === '' || countryId === '156' || countryId === '158';
     if (domestic && place !== String(current.place || '').trim()) {
@@ -116,6 +116,15 @@ Page({
       patch.prefecture = attribution.prefecture;
       patch.lon = attribution.lon;
       patch.lat = attribution.lat;
+    } else if (!domestic && place !== String(current.place || '').trim()) {
+      // 境外旅程没有地级市坐标表：仅当地名只是补/去行政后缀（京都 → 京都市）时保留原坐标；
+      // 换成另一个地名（京都 → 大阪）时旧坐标不再可信，清空以免小书/相册按旧坐标把旧城市旅程混进来
+      const oldPlace = String(current.place || '').trim();
+      const samePlace = !!oldPlace && (place.indexOf(oldPlace) === 0 || oldPlace.indexOf(place) === 0);
+      if (!samePlace) {
+        patch.lon = null;
+        patch.lat = null;
+      }
     }
     this.saving = true;
     store.update(this.visitId, patch);

@@ -212,10 +212,11 @@ Page({
       '&countryZh=' + encodeURIComponent(d.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '') +
       '&prefecture=' + encodeURIComponent(d.prefecture || '');
-    // 数据集里的坐标可能来自异常存储（脏字符串、NaN）或 WXML 序列化，只把有限数值带进链接
+    // 数据集里的坐标可能来自异常存储（脏字符串、NaN）或 WXML 序列化，只把有限数值带进链接；
+    // 空地点旅程（如「旅行足迹」占位）不传坐标，避免城市页按坐标兜底把附近有名字的旅程并进来
     const lon = numOrNull(d.lon);
     const lat = numOrNull(d.lat);
-    if (lon !== null && lat !== null) url += '&lon=' + lon + '&lat=' + lat;
+    if (String(d.place == null ? '' : d.place).trim() && lon !== null && lat !== null) url += '&lon=' + lon + '&lat=' + lat;
     if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,

@@ -88,9 +88,11 @@ Page({
     this.fromShare = options.from === 'share';
     const countryZh = decode(options.countryZh);
     const place = decode(options.place);
+    // 分享/旧链接里可能带数值 0/NaN 或 '0' 的国家编码：按缺失编码留空串，与 store.countryKey 的国内 156 口径一致
+    const countryId = chinaUtil.countryCode(options.countryId);
     const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
     const province = chinaUtil.provinceForVisit({
-      countryId: options.countryId || '',
+      countryId: countryId,
       place: place,
       provinceCode: explicitProvince
     });
@@ -170,7 +172,7 @@ Page({
       }
     }
     this.setData({
-      countryId: options.countryId || '',
+      countryId: countryId,
       countryZh: countryZh,
       provinceCode: provinceCode,
       region: chinaUtil.regionLabel(province, cityPlace, countryZh),
@@ -1187,7 +1189,7 @@ Page({
 
   goAdd() {
     const d = this.data;
-    const cid = String(d.countryId || '');
+    const cid = chinaUtil.countryCode(d.countryId);
     if (cid && cid !== '156' && cid !== '158') {
       wx.showToast({ title: '当前版本只记录中国旅程', icon: 'none' });
       return;

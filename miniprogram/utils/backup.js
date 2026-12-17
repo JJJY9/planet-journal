@@ -36,9 +36,8 @@ function visitIdText(value) {
 // 缺失国家编码的旧旅程统一按国内（156）口径导出/恢复，与 store.countryKey / lastbook.countryKey 一致；
 // 数组/对象等脏值不当编码（原 String([]) 会变成空串、String({}) 会变成 "[object Object]"），同样归入 156
 function countryIdText(value) {
-  if (typeof value === 'string') return value.trim() ? value.trim() : '156';
-  if (typeof value === 'number' && isFinite(value)) return String(value);
-  return '156';
+  // 数值 0/NaN、字符串 '0'、空串与数组/对象等脏值都不是合法国家编码，统一归入国内 156
+  return chinaUtil.countryCode(value) || '156';
 }
 
 function normalizeVisit(visit) {
@@ -81,7 +80,12 @@ function normalizeVisit(visit) {
     countryZh: text(visit.countryZh),
     countryEn: text(visit.countryEn),
     place: text(visit.place).trim(),
-    provinceCode: typeof visit.provinceCode === 'string' ? visit.provinceCode.slice(0, 4) : '',
+    // 异常存储里省份编码可能是数值（如 33）：与 china.provinceForVisit 的 String(...) 口径一致转成字符串保留，不再丢成空串
+    provinceCode: typeof visit.provinceCode === 'string'
+      ? visit.provinceCode.slice(0, 4)
+      : (typeof visit.provinceCode === 'number' && isFinite(visit.provinceCode) && visit.provinceCode !== 0
+        ? String(visit.provinceCode).slice(0, 4)
+        : ''),
     prefecture: typeof visit.prefecture === 'string' ? visit.prefecture.slice(0, 40) : '',
     date: text(visit.date),
     note: text(visit.note),

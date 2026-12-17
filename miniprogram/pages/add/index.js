@@ -117,7 +117,8 @@ Page({
     this.invalidStoredDate = !!(appendVisit && !chinaUtil.validDate(appendVisit.date));
     this.dateEdited = false;
     this.coords = coords;
-    const requestedCountry = String((appendVisit && appendVisit.countryId) || options.countryId || '');
+    const requestedCountry = (appendVisit ? chinaUtil.countryCode(appendVisit.countryId) : '') ||
+      chinaUtil.countryCode(options.countryId);
     const taiwan = requestedCountry === '158' || this.provinceCode === 'TW' || (appendVisit && appendVisit.provinceCode === 'TW');
     this.country = taiwan
       ? { id: '158', zh: '中国台湾省', en: 'Taiwan' }
@@ -511,7 +512,7 @@ Page({
       const nextPlace = d.place.trim();
       let attribution;
       if (appendVisit) {
-        const appendCountryId = String(appendVisit.countryId || '');
+        const appendCountryId = chinaUtil.countryCode(appendVisit.countryId);
         const domestic = appendCountryId === '' || appendCountryId === '156' || appendCountryId === '158';
         if (domestic && nextPlace !== String(appendVisit.place || '').trim()) {
           // 被补充的示例/旧旅程可能没有 provinceCode/prefecture：用原记录补齐上下文
