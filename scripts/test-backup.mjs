@@ -440,6 +440,51 @@ check(
   zeroParsed.ok && zeroParsed.visits.length === 1 && zeroParsed.visits[0].id === '0' && zeroParsed.invalid === 2,
   JSON.stringify({ ok: zeroParsed.ok, ids: zeroParsed.visits.map((v) => v.id), invalid: zeroParsed.invalid })
 );
+
+// —— 缺失国家编码的旧旅程按国内 156 口径导出/恢复，不再被当成无效记录丢弃 ——
+const noCountryBuild = backup.buildBackup([
+  { id: 'legacy-1', place: '杭州', date: '2025-08-01', photos: [] },
+  { id: 'legacy-2', countryId: '', place: '苏州' },
+  { id: 'legacy-3', countryId: [], place: '南京' },
+  { id: 'legacy-4', countryId: {}, place: '成都' },
+  { id: 'legacy-5', countryId: 392, place: '京都' }
+], 0);
+check(
+  'buildBackup normalizes missing or dirty countryId to domestic 156',
+  noCountryBuild.visits.map((v) => v.countryId).join(',') === '156,156,156,156,392',
+  JSON.stringify(noCountryBuild.visits.map((v) => v.countryId))
+);
+const noCountryParsed = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: noCountryBuild.visits
+}));
+check(
+  'parseBackup keeps journeys without countryId as domestic instead of dropping them',
+  noCountryParsed.ok && noCountryParsed.visits.length === 5 && noCountryParsed.invalid === 0 &&
+    noCountryParsed.visits[0].id === 'legacy-1' && noCountryParsed.visits[0].countryId === '156' &&
+    noCountryParsed.visits[4].countryId === '392',
+  JSON.stringify({ len: noCountryParsed.visits.length, invalid: noCountryParsed.invalid, ids: noCountryParsed.visits.map((v) => v.id + ':' + v.countryId) })
+);
+const dirtyCountryRaw = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [{
+    id: 'dirty-c',
+    countryId: { bad: true },
+    countryZh: '中国',
+    place: '杭州',
+    photos: ['local://photos/dc/ok.jpg'],
+    photoNotes: { 'local://photos/dc/ok.jpg': '备注' }
+  }]
+}));
+check(
+  'parseBackup keeps journey with object countryId as domestic 156',
+  dirtyCountryRaw.ok && dirtyCountryRaw.visits.length === 1 && dirtyCountryRaw.invalid === 0 &&
+    dirtyCountryRaw.visits[0].countryId === '156' && dirtyCountryRaw.visits[0].place === '杭州' &&
+    dirtyCountryRaw.visits[0].photoNotes['local://photos/dc/ok.jpg'] === '备注',
+  JSON.stringify(dirtyCountryRaw.visits)
+);
 delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

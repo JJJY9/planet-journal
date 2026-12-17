@@ -20,9 +20,20 @@ function batchResult(saved, failed, unit) {
   return { title: title, icon: iconFor(title) };
 }
 
+// wx.showLoading 的标题单行展示，超过 7 个字会被截断。媒体保存进度按「保存3/12」生成，
+// 数量超过两位数时改用百分比，保证任何数量下都完整可读。
+function loadingTitle(current, total) {
+  const all = Math.max(0, Math.floor(Number(total) || 0));
+  if (!all) return '保存中';
+  const cur = Math.min(all, Math.max(0, Math.floor(Number(current) || 0)));
+  const text = '保存' + cur + '/' + all;
+  if (charLength(text) <= SUCCESS_MAX_CHARS) return text;
+  return '保存' + Math.min(100, Math.round((cur / all) * 100)) + '%';
+}
+
 function success(title) {
   const text = String(title == null ? '' : title);
   return { title: text, icon: iconFor(text) };
 }
 
-module.exports = { SUCCESS_MAX_CHARS, iconFor, batchResult, success };
+module.exports = { SUCCESS_MAX_CHARS, iconFor, batchResult, loadingTitle, success };

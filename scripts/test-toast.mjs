@@ -43,5 +43,29 @@ check('delete title fits 7 chars keeps success icon',
 const empty = toastUtil.success(null);
 check('empty title stays plain', empty.title === '' && empty.icon === 'success', JSON.stringify(empty));
 
+// showLoading 标题单行最多 7 字：两位数以内的进度用「保存3/12」，超过两位数改用百分比
+check('loading title fits two-digit progress without space',
+  toastUtil.loadingTitle(3, 12) === '保存3/12' && toastUtil.loadingTitle(0, 9) === '保存0/9',
+  toastUtil.loadingTitle(3, 12));
+check('loading title max two-digit total fits 7 chars',
+  Array.from(toastUtil.loadingTitle(99, 99)).length === 7,
+  toastUtil.loadingTitle(99, 99));
+check('loading title switches to percent when text would exceed 7 chars',
+  toastUtil.loadingTitle(50, 150) === '保存33%' && toastUtil.loadingTitle(0, 100) === '保存0/100' &&
+    toastUtil.loadingTitle(100, 100) === '保存100%',
+  JSON.stringify([toastUtil.loadingTitle(50, 150), toastUtil.loadingTitle(0, 100), toastUtil.loadingTitle(100, 100)]));
+check('loading title clamps overflow and dirty values',
+  toastUtil.loadingTitle(500, 12) === '保存12/12' && toastUtil.loadingTitle(-1, 3) === '保存0/3' &&
+    toastUtil.loadingTitle(1, 0) === '保存中' && toastUtil.loadingTitle('x', 'y') === '保存中',
+  JSON.stringify([toastUtil.loadingTitle(500, 12), toastUtil.loadingTitle(-1, 3), toastUtil.loadingTitle(1, 0), toastUtil.loadingTitle('x', 'y')]));
+for (let total = 1; total <= 300; total++) {
+  for (const cur of [0, Math.floor(total / 2), total]) {
+    if (Array.from(toastUtil.loadingTitle(cur, total)).length > 7) {
+      check('loading title never exceeds 7 chars', false, cur + '/' + total + ' -> ' + toastUtil.loadingTitle(cur, total));
+    }
+  }
+}
+check('loading title stays within 7 chars for totals 1..300', true);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
