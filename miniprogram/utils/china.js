@@ -869,6 +869,19 @@ function unvisitedProvinces(stats) {
 
 const SPECIAL_FULL_NAMES = { HK: '香港特别行政区', MO: '澳门特别行政区', TW: '台湾省' };
 
+// 地名本身就是省级名称（简称、全称或港澳台省级别名，如「北京」「北京市」「浙江省」「香港特别行政区」「台湾省」）：
+// 旅程列表与首页回忆卡片不再在它后面重复拼接省份名，避免出现「北京市 · 北京」；台北、九龙这类下级地名仍照常带省份。
+function isProvinceSelfPlace(province, place) {
+  const code = province && province.code;
+  const value = String(place || '').trim();
+  if (!code || !value) return false;
+  if (province.name === value) return true;
+  if (PROVINCE_CODE_BY_NAME[value] === code) return true;
+  if (SPECIAL_FULL_NAMES[code] === value) return true;
+  const special = SPECIAL_BY_CODE[code];
+  return !!(special && special.provinceAliases && special.provinceAliases.indexOf(value) >= 0);
+}
+
 // 全部旅程搜索：把一段旅程能命中的地名（原始地点、省份简称/全称、地级市全名与常用简称）展开成文本。
 // 地点只记了区县（西湖区）时搜索「杭州」也能命中；记了自治州全名时「恩施」「恩施州」也能命中。
 function searchPlaceText(visit) {
@@ -918,6 +931,7 @@ module.exports = {
   prefectureStats,
   prefectureForVisit,
   isProvinceOnlyPlace,
+  isProvinceSelfPlace,
   prefectureByName,
   prefectureForPlace,
   visitInPrefecture,

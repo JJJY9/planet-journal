@@ -989,6 +989,22 @@ check('TW city change updates city and clears coords',
   twTaichungAttr.provinceCode === 'TW' && twTaichungAttr.prefecture === '台中' && twTaichungAttr.lon === null && twTaichungAttr.lat === null,
   JSON.stringify(twTaichungAttr));
 
+// —— 省份名称本身作为地点：旅程列表与回忆卡片不再重复拼接省份（「北京市 · 北京」），下级地名照常带省份 ——
+const selfChecks = [
+  ['北京市', '156', true], ['北京', '156', true], ['浙江省', '156', true],
+  ['香港特别行政区', '156', true], ['澳门特别行政区', '156', true], ['台湾省', '158', true],
+  ['中国台湾省', '156', true], ['台北', '158', false], ['杭州市', '156', false]
+];
+const selfResults = selfChecks.map(([place, countryId]) =>
+  china.isProvinceSelfPlace(china.provinceForVisit({ countryId, place }), place));
+const hkWanChai = china.provinceForVisit({ countryId: '156', place: '铜锣湾', provinceCode: 'HK' });
+check('isProvinceSelfPlace recognizes province short/full names but not lower-level places',
+  selfResults.every((value, index) => value === selfChecks[index][2]) &&
+    china.isProvinceSelfPlace(null, '北京市') === false &&
+    china.isProvinceSelfPlace(hkWanChai, '铜锣湾') === false &&
+    china.isProvinceSelfPlace(china.provinceForVisit({ place: '北京' }), ' 北京 ') === true,
+  JSON.stringify(selfChecks.map(([place], index) => place + ':' + selfResults[index])));
+
 // —— 港澳单城市兜底：从省份页直接添加（只有省码、没有 prefecture）的特区内地名也归唯一城市条目 ——
 const hkCwbVisit = { id: 'hk-cwb', countryId: '156', countryZh: '中国', place: '铜锣湾', provinceCode: 'HK', date: '2025-08-12', photos: ['local://photos/hkcwb.jpg'], photoThumbs: {}, videos: [], createdAt: 1 };
 const moTaipaVisit = { id: 'mo-taipa', countryId: '156', countryZh: '中国', place: '氹仔', provinceCode: 'MO', date: '2025-08-13', photos: [], videos: [], createdAt: 2 };

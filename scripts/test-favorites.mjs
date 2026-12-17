@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
 const favorites = require('../miniprogram/utils/favorites.js');
+const photo = require('../miniprogram/utils/photo.js');
 
 let failed = 0;
 function check(name, cond, extra) {
@@ -101,6 +102,24 @@ check(
   favorites.order(stringPhotos).length === 0 && favorites.prune(stringPhotos).length === 0,
   favorites.order(stringPhotos).join(',')
 );
+// 我的页精选数与精选页同口径：本机文件已丢失或解析不出地址的 local:// 照片不计入，重复路径只算一次
+const origPathExistsFav = photo.pathExists;
+const origResolveFav = photo.resolvePhotoPath;
+photo.pathExists = (p) => p !== 'local://photos/missing.jpg';
+photo.resolvePhotoPath = (p) => (p.indexOf('local://') === 0 ? '/userdata/' + p.slice(8) : p);
+const existingVisit = {
+  photos: ['local://photos/a.jpg', 'local://photos/missing.jpg', 'local://photos/a.jpg'],
+  favorites: ['local://photos/a.jpg', 'local://photos/a.jpg', 'local://photos/missing.jpg', 'local://photos/not-in-photos.jpg']
+};
+check(
+  'countExisting skips missing local files and repeated favorites',
+  favorites.count([existingVisit]) === 2 && favorites.countExisting([existingVisit]) === 1 &&
+    favorites.countExisting([null, { photos: { a: 1 }, favorites: ['a'] }]) === 0 &&
+    favorites.countExisting(null) === 0,
+  String(favorites.countExisting([existingVisit]))
+);
+photo.pathExists = origPathExistsFav;
+photo.resolvePhotoPath = origResolveFav;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

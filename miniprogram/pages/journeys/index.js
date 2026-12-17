@@ -140,7 +140,7 @@ Page({
       const place = rawPlace.trim() || '旅行足迹';
       const countryZh = typeof v.countryZh === 'string' ? v.countryZh : '';
       const province = chinaUtil.provinceForVisit(v);
-      const region = province && province.name === place ? '' : (province ? province.name : countryZh);
+      const region = province ? (chinaUtil.isProvinceSelfPlace(province, place) ? '' : province.name) : countryZh;
       yearSet[year] = true;
       entries.push({
         id: v.id,
