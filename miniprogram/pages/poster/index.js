@@ -549,6 +549,11 @@ Page({
       this.imagesPending = urls.length;
       if (!urls.length) {
         if (this.exportTimer) clearTimeout(this.exportTimer);
+        // 等待画布期间留下的重试链由这条导出统一接管，避免两条导出并发
+        if (this.retryTimer) {
+          clearTimeout(this.retryTimer);
+          this.retryTimer = null;
+        }
         this.exportTimer = setTimeout(() => this.exportPoster(), 80);
         return;
       }
@@ -834,10 +839,24 @@ Page({
       this.imagesPending = 0;
     }
     this.exportTries = 0;
+    // 画布还没初始化好（onReady 的查询或重试尚未返回）时先保留等待中的回调并走单条重试链，
+    // 画布就绪后由 initCanvas 或下一次重试触发导出；不能立刻以空路径回调误报「生成失败」
     if (!this.canvas) {
+      this.canvasTries = (this.canvasTries || 0) + 1;
+      if (this.canvasTries < 50) {
+        if (!this.retryTimer) {
+          this.retryTimer = setTimeout(() => {
+            this.retryTimer = null;
+            this.exportPoster();
+          }, 120);
+        }
+        return;
+      }
+      this.canvasTries = 0;
       this.flushExportWaiters('');
       return;
     }
+    this.canvasTries = 0;
     if (this.posterPath) {
       this.flushExportWaiters(this.posterPath);
       return;

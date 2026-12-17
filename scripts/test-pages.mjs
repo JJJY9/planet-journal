@@ -1844,6 +1844,61 @@ check('poster waiters all receive the shared export result',
 delete wx.canvasToTempFilePath;
 delete wx.previewImage;
 
+// —— 画布初始化完成前点预览/保存：保留回调等待画布就绪，不立刻报「海报生成失败」 ——
+const canvasWaitCalls = [];
+wx.canvasToTempFilePath = (opts) => { canvasWaitCalls.push(opts); };
+const canvasWaitPreviews = [];
+wx.previewImage = (opts) => { canvasWaitPreviews.push(opts); };
+const canvasWaitAlbumCalls = [];
+wx.saveImageToPhotosAlbum = (opts) => { canvasWaitAlbumCalls.push(opts); };
+const earlyPoster = instantiate(posterConfig);
+earlyPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const earlyToastBefore = toasts.length;
+earlyPoster.previewPoster();
+earlyPoster.saveToAlbum();
+check('poster waits for canvas init instead of failing early',
+  earlyPoster.canvas === undefined && !!earlyPoster.retryTimer && (earlyPoster.exportWaiters || []).length === 2 &&
+    canvasWaitCalls.length === 0 && canvasWaitPreviews.length === 0 && toasts.length === earlyToastBefore &&
+    earlyPoster.data.saving === true,
+  JSON.stringify({
+    retry: !!earlyPoster.retryTimer, waiters: (earlyPoster.exportWaiters || []).length,
+    calls: canvasWaitCalls.length, previews: canvasWaitPreviews.length, toasts: toasts.length - earlyToastBefore, saving: earlyPoster.data.saving
+  }));
+clearTimeout(earlyPoster.retryTimer);
+earlyPoster.retryTimer = null;
+earlyPoster.canvas = {};
+earlyPoster.ctx = fakeCtx;
+earlyPoster.width = 375;
+earlyPoster.height = 600;
+earlyPoster.dpr = 2;
+earlyPoster.images = [];
+earlyPoster.imagesPending = 0;
+earlyPoster.exportPoster();
+check('poster exports once canvas is ready for queued waiters',
+  canvasWaitCalls.length === 1 && canvasWaitPreviews.length === 0 && canvasWaitAlbumCalls.length === 0,
+  JSON.stringify({ calls: canvasWaitCalls.length, previews: canvasWaitPreviews.length, album: canvasWaitAlbumCalls.length }));
+canvasWaitCalls.pop().success({ tempFilePath: 'early-poster.jpg' });
+check('poster canvas-wait waiters receive the export result',
+  canvasWaitPreviews.length === 1 && canvasWaitPreviews[0].urls[0] === 'early-poster.jpg' &&
+    canvasWaitAlbumCalls.length === 1 && canvasWaitAlbumCalls[0].filePath === 'early-poster.jpg' &&
+    earlyPoster.data.posterPath === 'early-poster.jpg' && earlyPoster.data.saving === true,
+  JSON.stringify({ previews: canvasWaitPreviews.length, album: canvasWaitAlbumCalls.length, path: earlyPoster.data.posterPath }));
+canvasWaitAlbumCalls.pop().success();
+check('poster canvas-wait save releases lock after album write',
+  earlyPoster.data.saving === false, JSON.stringify({ saving: earlyPoster.data.saving }));
+const giveUpPoster = instantiate(posterConfig);
+giveUpPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+giveUpPoster.canvasTries = 49;
+const giveUpToastBefore = toasts.length;
+giveUpPoster.previewPoster();
+check('poster canvas wait gives up with failure toast after retry limit',
+  toasts.length === giveUpToastBefore + 1 && toasts[toasts.length - 1].title === '海报生成失败，请稍后重试' &&
+    !giveUpPoster.retryTimer && (giveUpPoster.exportWaiters || []).length === 0,
+  JSON.stringify({ toast: toasts[toasts.length - 1] && toasts[toasts.length - 1].title, toasts: toasts.length - giveUpToastBefore }));
+delete wx.canvasToTempFilePath;
+delete wx.previewImage;
+delete wx.saveImageToPhotosAlbum;
+
 // —— 统计页年度行：这一年已有无媒体旅程时，弹窗说明真实原因并去全部旅程 ——
 storage[store.KEY] = [
   { id: 'ins1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
