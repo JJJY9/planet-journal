@@ -172,8 +172,11 @@ Page({
 
   onPlace(e) { this.setData({ place: e.detail.value }); },
   onDate(e) {
+    // 与全应用日期口径一致：只接受 1900–2100 的合法日期，平台 picker 默认范围更宽
+    const value = chinaUtil.validDate(e && e.detail && e.detail.value);
+    if (!value) return;
     this.dateEdited = true;
-    this.setData({ date: e.detail.value });
+    this.setData({ date: value });
   },
   onNote(e) { this.setData({ note: e.detail.value }); },
 
@@ -511,11 +514,13 @@ Page({
         const appendCountryId = String(appendVisit.countryId || '');
         const domestic = appendCountryId === '' || appendCountryId === '156' || appendCountryId === '158';
         if (domestic && nextPlace !== String(appendVisit.place || '').trim()) {
+          // 被补充的示例/旧旅程可能没有 provinceCode/prefecture：用原记录补齐上下文
+          const context = chinaUtil.attributionContext(appendVisit);
           attribution = chinaUtil.resolveVisitAttribution({
             countryId: appendCountryId,
             place: nextPlace,
-            provinceCode: this.provinceCode || appendVisit.provinceCode || '',
-            prefecture: this.prefecture || appendVisit.prefecture || '',
+            provinceCode: this.provinceCode || context.provinceCode,
+            prefecture: this.prefecture || context.prefecture,
             lon: this.coords ? this.coords.lon : null,
             lat: this.coords ? this.coords.lat : null
           });

@@ -12,7 +12,7 @@
 
     <view class="field">
       <view class="label">日期</view>
-      <picker mode="date" value="{{date}}" bindchange="onDate" aria-label="日期">
+      <picker mode="date" value="{{date}}" start="1900-01-01" end="2100-12-31" bindchange="onDate" aria-label="日期">
         <view class="field-value"><text>{{date}}</text><text class="chev">›</text></view>
       </picker>
     </view>

@@ -73,8 +73,11 @@ Page({
   },
 
   onDate(e) {
+    // 与全应用日期口径一致：只接受 1900–2100 的合法日期，平台 picker 默认范围更宽
+    const value = chinaUtil.validDate(e && e.detail && e.detail.value);
+    if (!value) return;
     this.dateEdited = true;
-    this.setData({ date: e.detail.value });
+    this.setData({ date: value });
   },
 
   onNote(e) {
@@ -98,11 +101,14 @@ Page({
     // 世界版遗留的境外旅程没有中国省份归属，改地点时不能把原经纬度清成 null
     const domestic = countryId === '' || countryId === '156' || countryId === '158';
     if (domestic && place !== String(current.place || '').trim()) {
+      // 示例旅程与旧数据没有 provinceCode/prefecture：用旧记录本身能推导出的上下文补齐，
+      // 否则改成别的城市会沿用旧坐标、改成同名区县（朝阳区）会失去省份归属
+      const context = chinaUtil.attributionContext(current);
       const attribution = chinaUtil.resolveVisitAttribution({
         countryId: current.countryId,
         place: place,
-        provinceCode: current.provinceCode || '',
-        prefecture: current.prefecture || '',
+        provinceCode: context.provinceCode,
+        prefecture: context.prefecture,
         lon: current.lon,
         lat: current.lat
       });

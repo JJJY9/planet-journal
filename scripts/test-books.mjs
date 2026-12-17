@@ -212,6 +212,33 @@ check('resume path with padded place still matches trimmed book',
     [{ countryId: '392', place: ' 东京 ', date: '2025-05-01', photos: ['a'], videos: [] }]
   ));
 
+// —— 空地点小书的 key 按原始地点算：不与手填地点「旅行」的旅程合并，台湾与大陆空地点小书也各是一本 ——
+const blankAndTravelBooks = books.buildBooks([
+  { countryId: '392', countryZh: '日本', place: '   ', date: '2025-05-01', photos: ['a'], videos: [] },
+  { countryId: '392', countryZh: '日本', place: '旅行', date: '2025-05-02', photos: ['b'], videos: [] }
+], () => 'cover');
+check('blank place book stays separate from literal 旅行 place book',
+  blankAndTravelBooks.length === 2 &&
+    blankAndTravelBooks.some((b) => b.place === '' && b.name === '旅行' && b.key === bookCover.keyForBook('392', '', '')) &&
+    blankAndTravelBooks.some((b) => b.place === '旅行' && b.key === bookCover.keyForBook('392', '', '旅行')),
+  JSON.stringify(blankAndTravelBooks.map((b) => ({ key: b.key, place: b.place }))));
+const blankTwVisit = { countryId: '158', countryZh: '中国台湾省', provinceCode: 'TW', place: '', date: '2025-05-01', photos: ['t'], videos: [] };
+const blankCnVisit = { countryId: '156', countryZh: '中国', place: '  ', date: '2025-05-02', photos: ['c'], videos: [] };
+const blankRegionBooks = books.buildBooks([blankTwVisit, blankCnVisit], () => 'cover');
+check('blank place books in Taiwan and mainland stay separate',
+  blankRegionBooks.length === 2 &&
+    blankRegionBooks.some((b) => b.key === bookCover.keyForBook('158', 'TW', '') && b.place === '') &&
+    blankRegionBooks.some((b) => b.key === bookCover.keyForBook('156', '', '') && b.place === ''),
+  JSON.stringify(blankRegionBooks.map((b) => b.key)));
+const twBlankResume = { path: '/pages/flipbook/index?countryId=158&place=&provinceCode=TW&filterYear=2025' };
+const cnBlankResume = { path: '/pages/flipbook/index?countryId=156&place=&filterYear=2025' };
+check('Taiwan blank place resume does not count mainland blank visit',
+  lastBook.isValid(twBlankResume, blankRegionBooks, [blankCnVisit]) === false &&
+    lastBook.isValid(twBlankResume, blankRegionBooks, [blankTwVisit]) === true);
+check('mainland blank place resume does not count Taiwan blank visit',
+  lastBook.isValid(cnBlankResume, blankRegionBooks, [blankTwVisit]) === false &&
+    lastBook.isValid(cnBlankResume, blankRegionBooks, [blankCnVisit]) === true);
+
 // 异常空记录（迁移/恢复遗留的 null、undefined）不参与聚合，也不会让书架崩溃
 let dirtyBooks = null;
 try {

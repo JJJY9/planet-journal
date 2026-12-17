@@ -335,6 +335,20 @@ function prefectureNamed(provinceCode, place) {
   return best;
 }
 
+// 旧记录本身能推导出的省份/地级市上下文：示例旅程与旧数据没有 provinceCode/prefecture 字段，
+// 编辑/补充改地点时先用记录本身补齐上下文，避免旧坐标被沿用到新城市、或同名区县失去归属
+function attributionContext(visit) {
+  const source = visit || {};
+  const province = provinceForVisit(source);
+  const pref = prefectureForVisit(source);
+  const storedProvince = validProvinceCode(source.provinceCode);
+  const storedPref = typeof source.prefecture === 'string' ? source.prefecture.trim() : '';
+  return {
+    provinceCode: storedProvince || (province ? province.code : ''),
+    prefecture: storedPref || (pref ? pref.name : '')
+  };
+}
+
 // 按最终地点文字重新校准省份/地级市归属：地名明确指向别处时更新，同名区县沿用已有上下文，
 // 城市变化后丢弃旧坐标，避免把苏州的旅程记成南京、或把西湖区记成未归类。
 function resolveVisitAttribution(visit) {
@@ -834,6 +848,7 @@ module.exports = {
   prefectureForPlace,
   visitInPrefecture,
   resolveVisitAttribution,
+  attributionContext,
   ETHNIC_SUFFIXES,
   stripEthnic,
   visitedPrefectures,
