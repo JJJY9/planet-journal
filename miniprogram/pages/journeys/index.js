@@ -7,6 +7,13 @@ function monthText(date) {
   return date ? date.replace(/-/g, '.') : '';
 }
 
+// 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理，不把脏值带进城市页链接
+function numOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 // 搜索词若是日期（2025.08、2025.8.12、2025年8月 等界面显示风格），换成列表里有的 2025-08-12 形式再匹配
 function normalizeQuery(text) {
   const q = String(text || '').trim().toLowerCase();
@@ -120,8 +127,8 @@ Page({
         cover: cover,
         photoCount: photos.length,
         videoCount: videos.length,
-        lon: v.lon,
-        lat: v.lat,
+        lon: numOrNull(v.lon),
+        lat: numOrNull(v.lat),
         year: year,
         isDemo: store.isUntouchedSeed(v),
         searchText: (chinaUtil.searchPlaceText(v) + ' ' + note + ' ' + date).toLowerCase()
@@ -205,7 +212,10 @@ Page({
       '&countryZh=' + encodeURIComponent(d.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '') +
       '&prefecture=' + encodeURIComponent(d.prefecture || '');
-    if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
+    // 数据集里的坐标可能来自异常存储（脏字符串、NaN）或 WXML 序列化，只把有限数值带进链接
+    const lon = numOrNull(d.lon);
+    const lat = numOrNull(d.lat);
+    if (lon !== null && lat !== null) url += '&lon=' + lon + '&lat=' + lat;
     if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,
