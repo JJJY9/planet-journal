@@ -1942,6 +1942,45 @@ timerPoster.onUnload();
 check('poster unload clears scheduled export and retry timers',
   hadExportTimer && timerPoster.exportTimer === null && timerPoster.initTimer === null && timerPoster.retryTimer === null,
   JSON.stringify({ had: hadExportTimer, exp: !!timerPoster.exportTimer, init: !!timerPoster.initTimer, retry: !!timerPoster.retryTimer }));
+
+// —— 海报副标题与页脚署名超长时按画布宽度截断：不越过右边界、不压住右下角 ✦ 角标 ——
+const posterLayout = require('../miniprogram/utils/poster.js').layout;
+const drawnTexts = [];
+const captureCtx = new Proxy({}, {
+  get(target, key) {
+    if (key in target) return target[key];
+    if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => fakeGradient;
+    if (key === 'measureText') return (value) => ({ width: Array.from(String(value)).length * 10 });
+    if (key === 'fillText') return (text, x, y) => { drawnTexts.push({ text: String(text), x: x, y: y }); };
+    return () => {};
+  },
+  set() { return true; }
+});
+const longPoster = instantiate(posterConfig);
+longPoster.onLoad({ countryId: '156', place: encodeURIComponent('湘西土家族苗族自治州'), provinceCode: '43' });
+longPoster.setData({
+  countryZh: '一个非常非常非常非常非常非常非常长的国家名称示例',
+  dateText: '2024.01 — 2025.12',
+  author: '一个非常非常非常长的昵称'
+});
+longPoster.canvas = {};
+longPoster.ctx = captureCtx;
+longPoster.width = 375;
+longPoster.height = 600;
+longPoster.dpr = 2;
+longPoster.images = [];
+longPoster.draw();
+const layout600 = posterLayout(375, 600, { extras: 0, hasNote: false });
+const textWidth = (item) => Array.from(item.text).length * 10;
+const subLine = drawnTexts.find((t) => Math.abs(t.y - layout600.subY) < 0.01);
+const footerLine = drawnTexts.find((t) => Math.abs(t.y - layout600.footerSubY) < 0.01);
+check('poster subtitle truncates long country and date within canvas',
+  !!subLine && subLine.text.endsWith('…') && textWidth(subLine) <= layout600.maxTextWidth,
+  JSON.stringify(subLine));
+check('poster footer signature truncates long place and nickname clear of corner mark',
+  !!footerLine && footerLine.text.endsWith('…') && textWidth(footerLine) <= layout600.footerSubMaxWidth &&
+    footerLine.x + textWidth(footerLine) <= 375 - layout600.pad - layout600.footerSubSize * 2 + 0.01,
+  JSON.stringify(footerLine));
 delete wx.canvasToTempFilePath;
 delete wx.previewImage;
 delete wx.saveImageToPhotosAlbum;

@@ -134,5 +134,27 @@ check('too many extras clamped to 2', clamped.extras === 2);
 const noExtras = poster.layout(351, 550, { extras: -2, hasNote: false });
 check('negative extras treated as 0', noExtras.extras === 0 && noExtras.smallY === 0);
 
+// 画布单行文字截断：超宽时按码点截断加省略号，不拆开表情等代理对
+const measure = (value) => Array.from(value).length * 10;
+check('fitText keeps text that fits', poster.fitText('杭州 · 2025.08', 200, measure) === '杭州 · 2025.08');
+const fitted = poster.fitText('湘西土家族苗族自治州湘西土家族苗族自治州', 100, measure);
+check('fitText truncates with ellipsis within width',
+  fitted.endsWith('…') && measure(fitted) <= 100 && Array.from(fitted).length === 10, fitted);
+const emoji = poster.fitText('😀😀😀😀', 35, measure);
+check('fitText never splits surrogate pairs', emoji === '😀😀…', emoji);
+check('fitText tolerates empty or invalid input',
+  poster.fitText(null, 100, measure) === '' && poster.fitText('abc', 0, measure) === 'abc' &&
+    poster.fitText('abc', 5, null) === 'abc');
+
+// 页脚署名行右侧为「✦」角标让位：任何画布高度下可用宽度小于正文最大宽度且保持为正
+let footerWidthOk = true;
+for (const H of HEIGHTS) {
+  const W = Math.round(H * CANVAS_RATIO * 100) / 100;
+  const L = poster.layout(W, H, { extras: 0, hasNote: false });
+  if (!(L.footerSubMaxWidth > 0 && L.footerSubMaxWidth < L.maxTextWidth &&
+    L.footerSubMaxWidth <= L.maxTextWidth - L.footerSubSize * 2 + 0.01)) footerWidthOk = false;
+}
+check('footer sub width reserves room for corner mark (all sizes)', footerWidthOk);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
