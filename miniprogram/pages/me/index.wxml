@@ -71,6 +71,11 @@
       <text class="row-sub">{{reportYear}} · 查看</text>
       <text class="chev">›</text>
     </view>
+    <view class="row" bindtap="restoreDemo" wx:if="{{missingDemoCount}}" aria-role="button">
+      <text class="row-title">恢复示例旅程</text>
+      <text class="row-sub">补回 {{missingDemoCount}} 段 · 保留你的数据</text>
+      <text class="chev">›</text>
+    </view>
     <view class="row" bindtap="clearDemo" wx:if="{{demoCount}}" aria-role="button">
       <text class="row-title">清除示例旅程</text>
       <text class="row-sub">保留你的数据 · {{demoCount}} 段</text>

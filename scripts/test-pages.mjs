@@ -596,9 +596,11 @@ check('seeDemo restores seed journeys after starting fresh',
 storage[store.KEY] = [{ id: 'mine', countryId: '156', place: '杭州', date: '2025-01-01', photos: [], videos: [] }];
 const welcomeAgain = instantiate(welcomeConfig);
 welcomeAgain.seeDemo();
-check('seeDemo keeps own journeys',
-  Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 1 && storage[store.KEY][0].id === 'mine',
-  JSON.stringify(storage[store.KEY]));
+const afterSeeDemoOwn = storage[store.KEY] || [];
+check('seeDemo restores missing demo journeys without dropping own journeys',
+  afterSeeDemoOwn.length === 11 && afterSeeDemoOwn.some((v) => v.id === 'mine') &&
+    afterSeeDemoOwn.filter((v) => store.isUntouchedSeed(v)).length === 10,
+  JSON.stringify(afterSeeDemoOwn.map((v) => v.id)));
 // 本地存储写失败时「先看看示例」要如实提示，不能标记已看过引导并跳去空首页
 delete storage['pj_welcomed_v1'];
 storage[store.KEY] = [];
@@ -2163,10 +2165,50 @@ const toastsBeforeWelcomeNoSeed = toasts.length;
 const welcomeNoSeed = instantiate(welcomeConfig);
 welcomeNoSeed.startFresh();
 const welcomeNoSeedModals = modals.slice(modalsBeforeWelcomeNoSeed);
-check('welcome startFresh without seeds does not misreport stale write failure',
-  welcomeNoSeedModals.length === 1 && welcomeNoSeedModals[0].title === '已有自己的旅程' &&
-    toasts.slice(toastsBeforeWelcomeNoSeed).some((t) => t.title === '已保留你的旅程'),
-  JSON.stringify({ titles: welcomeNoSeedModals.map((m) => m.title), toasts: toasts.slice(toastsBeforeWelcomeNoSeed).map((t) => t.title) }));
+const welcomeNoSeedStored = storage[store.KEY] || [];
+check('welcome startFresh without seeds skips demo-clear modal and keeps own journeys',
+  welcomeNoSeedModals.length === 0 &&
+    toasts.slice(toastsBeforeWelcomeNoSeed).some((t) => t.title === '已保留你的旅程') &&
+    welcomeNoSeedStored.length === 1 && welcomeNoSeedStored[0].id === 'own-only',
+  JSON.stringify({ titles: welcomeNoSeedModals.map((m) => m.title), toasts: toasts.slice(toastsBeforeWelcomeNoSeed).map((t) => t.title), left: welcomeNoSeedStored.map((v) => v.id) }));
+store.clear();
+
+// —— 我的页「恢复示例旅程」：只补缺少的示例，自己的旅程原样保留；隐藏时点按不写存储 ——
+storage[store.KEY] = [
+  { id: 'me-own-restore', countryId: '156', countryZh: '中国', place: '南京', date: '2024-06-01', photos: [], videos: [], createdAt: 1 }
+];
+const meRestorePage = instantiate(meConfig);
+meRestorePage.onShow();
+check('me page shows restore-demo row with missing demo count',
+  meRestorePage.data.missingDemoCount === 10 && meRestorePage.data.demoCount === 0,
+  JSON.stringify({ missing: meRestorePage.data.missingDemoCount, demoCount: meRestorePage.data.demoCount }));
+const meRestoreToastsBefore = toasts.length;
+meRestorePage.restoreDemo();
+const meRestoreAfter = storage[store.KEY] || [];
+check('me restoreDemo adds missing demo journeys and keeps own ones',
+  meRestoreAfter.length === 11 && meRestoreAfter.some((v) => v.id === 'me-own-restore') &&
+    meRestoreAfter.filter((v) => store.isUntouchedSeed(v)).length === 10 &&
+    meRestorePage.data.missingDemoCount === 0 &&
+    toasts.slice(meRestoreToastsBefore).some((t) => t.title === '已恢复示例旅程'),
+  JSON.stringify({ total: meRestoreAfter.length, missing: meRestorePage.data.missingDemoCount, toasts: toasts.slice(meRestoreToastsBefore) }));
+const meRestoreBeforeFail = storage[store.KEY].length;
+const modalsBeforeMeRestoreFail = modals.length;
+const origSetForMeRestore = wx.setStorageSync;
+// 先删掉一条示例让恢复需要写存储，再让写入失败
+storage[store.KEY] = (storage[store.KEY] || []).filter((v) => v.id !== 'seed-cn-lhasa');
+meRestorePage.onShow();
+wx.setStorageSync = function (key, value) {
+  if (key === store.KEY) throw new Error('storage full');
+  return origSetForMeRestore(key, value);
+};
+meRestorePage.restoreDemo();
+wx.setStorageSync = origSetForMeRestore;
+const meRestoreFailModal = modals.slice(modalsBeforeMeRestoreFail).find((m) => m.title === '操作未保存');
+check('me restoreDemo reports write failure without losing own journeys',
+  !!meRestoreFailModal && meRestoreBeforeFail === 11 &&
+    (storage[store.KEY] || []).some((v) => v.id === 'me-own-restore') &&
+    (storage[store.KEY] || []).length === 10,
+  JSON.stringify({ modal: meRestoreFailModal && meRestoreFailModal.title, ids: (storage[store.KEY] || []).map((v) => v.id) }));
 store.clear();
 
 // —— 海报分享链接年份/月份不合法：显示失效提示页，不渲染空白海报画布 ——

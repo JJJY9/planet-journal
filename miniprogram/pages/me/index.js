@@ -74,6 +74,7 @@ Page({
     reportYears: [],
     tripCount: 0,
     demoCount: 0,
+    missingDemoCount: 0,
     highlightCount: 0,
     bookCount: 0
   },
@@ -185,6 +186,7 @@ Page({
       reportYears: reportYears,
       tripCount: visits.length,
       demoCount: demoCount,
+      missingDemoCount: store.missingSeeds(visits).length,
       highlightCount: favoriteUtil.countExisting(visits),
       bookCount: books.length
     });
@@ -346,6 +348,21 @@ Page({
         wx.showToast({ title: '示例已清除', icon: 'success' });
       }
     });
+  },
+
+  restoreDemo() {
+    if (!this.data.missingDemoCount) return;
+    const result = store.restoreSeeds();
+    if (!result.ok) {
+      wx.showModal({
+        title: '操作未保存',
+        content: '本地存储写入失败，示例旅程未恢复。请清理微信存储空间后重试。',
+        showCancel: false
+      });
+      return;
+    }
+    this.onShow();
+    wx.showToast({ title: '已恢复示例旅程', icon: 'success' });
   },
 
   resetDemo() {
