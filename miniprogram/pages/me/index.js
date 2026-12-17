@@ -27,12 +27,8 @@ function idText(value) {
   return chinaUtil.countryCode(value);
 }
 
-function codeText(value) {
-  // 异常存储里省码/地级市可能是数值：与 china.provinceForVisit 的 String(provinceCode) 口径一致，数值省码也带给城市页
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' && isFinite(value) && value !== 0) return String(value);
-  return '';
-}
+// 异常存储里省码/地级市可能是数值：与 china.provinceForVisit 口径一致，数值省码也带给城市页
+const codeText = chinaUtil.codeText;
 
 // 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
 function numOrNull(value) {

@@ -1070,5 +1070,19 @@ check('sameRegionName suppresses identical or suffix-only region names',
     empty: china.sameRegionName('', '日本')
   }));
 
+// —— 数值省码/地级市转成链接文本：字符串原样保留，数值去 0/NaN，对象/数组等脏值按空串 ——
+check('codeText keeps strings, converts finite non-zero numbers and drops dirty values',
+  china.codeText('33') === '33' && china.codeText('TW') === 'TW' &&
+    china.codeText(33) === '33' && china.codeText('') === '' &&
+    china.codeText(0) === '' && china.codeText(NaN) === '' && china.codeText(Infinity) === '' &&
+    china.codeText({ bad: 1 }) === '' && china.codeText([33]) === '' &&
+    china.codeText(null) === '' && china.codeText(undefined) === '',
+  JSON.stringify({
+    str: china.codeText('33'),
+    num: china.codeText(33),
+    zero: china.codeText(0),
+    obj: china.codeText({ bad: 1 })
+  }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

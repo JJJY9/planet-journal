@@ -156,8 +156,8 @@ Page({
       let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(idText(visit.countryId)) +
         '&place=' + encodeURIComponent(textOf(visit.place)) +
         '&countryZh=' + encodeURIComponent(textOf(visit.countryZh)) +
-        '&provinceCode=' + encodeURIComponent(textOf(visit.provinceCode)) +
-        '&prefecture=' + encodeURIComponent(textOf(visit.prefecture));
+        '&provinceCode=' + encodeURIComponent(chinaUtil.codeText(visit.provinceCode)) +
+        '&prefecture=' + encodeURIComponent(chinaUtil.codeText(visit.prefecture));
       // 空地点旅程不传坐标，避免城市页按坐标兜底把附近有名字的旅程并进来（与精选/小书口径一致）
       if (textOf(visit.place).trim() && lon !== null && lat !== null) url += '&lon=' + lon + '&lat=' + lat;
       if (this.fromShare) url += '&from=share';

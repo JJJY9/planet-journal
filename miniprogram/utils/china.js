@@ -822,6 +822,14 @@ function validProvinceCode(value) {
   return /^([A-Z]{2}|\d{2})$/.test(code) ? code : '';
 }
 
+// 异常存储里省码/地级市可能是数值（如 33）：与 provinceForVisit 的 String(provinceCode || '') 口径一致转成字符串，
+// 数值省码也带给城市页链接；0/NaN 与对象等脏值仍按空串处理
+function codeText(value) {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && isFinite(value) && value !== 0) return String(value);
+  return '';
+}
+
 function visitYears(visits) {
   const seen = Object.create(null);
   const list = visits || [];
@@ -960,6 +968,7 @@ module.exports = {
   validYear,
   validDate,
   validProvinceCode,
+  codeText,
   visitYears,
   stampList,
   unvisitedProvinces
