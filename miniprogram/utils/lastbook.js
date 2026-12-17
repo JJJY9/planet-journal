@@ -69,7 +69,8 @@ function isValid(resume, books, visits) {
   const place = String(query.place || '').trim();
   // 同国同名不同省（青海海南州「海南」与海南省「海南」）按路径里的省码区分，缺失省码的旧路径保持原行为
   const province = chinaUtil.validProvinceCode(query.provinceCode || '');
-  const book = (books || []).find((item) => item.name === place &&
+  // 空地点小书展示名是「旅行」但路径里 place 为空，按小书的原始地点比对
+  const book = (books || []).find((item) => (item.place !== undefined ? item.place : item.name) === place &&
     (!country || countryKey(item.countryId || '') === country) &&
     (!province || item.provinceCode === province));
   if (!book) return false;

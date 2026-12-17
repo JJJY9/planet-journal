@@ -13,15 +13,23 @@ function getFlag(key) {
 function setFlag(key, value) {
   try {
     wx.setStorageSync(key, !!value);
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
+// 存储写入失败时本次启动内也记住已看过引导，避免每次回到首页又被送回欢迎页
+let welcomedInSession = false;
+
 function hasWelcomed() {
-  return getFlag(WELCOME_KEY);
+  return getFlag(WELCOME_KEY) || welcomedInSession;
 }
 
 function markWelcomed() {
-  setFlag(WELCOME_KEY, true);
+  const ok = setFlag(WELCOME_KEY, true);
+  if (!ok) welcomedInSession = true;
+  return ok;
 }
 
 function hasMediaPrimer() {
@@ -29,7 +37,7 @@ function hasMediaPrimer() {
 }
 
 function markMediaPrimer() {
-  setFlag(MEDIA_PRIMER_KEY, true);
+  return setFlag(MEDIA_PRIMER_KEY, true);
 }
 
 module.exports = {

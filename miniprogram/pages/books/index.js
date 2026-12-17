@@ -76,7 +76,8 @@ Page({
     const provinces = Object.keys(provinceMap).map((code) => provinceMap[code]);
     provinces.sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh'));
     let filterProvince = this.data.filterProvince;
-    if (filterProvince !== 'all' && !provinceMap[filterProvince]) filterProvince = 'all';
+    // 筛选栏只在至少两个省份有书时显示；只剩一个省份时旧筛选会让境外/未归类小书消失且没有入口切回「全部」
+    if (filterProvince !== 'all' && (provinces.length <= 1 || !provinceMap[filterProvince])) filterProvince = 'all';
     let resume = lastBook.get();
     if (!allBooks.length || !lastBook.isValid(resume, allBooks, visits)) {
       if (!this.fromShare) lastBook.clear();
@@ -143,11 +144,13 @@ Page({
   openBook(e) {    const index = Number(e.currentTarget.dataset.index);
     const book = this.data.books[index];
     if (!book) return;
+    const placeValue = book.place !== undefined ? book.place : book.name;
     let url = '/pages/flipbook/index?countryId=' + encodeURIComponent(book.countryId) +
-      '&place=' + encodeURIComponent(book.name) +
+      '&place=' + encodeURIComponent(placeValue) +
       '&countryZh=' + encodeURIComponent(book.countryZh) +
       '&provinceCode=' + encodeURIComponent(book.provinceCode || '');
-    if (book.lon != null && book.lat != null) url += '&lon=' + book.lon + '&lat=' + book.lat;
+    // 空地点小书不传坐标，避免按坐标兜底把附近的其他旅程并进来
+    if (placeValue && book.lon != null && book.lat != null) url += '&lon=' + book.lon + '&lat=' + book.lat;
     if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,

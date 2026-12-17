@@ -295,7 +295,7 @@ Page({
       const videos = activeFilter === 'favorites' ? [] : rawVideos.filter((item) => item && typeof item === 'object').map((item) => ({
         src: item.src,
         thumb: item.thumb ? photoUtil.resolvePhotoPath(item.thumb) : '',
-        durationText: photoUtil.formatDuration(item.duration)
+        durationText: Math.round(Number(item.duration) || 0) > 0 ? photoUtil.formatDuration(item.duration) : ''
       }));
       visits.push({
         id: v.id,
@@ -965,7 +965,8 @@ Page({
     const visit = this.data.visits[vi];
     if (!visit) return;
     wx.navigateTo({
-      url: '/pages/edit/index?visitId=' + encodeURIComponent(visit.id)
+      url: '/pages/edit/index?visitId=' + encodeURIComponent(visit.id),
+      fail: () => wx.showToast({ title: '编辑页暂时不可用', icon: 'none' })
     });
   },
 
@@ -974,7 +975,8 @@ Page({
     const visit = this.data.visits[vi];
     if (!visit) return;
     wx.navigateTo({
-      url: '/pages/add/index?visitId=' + encodeURIComponent(visit.id)
+      url: '/pages/add/index?visitId=' + encodeURIComponent(visit.id),
+      fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
     });
   },
 
@@ -1161,7 +1163,10 @@ Page({
       '&provinceCode=' + encodeURIComponent(d.provinceCode || '') +
       '&prefecture=' + encodeURIComponent(this.prefecture ? this.prefecture.name : d.place);
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
-    wx.navigateTo({ url: url });
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
+    });
   },
 
   goPoster() {
@@ -1174,7 +1179,10 @@ Page({
     if (d.activeDistrict) url += '&district=' + encodeURIComponent(d.activeDistrict);
     if (d.lon != null && d.lat != null) url += '&lon=' + d.lon + '&lat=' + d.lat;
     if (this.fromShare) url += '&from=share';
-    wx.navigateTo({ url: url });
+    wx.navigateTo({
+      url: url,
+      fail: () => wx.showToast({ title: '海报暂时不可用', icon: 'none' })
+    });
   },
 
   goBack() {

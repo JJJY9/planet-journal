@@ -190,6 +190,13 @@ const blankNameBook = books.buildBooks([
   { countryId: '392', countryZh: '日本', place: '   ', photos: ['a'], videos: [] }
 ], () => 'cover')[0];
 check('blank place book falls back to 旅行', blankNameBook.name === '旅行', blankNameBook.name);
+check('blank place book keeps raw empty place for opening', blankNameBook.place === '', JSON.stringify(blankNameBook.place));
+check('resume matches blank place book by raw place',
+  lastBook.isValid(
+    { path: '/pages/flipbook/index?countryId=392&place=&countryZh=' + encodeURIComponent('日本') },
+    [blankNameBook],
+    [{ countryId: '392', countryZh: '日本', place: '   ', date: '2025-05-01', photos: ['a'], videos: [] }]
+  ));
 check('resume matches trimmed foreign book with filter year',
   lastBook.isValid(
     { path: '/pages/flipbook/index?countryId=392&place=' + encodeURIComponent('东京') + '&filterYear=2025' },

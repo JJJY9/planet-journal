@@ -102,11 +102,11 @@
     <scroll-view class="video-row" scroll-x="{{true}}" wx:if="{{visit.videos.length && !selectMode}}">
       <view class="video-item" wx:for="{{visit.videos}}" wx:for-item="video" wx:for-index="vj" wx:key="src"
         data-vindex="{{vi}}" data-index="{{vj}}" bindtap="previewVideo"
-        aria-role="button" aria-label="播放视频 {{video.durationText}}">
+        aria-role="button" aria-label="播放视频{{video.durationText ? ' ' + video.durationText : ''}}">
         <image class="video-thumb" src="{{video.thumb}}" mode="aspectFill" wx:if="{{video.thumb}}" />
         <view class="video-thumb video-placeholder" wx:else>▶</view>
         <view class="video-play">▶</view>
-        <text class="video-time">{{video.durationText}}</text>
+        <text class="video-time" wx:if="{{video.durationText}}">{{video.durationText}}</text>
         <view class="media-del video-del" data-vindex="{{vi}}" data-index="{{vj}}" data-kind="video" catchtap="removeMedia"
           aria-role="button" aria-label="删除第 {{vj + 1}} 段视频">×</view>
       </view>

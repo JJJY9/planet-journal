@@ -6,6 +6,8 @@ const privacyUtil = require('../../utils/privacy');
 
 const LAST_BACKUP_KEY = backupUtil.LAST_BACKUP_KEY;
 const BACKUP_DIR = 'backup';
+// 正常备份是几十 KB 的 JSON；同步整文件读取前先挡住误选的大文件，避免卡死 JS 线程
+const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 
 function pad(n) {
   return String(n).padStart(2, '0');
@@ -179,7 +181,7 @@ Page({
           this.setData({ importing: false });
           return;
         }
-        this.readBackup(file.path);
+        this.readBackup(file.path, file.size);
       },
       fail: (err) => {
         if (this.unloaded) return;
@@ -193,8 +195,26 @@ Page({
     });
   },
 
-  readBackup(path) {
+  readBackup(path, size) {
     if (this.unloaded) return;
+    let bytes = Number(size);
+    if (!(bytes > 0)) {
+      try {
+        const fs = wx.getFileSystemManager();
+        if (typeof fs.statSync === 'function') bytes = Number((fs.statSync(path) || {}).size) || 0;
+      } catch (e) {
+        bytes = 0;
+      }
+    }
+    if (bytes > MAX_BACKUP_BYTES) {
+      this.setData({ importing: false });
+      wx.showModal({
+        title: '文件过大',
+        content: '备份文件超过 10MB，不像是星球手账的备份，未做任何恢复。',
+        showCancel: false
+      });
+      return;
+    }
     let text = '';
     try {
       text = wx.getFileSystemManager().readFileSync(path, 'utf8');
