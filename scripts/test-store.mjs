@@ -125,6 +125,17 @@ check(
   mergeResult.added === 1 && mergeResult.skipped === 1 && store.all().length === 11 && !!store.get('test-merge'),
   JSON.stringify(mergeResult)
 );
+check(
+  'merge reports adopted ids for added visits only',
+  JSON.stringify(mergeResult.adopted) === JSON.stringify(['test-merge']),
+  JSON.stringify(mergeResult.adopted)
+);
+const mergeAgain = store.merge([{ id: 'test-merge', countryId: '250', place: '里昂', date: '2022-01-01', createdAt: 1790000000000 }]);
+check(
+  'merge re-import adopts nothing and lists no ids',
+  mergeAgain.added === 0 && mergeAgain.skipped === 1 && mergeAgain.adopted.length === 0,
+  JSON.stringify(mergeAgain)
+);
 check('merge keeps newest first', store.all()[0].id === 'test-merge', store.all()[0].id);
 check(
   'recent follows travel date, not createdAt',
@@ -278,6 +289,11 @@ check(
   seedReplace.added === 0 && seedReplace.replaced === 1 && seedReplace.skipped === 0 &&
     store.get('seed-cn-beijing').note === '我改过的北京行程',
   JSON.stringify(seedReplace)
+);
+check(
+  'merge reports replaced seed id as adopted',
+  JSON.stringify(seedReplace.adopted) === JSON.stringify(['seed-cn-beijing']),
+  JSON.stringify(seedReplace.adopted)
 );
 const seedReplaceAgain = store.merge([editedSeed], { replaceUntouchedSeeds: true });
 check(

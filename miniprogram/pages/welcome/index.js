@@ -49,8 +49,11 @@ Page({
         cancelText: '取消',
         success: (res) => {
           if (!res.confirm) return;
+          // 本机已没有示例时 removeSeeds 不会写存储，此时 lastWriteOk 可能还是此前某次写入失败留下的 false，
+          // 不能据此误报「示例数据未清除」
+          const hadSeeds = store.storedVisits().some((visit) => store.isSeed(visit));
           const removed = store.removeSeeds();
-          if (!store.lastWriteOk()) {
+          if (hadSeeds && !store.lastWriteOk()) {
             wx.showModal({
               title: '操作未保存',
               content: '本地存储写入失败，示例数据未清除。请清理微信存储空间后重试。',
