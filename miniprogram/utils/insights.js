@@ -14,6 +14,15 @@ function displayDate(date) {
   return date ? date.replace(/-/g, '.') : '';
 }
 
+// 异常存储里地点/国家名称可能是对象或数字：只认字符串，统计榜与年份汇总不出现 [object Object]
+function textOf(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+function idText(value) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
 function daysBetween(first, last) {
   if (!first || !last) return 0;
   const a = new Date(first + 'T00:00:00').getTime();
@@ -71,6 +80,7 @@ function buildInsights(visits) {
     const videoCount = photoUtil.effectiveVideos(visit.videos).length;
     const province = chinaUtil.provinceForVisit(visit);
     const prefecture = chinaUtil.prefectureForVisit(visit);
+    const countryId = idText(visit.countryId);
 
     photos += photoCount;
     videos += videoCount;
@@ -100,10 +110,10 @@ function buildInsights(visits) {
         cities[cityKey].photos += photoCount;
         cities[cityKey].videos += videoCount;
       }
-    } else if (String(visit.countryId || '') !== '156' && String(visit.countryId || '') !== '158') {
-      const countryKey = String(visit.countryId || '');
-      const countryName = visit.countryZh || visit.countryEn || '未知国家';
-      const place = String(visit.place || '').trim();
+    } else if (countryId !== '156' && countryId !== '158') {
+      const countryKey = countryId;
+      const countryName = textOf(visit.countryZh) || textOf(visit.countryEn) || '未知国家';
+      const place = textOf(visit.place).trim();
       const cityKey = countryKey + '|' + place;
       if (!countries[countryKey]) {
         countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
@@ -139,7 +149,7 @@ function buildInsights(visits) {
       bucket.photos += photoCount;
       bucket.videos += videoCount;
       const yearCountryKey = province ? province.code : (
-        String(visit.countryId || '') !== '156' && String(visit.countryId || '') !== '158' ? String(visit.countryId || '') : ''
+        countryId !== '156' && countryId !== '158' ? countryId : ''
       );
       if (yearCountryKey) bucket.countries[yearCountryKey] = true;
       if (month) {
