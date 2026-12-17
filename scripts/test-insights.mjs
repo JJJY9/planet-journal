@@ -150,5 +150,23 @@ check('dirty media elements ignored in insights counts',
     dirtyElementInsights.years.length === 1 && dirtyElementInsights.years[0].photos === 1 && dirtyElementInsights.years[0].videos === 1,
   JSON.stringify({ photos: dirtyElementInsights.photos, videos: dirtyElementInsights.videos, years: dirtyElementInsights.years }));
 
+// —— 异常存储里境外国家/地点名称不是字符串：统计榜不出现 [object Object]，脏地点不算城市 ——
+const dirtyNames = insights.buildInsights([
+  { countryId: '250', countryZh: { zh: '法国' }, countryEn: 42, place: { p: 1 }, date: '2025-05-01', photos: ['a'] },
+  { countryId: '392', countryZh: { bad: 1 }, countryEn: 'Japan', place: ['京都'], date: '2025-05-02', photos: ['b'] },
+  { countryId: 392, countryZh: '日本', countryEn: 'Japan', place: ' 大阪 ', date: '2025-05-03', photos: [] }
+]);
+const dirtyCountryNames = dirtyNames.topCountries.map((c) => c.name);
+const dirtyCityNames = dirtyNames.topCities.map((c) => c.name);
+check('non-string country/place names fall back instead of [object Object]',
+  dirtyNames.countries === 2 && dirtyNames.cities === 1 &&
+    dirtyCountryNames.indexOf('未知国家') >= 0 && dirtyCountryNames.indexOf('Japan') >= 0 &&
+    dirtyCityNames.length === 1 && dirtyCityNames[0] === '大阪' &&
+    dirtyCountryNames.concat(dirtyCityNames).every((name) => typeof name === 'string' && name.indexOf('[object') < 0),
+  JSON.stringify({ countries: dirtyNames.topCountries, cities: dirtyNames.topCities }));
+check('numeric countryId merges with string countryId in year buckets',
+  dirtyNames.years.length === 1 && dirtyNames.years[0].countryCount === 2,
+  JSON.stringify(dirtyNames.years.map((y) => ({ year: y.year, countryCount: y.countryCount }))));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
