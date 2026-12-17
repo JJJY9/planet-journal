@@ -1696,6 +1696,26 @@ check('year poster top city ignores province-only trip with more photos',
     provinceVsCityYearPoster.data.note === '最常出现：杭州',
   JSON.stringify({ dateText: provinceVsCityYearPoster.data.dateText, note: provinceVsCityYearPoster.data.note }));
 
+// —— 缺失/异常国家编码的旧旅程按国内口径：归不到省份时不计省份/城市，不被当成境外国家凭空多出 1 个省份 ——
+storage[store.KEY] = [
+  { id: 'nc1', place: '无名小镇', date: '2025-07-03', photos: ['local://photos/n1.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'nc2', countryId: { bad: 1 }, countryZh: '中国', place: '自定义地点', date: '2025-07-02', photos: ['local://photos/n2.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 },
+  { id: 'nc3', countryId: '392', countryZh: '日本', place: '京都', date: '2025-07-01', photos: ['local://photos/n3.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 0 }
+];
+const noCountryYearPoster = instantiate(posterConfig);
+noCountryYearPoster.onLoad({ year: '2025' });
+check('year poster treats missing or malformed countryId as domestic, not a phantom province',
+  noCountryYearPoster.data.tripCount === 3 &&
+    noCountryYearPoster.data.dateText === '1 个省份 · 1 座城市' &&
+    noCountryYearPoster.data.note === '最常出现：京都',
+  JSON.stringify({ dateText: noCountryYearPoster.data.dateText, note: noCountryYearPoster.data.note }));
+const noCountryMonthPoster = instantiate(posterConfig);
+noCountryMonthPoster.onLoad({ month: '2025-07' });
+check('month poster treats missing or malformed countryId as domestic, not a phantom province',
+  noCountryMonthPoster.data.dateText === '1 个省份 · 1 座城市' &&
+    noCountryMonthPoster.data.note === '最常出现：京都',
+  JSON.stringify({ dateText: noCountryMonthPoster.data.dateText, note: noCountryMonthPoster.data.note }));
+
 // —— 海报切换主题后清掉旧主题的缓存图，避免分享仍带旧图 ——
 const themePoster = instantiate(posterConfig);
 themePoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
@@ -3439,7 +3459,7 @@ check('highlights privacy authorization resolving after unload does not open mod
 // —— 精选瞬间：准备相册临时文件期间离开页面，晚到的准备结果不再调用保存、清理临时文件并收起加载框 ——
 storage[store.KEY] = [{
   id: 'hl-prep', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
-  photos: ['/images/seed/bamboo.jpg'], favorites: ['/images/seed/bamboo.jpg'],
+  photos: ['wxfile://tmp_hl_prep.jpg'], favorites: ['wxfile://tmp_hl_prep.jpg'],
   photoThumbs: {}, videos: [], createdAt: 1
 }];
 const origFsForPrepare = wx.getFileSystemManager;
@@ -3775,6 +3795,119 @@ check('city saveVisitMedia ignores double tap while privacy authorization pendin
   JSON.stringify({ pending: dvPending, modals: modals.length - dvModals,
     calls: albumTestCalls.length - dvCalls }));
 wx.requirePrivacyAuthorize = prevPrivacyForDouble;
+
+// —— 示例占位图（包内 /images/seed/）不写进手机相册：城市页整段保存/批量选择与精选页导出都跳过，与「我的」页同口径 ——
+storage[store.KEY] = [{
+  id: 'sample-only-city', countryId: '156', countryZh: '中国', place: '北京', provinceCode: '22',
+  date: '2025-08-12', photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const seedOnlyCity = instantiate(cityConfig);
+seedOnlyCity.onLoad({ countryId: '156', place: '北京', countryZh: '中国', provinceCode: '22' });
+seedOnlyCity.onShow();
+const seedOnlyModals = modals.length;
+const seedOnlyCalls = albumTestCalls.length;
+const seedOnlyToasts = toasts.length;
+seedOnlyCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+check('city saveVisitMedia skips bundled sample photos',
+  pendingPrivacy === null && modals.length === seedOnlyModals && albumTestCalls.length === seedOnlyCalls &&
+    toasts.length === seedOnlyToasts + 1 && toasts[toasts.length - 1].title === '这段旅程没有可保存的媒体',
+  JSON.stringify({ privacy: !!pendingPrivacy, modals: modals.length - seedOnlyModals,
+    calls: albumTestCalls.length - seedOnlyCalls, toasts: toasts.slice(seedOnlyToasts) }));
+seedOnlyCity.enterSelectMode();
+seedOnlyCity.toggleSelectAll();
+const seedOnlySelToasts = toasts.length;
+seedOnlyCity.saveSelected();
+check('city saveSelected skips bundled sample photos',
+  pendingPrivacy === null && toasts.length === seedOnlySelToasts + 1 &&
+    toasts[toasts.length - 1].title === '选中的都是示例图片' && albumTestCalls.length === seedOnlyCalls,
+  JSON.stringify(toasts.slice(seedOnlySelToasts)));
+
+storage[store.KEY] = [{
+  id: 'sample-mix-city', countryId: '156', countryZh: '中国', place: '北京', provinceCode: '22',
+  date: '2025-08-12', photos: ['/images/seed/bamboo.jpg', 'local://photos/real-city.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const seedMixCity = instantiate(cityConfig);
+seedMixCity.onLoad({ countryId: '156', place: '北京', countryZh: '中国', provinceCode: '22' });
+seedMixCity.onShow();
+const mixCityModals = modals.length;
+const mixCityCalls = albumTestCalls.length;
+seedMixCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+const mixCityPending = pendingPrivacy;
+if (mixCityPending) mixCityPending.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const mixCityModal = modals[mixCityModals];
+const mixCitySaved = albumTestCalls.slice(mixCityCalls);
+check('city saveVisitMedia omits sample placeholders from modal and export',
+  !!mixCityPending && !!mixCityModal && mixCityModal.content === '将保存 1 张照片、0 段视频。' &&
+    mixCitySaved.length === 1 && mixCitySaved[0].filePath === '/userdata/photos/real-city.jpg',
+  JSON.stringify({ pending: !!mixCityPending, modal: mixCityModal && mixCityModal.content, saved: mixCitySaved.map((c) => c.filePath) }));
+if (mixCitySaved.length) mixCitySaved[mixCitySaved.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+pendingPrivacy = null;
+const seedMixSelect = instantiate(cityConfig);
+seedMixSelect.onLoad({ countryId: '156', place: '北京', countryZh: '中国', provinceCode: '22' });
+seedMixSelect.onShow();
+seedMixSelect.enterSelectMode();
+seedMixSelect.toggleSelectAll();
+const selModalsBefore = modals.length;
+const selCallsBefore = albumTestCalls.length;
+seedMixSelect.saveSelected();
+const selPending = pendingPrivacy;
+if (selPending) selPending.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const selModal = modals[selModalsBefore];
+const selSaved = albumTestCalls.slice(selCallsBefore);
+check('city saveSelected exports only user photos when selection mixes seed and user photos',
+  !!selPending && !!selModal && selModal.content === '将保存选中的 1 张照片。' &&
+    selSaved.length === 1 && selSaved[0].filePath === '/userdata/photos/real-city.jpg',
+  JSON.stringify({ modal: selModal && selModal.content, saved: selSaved.map((c) => c.filePath) }));
+if (selSaved.length) selSaved[selSaved.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+storage[store.KEY] = [{
+  id: 'sample-mix-hl', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12',
+  photos: ['/images/seed/bamboo.jpg', 'local://photos/hl-real.jpg'],
+  favorites: ['/images/seed/bamboo.jpg', 'local://photos/hl-real.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const seedMixHighlights = instantiate(highlightsConfig);
+seedMixHighlights.onShow();
+const hlMixModals = modals.length;
+const hlMixCalls = albumTestCalls.length;
+seedMixHighlights.saveAll();
+const hlMixPending = pendingPrivacy;
+if (hlMixPending) hlMixPending.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const hlMixModal = modals[hlMixModals];
+const hlMixSaved = albumTestCalls.slice(hlMixCalls);
+check('highlights saveAll skips sample placeholders in count and export',
+  !!hlMixPending && !!hlMixModal && hlMixModal.content === '将保存 1 张照片到手机相册。' &&
+    hlMixSaved.length === 1 && hlMixSaved[0].filePath === '/userdata/photos/hl-real.jpg',
+  JSON.stringify({ modal: hlMixModal && hlMixModal.content, saved: hlMixSaved.map((c) => c.filePath) }));
+if (hlMixSaved.length) hlMixSaved[hlMixSaved.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+storage[store.KEY] = [{
+  id: 'sample-only-hl', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12',
+  photos: ['/images/seed/bamboo.jpg'], favorites: ['/images/seed/bamboo.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const seedOnlyHighlights = instantiate(highlightsConfig);
+seedOnlyHighlights.onShow();
+const hlSeedModals = modals.length;
+const hlSeedCalls = albumTestCalls.length;
+const hlSeedToasts = toasts.length;
+seedOnlyHighlights.saveAll();
+seedOnlyHighlights.exportAll();
+check('highlights skips bundled sample photos with a clear toast',
+  pendingPrivacy === null && modals.length === hlSeedModals && albumTestCalls.length === hlSeedCalls &&
+    toasts.length === hlSeedToasts + 2 && toasts[hlSeedToasts].title === '精选里都是示例图片',
+  JSON.stringify(toasts.slice(hlSeedToasts)));
 
 // —— 添加页保存媒体期间离开页面：停止后续保存、清理已写入的本地文件、不写回旅程记录 ——
 const origSavePhotoSetForLeave = photoUtil.savePhotoSet;

@@ -2,6 +2,9 @@ const mapUtil = require('../../utils/map');
 const districtUtil = require('../../utils/districts');
 
 const NATIONAL = mapUtil.BOUNDS;
+// 位置示意画布左下角的两行文字：审图号标注贴底（合规标注须清晰可读），坐标角标画在它上方留出一行字高
+const REVIEW_BASELINE = 6;
+const COORD_BASELINE = 18;
 
 function hullOf(points) {
   const list = points
@@ -571,7 +574,7 @@ Component({
       ctx.textBaseline = 'bottom';
       const coordText = Math.abs(lat).toFixed(1) + '°' + (lat >= 0 ? 'N' : 'S') + ' · ' +
         Math.abs(lon).toFixed(1) + '°' + (lon >= 0 ? 'E' : 'W');
-      ctx.fillText(coordText, 8, h - 8);
+      ctx.fillText(coordText, 8, h - COORD_BASELINE);
       ctx.restore();
 
       const p = mapUtil.project(lon, lat, view);
@@ -617,7 +620,7 @@ Component({
       ctx.fillStyle = 'rgba(230, 236, 255, 0.6)';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
-      ctx.fillText('审图号 ' + this.data.reviewNumber + ' · ' + (this.data.source || '天地图'), 8, h - 6);
+      ctx.fillText('审图号 ' + this.data.reviewNumber + ' · ' + (this.data.source || '天地图'), 8, h - REVIEW_BASELINE);
       ctx.restore();
     },
 

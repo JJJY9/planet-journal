@@ -148,6 +148,11 @@ function pickPhotos(visits, limit) {
   return out;
 }
 
+// 异常存储里国家编码可能是对象/数组：只认字符串与数字，与旅行统计的 idText 口径一致
+function idText(value) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
 // 年度/月度海报的地名汇总：省份/国家与「最常出现」城市的口径与旅行统计、精选城市数一致——
 // 只填了省名的国内旅程（浙江、台湾）与没填地点的境外旅程只计入省份/国家，不算城市。
 function summarize(raw) {
@@ -161,8 +166,10 @@ function summarize(raw) {
     const v = raw[i];
     const province = chinaUtil.provinceForVisit(v);
     const prefecture = chinaUtil.prefectureForVisit(v);
-    const countryId = String(v.countryId || '');
-    const foreign = !province && countryId !== '156' && countryId !== '158';
+    const countryId = idText(v.countryId);
+    // 缺失（旧版本）或异常国家编码的旅程按国内口径处理，归不到省份时不计省份/城市，
+    // 不能当成境外国家凭空多出「1 个省份」
+    const foreign = !province && !!countryId && countryId !== '156' && countryId !== '158';
     // 异常存储里 photos/videos 可能不是数组或混入脏条目：只计有效媒体元素，数量统计不再出现 NaN 或虚计
     const videoList = photoUtil.effectiveVideos(v.videos);
     const list = photoUtil.effectivePhotos(v.photos).map(photoUtil.resolvePhotoPath).filter(Boolean);

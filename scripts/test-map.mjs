@@ -446,6 +446,45 @@ check('province-map hint anchored right to avoid overlap with review number',
   reviewAtLeft && /right\s*:/.test(provinceHintCss) && /text-align\s*:\s*right/.test(provinceHintCss) && !/left\s*:\s*0\s*;/.test(provinceHintCss),
   provinceHintCss);
 
+// 城市位置示意图（台湾城市、新疆新星/白杨等无独立边界的城市）左下角同时有经纬度角标与审图号标注，
+// 两行文字必须错开，否则叠在一起看不清。
+const citySrc = fs.readFileSync('miniprogram/components/city-map/index.js', 'utf8');
+const reviewBaseline = Number((citySrc.match(/const REVIEW_BASELINE = (\d+)/) || [])[1]);
+const coordBaseline = Number((citySrc.match(/const COORD_BASELINE = (\d+)/) || [])[1]);
+check('city-map coordinate label baseline leaves room above review number',
+  reviewBaseline > 0 && coordBaseline >= reviewBaseline + 10 &&
+  /h - REVIEW_BASELINE\)/.test(citySrc) && /h - COORD_BASELINE\)/.test(citySrc),
+  JSON.stringify({ reviewBaseline, coordBaseline }));
+const contextTexts = [];
+function contextCtx() {
+  const noop = () => {};
+  return {
+    save: noop, restore: noop, beginPath: noop, moveTo: noop, lineTo: noop, arc: noop, closePath: noop,
+    stroke: noop, fill: noop, fillRect: noop, clearRect: noop, arcTo: noop, drawImage: noop, clip: noop,
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+    measureText: (text) => ({ width: String(text).length * 8 }),
+    fillText(text, x, y) { contextTexts.push({ text: String(text), x, y }); }
+  };
+}
+const ctxMap = makeInstance(loadComponent('../miniprogram/components/city-map/index.js'));
+ctxMap.data.reviewNumber = 'GS(2024)0650号';
+ctxMap.data.source = '天地图';
+ctxMap.data.place = '台北';
+ctxMap.ctx = contextCtx();
+ctxMap.width = 320;
+ctxMap.height = 240;
+const context = { rings: [], lon: 121.56, lat: 25.03, name: '台北', span: 1.2 };
+ctxMap.drawContextMap(ctxMap.ctx, 320, 240, context);
+const reviewText = contextTexts.find((t) => t.text.indexOf('审图号') === 0);
+const coordLabel = contextTexts.find((t) => /°[NS] · /.test(t.text));
+check('city-map context map draws review number at bottom-left',
+  !!reviewText && reviewText.text === '审图号 GS(2024)0650号 · 天地图' && reviewText.x === 8 && reviewText.y === 240 - 6,
+  JSON.stringify(reviewText));
+check('city-map context map coordinate label sits above review number without overlap',
+  !!coordLabel && !!reviewText && coordLabel.y <= reviewText.y - 10 && coordLabel.x === 8,
+  JSON.stringify({ coordLabel, reviewText }));
+
 // 空足迹提示浮层覆盖在画布底部，必须不拦截点按（否则首次点海南等南部省份没有响应）
 const chinaWxss = fs.readFileSync('miniprogram/components/china-map/index.wxss', 'utf8');
 const mapEmptyCss = (chinaWxss.match(/\.map-empty\s*\{[^}]*\}/) || [''])[0];
