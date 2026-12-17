@@ -790,5 +790,25 @@ check('single same-name prefecture visit touches only its own province',
     hainanPrefOnly.provinces.filter((p) => p.touched).map((p) => p.code).join(',') === '06',
   JSON.stringify(hainanPrefOnly.provinces.filter((p) => p.touched).map((p) => p.code)));
 
+// —— 地点为空的港澳台旅程：省份应点亮（与印章/旅行统计口径一致），但不能凭空点亮城市 ——
+const emptyTw = china.buildStats([{ countryId: '158', place: '' }]);
+const emptyTwProv = emptyTw.provinces.find((p) => p.code === 'TW');
+check('empty-place Taiwan visit lights province but no city',
+  emptyTw.visitedProvinceCount === 1 && emptyTw.visitedCityCount === 0 &&
+    emptyTwProv.touched === true && emptyTwProv.visited === 0 && emptyTwProv.cities.every((c) => !c.visited) &&
+    emptyTw.visitedProvinceCount === china.stampList([{ countryId: '158', place: '' }]).length,
+  JSON.stringify({ prov: emptyTw.visitedProvinceCount, city: emptyTw.visitedCityCount, tw: emptyTwProv.visited }));
+const emptyHk = china.buildStats([{ countryId: '156', place: '', provinceCode: 'HK' }]);
+const emptyMo = china.buildStats([{ countryId: '156', place: '', provinceCode: 'MO' }]);
+check('empty-place Hong Kong / Macau visits light their province only',
+  emptyHk.visitedProvinceCount === 1 && emptyHk.visitedCityCount === 0 &&
+    emptyHk.provinces.find((p) => p.code === 'HK').touched === true &&
+    emptyMo.visitedProvinceCount === 1 && emptyMo.visitedCityCount === 0 &&
+    emptyMo.provinces.find((p) => p.code === 'MO').touched === true,
+  JSON.stringify({
+    hk: emptyHk.provinces.find((p) => p.code === 'HK'),
+    mo: emptyMo.provinces.find((p) => p.code === 'MO')
+  }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

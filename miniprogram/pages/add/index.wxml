@@ -16,7 +16,7 @@
 
     <view class="field">
       <view class="label">城市 / 地点</view>
-      <input class="field-value input {{appendMode ? 'locked' : ''}}" value="{{place}}" maxlength="20" placeholder="比如 杭州" placeholder-class="placeholder" disabled="{{appendMode}}" bindinput="onPlace" aria-label="城市或地点" />
+      <input class="field-value input {{placeLocked ? 'locked' : ''}}" value="{{place}}" maxlength="20" placeholder="比如 杭州" placeholder-class="placeholder" disabled="{{placeLocked}}" bindinput="onPlace" aria-label="城市或地点" />
     </view>
 
     <view class="field">

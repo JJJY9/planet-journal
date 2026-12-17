@@ -207,7 +207,7 @@ Page({
           visitId: visit.id || ''
         });
       }
-      const videos = visit.videos || [];
+      const videos = Array.isArray(visit.videos) ? visit.videos : [];
       for (let j = 0; j < videos.length; j++) {
         const video = videos[j];
         if (!video || !video.src) continue;

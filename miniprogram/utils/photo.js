@@ -299,12 +299,12 @@ function visitBytes(visit) {
   if (!visit) return 0;
   let bytes = 0;
   const thumbs = visit.photoThumbs || {};
-  const photos = visit.photos || [];
+  const photos = Array.isArray(visit.photos) ? visit.photos : [];
   for (let i = 0; i < photos.length; i++) {
     bytes += mediaBytes(photos[i]);
     bytes += mediaBytes(thumbs[photos[i]]);
   }
-  const videos = visit.videos || [];
+  const videos = Array.isArray(visit.videos) ? visit.videos : [];
   for (let i = 0; i < videos.length; i++) {
     bytes += mediaBytes(videos[i] && videos[i].src);
     bytes += mediaBytes(videos[i] && videos[i].thumb);
@@ -479,8 +479,76 @@ function saveVideo(tempFilePath, thumbFilePath, visitId, index, compress) {
   );
 }
 
-function removeFile(path) {
+// 异常存储里 photos/videos 可能不是数组（单个字符串、数字键对象等）：清理本地文件时尽量把路径取出来，避免文件泄漏
+function mediaPaths(value) {
+  if (Array.isArray(value)) return value.filter((item) => typeof item === 'string' && item);
+  if (typeof value === 'string' && value) return [value];
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value);
+    const out = [];
+    for (let i = 0; i < keys.length; i++) {
+      if (typeof value[keys[i]] === 'string' && value[keys[i]]) out.push(value[keys[i]]);
+    }
+    return out;
+  }
+  return [];
+}
+
+function videoItems(value) {
+  if (Array.isArray(value)) return value.filter((item) => item && typeof item === 'object');
+  if (value && typeof value === 'object') {
+    if (typeof value.src === 'string' || typeof value.thumb === 'string') return [value];
+    const keys = Object.keys(value);
+    const out = [];
+    for (let i = 0; i < keys.length; i++) {
+      const item = value[keys[i]];
+      if (item && typeof item === 'object' && (typeof item.src === 'string' || typeof item.thumb === 'string')) out.push(item);
+    }
+    return out;
+  }
+  return [];
+}
+
+// 同一 local:// 文件可能被多段旅程共用（恢复备份后常见）：删文件前确认没有别的记录还在引用它
+function collectReferences(visits) {
+  const refs = Object.create(null);
+  const list = Array.isArray(visits) ? visits : [];
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i];
+    if (!v || typeof v !== 'object') continue;
+    const photos = mediaPaths(v.photos);
+    for (let j = 0; j < photos.length; j++) refs[photos[j]] = true;
+    const thumbs = v.photoThumbs;
+    if (thumbs && typeof thumbs === 'object') {
+      const keys = Object.keys(thumbs);
+      for (let j = 0; j < keys.length; j++) {
+        if (typeof thumbs[keys[j]] === 'string' && thumbs[keys[j]]) refs[thumbs[keys[j]]] = true;
+      }
+    }
+    const videos = videoItems(v.videos);
+    for (let j = 0; j < videos.length; j++) {
+      if (videos[j].src) refs[videos[j].src] = true;
+      if (videos[j].thumb) refs[videos[j].thumb] = true;
+    }
+  }
+  return refs;
+}
+
+// 读取当前存储里的引用表；存储不可用（如纯逻辑测试）时返回 null，按旧行为直接删除
+function lookupReferences() {
+  try {
+    const store = require('./store');
+    return collectReferences(store.storedVisits());
+  } catch (e) {
+    return null;
+  }
+}
+
+function removeFile(path, refs) {
   if (!path || typeof path !== 'string' || path.indexOf(LOCAL_PREFIX) !== 0) return;
+  let references = refs;
+  if (references === undefined) references = lookupReferences();
+  if (references && references[path]) return;
   try {
     const base = wx.env && wx.env.USER_DATA_PATH;
     if (!base) return;
@@ -509,8 +577,8 @@ function removeFile(path) {
   } catch (e) {}
 }
 
-function removePhoto(path) {
-  removeFile(path);
+function removePhoto(path, refs) {
+  removeFile(path, refs);
 }
 
 // 复制照片备注 / 缩略图映射：键是照片路径，可能是 __proto__ 等原型键。
@@ -530,22 +598,24 @@ function copyMediaMap() {
   return out;
 }
 
-function removeVideo(video) {
-  if (!video) return;
-  removeFile(video.src);
-  removeFile(video.thumb);
+function removeVideo(video, refs) {
+  if (!video || typeof video !== 'object') return;
+  removeFile(video.src, refs);
+  removeFile(video.thumb, refs);
 }
 
 // 删除整段旅程的本地媒体（示例旅程被用户补充过照片/视频时使用）。
+// 引用表只取一次；仍在其他旅程里出现的文件保留，非数组的异常字段也尽量清理，避免文件泄漏。
 function cleanupVisitMedia(visit) {
   if (!visit) return;
-  const photos = visit.photos || [];
-  for (let i = 0; i < photos.length; i++) removePhoto(photos[i]);
-  const thumbs = visit.photoThumbs || {};
+  const refs = lookupReferences();
+  const photos = mediaPaths(visit.photos);
+  for (let i = 0; i < photos.length; i++) removePhoto(photos[i], refs);
+  const thumbs = visit.photoThumbs && typeof visit.photoThumbs === 'object' ? visit.photoThumbs : {};
   const keys = Object.keys(thumbs);
-  for (let i = 0; i < keys.length; i++) removePhoto(thumbs[keys[i]]);
-  const videos = visit.videos || [];
-  for (let i = 0; i < videos.length; i++) removeVideo(videos[i]);
+  for (let i = 0; i < keys.length; i++) removePhoto(thumbs[keys[i]], refs);
+  const videos = videoItems(visit.videos);
+  for (let i = 0; i < videos.length; i++) removeVideo(videos[i], refs);
 }
 
 function dirBytes(fs, dir) {
@@ -712,5 +782,6 @@ module.exports = {
   removePhoto,
   removeVideo,
   copyMediaMap,
-  cleanupVisitMedia
+  cleanupVisitMedia,
+  currentReferences: lookupReferences
 };

@@ -356,6 +356,60 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   check('async unlink keeps old usage until file is gone, then recomputes',
     raceBefore.bytes === 1000 && raceDuring.bytes === 1000 && raceAfter.bytes === 0,
     JSON.stringify({ before: raceBefore.bytes, during: raceDuring.bytes, after: raceAfter.bytes }));
+  wx.getFileSystemManager = () => raceFs({
+    unlinkSync(p) {
+      syncUnlinked.push(p);
+      delete raceFiles[p];
+    }
+  });
+  // —— 多段旅程共用同一 local:// 文件：删一段时不能把另一段仍在引用的文件删掉 ——
+  const storeUtil = require('../miniprogram/utils/store.js');
+  fakeStorage[storeUtil.KEY] = [
+    { id: 'v1', photos: [], videos: [] },
+    { id: 'v2', photos: ['local://photos/race/0.jpg'], videos: [] }
+  ];
+  raceFiles['wxfile://usr/photos/race/0.jpg'] = 1000;
+  syncUnlinked.length = 0;
+  photoUtil.removePhoto('local://photos/race/0.jpg');
+  check('shared local photo is kept while another visit still references it',
+    syncUnlinked.length === 0 && Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/race/0.jpg'),
+    JSON.stringify(syncUnlinked));
+  raceFiles['wxfile://usr/photos/thumbs/race/0_thumb.jpg'] = 50;
+  raceFiles['wxfile://usr/videos/race/0.mp4'] = 5000;
+  raceFiles['wxfile://usr/videos/race/0_thumb.jpg'] = 100;
+  syncUnlinked.length = 0;
+  photoUtil.cleanupVisitMedia({
+    id: 'v1',
+    photos: ['local://photos/race/0.jpg'],
+    photoThumbs: { 'local://photos/race/0.jpg': 'local://photos/thumbs/race/0_thumb.jpg' },
+    videos: [{ src: 'local://videos/race/0.mp4', thumb: 'local://videos/race/0_thumb.jpg' }]
+  });
+  check('cleanupVisitMedia keeps shared files but removes the visit’s own media',
+    Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/race/0.jpg') &&
+      !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/thumbs/race/0_thumb.jpg') &&
+      !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/videos/race/0.mp4') &&
+      !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/videos/race/0_thumb.jpg'),
+    JSON.stringify(syncUnlinked));
+  fakeStorage[storeUtil.KEY] = [];
+  raceFiles['wxfile://usr/photos/race/0.jpg'] = 1000;
+  syncUnlinked.length = 0;
+  photoUtil.removePhoto('local://photos/race/0.jpg');
+  check('unreferenced local photo is still removed',
+    syncUnlinked.length === 1 && !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/race/0.jpg'),
+    JSON.stringify(syncUnlinked));
+  // 异常存储里非数组的 photos/videos（单个字符串、数字键对象）清理时也要回收文件
+  raceFiles['wxfile://usr/photos/race/1.jpg'] = 100;
+  raceFiles['wxfile://usr/videos/race/1.mp4'] = 200;
+  syncUnlinked.length = 0;
+  photoUtil.cleanupVisitMedia({
+    photos: 'local://photos/race/1.jpg',
+    videos: { a: { src: 'local://videos/race/1.mp4', thumb: '' } }
+  });
+  check('cleanupVisitMedia reclaims files behind non-array media fields',
+    !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/race/1.jpg') &&
+      !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/videos/race/1.mp4'),
+    JSON.stringify(syncUnlinked));
+  delete fakeStorage[storeUtil.KEY];
   wx.getFileSystemManager = baseFsFactory;
 
   console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

@@ -257,8 +257,8 @@ Page({
     let totalVideos = 0;
     for (let i = 0; i < yearRaw.length; i++) {
       favoriteCount += favoriteUtil.prune(yearRaw[i]).length;
-      totalPhotos += (yearRaw[i].photos || []).filter((path) => photoUtil.resolvePhotoPath(path)).length;
-      totalVideos += (yearRaw[i].videos || []).length;
+      totalPhotos += (Array.isArray(yearRaw[i].photos) ? yearRaw[i].photos : []).filter((path) => photoUtil.resolvePhotoPath(path)).length;
+      totalVideos += Array.isArray(yearRaw[i].videos) ? yearRaw[i].videos.length : 0;
     }
     const activeFilter = d.activeFilter === 'favorites' && favoriteCount ? 'favorites' : 'all';
     const raw = activeFilter === 'favorites'
@@ -272,7 +272,10 @@ Page({
       const favoriteSet = Object.create(null);
       const favoritePaths = favoriteUtil.prune(v);
       for (let j = 0; j < favoritePaths.length; j++) favoriteSet[favoritePaths[j]] = true;
-      const photos = (v.photos || [])
+      // 异常存储里 photos/videos 可能不是数组（字符串/对象）：按空列表处理，页面不再在 .map 上崩溃
+      const rawPhotos = Array.isArray(v.photos) ? v.photos : [];
+      const rawVideos = Array.isArray(v.videos) ? v.videos : [];
+      const photos = rawPhotos
         .map((path, rawIndex) => {
           const src = photoUtil.resolvePhotoPath(path);
           if (!src) return null;
@@ -289,7 +292,7 @@ Page({
         })
         .filter(Boolean)
         .filter((photo) => activeFilter !== 'favorites' || photo.favorite);
-      const videos = activeFilter === 'favorites' ? [] : (v.videos || []).map((item) => ({
+      const videos = activeFilter === 'favorites' ? [] : rawVideos.filter((item) => item && typeof item === 'object').map((item) => ({
         src: item.src,
         thumb: item.thumb ? photoUtil.resolvePhotoPath(item.thumb) : '',
         durationText: photoUtil.formatDuration(item.duration)
@@ -319,7 +322,7 @@ Page({
       }
     }
     for (let i = 0; i < yearRaw.length && !shareImage; i++) {
-      const videos = yearRaw[i].videos || [];
+      const videos = Array.isArray(yearRaw[i].videos) ? yearRaw[i].videos : [];
       for (let j = 0; j < videos.length; j++) {
         const thumb = videos[j] && videos[j].thumb;
         if (!thumb || !photoUtil.pathExists(thumb)) continue;
@@ -610,9 +613,10 @@ Page({
           const remove = Object.create(null);
           const paths = byVisit[ids[i]];
           for (let j = 0; j < paths.length; j++) remove[paths[j]] = true;
-          const existing = (raw.photos || []).filter((path) => remove[path]).length;
+          const rawPhotos = Array.isArray(raw.photos) ? raw.photos : [];
+          const existing = rawPhotos.filter((path) => remove[path]).length;
           if (!existing) continue;
-          const photos = (raw.photos || []).filter((path) => !remove[path]);
+          const photos = rawPhotos.filter((path) => !remove[path]);
           const notes = photoUtil.copyMediaMap(raw.photoNotes);
           const thumbs = photoUtil.copyMediaMap(raw.photoThumbs);
           const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
@@ -633,8 +637,10 @@ Page({
             continue;
           }
           removedCount += existing;
-          for (let j = 0; j < paths.length; j++) photoUtil.removePhoto(paths[j]);
-          for (let j = 0; j < removedThumbs.length; j++) photoUtil.removePhoto(removedThumbs[j]);
+          // 批量删除只读一次引用表：仍被其他旅程共用的文件保留
+          const refs = photoUtil.currentReferences();
+          for (let j = 0; j < paths.length; j++) photoUtil.removePhoto(paths[j], refs);
+          for (let j = 0; j < removedThumbs.length; j++) photoUtil.removePhoto(removedThumbs[j], refs);
         }
         this.load();
         if (persistFailed) {
@@ -879,12 +885,12 @@ Page({
     const isVideo = kind === 'video';
     let rawIndex = index;
     if (isVideo) {
-      if (index < 0 || index >= (raw.videos || []).length) return;
+      if (!Array.isArray(raw.videos) || index < 0 || index >= raw.videos.length) return;
     } else {
       const photo = visit.photos[index];
       if (!photo || photo.rawIndex == null) return;
       rawIndex = photo.rawIndex;
-      if (rawIndex < 0 || rawIndex >= (raw.photos || []).length) return;
+      if (!Array.isArray(raw.photos) || rawIndex < 0 || rawIndex >= raw.photos.length) return;
     }
     wx.showModal({
       title: isVideo ? '删除这段视频？' : '删除这张照片？',
@@ -894,7 +900,7 @@ Page({
       success: (res) => {
         if (!res.confirm) return;
         if (isVideo) {
-          const videos = (raw.videos || []).slice();
+          const videos = Array.isArray(raw.videos) ? raw.videos.slice() : [];
           const removed = videos.splice(index, 1)[0];
           store.update(raw.id, { videos: videos });
           if (!store.lastWriteOk()) {
@@ -903,7 +909,7 @@ Page({
           }
           photoUtil.removeVideo(removed);
         } else {
-          const photos = (raw.photos || []).slice();
+          const photos = Array.isArray(raw.photos) ? raw.photos.slice() : [];
           const removed = photos.splice(rawIndex, 1)[0];
           const notes = photoUtil.copyMediaMap(raw.photoNotes);
           const thumbs = photoUtil.copyMediaMap(raw.photoThumbs);
@@ -931,8 +937,8 @@ Page({
     const visit = this.data.visits[vi];
     if (!visit) return;
     const rawVisit = store.get(visit.id);
-    const photoTotal = rawVisit ? (rawVisit.photos || []).length : visit.photoCount;
-    const videoTotal = rawVisit ? (rawVisit.videos || []).length : visit.videoCount;
+    const photoTotal = rawVisit ? (Array.isArray(rawVisit.photos) ? rawVisit.photos.length : 0) : visit.photoCount;
+    const videoTotal = rawVisit ? (Array.isArray(rawVisit.videos) ? rawVisit.videos.length : 0) : visit.videoCount;
     wx.showModal({
       title: '删除这段旅程？',
       content: '会同时删除 ' + photoTotal + ' 张照片、' + videoTotal + ' 段视频，无法恢复。',
@@ -946,13 +952,8 @@ Page({
           this.persistError();
           return;
         }
-        if (raw) {
-          for (let i = 0; i < (raw.photos || []).length; i++) photoUtil.removePhoto(raw.photos[i]);
-          const thumbs = raw.photoThumbs || {};
-          const thumbKeys = Object.keys(thumbs);
-          for (let i = 0; i < thumbKeys.length; i++) photoUtil.removePhoto(thumbs[thumbKeys[i]]);
-          for (let i = 0; i < (raw.videos || []).length; i++) photoUtil.removeVideo(raw.videos[i]);
-        }
+        // 清理整段旅程的本地媒体：仍被其他旅程共用的文件会保留，非数组的异常字段也尽量回收
+        if (raw) photoUtil.cleanupVisitMedia(raw);
         this.load();
         wx.showToast({ title: '旅程已删除', icon: 'success' });
       }
@@ -987,13 +988,16 @@ Page({
     const jobs = [];
     let photoJobs = 0;
     let videoJobs = 0;
-    for (let i = 0; i < (raw.photos || []).length; i++) {
-      jobs.push({ path: raw.photos[i], kind: 'image' });
+    const rawPhotos = Array.isArray(raw.photos) ? raw.photos : [];
+    const rawVideos = Array.isArray(raw.videos) ? raw.videos : [];
+    for (let i = 0; i < rawPhotos.length; i++) {
+      if (typeof rawPhotos[i] !== 'string' || !rawPhotos[i]) continue;
+      jobs.push({ path: rawPhotos[i], kind: 'image' });
       photoJobs++;
     }
-    for (let i = 0; i < (raw.videos || []).length; i++) {
-      if (raw.videos[i] && raw.videos[i].src) {
-        jobs.push({ path: raw.videos[i].src, kind: 'video' });
+    for (let i = 0; i < rawVideos.length; i++) {
+      if (rawVideos[i] && rawVideos[i].src) {
+        jobs.push({ path: rawVideos[i].src, kind: 'video' });
         videoJobs++;
       }
     }
@@ -1011,7 +1015,7 @@ Page({
       }
       wx.showModal({
         title: '保存到手机相册',
-        content: '将保存 ' + (raw.photos || []).length + ' 张照片、' + (raw.videos || []).length + ' 段视频。',
+        content: '将保存 ' + rawPhotos.length + ' 张照片、' + rawVideos.length + ' 段视频。',
       confirmText: '保存',
       success: (res) => {
         if (!res.confirm || this.unloaded) {

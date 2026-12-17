@@ -67,7 +67,10 @@ Page({
             url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : ''),
             fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
           });
-        } else if (this.fromShare) wx.switchTab({ url: '/pages/china/index' });
+        } else if (this.fromShare) wx.switchTab({
+          url: '/pages/china/index',
+          fail: () => wx.reLaunch({ url: '/pages/china/index' })
+        });
         else {
           wx.navigateTo({
             url: '/pages/add/index?date=' + year + '-01-01',

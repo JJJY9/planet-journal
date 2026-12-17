@@ -16,7 +16,7 @@ function coverOf(visit) {
     const src = photoUtil.resolvePhotoPath(thumb || ordered[i]);
     if (src) return src;
   }
-  const videos = visit.videos || [];
+  const videos = Array.isArray(visit.videos) ? visit.videos : [];
   for (let i = 0; i < videos.length; i++) {
     if (!videos[i] || !videos[i].thumb) continue;
     const src = photoUtil.resolvePhotoPath(videos[i].thumb);

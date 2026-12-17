@@ -308,6 +308,16 @@ check('journeys sort valid dates first, invalid by createdAt',
 check('journeys hide malformed date text',
   journeyItems[0].date === '2025.08.12' && journeyItems[2].date === '' && journeyItems[3].date === '',
   JSON.stringify(journeyItems.map((item) => item.date)));
+// 异常存储里 videos 不是数组、note 不是字符串：视频总数不出现 NaN 或按字符数虚计
+storage[store.KEY] = [
+  { id: 'jodd', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: 'abc', note: { bad: true }, createdAt: 1 }
+];
+const oddJourneys = instantiate(journeysConfig);
+oddJourneys.onShow();
+check('journeys tolerates non-array videos and note without NaN',
+  oddJourneys.data.totalVideos === 0 && (oddJourneys.entries || [])[0].videoCount === 0 &&
+    (oddJourneys.entries || [])[0].note === '',
+  JSON.stringify({ videos: oddJourneys.data.totalVideos, entry: (oddJourneys.entries || [])[0] }));
 
 // —— 访客从分享打开护照：不播种示例、不改动本地存储；离开访客页后不再停留访客视图 ——
 require('../miniprogram/pages/passport/index.js');
@@ -343,6 +353,18 @@ check('passport sinceYear ignores malformed dates',
   passportBadYear.data.sinceYear === '2023' &&
     passportBadYear.data.stamps.every((s) => s.year === '—' || s.year === '2023'),
   JSON.stringify({ sinceYear: passportBadYear.data.sinceYear, stamps: passportBadYear.data.stamps.map((s) => s.code + ':' + s.year) }));
+// 跳转首页失败时恢复访客态并提示，不再悄悄退出访客视图
+const failPassport = instantiate(passportConfig);
+failPassport.onLoad({ from: 'share' });
+failPassport.onShow();
+const origSwitchTabPassport = wx.switchTab;
+wx.switchTab = (opts) => { if (opts && opts.fail) opts.fail({ errMsg: 'switchTab:fail' }); };
+const toastsBeforePassportFail = toasts.length;
+failPassport.goChina();
+wx.switchTab = origSwitchTabPassport;
+check('failed goChina keeps guest passport state and shows toast',
+  failPassport.fromShare === true && toasts.length === toastsBeforePassportFail + 1,
+  JSON.stringify({ fromShare: failPassport.fromShare, toasts: toasts.slice(toastsBeforePassportFail) }));
 
 // —— 欢迎页「先看看示例」：选过「从空白开始」后应恢复示例，又不覆盖用户自己的旅程 ——
 require('../miniprogram/pages/welcome/index.js');
@@ -1186,6 +1208,37 @@ check('append mode keeps unclassified domestic visit coordinates',
 foreignAppend.onUnload();
 unmappedAppend.onUnload();
 
+// —— 补充模式兜底异常存储：非数组 photos/videos 与数字/对象地点备注不再崩溃或把数组写成字符串 ——
+storage[store.KEY] = [
+  { id: 'odd-append', countryId: '156', countryZh: '中国', place: 123, date: '2024-06-01', note: { text: 'x' }, photos: 'local://photos/old.jpg', videos: {}, createdAt: 9 }
+];
+const oddAppend = instantiate(addConfig);
+oddAppend.onLoad({ visitId: 'odd-append' });
+check('append mode unlocks place input when stored place is unusable',
+  oddAppend.data.appendMode === true && oddAppend.data.placeLocked === false &&
+    oddAppend.data.place === '' && oddAppend.data.note === '' &&
+    oddAppend.data.existingPhotoCount === 0 && oddAppend.data.existingVideoCount === 0,
+  JSON.stringify({ placeLocked: oddAppend.data.placeLocked, place: oddAppend.data.place, note: oddAppend.data.note,
+    photos: oddAppend.data.existingPhotoCount, videos: oddAppend.data.existingVideoCount }));
+oddAppend.setData({ place: '杭州', note: '补写备注' });
+oddAppend.save();
+const oddStored = (storage[store.KEY] || []).find((v) => v.id === 'odd-append');
+check('append mode saves cleaned place/note and arrays for abnormal media fields',
+  oddStored && oddStored.place === '杭州' && oddStored.note === '补写备注' &&
+    Array.isArray(oddStored.photos) && Array.isArray(oddStored.videos) &&
+    oddStored.photos.length === 0 && oddStored.videos.length === 0,
+  JSON.stringify(oddStored));
+oddAppend.onUnload();
+storage[store.KEY] = [
+  { id: 'locked-append', countryId: '156', countryZh: '中国', place: '杭州', date: '2024-06-01', note: '', photos: [], videos: [], createdAt: 9 }
+];
+const lockedAppend = instantiate(addConfig);
+lockedAppend.onLoad({ visitId: 'locked-append' });
+check('append mode keeps place locked for normal stored place',
+  lockedAppend.data.placeLocked === true && lockedAppend.data.place === '杭州',
+  JSON.stringify({ placeLocked: lockedAppend.data.placeLocked, place: lockedAppend.data.place }));
+lockedAppend.onUnload();
+
 // —— 我的页导出全部媒体：连点只走一条导出流程 ——
 storage[store.KEY] = [
   { id: 'm1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['local://photos/a.jpg'], videos: [], createdAt: 1 }
@@ -1199,6 +1252,18 @@ const exportModals = modals.slice(exportModalsBefore).filter((m) => m.title === 
 check('exportAllMedia ignores double tap',
   exportModals.length === 1 && exportPage.exporting === false,
   JSON.stringify({ modals: exportModals.length, exporting: exportPage.exporting }));
+
+// 异常存储里 photos/videos 不是数组：导出按空列表处理，不会把字符串逐字符生成无效任务
+storage[store.KEY] = [
+  { id: 'exp-odd', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: 'local://photos/a.jpg', videos: {}, createdAt: 1 }
+];
+const oddExport = instantiate(meConfig);
+const toastsBeforeOddExport = toasts.length;
+oddExport.exportAllMedia();
+const oddExportToast = toasts[toastsBeforeOddExport];
+check('exportAllMedia treats non-array media as empty',
+  oddExport.exporting === false && oddExportToast && oddExportToast.title === '还没有可导出的媒体',
+  JSON.stringify({ exporting: oddExport.exporting, toast: oddExportToast }));
 
 // —— 在示例旅程上补充过的内容算用户数据：重置要如实提示、导出媒体不能漏、示例计数与徽标要准确 ——
 storage.pj_welcomed_v1 = true;
@@ -1224,6 +1289,21 @@ check('me resetDemo warns about edited demo journey as user data',
 check('me resetDemo restores seed after confirm',
   Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 10,
   JSON.stringify((storage[store.KEY] || []).map((v) => v.id)));
+
+// 异常存储里 photos/videos 不是数组：重置确认框按 0 张/0 段提示，不出现 NaN 或按字符数虚计
+storage[store.KEY] = [
+  { id: 'm-odd', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: 'abc', videos: {}, createdAt: 1 }
+];
+const oddMe = instantiate(meConfig);
+oddMe.onShow();
+const modalsBeforeOddReset = modals.length;
+oddMe.resetDemo();
+const oddResetModal = modals[modalsBeforeOddReset];
+check('me resetDemo counts non-array media as empty without NaN',
+  oddResetModal && oddResetModal.content.indexOf('0 张照片') >= 0 &&
+    oddResetModal.content.indexOf('0 段视频') >= 0 && oddResetModal.content.indexOf('NaN') < 0 &&
+    oddResetModal.content.indexOf('3 张') < 0,
+  JSON.stringify(oddResetModal && oddResetModal.content));
 
 store.update('seed-cn-beijing', {
   photos: ['/images/seed/bamboo.jpg', 'local://photos/mine.jpg'],
@@ -1958,7 +2038,8 @@ photoUtil.storageUsage = origStorageUsage;
 // —— 空间不足弹窗的「关闭原图」只关本次选了媒体的开关，并持久化 ——
 const origEstimatePhoto = photoUtil.estimatePhotoBytes;
 photoUtil.storageUsage = () => ({ bytes: 150 * 1024 * 1024, photoBytes: 150 * 1024 * 1024, videoBytes: 0 });
-photoUtil.estimatePhotoBytes = () => 50 * 1024 * 1024;
+// 第二个参数为 true 表示关闭原图后按压缩估算，体积应明显变小
+photoUtil.estimatePhotoBytes = (path, compress) => (compress ? 5 * 1024 * 1024 : 50 * 1024 * 1024);
 storage.pj_photo_original = true;
 storage.pj_video_original = true;
 storage[store.KEY] = [];
@@ -1972,6 +2053,24 @@ check('space modal shortcut persists photo switch only',
     !(storage[store.KEY] || []).some((v) => v.place === '原图测试'),
   JSON.stringify({ photo: modalAdd.data.originalPhoto, video: modalAdd.data.originalVideo,
     storedPhoto: storage.pj_photo_original, storedVideo: storage.pj_video_original }));
+
+// 关闭原图后估算仍超出上限（如 8~100MB 的视频压缩估算不变）时，不再提供必然回到同一弹窗的「关闭原图」
+photoUtil.estimatePhotoBytes = (path, compress) => (compress ? 45 * 1024 * 1024 : 50 * 1024 * 1024);
+storage.pj_photo_original = true;
+storage.pj_video_original = true;
+storage[store.KEY] = [];
+const modalDeadEnd = instantiate(addConfig);
+modalDeadEnd.onLoad({});
+modalDeadEnd.setData({ place: '死胡同测试', photos: ['/tmp/p2.jpg'] });
+const modalsBeforeDeadEnd = modals.length;
+modalDeadEnd.save();
+const deadEndModal = modals.slice(modalsBeforeDeadEnd).find((m) => m.title === '本地空间不足');
+check('space modal hides compression shortcut when compressed estimate still exceeds limit',
+  deadEndModal && deadEndModal.confirmText === '知道了' && deadEndModal.showCancel === false &&
+    modalDeadEnd.data.originalPhoto === true && storage.pj_photo_original === true &&
+    !(storage[store.KEY] || []).some((v) => v.place === '死胡同测试'),
+  JSON.stringify(deadEndModal && { confirmText: deadEndModal.confirmText, showCancel: deadEndModal.showCancel,
+    photo: modalDeadEnd.data.originalPhoto }));
 photoUtil.estimatePhotoBytes = origEstimatePhoto;
 photoUtil.storageUsage = origStorageUsage;
 delete storage.pj_photo_original;
