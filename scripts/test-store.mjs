@@ -318,6 +318,29 @@ check(
   noReplaceOption.replaced === 0 && noReplaceOption.skipped === 1 && store.get('seed-cn-beijing').note === '故宫与胡同',
   JSON.stringify(noReplaceOption)
 );
+// 本机清过示例（从空白开始 / 清除示例）后恢复之前导出的备份：未改动的当前版示例不再被加回来，
+// 备份里真正属于用户的旅程照常恢复；备份往返归一化补出的空字段不算改动
+store.reset();
+const exportedStock = backupUtil.buildBackup(store.all(), Date.now()).visits;
+store.clear();
+const stockOnlyMerge = store.merge(exportedStock, { replaceUntouchedSeeds: true });
+check(
+  'merge skips untouched current-version seeds when local demos were cleared',
+  stockOnlyMerge.added === 0 && stockOnlyMerge.replaced === 0 && stockOnlyMerge.skipped === 10 &&
+    stockOnlyMerge.adopted.length === 0 && store.all().length === 0,
+  JSON.stringify({ result: stockOnlyMerge, after: store.all().map((v) => v.id) })
+);
+const mixedSeedBackup = exportedStock.concat([
+  { id: 'mine-after-clear', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
+]);
+const mixedSeedMerge = store.merge(mixedSeedBackup, { replaceUntouchedSeeds: true });
+check(
+  'merge still restores user journeys from a backup that includes stock seeds',
+  mixedSeedMerge.added === 1 && mixedSeedMerge.skipped === 10 &&
+    JSON.stringify(mixedSeedMerge.adopted) === JSON.stringify(['mine-after-clear']) &&
+    store.all().length === 1 && store.all()[0].id === 'mine-after-clear',
+  JSON.stringify({ result: mixedSeedMerge, after: store.all().map((v) => v.id) })
+);
 store.clear();
 store.reset();
 

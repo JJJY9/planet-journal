@@ -505,6 +505,12 @@ function merge(incoming, options) {
       skipped++;
       continue;
     }
+    // 未改动的当前版示例同样不是用户数据：本机清过示例（从空白开始/清除示例）或示例被单独删掉后，
+    // 恢复之前导出的备份不能把示例旅程又当成「新增 N 段旅程」塞回来；改过的示例上面那条不会命中，照常恢复
+    if (isUntouchedSeed(visit)) {
+      skipped++;
+      continue;
+    }
     // 本机已经把它（或其迁移后的副本）收为自己的旅程：不能按旧示例 id 再合并一次造成重复
     if (convertedFrom[id]) {
       skipped++;

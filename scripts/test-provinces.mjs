@@ -1051,5 +1051,24 @@ check('searchPlaceText includes countryEn and ignores non-string fields',
     searchDirty === '',
   JSON.stringify({ searchEn, searchDirty }));
 
+// —— 地区名与地点同名 / 只差行政后缀的判断：全部旅程、日历、那年今日、城市页与海报共用 ——
+check('sameRegionName suppresses identical or suffix-only region names',
+  china.sameRegionName('日本', '日本') === true &&
+    china.sameRegionName(' 新加坡 ', '新加坡') === true &&
+    china.sameRegionName('浙江省', '浙江') === true &&
+    china.sameRegionName('浙江', '浙江省') === true &&
+    china.sameRegionName('香港特别行政区', '香港') === true &&
+    china.sameRegionName('新疆维吾尔自治区', '新疆维吾尔自治区') === true &&
+    china.sameRegionName('日本', '东京') === false &&
+    china.sameRegionName('中国', '杭州') === false &&
+    china.sameRegionName('', '日本') === false &&
+    china.sameRegionName('日本', '') === false &&
+    china.sameRegionName(null, undefined) === false,
+  JSON.stringify({
+    same: china.sameRegionName('日本', '日本'),
+    diff: china.sameRegionName('日本', '东京'),
+    empty: china.sameRegionName('', '日本')
+  }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

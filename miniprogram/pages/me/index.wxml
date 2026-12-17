@@ -27,8 +27,8 @@
     <view class="storage-top" wx:if="{{topStorage.length}}">
       <view class="storage-top-head">占用最多</view>
       <view class="storage-top-row" wx:for="{{topStorage}}" wx:key="id" data-index="{{index}}" bindtap="openStorageCity" aria-role="button"
-        aria-label="查看 {{item.countryZh ? item.place + ' · ' + item.countryZh : item.place}} 占用的媒体，{{item.sizeText}}">
-        <text class="storage-top-place">{{item.countryZh ? item.place + ' · ' + item.countryZh : item.place}}</text>
+        aria-label="查看 {{item.title}} 占用的媒体，{{item.sizeText}}">
+        <text class="storage-top-place">{{item.title}}</text>
         <text class="storage-top-size">{{item.sizeText}} ›</text>
       </view>
     </view>

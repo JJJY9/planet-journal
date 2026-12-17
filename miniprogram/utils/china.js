@@ -869,6 +869,17 @@ function unvisitedProvinces(stats) {
 
 const SPECIAL_FULL_NAMES = { HK: '香港特别行政区', MO: '澳门特别行政区', TW: '台湾省' };
 
+// 地区名与地点名相同（日本 · 日本）或只差行政后缀（浙江省 · 浙江、香港特别行政区 · 香港）时省略地区后缀；
+// 全部旅程、日历当天行动表、首页那年今日与城市页标题共用这一口径
+function sameRegionName(regionName, placeText) {
+  const strip = (value) => String(value == null ? '' : value).trim()
+    .replace(/(壮族自治区|回族自治区|维吾尔自治区|特别行政区|自治区|省|市)$/, '');
+  const region = String(regionName == null ? '' : regionName).trim();
+  const place = String(placeText == null ? '' : placeText).trim();
+  if (!region || !place) return false;
+  return region === place || strip(region) === strip(place);
+}
+
 // 地名本身就是省级名称（简称、全称或港澳台省级别名，如「北京」「北京市」「浙江省」「香港特别行政区」「台湾省」）：
 // 旅程列表与首页回忆卡片不再在它后面重复拼接省份名，避免出现「北京市 · 北京」；台北、九龙这类下级地名仍照常带省份。
 function isProvinceSelfPlace(province, place) {
@@ -932,6 +943,7 @@ module.exports = {
   prefectureForVisit,
   isProvinceOnlyPlace,
   isProvinceSelfPlace,
+  sameRegionName,
   prefectureByName,
   prefectureForPlace,
   visitInPrefecture,

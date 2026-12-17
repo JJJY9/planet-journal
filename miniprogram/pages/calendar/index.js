@@ -27,14 +27,7 @@ function numOrNull(value) {
 
 // 地点本身就是省份/直辖市/特区名或全称（北京、北京市、浙江、浙江省、香港特别行政区），
 // 或境外地点与国家名相同（日本 · 日本）时省略地区后缀，操作表条目不再出现重复地区名
-function sameRegionName(regionName, placeText) {
-  const strip = (value) => String(value == null ? '' : value).trim()
-    .replace(/(壮族自治区|回族自治区|维吾尔自治区|特别行政区|自治区|省|市)$/, '');
-  const region = String(regionName == null ? '' : regionName).trim();
-  const place = String(placeText == null ? '' : placeText).trim();
-  if (!region || !place) return false;
-  return region === place || strip(region) === strip(place);
-}
+const sameRegionName = chinaUtil.sameRegionName;
 
 Page({
   data: {
