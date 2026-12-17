@@ -152,8 +152,12 @@ const requiredLabels = [
   ['pages/books/index.wxml', "aria-label=\"按省份{{sortMode === 'province' ? '，当前已选' : ''}}\""],
   ['pages/province/index.wxml', "aria-label=\"筛选{{item.name}}，{{item.count}} 个城市{{activeDirection === item.id ? '，当前已选' : ''}}\""],
   ['pages/flipbook/index.wxml', "aria-label=\"跳转到第 {{item.pageIndex + 1}} 页{{index === item.pageIndex ? '，当前页' : ''}}\""],
-  // 翻页手账：照片页长按入口可读；纸色胶囊播报当前主题；无缩略图兜底图标按页型区分且视频不叠两个播放三角
-  ['pages/flipbook/index.wxml', 'class="photo-frame" bindlongpress="onLongPress" aria-role="button" aria-label="照片，长按可查看大图、保存或分享"'],
+  // 翻页手账：照片页长按入口可读且示例图不宣称可保存/分享；纸色胶囊播报当前主题；
+  // 无缩略图兜底图标按页型区分且视频不叠两个播放三角
+  ['pages/flipbook/index.wxml', 'class="photo-frame" bindlongpress="onLongPress" aria-role="button" aria-label="{{page.seed ? \'示例照片，长按查看更多操作\' : \'照片，长按可查看大图、保存或分享\'}}"'],
+  ['pages/flipbook/index.wxml', "aria-label=\"{{index === 0 ? '上一页，已是第一页' : '上一页'}}\""],
+  ['pages/flipbook/index.wxml', "aria-label=\"{{index === pages.length - 1 ? '下一页，已是最后一页' : '下一页'}}\""],
+  ['packageCity/pages/city/index.wxml', "aria-label=\"{{selectionCount ? '删除已选的 ' + selectionCount + ' 张照片' : '删除已选照片，尚未选择照片'}}\""],
   ['pages/flipbook/index.wxml', 'aria-label="切换纸张主题，当前{{themeLabel}}"'],
   ['pages/flipbook/index.wxml', "{{item.type === 'cover' ? '✦' : (item.type === 'video' ? '▶' : '▤')}}"],
   ['pages/flipbook/index.wxml', "wx:if=\"{{item.type === 'video' && item.thumb}}\">▶"],

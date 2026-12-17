@@ -61,10 +61,15 @@ Page({
   },
 
   save() {
-    if (this.saving || this.submitted) return;
+    // 隐私授权返回前 this.saving 还是 false，连点会发起两次授权、拒绝时弹两次说明
+    if (this.saving || this.submitted || this.authPending) return;
+    this.authPending = true;
     privacyUtil.ensureAuthorized('nickname').then((ok) => {
-      if (!ok) return;
+      this.authPending = false;
+      if (!ok || this.unloaded) return;
       this.doSave();
+    }, () => {
+      this.authPending = false;
     });
   },
 

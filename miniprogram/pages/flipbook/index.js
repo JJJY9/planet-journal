@@ -132,12 +132,14 @@ Page({
     const isYear = this.mode === 'year';
     const isMonth = this.mode === 'month';
     // 与城市页共用同一套省码口径：地名能明确归位时以解析结果为准，分享/深链里过期或错写的省码不把书过滤成空书
+    // 境外编码的链接即使残留省份编码也不回退：境外旅程解析不到国内省份，沿用会把整本书过滤成空书
+    const domestic = !q.countryId || q.countryId === '156' || q.countryId === '158';
     const province = (isYear || isMonth) ? null : chinaUtil.provinceForVisit({
       countryId: q.countryId,
       place: q.place,
-      provinceCode: q.provinceCode
+      provinceCode: domestic ? q.provinceCode : ''
     });
-    const provinceCode = province ? province.code : (q.provinceCode || '');
+    const provinceCode = province ? province.code : (domestic ? (q.provinceCode || '') : '');
     q.provinceCode = provinceCode;
     // 与地名解析共用一套匹配：分享/深链里的「杭州市」「恩施州」等全称与简称也能归位到地级市
     const prefecture = provinceCode ? chinaUtil.prefectureByName(provinceCode, q.place) : null;
@@ -212,6 +214,7 @@ Page({
           src: src,
           thumb: photoUtil.resolvePhotoPath(rawThumb) || src,
           raw: ordered[j],
+          seed: store.isSeedPhoto(ordered[j]),
           date: validDate ? flipbookUtil.dateLabel(validDate) : '',
           place: typeof visit.place === 'string' && visit.place ? visit.place : q.place,
           note: typeof visit.note === 'string' ? visit.note : '',

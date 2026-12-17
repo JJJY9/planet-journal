@@ -880,5 +880,52 @@ check('non-string place names are not counted as unknown cities',
   badPlaceStats.unknownCities.length === 0 && badPlaceStats.visitedProvinceCount === 0,
   JSON.stringify({ unknown: badPlaceStats.unknownCities, prov: badPlaceStats.visitedProvinceCount }));
 
+// —— 归属解析口径：地名优先于残留 prefecture、港澳台显式省码不被大陆同名区县抢走、上下文与坐标容错 ——
+const stalePrefCity = china.prefectureForVisit({ countryId: '156', place: '苏州', provinceCode: '04', prefecture: '南京' });
+check('place-derived prefecture beats stale stored prefecture',
+  !!stalePrefCity && stalePrefCity.name === '苏州',
+  JSON.stringify(stalePrefCity));
+const resolvedCtx = china.attributionContext({ countryId: '156', place: '杭州', provinceCode: '32', prefecture: '' });
+const stalePrefCtx = china.attributionContext({ countryId: '156', place: '苏州', provinceCode: '04', prefecture: '南京' });
+check('attributionContext prefers resolved province/prefecture over stale stored fields',
+  resolvedCtx.provinceCode === '02' && resolvedCtx.prefecture === '杭州' &&
+    stalePrefCtx.provinceCode === '04' && stalePrefCtx.prefecture === '苏州',
+  JSON.stringify({ resolvedCtx, stalePrefCtx }));
+const specialExplicit = [
+  { countryId: '156', place: '东区', provinceCode: 'HK' },
+  { countryId: '156', place: '大同区', provinceCode: 'TW' },
+  { countryId: '156', place: '中山区', provinceCode: 'TW' },
+  { countryId: '156', place: '松山区', provinceCode: 'TW' }
+];
+const specialBad = [];
+for (const visit of specialExplicit) {
+  const p = china.provinceForVisit(visit);
+  if (!p || p.code !== visit.provinceCode) specialBad.push([visit.place, p && p.code]);
+}
+check('HK/TW explicit province code beats mainland district aliases',
+  specialBad.length === 0 &&
+    china.prefectureForVisit({ countryId: '156', place: '大同区', provinceCode: 'TW' }).name === '台北' &&
+    china.prefectureForVisit({ countryId: '156', place: '东区', provinceCode: 'HK' }).name === '香港',
+  JSON.stringify(specialBad));
+const objCountryVisits = [
+  { countryId: { bad: 1 }, place: '杭州', date: '2025-01-01' },
+  { countryId: true, place: '杭州', date: '2025-01-02' },
+  { countryId: ['392'], place: '杭州', date: '2025-01-03' }
+];
+const objCountryCity = util.buildStats(objCountryVisits, options);
+const objCountryPrefecture = china.prefectureStats(objCountryVisits);
+check('object/boolean/array countryId counted as domestic in both stats paths',
+  objCountryCity.visitedCityCount === 1 && objCountryPrefecture.visitedCityCount === 1 &&
+    china.buildStats(objCountryVisits).visitedCityCount === 1,
+  JSON.stringify({ plainCities: objCountryCity.visitedCityCount, prefCities: objCountryPrefecture.visitedCityCount }));
+const dirtyCoordsAttr = china.resolveVisitAttribution({ countryId: '156', place: '杭州', provinceCode: '02', prefecture: '杭州', lon: '  ', lat: [] });
+const boolCoordsAttr = china.resolveVisitAttribution({ countryId: '156', place: '杭州', provinceCode: '02', prefecture: '杭州', lon: true, lat: true });
+const numStrCoordsAttr = china.resolveVisitAttribution({ countryId: '156', place: '杭州', provinceCode: '02', prefecture: '杭州', lon: '120.1', lat: ' 30.2 ' });
+check('resolveVisitAttribution rejects blank/array/boolean coords but keeps numeric strings',
+  dirtyCoordsAttr.lon === null && dirtyCoordsAttr.lat === null &&
+    boolCoordsAttr.lon === null && boolCoordsAttr.lat === null &&
+    numStrCoordsAttr.lon === 120.1 && numStrCoordsAttr.lat === 30.2,
+  JSON.stringify({ dirtyCoordsAttr, boolCoordsAttr, numStrCoordsAttr }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

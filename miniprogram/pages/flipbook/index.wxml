@@ -21,7 +21,7 @@
         <text class="photo-place">{{page.place}}</text>
         <text class="photo-date" wx:if="{{page.date}}">{{page.date}}</text>
       </view>
-      <view class="photo-frame" bindlongpress="onLongPress" aria-role="button" aria-label="照片，长按可查看大图、保存或分享">
+      <view class="photo-frame" bindlongpress="onLongPress" aria-role="button" aria-label="{{page.seed ? '示例照片，长按查看更多操作' : '照片，长按可查看大图、保存或分享'}}">
         <image class="photo-img" src="{{page.src}}" mode="aspectFit" />
       </view>
       <view class="photo-foot">
@@ -83,13 +83,13 @@
     </view>
 
     <view class="flip-hud">
-      <view class="hud-btn {{index === 0 ? 'disabled' : ''}}" catchtap="prev" aria-role="button" aria-label="上一页">‹</view>
+      <view class="hud-btn {{index === 0 ? 'disabled' : ''}}" catchtap="prev" aria-role="button" aria-label="{{index === 0 ? '上一页，已是第一页' : '上一页'}}">‹</view>
       <view class="hud-center">
         <view class="hud-count">{{index + 1}} / {{pages.length}}</view>
         <view class="hud-hint">{{index === 0 ? '轻触或右滑翻开' : (index === pages.length - 1 ? '已经读到最后一页' : '左滑翻页')}}</view>
-        <view class="hud-tip">{{pages[index].type === 'photo' ? '长按照片可保存或分享' : (pages[index].type === 'video' ? '轻触播放 · 长按保存' : '')}}</view>
+        <view class="hud-tip">{{pages[index].type === 'photo' ? (pages[index].seed ? '长按查看更多操作' : '长按照片可保存或分享') : (pages[index].type === 'video' ? '轻触播放 · 长按保存' : '')}}</view>
       </view>
-      <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="nextTap" aria-role="button" aria-label="下一页">›</view>
+      <view class="hud-btn {{index === pages.length - 1 ? 'disabled' : ''}}" catchtap="nextTap" aria-role="button" aria-label="{{index === pages.length - 1 ? '下一页，已是最后一页' : '下一页'}}">›</view>
     </view>
 
     <view class="progress-track" wx:if="{{pages.length > 1}}">

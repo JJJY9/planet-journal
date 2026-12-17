@@ -116,7 +116,7 @@ Page({
         countryZh: textOf(v.countryZh),
         provinceCode: textOf(v.provinceCode),
         prefecture: textOf(v.prefecture),
-        place: rawPlace || '旅行足迹',
+        place: rawPlace.trim() || '旅行足迹',
         rawPlace: rawPlace,
         lon: numOrNull(v.lon),
         lat: numOrNull(v.lat),

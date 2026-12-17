@@ -7,6 +7,7 @@ const toasts = [];
 const modals = [];
 const navUrls = [];
 const backNavs = [];
+const navTitles = [];
 globalThis.wx = {
   env: { USER_DATA_PATH: '/userdata' },
   getStorageSync(key) {
@@ -45,7 +46,9 @@ globalThis.wx = {
   },
   showLoading() {},
   hideLoading() {},
-  setNavigationBarTitle() {},
+  setNavigationBarTitle(opts) {
+    if (opts && opts.title !== undefined) navTitles.push(opts.title);
+  },
   navigateTo(opts) {
     if (opts && opts.url) navUrls.push(opts.url);
   },
@@ -4675,8 +4678,8 @@ wx.showActionSheet = (opts) => { dirtyFieldSheets.push(opts.itemList); };
 dirtyFieldCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
 const dirtyFieldSheet = dirtyFieldSheets[dirtyFieldSheets.length - 1] || [];
 wx.showActionSheet = origActionSheet;
-check('calendar day action sheet hides non-string place and countryZh',
-  dirtyFieldSheet.length === 2 && dirtyFieldSheet.indexOf('旅程 · ') >= 0 && dirtyFieldSheet.indexOf('东京 · 日本') >= 0 &&
+check('calendar day action sheet hides non-string place and countryZh without stray separator',
+  dirtyFieldSheet.length === 2 && dirtyFieldSheet.indexOf('旅程') >= 0 && dirtyFieldSheet.indexOf('东京 · 日本') >= 0 &&
     dirtyFieldSheet.every((text) => String(text).indexOf('object') < 0),
   JSON.stringify(dirtyFieldSheet));
 storage[store.KEY] = [
@@ -4974,6 +4977,225 @@ check('profile leaving page during avatar copy does not save or delete old avata
     profileFs.unlinked[0] !== '/userdata/avatar/profile/0_oldleave.png',
   JSON.stringify({ copyStarted, stored: storage[profileUtil.KEY], unlinked: profileFs.unlinked }));
 wx.getFileSystemManager = origProfileFs;
+
+// —— 城市页空地点相册按省份口径过滤、重复照片去重、示例图不提供分享、空地点导航标题不出现孤立分隔符 ——
+storage[store.KEY] = [
+  { id: 'r17-tw-empty', countryId: '158', countryZh: '中国台湾省', place: '', provinceCode: 'TW', date: '2025-01-01', photos: ['local://photos/r17twe.jpg'], videos: [], createdAt: 2 },
+  { id: 'r17-legacy-empty', place: '', date: '2024-01-01', photos: ['local://photos/r17le.jpg'], videos: [], createdAt: 1 }
+];
+const r17TwEmptyCity = instantiate(cityConfig);
+r17TwEmptyCity.onLoad({ countryId: '158', place: '', provinceCode: 'TW', countryZh: '中国台湾省' });
+r17TwEmptyCity.onShow();
+const r17LegacyEmptyCity = instantiate(cityConfig);
+r17LegacyEmptyCity.onLoad({ countryId: '156', place: '', provinceCode: '' });
+r17LegacyEmptyCity.onShow();
+check('city page scopes empty-place albums by province like flipbook',
+  r17TwEmptyCity.data.visits.length === 1 && r17TwEmptyCity.data.visits[0].id === 'r17-tw-empty' &&
+    r17LegacyEmptyCity.data.visits.length === 1 && r17LegacyEmptyCity.data.visits[0].id === 'r17-legacy-empty',
+  JSON.stringify({ tw: r17TwEmptyCity.data.visits.map((v) => v.id), legacy: r17LegacyEmptyCity.data.visits.map((v) => v.id) }));
+const r17EmptyTitledCity = instantiate(cityConfig);
+r17EmptyTitledCity.onLoad({ countryId: '156', place: '', countryZh: '中国' });
+r17EmptyTitledCity.onShow();
+check('city page nav title for empty-place album omits stray separator',
+  navTitles[navTitles.length - 1] === '中国', JSON.stringify(navTitles.slice(-1)));
+
+storage[store.KEY] = [
+  { id: 'r17-dup', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-12',
+    photos: ['local://photos/r17dup.jpg', 'local://photos/r17dup.jpg', 'local://photos/r17other.jpg'], photoThumbs: {}, videos: [], createdAt: 3 },
+  { id: 'r17-seed', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-13',
+    photos: ['/images/seed/bamboo.jpg'], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+const r17DupCity = instantiate(cityConfig);
+r17DupCity.onLoad({ countryId: '156', place: '杭州', provinceCode: '02', prefecture: '杭州' });
+r17DupCity.onShow();
+const r17DupVisit = r17DupCity.data.visits.find((v) => v.id === 'r17-dup');
+const r17SeedIndex = r17DupCity.data.visits.findIndex((v) => v.id === 'r17-seed');
+const r17DupIndex = r17DupCity.data.visits.findIndex((v) => v.id === 'r17-dup');
+check('city page dedupes repeated photo paths per visit',
+  !!r17DupVisit && r17DupVisit.photos.length === 2 && r17DupCity.data.totalPhotos === 3 && r17DupCity.data.shownPhotos === 3,
+  JSON.stringify({ photos: r17DupVisit && r17DupVisit.photos.length, total: r17DupCity.data.totalPhotos, shown: r17DupCity.data.shownPhotos }));
+const r17Sheets = [];
+const r17OrigActionSheet = wx.showActionSheet;
+const r17OrigShareImageMenu = wx.showShareImageMenu;
+wx.showActionSheet = (opts) => { r17Sheets.push(opts.itemList); };
+wx.showShareImageMenu = () => {};
+r17DupCity.photoActions({ currentTarget: { dataset: { vindex: r17SeedIndex, index: 0 } } });
+r17DupCity.photoActions({ currentTarget: { dataset: { vindex: r17DupIndex, index: 0 } } });
+check('city page long-press menu omits share for seed photos and keeps it for user photos',
+  r17Sheets.length === 2 && r17Sheets[0].indexOf('分享照片') < 0 && r17Sheets[0].indexOf('删除照片') >= 0 &&
+    r17Sheets[1].indexOf('分享照片') >= 0,
+  JSON.stringify(r17Sheets));
+wx.showActionSheet = r17OrigActionSheet;
+if (r17OrigShareImageMenu === undefined) delete wx.showShareImageMenu;
+else wx.showShareImageMenu = r17OrigShareImageMenu;
+
+// —— 境外链接残留合法省份编码时，城市页/翻页手账/海报不能把旅程过滤成空 ——
+storage[store.KEY] = [
+  { id: 'r17-tokyo', countryId: '392', countryZh: '日本', place: '东京', provinceCode: '11', date: '2025-03-01',
+    photos: ['local://photos/r17tokyo.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const r17ForeignCity = instantiate(cityConfig);
+r17ForeignCity.onLoad({ countryId: '392', countryZh: encodeURIComponent('日本'), place: encodeURIComponent('东京'), provinceCode: '11' });
+r17ForeignCity.onShow();
+const r17ForeignFlip = instantiate(flipbookConfig);
+r17ForeignFlip.onLoad({ countryId: '392', countryZh: encodeURIComponent('日本'), place: encodeURIComponent('东京'), provinceCode: '11' });
+const r17ForeignPoster = instantiate(posterConfig);
+r17ForeignPoster.onLoad({ countryId: '392', countryZh: encodeURIComponent('日本'), place: encodeURIComponent('东京'), provinceCode: '11' });
+check('foreign links with stale province code keep city/flipbook/poster photos',
+  r17ForeignCity.data.visits.length === 1 && r17ForeignFlip.data.pages.length === 3 && r17ForeignPoster.data.tripCount === 1,
+  JSON.stringify({ city: r17ForeignCity.data.visits.length, flip: r17ForeignFlip.data.pages.length, posterTrip: r17ForeignPoster.data.tripCount }));
+
+// —— 翻页手账照片页标记示例图，读屏与提示文案据此区分可保存/分享 ——
+storage[store.KEY] = [
+  { id: 'r17-seed-flip', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: ['/images/seed/bamboo.jpg', 'local://photos/r17real.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const r17SeedFlip = instantiate(flipbookConfig);
+r17SeedFlip.onLoad({ countryId: '156', place: '杭州', provinceCode: '02' });
+const r17FlipPhotos = r17SeedFlip.data.pages.filter((p) => p.type === 'photo');
+check('flipbook marks seed photos on pages for aria/tip wording',
+  r17FlipPhotos.length === 2 && r17FlipPhotos.some((p) => p.seed === true) && r17FlipPhotos.some((p) => p.seed === false),
+  JSON.stringify(r17FlipPhotos.map((p) => ({ raw: p.raw, seed: p.seed }))));
+
+// —— 海报标题与备注按码点截断，长文本含 emoji 时不拆开代理对 ——
+const r17EmojiDrawn = [];
+const r17EmojiCtx = new Proxy({}, {
+  get(target, key) {
+    if (key in target) return target[key];
+    if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => fakeGradient;
+    if (key === 'measureText') return (value) => ({ width: Array.from(String(value)).length * 10 });
+    if (key === 'fillText') return (text, x, y) => { r17EmojiDrawn.push({ text: String(text), x: x, y: y }); };
+    return () => {};
+  },
+  set() { return true; }
+});
+const r17EmojiPoster = instantiate(posterConfig);
+r17EmojiPoster.onLoad({ countryId: '156', place: encodeURIComponent('😀'.repeat(40)), provinceCode: '02' });
+r17EmojiPoster.setData({ countryZh: '中国', dateText: '2025.08.12', note: '😀'.repeat(40), author: '' });
+r17EmojiPoster.canvas = {};
+r17EmojiPoster.ctx = r17EmojiCtx;
+r17EmojiPoster.width = 375;
+r17EmojiPoster.height = 600;
+r17EmojiPoster.dpr = 2;
+r17EmojiPoster.images = [];
+r17EmojiPoster.draw();
+const r17EmojiLayout = posterLayout(375, 600, { extras: 0, hasNote: true });
+const r17TitleLine = r17EmojiDrawn.find((t) => Math.abs(t.y - r17EmojiLayout.titleY) < 0.01);
+const r17NoteLine = r17EmojiDrawn.find((t) => Math.abs(t.y - r17EmojiLayout.noteY) < 0.01);
+const r17HasLoneSurrogate = (s) => {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xD800 && c <= 0xDBFF) {
+      const n = s.charCodeAt(i + 1);
+      if (!(n >= 0xDC00 && n <= 0xDFFF)) return true;
+      i++;
+    } else if (c >= 0xDC00 && c <= 0xDFFF) return true;
+  }
+  return false;
+};
+check('poster title and note truncation never split emoji surrogate pairs',
+  !!r17TitleLine && r17TitleLine.text.endsWith('…') && !r17HasLoneSurrogate(r17TitleLine.text) &&
+    Array.from(r17TitleLine.text).slice(0, -1).every((ch) => ch === '😀') &&
+    !!r17NoteLine && r17NoteLine.text.startsWith('“') && r17NoteLine.text.endsWith('…”') && !r17HasLoneSurrogate(r17NoteLine.text) &&
+    Array.from(r17NoteLine.text).slice(1, -2).every((ch) => ch === '😀'),
+  JSON.stringify({ title: r17TitleLine && r17TitleLine.text, note: r17NoteLine && r17NoteLine.text }));
+
+// —— 全部旅程：对象国家编码归一、空白地点兜底、中文纯年份与带空格的年月搜索 ——
+storage[store.KEY] = [
+  { id: 'r17-j1', countryId: '156', countryZh: '中国', place: '西湖区', provinceCode: '02', prefecture: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 3 },
+  { id: 'r17-j2', countryId: { bad: 1 }, countryZh: '中国', place: '   ', provinceCode: '02', date: '2025-08-11', photos: [], videos: [], createdAt: 2 }
+];
+const r17BlankJourneys = instantiate(journeysConfig);
+r17BlankJourneys.onShow();
+const r17BlankEntries = r17BlankJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+const r17ObjCountryEntry = r17BlankEntries.find((e) => e.id === 'r17-j2');
+check('journeys normalizes object countryId and trims blank place for display',
+  !!r17ObjCountryEntry && r17ObjCountryEntry.countryId === '' && r17ObjCountryEntry.place === '旅行足迹' &&
+    r17ObjCountryEntry.rawPlace === '   ',
+  JSON.stringify(r17ObjCountryEntry && { countryId: r17ObjCountryEntry.countryId, place: r17ObjCountryEntry.place, rawPlace: r17ObjCountryEntry.rawPlace }));
+function r17JourneySearch(q) {
+  const page = instantiate(journeysConfig);
+  page.onShow();
+  page.setData({ query: q });
+  page.render();
+  return page.data.groups.reduce((acc, g) => acc.concat(g.items.map((i) => i.id)), []);
+}
+check('journeys search treats Chinese year-only and spaced year-month as dates',
+  JSON.stringify(r17JourneySearch('2025年')) === JSON.stringify(['r17-j1', 'r17-j2']) &&
+    JSON.stringify(r17JourneySearch('2025年8 月')) === JSON.stringify(['r17-j1', 'r17-j2']),
+  JSON.stringify({ year: r17JourneySearch('2025年'), spacedMonth: r17JourneySearch('2025年8 月') }));
+
+// —— 精选瞬间列表键保留数字 id 0，空白地点兜底「旅行足迹」 ——
+storage[store.KEY] = [
+  { id: 0, countryId: '156', countryZh: '中国', place: '   ', date: '2025-08-12', photos: ['local://photos/r17same.jpg'],
+    favorites: ['local://photos/r17same.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-11', photos: ['local://photos/r17same.jpg'],
+    favorites: ['local://photos/r17same.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const r17IdZeroHighlights = instantiate(highlightsConfig);
+r17IdZeroHighlights.onShow();
+const r17HighlightItems = r17IdZeroHighlights.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+check('highlights list key keeps numeric id 0 distinct from missing id and trims blank place',
+  r17HighlightItems.length === 2 && r17HighlightItems[0].key === '0|local://photos/r17same.jpg' &&
+    r17HighlightItems[1].key === '|local://photos/r17same.jpg' && r17HighlightItems[0].place === '旅行足迹',
+  JSON.stringify(r17HighlightItems.map((i) => ({ key: i.key, place: i.place }))));
+
+// —— 我的页占用排行 / 首页那年今日：纯空白地点按空地点兜底，不留空白地名 ——
+const r17OrigVisitBytesMe = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 2048;
+storage[store.KEY] = [
+  { id: 'r17-me-blank', countryId: '156', countryZh: '中国', place: '   ', date: '2025-08-11',
+    photos: ['local://photos/r17me.jpg'], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+const r17BlankMe = instantiate(meConfig);
+r17BlankMe.onShow();
+photoUtil.visitBytes = r17OrigVisitBytesMe;
+const r17BlankRank = (r17BlankMe.data.topStorage || [])[0] || {};
+check('me storage rank trims blank place for display',
+  r17BlankMe.data.topStorage.length === 1 && r17BlankRank.place === '旅行足迹' && r17BlankRank.rawPlace === '   ',
+  JSON.stringify({ place: r17BlankRank.place, rawPlace: r17BlankRank.rawPlace }));
+const r17Now = new Date();
+const r17MemoryDate = (r17Now.getFullYear() - 1) + '-' +
+  String(r17Now.getMonth() + 1).padStart(2, '0') + '-' + String(r17Now.getDate()).padStart(2, '0');
+const r17MemoryPage = instantiate(chinaConfig);
+const r17Memory = r17MemoryPage.buildMemory([{
+  id: 'r17-mem', countryId: '156', countryZh: '中国', place: '   ', provinceCode: '02', date: r17MemoryDate,
+  photos: ['local://photos/r17mem.jpg'], photoThumbs: {}, videos: [], createdAt: 1
+}]);
+check('home on-this-day memory trims blank place and falls back to province name',
+  !!r17Memory && r17Memory.place === '浙江' && r17Memory.region === '',
+  JSON.stringify(r17Memory && { place: r17Memory.place, region: r17Memory.region }));
+
+// —— 旅行日历：只有非法日期旅程时与空库区分，记录旅程数供空态提示 ——
+storage[store.KEY] = [
+  { id: 'r17-cal-bad', countryId: '156', countryZh: '中国', place: '杭州', date: 'abcd', photos: [], videos: [], createdAt: 1 }
+];
+const r17BadCalendar = instantiate(calendarConfig);
+r17BadCalendar.onShow();
+check('calendar distinguishes undated journeys from empty state',
+  r17BadCalendar.data.hasData === false && r17BadCalendar.data.tripCount === 1 && r17BadCalendar.data.guest === false,
+  JSON.stringify({ hasData: r17BadCalendar.data.hasData, tripCount: r17BadCalendar.data.tripCount, guest: r17BadCalendar.data.guest }));
+
+// —— 个人资料页：隐私授权返回前连点保存只发起一次授权请求 ——
+const r17AuthCalls = [];
+const r17OrigRequirePrivacy = wx.requirePrivacyAuthorize;
+wx.requirePrivacyAuthorize = (opts) => { r17AuthCalls.push(opts); };
+storage[profileUtil.KEY] = { name: '阿旅', avatar: '' };
+const r17ReentryProfile = instantiate(profileConfig);
+r17ReentryProfile.onLoad({});
+r17ReentryProfile.setData({ name: '连点' });
+r17ReentryProfile.save();
+r17ReentryProfile.save();
+const r17AuthPending = r17ReentryProfile.authPending;
+if (r17AuthCalls[0] && r17AuthCalls[0].fail) r17AuthCalls[0].fail({ errMsg: 'requirePrivacyAuthorize:fail deny' });
+await new Promise((resolve) => setTimeout(resolve, 20));
+check('profile save sends only one privacy request while authorization pending',
+  r17AuthCalls.length === 1 && r17AuthPending === true && r17ReentryProfile.authPending === false &&
+    r17ReentryProfile.saving !== true && storage[profileUtil.KEY].name === '阿旅',
+  JSON.stringify({ calls: r17AuthCalls.length, pending: r17AuthPending, after: r17ReentryProfile.authPending,
+    stored: storage[profileUtil.KEY] }));
+if (r17OrigRequirePrivacy === undefined) delete wx.requirePrivacyAuthorize;
+else wx.requirePrivacyAuthorize = r17OrigRequirePrivacy;
 
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;

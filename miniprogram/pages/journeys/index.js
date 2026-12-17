@@ -14,10 +14,13 @@ function numOrNull(value) {
   return isFinite(n) ? n : null;
 }
 
-// 搜索词若是日期（2025.08、2025.8.12、2025年8月 等界面显示风格），换成列表里有的 2025-08-12 形式再匹配
+// 搜索词若是日期（2025、2025年、2025.08、2025.8.12、2025年8月 等界面显示风格），换成列表里有的 2025-08-12 形式再匹配
 function normalizeQuery(text) {
   const q = String(text || '').trim().toLowerCase();
-  const match = /^(\d{4})\s*[.\-/年]\s*(\d{1,2})(?:(?:\s*[.\-/月]\s*(\d{1,2})\s*日?)|月)?$/.exec(q);
+  // 纯年份中文写法（2025年）与输入 2025 等价
+  const yearOnly = /^(\d{4})\s*年$/.exec(q);
+  if (yearOnly) return yearOnly[1];
+  const match = /^(\d{4})\s*[.\-/年]\s*(\d{1,2})(?:(?:\s*[.\-/月]\s*(\d{1,2})\s*日?)|(?:\s*月))?$/.exec(q);
   if (!match) return q;
   const year = match[1];
   const month = Number(match[2]);
@@ -108,14 +111,15 @@ Page({
       const year = date.slice(0, 4) || '未标日期';
       // 异常存储里地点/国家名称可能是对象或数字：只认字符串，显示与跳转参数不出现 [object Object]
       const rawPlace = typeof v.place === 'string' ? v.place : '';
-      const place = rawPlace || '旅行足迹';
+      // 纯空白地点与空地点同口径，展示兜底「旅行足迹」；跳转仍用原始地点匹配
+      const place = rawPlace.trim() || '旅行足迹';
       const countryZh = typeof v.countryZh === 'string' ? v.countryZh : '';
       const province = chinaUtil.provinceForVisit(v);
       const region = province && province.name === place ? '' : (province ? province.name : countryZh);
       yearSet[year] = true;
       entries.push({
         id: v.id,
-        countryId: v.countryId != null ? String(v.countryId) : '',
+        countryId: chinaUtil.countryCode(v.countryId),
         countryZh: countryZh,
         provinceCode: typeof v.provinceCode === 'string' ? v.provinceCode : '',
         prefecture: typeof v.prefecture === 'string' ? v.prefecture : '',

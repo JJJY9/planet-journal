@@ -148,7 +148,9 @@ function parseBackup(text) {
   let invalid = 0;
   for (let i = 0; i < data.visits.length; i++) {
     const raw = data.visits[i];
-    if (!raw || !visitIdText(raw.id) || typeof raw.place !== 'string' || !raw.place.trim()) {
+    // 空地点（空串或纯空白）是本应用支持的「空地点旅程」（小书、翻页手账、城市页都能打开），
+    // 导出时 place 被 trim 成 ''，恢复时不能再当无效记录丢掉，否则自己导出的备份无法原样恢复
+    if (!raw || !visitIdText(raw.id) || typeof raw.place !== 'string') {
       invalid++;
       continue;
     }

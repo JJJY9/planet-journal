@@ -573,6 +573,13 @@ function lookupReferences() {
 
 function removeFile(path, refs) {
   if (!path || typeof path !== 'string' || path.indexOf(LOCAL_PREFIX) !== 0) return;
+  const rel = path.slice(LOCAL_PREFIX.length);
+  // 只删除用户目录下媒体与头像子目录里的文件：异常存储里的 local://../ 或指向别的子目录的「照片」路径
+  // 不能把媒体目录外的文件删掉（与备份恢复的路径校验口径一致）
+  const inPhotos = rel.indexOf('photos/') === 0 && rel.length > 'photos/'.length;
+  const inVideos = rel.indexOf('videos/') === 0 && rel.length > 'videos/'.length;
+  const inAvatar = rel.indexOf('avatar/') === 0 && rel.length > 'avatar/'.length;
+  if ((!inPhotos && !inVideos && !inAvatar) || rel.indexOf('..') >= 0 || rel.indexOf('\\') >= 0 || rel.indexOf('//') >= 0) return;
   let references = refs;
   if (references === undefined) references = lookupReferences();
   if (references && references[path]) return;
@@ -580,7 +587,7 @@ function removeFile(path, refs) {
     const base = wx.env && wx.env.USER_DATA_PATH;
     if (!base) return;
     const fs = wx.getFileSystemManager();
-    const full = base + '/' + path.slice(LOCAL_PREFIX.length);
+    const full = base + '/' + rel;
     // 容量缓存只在文件真正删掉后才失效：若在异步 unlink 发出前就失效，
     // 同一同步栈里紧接着调用的 storageUsage() 会把还没删掉的文件重新算进新版本缓存，之后一直偏大
     const dropCache = () => {

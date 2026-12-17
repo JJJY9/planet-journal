@@ -143,7 +143,7 @@ Page({
     if (!match || !match.visit) return null;
     const v = match.visit;
     const province = chinaUtil.provinceForVisit(v);
-    const place = textOf(v.place) || (province ? province.name : '那天的旅程');
+    const place = textOf(v.place).trim() || (province ? province.name : '那天的旅程');
     let region = '';
     if (province) region = province.name !== place ? province.name : '';
     else region = textOf(v.countryZh);
