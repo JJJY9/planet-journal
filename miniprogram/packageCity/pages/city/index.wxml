@@ -75,7 +75,7 @@
     <view class="empty-btn" bindtap="goAdd" aria-role="button">＋ {{guest ? (place ? '记录我的 ' + place : '记录我的旅程') : (activeDistrict ? '记录 ' + activeDistrict : '添加第一段旅程')}}</view>
   </view>
 
-  <view class="visit" wx:for="{{visits}}" wx:for-item="visit" wx:for-index="vi" wx:key="id">
+  <view class="visit" wx:for="{{visits}}" wx:for-item="visit" wx:for-index="vi" wx:key="key">
     <view class="visit-head">
       <text class="date" wx:if="{{visit.date}}">{{visit.date}}</text>
       <view class="visit-actions" wx:if="{{!selectMode}}">

@@ -6518,6 +6518,38 @@ check('highlights city link passes numeric provinceCode',
     navUrls.length === numCodeHlNavBefore + 1 && numCodeHlUrl.indexOf('provinceCode=33') >= 0,
   JSON.stringify({ item: numCodeHlItem, url: numCodeHlUrl }));
 
+// —— 全部旅程与城市页：缺 id / 重复 id 的旅程列表键仍唯一（wx:key 不再键冲突） ——
+storage[store.KEY] = [
+  { place: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 3 },
+  { id: 'dup-trip', place: '苏州', date: '2025-08-11', photos: [], videos: [], createdAt: 2 },
+  { id: 'dup-trip', place: '南京', date: '2025-08-10', photos: [], videos: [], createdAt: 1 }
+];
+const keyJourneys = instantiate(journeysConfig);
+keyJourneys.onShow();
+const keyTripItems = keyJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+const keyTripList = keyTripItems.map((item) => item.key);
+check('journeys trip keys stay unique for missing and duplicate ids',
+  keyTripItems.length === 3 && keyTripList.every((k) => typeof k === 'string' && k.indexOf('@') === 0) &&
+    new Set(keyTripList).size === 3,
+  JSON.stringify(keyTripList));
+storage[store.KEY] = [
+  { countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-12',
+    photos: ['local://photos/ck1.jpg'], videos: [], createdAt: 3 },
+  { id: 'dup-city', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-11',
+    photos: ['local://photos/ck2.jpg'], videos: [], createdAt: 2 },
+  { id: 'dup-city', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-10',
+    photos: ['local://photos/ck3.jpg'], videos: [], createdAt: 1 }
+];
+const keyCity = instantiate(cityConfig);
+keyCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02', prefecture: encodeURIComponent('杭州') });
+keyCity.onShow();
+const keyCityItems = keyCity.data.visits || [];
+const keyCityList = keyCityItems.map((visit) => visit.key);
+check('city visit keys stay unique for missing and duplicate ids',
+  keyCityItems.length === 3 && keyCityList.every((k) => typeof k === 'string' && k.indexOf('@') === 0) &&
+    new Set(keyCityList).size === 3,
+  JSON.stringify(keyCityList));
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;
