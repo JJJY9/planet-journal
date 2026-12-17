@@ -4056,6 +4056,77 @@ check('city saveVisitMedia ignores double tap while privacy authorization pendin
   dvPending === 1 && modals.length === dvModals + 1 && albumTestCalls.length === dvCalls + 1,
   JSON.stringify({ pending: dvPending, modals: modals.length - dvModals,
     calls: albumTestCalls.length - dvCalls }));
+
+// —— 城市页退出后重新进入开始新的导出：旧页面链晚到的保存回调不能收起新导出的全局加载框 ——
+storage[store.KEY] = [{
+  id: 'city-race', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/cityrace.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacyAll = [];
+const cityRaceOld = instantiate(cityConfig);
+cityRaceOld.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+cityRaceOld.onShow();
+const cityRaceHideBase = albumLoading.hide;
+const cityRaceCallBase = albumTestCalls.length;
+cityRaceOld.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+pendingPrivacyAll.forEach((opts) => opts.success());
+await new Promise((resolve) => setTimeout(resolve, 10));
+const staleVisitSave = albumTestCalls[albumTestCalls.length - 1];
+cityRaceOld.onUnload();
+pendingPrivacyAll = [];
+const cityRaceNew = instantiate(cityConfig);
+cityRaceNew.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+cityRaceNew.onShow();
+cityRaceNew.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+pendingPrivacyAll.forEach((opts) => opts.success());
+await new Promise((resolve) => setTimeout(resolve, 10));
+const cityHideBeforeStale = albumLoading.hide - cityRaceHideBase;
+if (staleVisitSave && staleVisitSave.success) staleVisitSave.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('stale city saveVisitMedia callback does not hide loading of restarted export',
+  !!staleVisitSave && albumTestCalls.length === cityRaceCallBase + 2 && cityHideBeforeStale === 0 &&
+    albumLoading.hide - cityRaceHideBase === 0 && cityRaceNew.batchVisitMedia === true,
+  JSON.stringify({ stale: !!staleVisitSave, calls: albumTestCalls.length - cityRaceCallBase,
+    hideBeforeStale: cityHideBeforeStale, hides: albumLoading.hide - cityRaceHideBase, locked: cityRaceNew.batchVisitMedia }));
+cityRaceNew.onUnload();
+const lastCitySave = albumTestCalls[albumTestCalls.length - 1];
+if (lastCitySave && lastCitySave.fail) lastCitySave.fail({ errMsg: 'saveImageToPhotosAlbum:fail cancel' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+pendingPrivacyAll = [];
+const batchRaceOld = instantiate(cityConfig);
+batchRaceOld.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+batchRaceOld.onShow();
+batchRaceOld.enterSelectMode();
+batchRaceOld.onPhotoTap({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+const batchRaceHideBase = albumLoading.hide;
+const batchRaceCallBase = albumTestCalls.length;
+batchRaceOld.saveSelected();
+pendingPrivacyAll.forEach((opts) => opts.success());
+await new Promise((resolve) => setTimeout(resolve, 10));
+const staleBatchSave = albumTestCalls[albumTestCalls.length - 1];
+batchRaceOld.onUnload();
+pendingPrivacyAll = [];
+const batchRaceNew = instantiate(cityConfig);
+batchRaceNew.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+batchRaceNew.onShow();
+batchRaceNew.enterSelectMode();
+batchRaceNew.onPhotoTap({ currentTarget: { dataset: { vindex: 0, index: 0 } } });
+batchRaceNew.saveSelected();
+pendingPrivacyAll.forEach((opts) => opts.success());
+await new Promise((resolve) => setTimeout(resolve, 10));
+const batchHideBeforeStale = albumLoading.hide - batchRaceHideBase;
+if (staleBatchSave && staleBatchSave.success) staleBatchSave.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('stale city saveSelected export callback does not hide loading of restarted export',
+  !!staleBatchSave && albumTestCalls.length === batchRaceCallBase + 2 && batchHideBeforeStale === 0 &&
+    albumLoading.hide - batchRaceHideBase === 0 && batchRaceNew.exportingPhotos === true,
+  JSON.stringify({ stale: !!staleBatchSave, calls: albumTestCalls.length - batchRaceCallBase,
+    hideBeforeStale: batchHideBeforeStale, hides: albumLoading.hide - batchRaceHideBase, exporting: batchRaceNew.exportingPhotos }));
+batchRaceNew.onUnload();
+const lastBatchSave = albumTestCalls[albumTestCalls.length - 1];
+if (lastBatchSave && lastBatchSave.fail) lastBatchSave.fail({ errMsg: 'saveImageToPhotosAlbum:fail cancel' });
+await new Promise((resolve) => setTimeout(resolve, 10));
 wx.requirePrivacyAuthorize = prevPrivacyForDouble;
 
 // —— 示例占位图（包内 /images/seed/）不写进手机相册：城市页整段保存/批量选择与精选页导出都跳过，与「我的」页同口径 ——
@@ -5535,6 +5606,26 @@ check('welcome startFresh clearing demo keeps own book covers and clears demo co
     (storage[store.KEY] || []).length === 1,
   JSON.stringify({ seedCover: bookCoverUtil.get(r19SeedKey), ownCover: bookCoverUtil.get(r19OwnKey), count: (storage[store.KEY] || []).length }));
 
+// —— 首页「清除示例」同样清理被删除示例对应小书的自定义封面，用户自己的封面保留（与我的页/欢迎页一致） ——
+store.reset();
+const r20SeedVisit = storage[store.KEY].find((v) => v.id === 'seed-cn-beijing');
+const r20SeedKey = booksUtil.bookKeyOf(r20SeedVisit);
+const r20OwnVisit = { id: 'r20-cover-own', countryId: '156', countryZh: '中国', place: '苏州', date: '2025-01-01',
+  photos: ['local://photos/r20own.jpg'], videos: [], createdAt: 1 };
+const r20OwnKey = booksUtil.bookKeyOf(r20OwnVisit);
+storage[store.KEY].push(r20OwnVisit);
+bookCoverUtil.set(r20SeedKey, '/images/seed/leaf.jpg');
+bookCoverUtil.set(r20OwnKey, 'local://photos/r20own.jpg');
+const r20ClearHome = instantiate(chinaConfig);
+r20ClearHome.onShow();
+r20ClearHome.clearDemo();
+check('china clearDemo clears covers of removed demo books but keeps own covers',
+  r20SeedKey !== r20OwnKey && bookCoverUtil.get(r20SeedKey) === '' &&
+    bookCoverUtil.get(r20OwnKey) === 'local://photos/r20own.jpg' &&
+    (storage[store.KEY] || []).length === 1 && (storage[store.KEY] || [])[0].id === 'r20-cover-own',
+  JSON.stringify({ seedKey: r20SeedKey, seedCover: bookCoverUtil.get(r20SeedKey), ownKey: r20OwnKey, ownCover: bookCoverUtil.get(r20OwnKey) }));
+store.reset();
+
 // —— 异常存储里的头像路径（远程地址等）不展示，保存时不再写回 ——
 storage[profileUtil.KEY] = { name: '阿旅', avatar: 'https://example.com/a.png' };
 const r19BadAvatarProfile = instantiate(profileConfig);
@@ -5775,12 +5866,17 @@ r21NoIdCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
 r21NoIdCity.editVisitInfo({ currentTarget: { dataset: { vindex: 0 } } });
 r21NoIdCity.editVisit({ currentTarget: { dataset: { vindex: 0 } } });
 r21NoIdCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+const r21NoIdModals = modals.length;
+r21NoIdCity.enterSelectMode();
+r21NoIdCity.toggleSelectAll();
+r21NoIdCity.deleteSelected();
 const r21NoIdNewToasts = toasts.slice(r21NoIdToasts);
 check('city actions refuse id-less journeys with a clear toast instead of false success',
   r21NoIdCity.data.visits.length === 1 && r21NoIdCity.data.visits[0].idMissing === true &&
-    (storage[store.KEY] || []).length === 1 && navUrls.length === r21NoIdNav &&
-    r21NoIdNewToasts.length === 4 && r21NoIdNewToasts.every((t) => t.title === '这条旅程缺少编号，无法操作'),
-  JSON.stringify({ toasts: r21NoIdNewToasts.map((t) => t.title), nav: navUrls.length - r21NoIdNav, stored: (storage[store.KEY] || []).length }));
+    (storage[store.KEY] || []).length === 1 && navUrls.length === r21NoIdNav && modals.length === r21NoIdModals &&
+    r21NoIdNewToasts.length === 5 && r21NoIdNewToasts.every((t) => t.title === '这条旅程缺少编号，无法操作'),
+  JSON.stringify({ toasts: r21NoIdNewToasts.map((t) => t.title), nav: navUrls.length - r21NoIdNav,
+    modals: modals.length - r21NoIdModals, stored: (storage[store.KEY] || []).length }));
 
 // —— 同日多段旅程操作表：省/市全称与境外国家同名地点不重复拼地区名 ——
 storage[store.KEY] = [

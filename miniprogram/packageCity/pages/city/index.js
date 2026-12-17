@@ -12,6 +12,9 @@ const toastUtil = require('../../../utils/toast');
 
 const DEG = Math.PI / 180;
 
+// 城市页可以反复进出：新开页面重新导出时，旧页面链上晚到的回调不能再收起新导出的全局加载框
+let exportGeneration = 0;
+
 function dateText(date) {
   const valid = chinaUtil.validDate(date);
   return valid ? valid.replace(/-/g, '.') : '';
@@ -571,18 +574,22 @@ Page({
     let index = 0;
     let saved = 0;
     let failed = 0;
+    const generation = ++exportGeneration;
+    const hideOwnLoading = () => {
+      if (generation === exportGeneration) wx.hideLoading();
+    };
     wx.showLoading({ title: '保存到相册', mask: true });
     const finish = () => {
-      wx.hideLoading();
+      hideOwnLoading();
       this.exportingPhotos = false;
       if (this.unloaded) return;
       wx.showToast(toastUtil.batchResult(saved, failed, '张'));
     };
     const next = () => {
-      // 离开页面后停掉剩余照片的保存并收起全局加载框，不再在别的页面弹提示
+      // 离开页面后停掉剩余照片的保存并收起本页加载框，不再在别的页面弹提示
       if (this.unloaded) {
         this.exportingPhotos = false;
-        wx.hideLoading();
+        hideOwnLoading();
         return;
       }
       if (index >= paths.length) {
@@ -596,7 +603,7 @@ Page({
           if (this.unloaded) {
             this.exportingPhotos = false;
             photoUtil.cleanupAlbumFile(file);
-            wx.hideLoading();
+            hideOwnLoading();
             return;
           }
           if (!wx.saveImageToPhotosAlbum) {
@@ -616,18 +623,18 @@ Page({
               photoUtil.cleanupAlbumFile(file);
               if (this.unloaded) {
                 this.exportingPhotos = false;
-                wx.hideLoading();
+                hideOwnLoading();
                 return;
               }
               if (privacyUtil.explain(err)) {
                 this.exportingPhotos = false;
-                wx.hideLoading();
+                hideOwnLoading();
                 return;
               }
               const msg = (err && err.errMsg) || '';
               if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
                 this.exportingPhotos = false;
-                wx.hideLoading();
+                hideOwnLoading();
                 wx.showModal({
                   title: '需要相册权限',
                   content: '请在设置中允许保存图片到相册。',
@@ -653,17 +660,24 @@ Page({
 
   deleteSelected() {
     const selected = [];
+    let missingId = false;
     const visits = this.data.visits || [];
     for (let i = 0; i < visits.length; i++) {
       const photos = visits[i].photos || [];
       for (let j = 0; j < photos.length; j++) {
         if (photos[j].selected) {
+          // 缺少可用 id 的异常旅程无法按 id 定位写回，与照片长按删除同一口径如实提示
+          if (visits[i].idMissing) missingId = true;
           selected.push({ visitId: visits[i].id, path: photos[j].path });
         }
       }
     }
     if (!selected.length) {
       wx.showToast({ title: '先选择要删除的照片', icon: 'none' });
+      return;
+    }
+    if (missingId) {
+      this.missingIdToast();
       return;
     }
     wx.showModal({
@@ -1165,9 +1179,13 @@ Page({
         let index = 0;
         let saved = 0;
         let failed = 0;
+        const generation = ++exportGeneration;
+        const hideOwnLoading = () => {
+          if (generation === exportGeneration) wx.hideLoading();
+        };
         wx.showLoading({ title: '保存到相册', mask: true });
         const finish = () => {
-          wx.hideLoading();
+          hideOwnLoading();
           release();
           if (this.unloaded) return;
           wx.showToast(toastUtil.batchResult(saved, failed, '项'));
@@ -1175,7 +1193,7 @@ Page({
         const next = () => {
           if (this.unloaded) {
             release();
-            wx.hideLoading();
+            hideOwnLoading();
             return;
           }
           if (index >= jobs.length) {
@@ -1188,7 +1206,7 @@ Page({
               if (this.unloaded) {
                 release();
                 photoUtil.cleanupAlbumFile(file);
-                wx.hideLoading();
+                hideOwnLoading();
                 return;
               }
               const api = job.kind === 'video' ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum;
@@ -1209,18 +1227,18 @@ Page({
                   photoUtil.cleanupAlbumFile(file);
                   if (this.unloaded) {
                     release();
-                    wx.hideLoading();
+                    hideOwnLoading();
                     return;
                   }
                   if (privacyUtil.explain(err, job.kind === 'video' ? 'saveVideoToPhotosAlbum' : 'saveImageToPhotosAlbum')) {
                     release();
-                    wx.hideLoading();
+                    hideOwnLoading();
                     return;
                   }
                   const msg = (err && err.errMsg) || '';
                   if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
                     release();
-                    wx.hideLoading();
+                    hideOwnLoading();
                     wx.showModal({
                       title: '需要相册权限',
                       content: '请在设置中允许保存图片/视频到相册。',
