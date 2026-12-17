@@ -75,7 +75,11 @@ Page({
     };
     const usage = photoUtil.storageUsage();
     const savedBytes = photoUtil.compressionSavedBytes();
-    const hint = backupHint(wx.getStorageSync(backupUtil.LAST_BACKUP_KEY));
+    let lastBackup = '';
+    try {
+      lastBackup = wx.getStorageSync(backupUtil.LAST_BACKUP_KEY);
+    } catch (e) {}
+    const hint = backupHint(lastBackup);
     const books = booksUtil.buildBooks(visits, () => '');
     let demoCount = 0;
     for (let i = 0; i < visits.length; i++) {

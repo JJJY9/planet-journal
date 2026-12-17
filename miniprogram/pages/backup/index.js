@@ -18,7 +18,10 @@ function stamp(date) {
 
 function formatTime(ms) {
   if (!ms) return '';
-  const d = new Date(Number(ms));
+  const n = Number(ms);
+  if (!isFinite(n)) return '';
+  const d = new Date(n);
+  if (isNaN(d.getTime())) return '';
   return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' +
     pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
@@ -36,11 +39,15 @@ Page({
   onShow() {
     const visits = store.all();
     const stats = store.stats(visits);
+    let lastBackup = '';
+    try {
+      lastBackup = wx.getStorageSync(LAST_BACKUP_KEY);
+    } catch (e) {}
     this.setData({
       visitCount: visits.length,
       photoCount: stats.photos,
       videoCount: stats.videos,
-      lastBackupText: formatTime(wx.getStorageSync(LAST_BACKUP_KEY)) || '还没有备份过'
+      lastBackupText: formatTime(lastBackup) || '还没有备份过'
     });
   },
 

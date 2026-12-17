@@ -3,7 +3,9 @@ const KEY = 'pj_profile';
 const DEFAULT_NAME = '旅行者';
 
 function normalizeName(value) {
-  const chars = Array.from(String(value == null ? '' : value).trim());
+  // 与备份恢复一致：昵称只认字符串，对象/数字等脏值不能变成 "[object Object]" 写回资料
+  if (typeof value !== 'string') return DEFAULT_NAME;
+  const chars = Array.from(value.trim());
   const name = chars.slice(0, 12).join('');
   return name || DEFAULT_NAME;
 }

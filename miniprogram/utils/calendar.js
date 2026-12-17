@@ -30,8 +30,8 @@ function collectByDate(visits, year) {
     if (!map[date]) map[date] = { journeys: 0, photos: 0, videos: 0, visits: [] };
     const bucket = map[date];
     bucket.journeys++;
-    bucket.photos += (visit.photos || []).length;
-    bucket.videos += (visit.videos || []).length;
+    bucket.photos += Array.isArray(visit.photos) ? visit.photos.length : 0;
+    bucket.videos += Array.isArray(visit.videos) ? visit.videos.length : 0;
     bucket.visits.push(visit);
   }
   return map;

@@ -10,6 +10,11 @@ function decode(value) {
   }
 }
 
+// 异常存储里地点/备注可能是数字或对象，输入框与保存流程只接受字符串
+function textOf(value) {
+  return typeof value === 'string' ? value : '';
+}
+
 Page({
   data: {
     place: '',
@@ -35,16 +40,16 @@ Page({
       return;
     }
     this.visitId = visit.id;
-    const photoCount = (visit.photos || []).length;
-    const videoCount = (visit.videos || []).length;
+    const photoCount = Array.isArray(visit.photos) ? visit.photos.length : 0;
+    const videoCount = Array.isArray(visit.videos) ? visit.videos.length : 0;
     const province = chinaUtil.provinceForVisit(visit);
     // 原旅程日期异常（恢复备份带来的 abcd 等）时日期选择器不预填，用户没改日期就不能把原值改写掉
     this.invalidStoredDate = !chinaUtil.validDate(visit.date);
     this.dateEdited = false;
     this.setData({
-      place: visit.place || '',
+      place: textOf(visit.place),
       date: chinaUtil.validDate(visit.date),
-      note: visit.note || '',
+      note: textOf(visit.note),
       region: province ? province.name : (visit.countryZh || ''),
       photoCount: photoCount,
       videoCount: videoCount,
@@ -76,7 +81,7 @@ Page({
 
   save() {
     if (!this.visitId || this.saving) return;
-    const place = this.data.place.trim();
+    const place = textOf(this.data.place).trim();
     if (!place) {
       wx.showToast({ title: '填一下城市或地点', icon: 'none' });
       return;
@@ -84,7 +89,7 @@ Page({
     const current = store.get(this.visitId) || {};
     const patch = {
       place: place,
-      note: this.data.note.trim()
+      note: textOf(this.data.note).trim()
     };
     if (!this.invalidStoredDate || this.dateEdited) patch.date = this.data.date;
     const countryId = String(current.countryId || '');
