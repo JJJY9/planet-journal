@@ -58,7 +58,8 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     const name = placeValue || '旅行';
     const countryId = idText(visit.countryId) || '156';
     const countryZh = textOf(visit.countryZh);
-    const key = bookCover.keyForBook(countryId, provinceCode, name);
+    // 封面键按原始地点：空地点小书的展示名回退「旅行」，但不能和用户手填地点「旅行」的旅程合并成一本
+    const key = bookCover.keyForBook(countryId, provinceCode, placeValue);
     if (!map[key]) {
       map[key] = {
         key: key,

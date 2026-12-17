@@ -1350,6 +1350,56 @@ check('edit page saves visit whose stored id is numeric 0',
   JSON.stringify(zeroStored));
 zeroIdEdit.onUnload();
 
+// —— 编辑页：示例/旧旅程没有 provinceCode/prefecture 字段，改地点先按旧记录补齐上下文，不沿用旧城市坐标、不丢属地 ——
+storage[store.KEY] = [
+  { id: 'edit-seedlike', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12', note: '',
+    lon: 116.4074, lat: 39.9042, photos: [], videos: [], createdAt: 1 },
+  { id: 'edit-seedlike-district', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12', note: '',
+    lon: 116.4074, lat: 39.9042, photos: [], videos: [], createdAt: 2 }
+];
+const seedLikeEdit = instantiate(editConfig);
+seedLikeEdit.onLoad({ visitId: 'edit-seedlike' });
+seedLikeEdit.setData({ place: '上海' });
+seedLikeEdit.save();
+const seedLikeStored = (storage[store.KEY] || []).find((v) => v.id === 'edit-seedlike');
+check('edit visit without stored context drops stale coords when city changes',
+  seedLikeStored && seedLikeStored.place === '上海' && seedLikeStored.provinceCode === '23' &&
+    seedLikeStored.prefecture === '上海' && seedLikeStored.lon === null && seedLikeStored.lat === null,
+  JSON.stringify(seedLikeStored && { code: seedLikeStored.provinceCode, pref: seedLikeStored.prefecture, lon: seedLikeStored.lon, lat: seedLikeStored.lat }));
+seedLikeEdit.onUnload();
+const seedLikeDistrict = instantiate(editConfig);
+seedLikeDistrict.onLoad({ visitId: 'edit-seedlike-district' });
+seedLikeDistrict.setData({ place: '朝阳区' });
+seedLikeDistrict.save();
+const seedLikeDistrictStored = (storage[store.KEY] || []).find((v) => v.id === 'edit-seedlike-district');
+check('edit visit without stored context keeps Beijing for its district',
+  seedLikeDistrictStored && seedLikeDistrictStored.place === '朝阳区' && seedLikeDistrictStored.provinceCode === '22' &&
+    seedLikeDistrictStored.prefecture === '北京' && seedLikeDistrictStored.lon === 116.4074 && seedLikeDistrictStored.lat === 39.9042,
+  JSON.stringify(seedLikeDistrictStored && { code: seedLikeDistrictStored.provinceCode, pref: seedLikeDistrictStored.prefecture, lon: seedLikeDistrictStored.lon }));
+seedLikeDistrict.onUnload();
+
+// —— 日期选择只接受 1900–2100 的合法日期（picker 默认范围更宽，超界日期会让全应用统计读不到年份） ——
+const pickerEdit = instantiate(editConfig);
+pickerEdit.onLoad({ visitId: 'edit-seedlike-district' });
+pickerEdit.onDate({ detail: { value: '2101-01-01' } });
+pickerEdit.onDate({ detail: { value: '1899-12-31' } });
+pickerEdit.onDate({ detail: { value: '2025-02-30' } });
+check('edit date picker ignores out-of-range or invalid dates',
+  pickerEdit.data.date === '2025-08-12' && !pickerEdit.dateEdited,
+  JSON.stringify({ date: pickerEdit.data.date, edited: pickerEdit.dateEdited }));
+pickerEdit.onDate({ detail: { value: '2025-05-02' } });
+check('edit date picker accepts valid dates',
+  pickerEdit.data.date === '2025-05-02' && pickerEdit.dateEdited === true, pickerEdit.data.date);
+pickerEdit.onUnload();
+const pickerAdd = instantiate(addConfig);
+pickerAdd.onLoad({});
+const addDateBefore = pickerAdd.data.date;
+pickerAdd.onDate({ detail: { value: '2101-01-01' } });
+check('add date picker ignores out-of-range dates',
+  pickerAdd.data.date === addDateBefore && !pickerAdd.dateEdited,
+  JSON.stringify({ before: addDateBefore, after: pickerAdd.data.date }));
+pickerAdd.onUnload();
+
 // —— 补充旅程：地点锁定时沿用原归属与坐标，不把境外遗留旅程/未归类地点的经纬度清空 ——
 storage[store.KEY] = [
   { id: 'append-foreign', countryId: '392', countryZh: '日本', place: '京都', date: '2024-04-01', note: '岚山', lon: 135.7681, lat: 35.0116, provinceCode: '', prefecture: '', photos: [], videos: [], createdAt: 1 },
@@ -4244,6 +4294,86 @@ blankResumeBooks.onShow();
 check('blank place book stays as valid resume book',
   !!blankResumeBooks.data.resume, JSON.stringify(blankResumeBooks.data.resume));
 delete storage['pj_last_book_v1'];
+
+// —— 空地点小书按省份区分：台湾与大陆空地点小书打开时不再互相混入旅程，且长按能设置本书封面 ——
+storage[store.KEY] = [
+  { id: 'blank-tw', countryId: '158', countryZh: '中国台湾省', provinceCode: 'TW', place: '', date: '2025-05-01',
+    photos: ['local://photos/btw/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 },
+  { id: 'blank-cn', countryId: '156', countryZh: '中国', place: '  ', date: '2025-05-02',
+    photos: ['local://photos/bcn/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+delete storage['pj_last_book_v1'];
+delete storage['pj_book_covers_v1'];
+const blankSplitBooks = instantiate(booksConfig);
+blankSplitBooks.onLoad({});
+blankSplitBooks.onShow();
+const blankTwBook = blankSplitBooks.data.books.find((b) => b.provinceCode === 'TW');
+const blankCnBook = blankSplitBooks.data.books.find((b) => !b.provinceCode);
+check('blank place books split by province with distinct keys',
+  blankSplitBooks.data.books.length === 2 && !!blankTwBook && !!blankCnBook &&
+    blankTwBook.key === 'TW|' && blankCnBook.key === '|' && blankTwBook.place === '' && blankCnBook.place === '',
+  JSON.stringify(blankSplitBooks.data.books.map((b) => ({ key: b.key, code: b.provinceCode }))));
+const blankTwFlip = instantiate(flipbookConfig);
+blankTwFlip.onLoad({ countryId: '158', place: '', countryZh: encodeURIComponent('中国台湾省'), provinceCode: 'TW' });
+check('Taiwan blank place book shows only its own visit',
+  blankTwFlip.data.totalPhotos === 1 && blankTwFlip.data.pages[1] && blankTwFlip.data.pages[1].visitId === 'blank-tw',
+  JSON.stringify(blankTwFlip.data.pages.map((p) => p.visitId)));
+check('blank place book gets a cover key so long-press can set cover',
+  blankTwFlip.bookKey === 'TW|', blankTwFlip.bookKey);
+blankTwFlip.setBookCover('local://photos/btw/a.jpg');
+check('blank place book cover override saved under its key',
+  storage['pj_book_covers_v1'] && storage['pj_book_covers_v1']['TW|'] === 'local://photos/btw/a.jpg',
+  JSON.stringify(storage['pj_book_covers_v1']));
+const blankCnFlip = instantiate(flipbookConfig);
+blankCnFlip.onLoad({ countryId: '156', place: '', countryZh: encodeURIComponent('中国'), provinceCode: '' });
+check('mainland blank place book shows only its own visit',
+  blankCnFlip.data.totalPhotos === 1 && blankCnFlip.data.pages[1] && blankCnFlip.data.pages[1].visitId === 'blank-cn' &&
+    blankCnFlip.bookKey === '|',
+  JSON.stringify({ visits: blankCnFlip.data.pages.map((p) => p.visitId), key: blankCnFlip.bookKey }));
+delete storage['pj_book_covers_v1'];
+delete storage['pj_last_book_v1'];
+
+// —— 翻页手账长按：包内示例占位图不提供保存到相册/分享给朋友，也不写进手机相册 ——
+storage[store.KEY] = [
+  { id: 'seed-look', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12',
+    photos: ['/images/seed/bamboo.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const lookSheets = [];
+const origLookActionSheet = wx.showActionSheet;
+const origShareImageMenu = wx.showShareImageMenu;
+wx.showActionSheet = (opts) => { lookSheets.push(opts.itemList); };
+wx.showShareImageMenu = () => {};
+const seedLookFlip = instantiate(flipbookConfig);
+seedLookFlip.onLoad({ countryId: '156', place: encodeURIComponent('北京'), countryZh: encodeURIComponent('中国'), provinceCode: '22' });
+seedLookFlip.setData({ index: 1 });
+seedLookFlip.onLongPress();
+const seedLookSheet = lookSheets[lookSheets.length - 1] || [];
+check('flipbook seed photo menu omits save and share',
+  seedLookSheet.indexOf('查看大图') >= 0 && seedLookSheet.indexOf('保存到相册') < 0 &&
+    seedLookSheet.indexOf('分享给朋友') < 0,
+  JSON.stringify(seedLookSheet));
+const seedLookToastBefore = toasts.length;
+seedLookFlip.saveCurrentPhoto(seedLookFlip.data.pages[1]);
+seedLookFlip.shareCurrentPhoto(seedLookFlip.data.pages[1]);
+check('flipbook seed photo save/share guarded with toast',
+  toasts.length === seedLookToastBefore + 2 && toasts[toasts.length - 2].title === '示例图片不能保存' &&
+    toasts[toasts.length - 1].title === '示例图片不能分享',
+  JSON.stringify(toasts.slice(seedLookToastBefore).map((t) => t.title)));
+storage[store.KEY] = [
+  { id: 'user-look', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12',
+    photos: ['local://photos/look/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const userLookFlip = instantiate(flipbookConfig);
+userLookFlip.onLoad({ countryId: '156', place: encodeURIComponent('北京'), countryZh: encodeURIComponent('中国'), provinceCode: '22' });
+userLookFlip.setData({ index: 1 });
+userLookFlip.onLongPress();
+const userLookSheet = lookSheets[lookSheets.length - 1] || [];
+check('flipbook user photo menu keeps save and share',
+  userLookSheet.indexOf('保存到相册') >= 0 && userLookSheet.indexOf('分享给朋友') >= 0,
+  JSON.stringify(userLookSheet));
+wx.showActionSheet = origLookActionSheet;
+if (origShareImageMenu === undefined) delete wx.showShareImageMenu;
+else wx.showShareImageMenu = origShareImageMenu;
 
 // —— 小书省份筛选栏隐藏（只剩一个省份有书）时旧筛选复位为「全部」，境外小书不被藏起来 ——
 storage[store.KEY] = [

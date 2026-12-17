@@ -48,7 +48,8 @@ function belongsToBook(visit, place, country, province) {
   const pref = chinaUtil.prefectureForVisit(visit);
   if (pref) return pref.name === place && (!province || pref.code === province);
   if (String(visit.place || '').trim() !== place) return false;
-  if (!province) return true;
+  // 空地点小书按「归不到省份」匹配：台湾空地点旅程归到 TW，不能算进大陆空地点小书
+  if (!province) return !!place || !chinaUtil.provinceForVisit(visit);
   const visitProvince = chinaUtil.provinceForVisit(visit);
   return !!visitProvince && visitProvince.code === province;
 }

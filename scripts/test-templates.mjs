@@ -224,6 +224,21 @@ function staticTitleLiterals(expr) {
   return null;
 }
 
+// —— 3c. 日期选择器范围与 china.validDate 口径一致（1900–2100），pick 不到超界日期 ——
+const datePickerIssues = [];
+for (const wxml of wxmlFiles) {
+  const tpl = fs.readFileSync(wxml, 'utf8');
+  const pickerRe = /<picker[^>]*\bmode="date"[^>]*>/g;
+  let pickerMatch;
+  while ((pickerMatch = pickerRe.exec(tpl))) {
+    const tag = pickerMatch[0];
+    if (!/\bstart="1900-01-01"/.test(tag) || !/\bend="2100-12-31"/.test(tag)) {
+      datePickerIssues.push(path.relative(ROOT, wxml));
+    }
+  }
+}
+check('date pickers limit range to 1900-01-01..2100-12-31', datePickerIssues.length === 0, datePickerIssues.join(', '));
+
 // —— 4. showToast 使用 success 图标时标题最多 7 个汉字，超长会被微信省略；
 //       标题是动态拼接的也无法保证长度，这类提示要改走 utils/toast 生成 ——
 const longToasts = [];

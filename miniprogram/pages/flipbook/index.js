@@ -142,9 +142,10 @@ Page({
     const prefecture = provinceCode ? chinaUtil.prefectureByName(provinceCode, q.place) : null;
     this.prefectureName = prefecture ? prefecture.name : '';
     const bookName = prefecture ? prefecture.name : String(q.place || '').trim();
+    // 空地点小书的封面键也要按原始空地点算，与书架小书 key 一致，长按照片才能设置/恢复本书封面
     this.bookKey = isYear
       ? bookCover.keyForYear(this.year)
-      : (isMonth ? bookCover.keyForMonth(this.month) : (bookName ? bookCover.keyForBook(q.countryId || '156', provinceCode, bookName) : ''));
+      : (isMonth ? bookCover.keyForMonth(this.month) : bookCover.keyForBook(q.countryId || '156', provinceCode, bookName));
     this.fromShare = store.guestShareActive(this);
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储；
     // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
@@ -161,12 +162,13 @@ Page({
       });
     } else {
       visits = store.byPlace(source, q.countryId, q.place, q.lon, q.lat);
-      if (provinceCode) {
-        visits = visits.filter((visit) => {
-          const province = chinaUtil.provinceForVisit(visit);
-          return !province || province.code === provinceCode;
-        });
-      }
+      // 与「我的小书」分组口径一致：带省份编码的小书只收能归到该省的旅程（归不到省的大陆空地点旅程不算）；
+      // 无省份编码的空地点小书只收同样归不到省的旅程，台湾与大陆的空地点小书不再互相混入
+      visits = visits.filter((visit) => {
+        const resolved = chinaUtil.provinceForVisit(visit);
+        if (provinceCode) return !!resolved && resolved.code === provinceCode;
+        return !!q.place || !resolved;
+      });
     }
     if (q.filterYear) {
       visits = visits.filter((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 4) === q.filterYear);
@@ -550,8 +552,11 @@ Page({
       return;
     }
     if (page.type !== 'photo' || !page.src) return;
-    const actions = ['查看大图', '保存到相册'];
-    if (wx.showShareImageMenu) actions.push('分享给朋友');
+    // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册也不作为分享图片（与城市页/精选页/我的页同一口径）
+    const isSeed = store.isSeedPhoto(page.raw);
+    const actions = ['查看大图'];
+    if (!isSeed) actions.push('保存到相册');
+    if (wx.showShareImageMenu && !isSeed) actions.push('分享给朋友');
     if (!this.fromShare && this.bookKey && page.raw) actions.push('设为本书封面');
     if (!this.fromShare && this.bookKey && bookCover.get(this.bookKey)) actions.push('恢复默认封面');
     wx.showActionSheet({
@@ -657,6 +662,10 @@ Page({
 
   saveCurrentPhoto(page) {
     if (!page || !page.src) return;
+    if (store.isSeedPhoto(page.raw)) {
+      wx.showToast({ title: '示例图片不能保存', icon: 'none' });
+      return;
+    }
     privacyUtil.ensureAuthorized('saveImageToPhotosAlbum').then((ok) => {
       if (ok && !this.unloaded) this.doSavePhoto(page);
     });
@@ -712,6 +721,10 @@ Page({
   },
 
   shareCurrentPhoto(page) {
+    if (!page || store.isSeedPhoto(page.raw)) {
+      wx.showToast({ title: '示例图片不能分享', icon: 'none' });
+      return;
+    }
     photoUtil.prepareForAlbum(page.src, 'image').then((file) => {
       if (this.unloaded) {
         photoUtil.cleanupAlbumFile(file);
