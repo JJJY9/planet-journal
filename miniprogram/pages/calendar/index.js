@@ -28,6 +28,7 @@ Page({
     calendar: null,
     weekdays: WEEKDAYS,
     hasData: false,
+    tripCount: 0,
     loaded: false,
     guest: false
   },
@@ -58,6 +59,8 @@ Page({
       activeYear: year,
       calendar: calendarUtil.buildYearCalendar(visits, year),
       hasData: years.length > 0,
+      // 有旅程但日期全都无效时，空态要与「一点记录都没有」区分开，提示去补日期
+      tripCount: visits.length,
       loaded: true,
       guest: !!this.fromShare && visits.length === 0
     });
@@ -142,7 +145,8 @@ Page({
     const shown = visits.length > 6 ? visits.slice(0, 5) : visits;
     const items = shown.map((v) => {
       const province = chinaUtil.provinceForVisit(v);
-      return (textOf(v.place) || '旅程') + ' · ' + (province ? province.name : textOf(v.countryZh));
+      const region = province ? province.name : textOf(v.countryZh);
+      return (textOf(v.place).trim() || '旅程') + (region ? ' · ' + region : '');
     });
     if (visits.length > 6) items.push('查看全部旅程');
     wx.showActionSheet({

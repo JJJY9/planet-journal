@@ -9,8 +9,12 @@ function uniquePlaces(visits, countryId, aliases) {
   for (let i = 0; i < visits.length; i++) {
     const v = visits[i];
     if (!v) continue;
-    // 缺失国家编码的旧旅程与数值 0/NaN、字符串 '0' 等异常编码按国内（156）口径处理，与 provinceForVisit 一致
-    const raw = String(v.countryId || '').trim();
+    // 缺失国家编码的旧旅程与数值 0/NaN、字符串 '0'、对象/布尔/数组等异常编码按国内（156）口径处理，
+    // 与 china.countryCode / provinceForVisit 一致（对象不能 String 成 '[object Object]' 被当成境外）
+    const cid = v.countryId;
+    let raw = '';
+    if (typeof cid === 'string') raw = cid.trim();
+    else if (typeof cid === 'number' && isFinite(cid) && cid !== 0) raw = String(cid);
     const effective = raw === '' || raw === '0' || raw === 'NaN' ? '156' : raw;
     if (effective !== countryId) continue;
     // 异常存储里地点可能是对象/数字：只认字符串，不把 [object Object] 计入未归类城市

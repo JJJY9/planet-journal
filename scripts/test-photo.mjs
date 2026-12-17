@@ -409,6 +409,17 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
     !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/race/1.jpg') &&
       !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/videos/race/1.mp4'),
     JSON.stringify(syncUnlinked));
+  // 异常存储里的 local:// 路径带 .. 或指向别的子目录：不能把媒体/头像目录外的文件删掉
+  syncUnlinked.length = 0;
+  photoUtil.removePhoto('local://photos/../avatar/profile/0_x.png');
+  photoUtil.removePhoto('local://avatar/../photos/race/0.jpg');
+  photoUtil.removePhoto('local://other/secret.txt');
+  photoUtil.removePhoto('local://photos/race/../race/0.jpg');
+  const blockedUnlinks = syncUnlinked.slice();
+  photoUtil.removePhoto('local://avatar/profile/0_old.png');
+  check('removePhoto only deletes files inside media/avatar subdirectories',
+    blockedUnlinks.length === 0 && syncUnlinked.length === 1 && syncUnlinked[0] === 'wxfile://usr/avatar/profile/0_old.png',
+    JSON.stringify({ blocked: blockedUnlinks, after: syncUnlinked }));
   delete fakeStorage[storeUtil.KEY];
   wx.getFileSystemManager = baseFsFactory;
 

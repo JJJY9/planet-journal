@@ -269,7 +269,9 @@ Page({
     const countryId = chinaUtil.countryCode(options.countryId);
     // 与翻页手账一致：分享/旧链接里带首尾空白的地点名按去空白后的名字展示与重新分享
     const place = decode(options.place).trim();
-    const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
+    // 境外编码的链接即使残留省份编码也不回退：境外旅程解析不到国内省份，沿用会把海报过滤成空图
+    const domestic = !countryId || countryId === '156' || countryId === '158';
+    const explicitProvince = domestic ? chinaUtil.validProvinceCode(decode(options.provinceCode)) : '';
     const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place, provinceCode: explicitProvince });
     // 与翻页手账/城市页同一口径：地名能明确归位时以解析结果为准，分享/深链里过期或错写的省码不能把海报过滤成空图
     const provinceCode = province ? province.code : (explicitProvince || '');
@@ -669,10 +671,10 @@ Page({
     }
     let displayTitle = title;
     if (ctx.measureText(displayTitle).width > maxTextWidth) {
-      while (displayTitle.length > 1 && ctx.measureText(displayTitle + '…').width > maxTextWidth) {
-        displayTitle = displayTitle.slice(0, -1);
-      }
-      displayTitle += '…';
+      // 按码点截断，不拆开 emoji 等代理对（与副标题/页脚署名用的 fitText 一致）
+      const chars = Array.from(title);
+      while (chars.length > 1 && ctx.measureText(chars.join('') + '…').width > maxTextWidth) chars.pop();
+      displayTitle = chars.join('') + '…';
     }
     ctx.fillText(displayTitle, pad, L.titleY);
     ctx.fillStyle = theme.sub;
@@ -780,11 +782,11 @@ Page({
     if (this.data.note) {
       ctx.fillStyle = theme.note;
       ctx.font = L.noteSize + 'px sans-serif';
-      let text = this.data.note;
-      let display = '“' + text + '”';
-      while (text.length > 1 && ctx.measureText(display).width > maxTextWidth) {
-        text = text.slice(0, -1);
-        display = '“' + text + '…”';
+      const chars = Array.from(this.data.note);
+      let display = '“' + chars.join('') + '”';
+      while (chars.length > 1 && ctx.measureText(display).width > maxTextWidth) {
+        chars.pop();
+        display = '“' + chars.join('') + '…”';
       }
       ctx.fillText(display, pad, noteY);
     }

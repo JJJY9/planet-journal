@@ -111,8 +111,9 @@ Page({
         const rawPlace = textOf(v.place);
         const item = {
           index: items.length,
-          // 同一张照片可能被多段旅程共用（示例占位图、恢复备份后的同一路径），列表键要带上旅程 id 才唯一
-          key: String(v.id || '') + '|' + path,
+          // 同一张照片可能被多段旅程共用（示例占位图、恢复备份后的同一路径），列表键要带上旅程 id 才唯一；
+          // 数字 id 0 是合法 id，不能按假值当成空串
+          key: (v.id === undefined || v.id === null || v.id === '' ? '' : String(v.id)) + '|' + path,
           src: src,
           thumb: thumbPath || src,
           path: path,
@@ -122,7 +123,7 @@ Page({
           countryZh: textOf(v.countryZh),
           provinceCode: textOf(v.provinceCode),
           prefecture: textOf(v.prefecture),
-          place: rawPlace || '旅行足迹',
+          place: rawPlace.trim() || '旅行足迹',
           // 没填地点的旅程用「旅行足迹」占位显示；跳转城市页必须用原始空地点，否则按占位名匹配不到这段旅程
           rawPlace: rawPlace,
           lon: numOrNull(v.lon),

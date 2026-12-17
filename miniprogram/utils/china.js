@@ -287,19 +287,20 @@ function prefectureForVisit(visit) {
   if (!index) return null;
   // 只填了省名的旅程不能再被旧记录里残留的地级市字段顶成一座城市
   if (isProvinceOnlyPlace(province, visit && visit.place)) return null;
-  let name = '';
-  const stored = String((visit && visit.prefecture) || '').trim();
-  if (stored) {
-    for (let i = 0; i < index.list.length; i++) {
-      if (index.list[i].name === stored) {
-        name = stored;
-        break;
+  // 地名明确能归到某座地级市时以地名为准，旧记录里残留的 prefecture 不能把「苏州」算成南京；
+  // 区县同名歧义、或自定义地点（灵隐寺、西湖）解析不出地级市时才回退到已存的地级市
+  const matched = prefectureByName(province.code, visit && visit.place);
+  let name = matched ? matched.name : '';
+  if (!name) {
+    const stored = String((visit && visit.prefecture) || '').trim();
+    if (stored) {
+      for (let i = 0; i < index.list.length; i++) {
+        if (index.list[i].name === stored) {
+          name = stored;
+          break;
+        }
       }
     }
-  }
-  if (!name) {
-    const matched = prefectureByName(province.code, visit && visit.place);
-    if (matched) name = matched.name;
   }
   if (!name) return null;
   return { code: province.code, name: name, province: province };
@@ -335,6 +336,20 @@ function prefectureNamed(provinceCode, place) {
   return best;
 }
 
+// 港澳台的区县/城市名只认本特别行政区内的数据：老数据带明确省码但没有 prefecture 时，
+// 「东区」「大同区」「中山区」等香港/台湾区县不能被大陆同名区县别名抢到四川、黑龙江等地
+function specialPlaceMatch(code, place) {
+  const index = PREFECTURE_INDEX[code];
+  const value = String(place || '').trim();
+  if (!index || !value) return false;
+  for (let i = 0; i < index.list.length; i++) {
+    const item = index.list[i];
+    if (item.name === value || matchesPrefectureFullName(value, item.name)) return true;
+    if (prefectureAliases(item).indexOf(value) >= 0) return true;
+  }
+  return false;
+}
+
 // 旧记录本身能推导出的省份/地级市上下文：示例旅程与旧数据没有 provinceCode/prefecture 字段，
 // 编辑/补充改地点时先用记录本身补齐上下文，避免旧坐标被沿用到新城市、或同名区县失去归属
 // 异常存储/链接里的国家编码可能是数值 0、NaN 或字符串 '0'：都不是合法国家编码，
@@ -353,9 +368,10 @@ function attributionContext(visit) {
   const pref = prefectureForVisit(source);
   const storedProvince = validProvinceCode(source.provinceCode);
   const storedPref = typeof source.prefecture === 'string' ? source.prefecture.trim() : '';
+  // 解析结果优先，解析不出来时才回退到记录里存的旧字段；盲信过期省码会把杭州的旅程标成四川
   return {
-    provinceCode: storedProvince || (province ? province.code : ''),
-    prefecture: storedPref || (pref ? pref.name : '')
+    provinceCode: province ? province.code : storedProvince,
+    prefecture: pref ? pref.name : storedPref
   };
 }
 
@@ -393,10 +409,17 @@ function resolveVisitAttribution(visit) {
   } else if (!contextProvince && contextPref) {
     prefecture = contextPref;
   }
-  const hasLon = source.lon !== null && source.lon !== undefined && source.lon !== '';
-  const hasLat = source.lat !== null && source.lat !== undefined && source.lat !== '';
-  const lon = hasLon ? Number(source.lon) : NaN;
-  const lat = hasLat ? Number(source.lat) : NaN;
+  // 坐标只认有限数值或非空数值字符串：空白串、数组、布尔经 Number() 会悄悄变成 0/1 写回存储
+  const coordNumber = (value) => {
+    if (typeof value === 'number') return isFinite(value) ? value : NaN;
+    if (typeof value === 'string' && value.trim() !== '') {
+      const n = Number(value.trim());
+      return isFinite(n) ? n : NaN;
+    }
+    return NaN;
+  };
+  const lon = coordNumber(source.lon);
+  const lat = coordNumber(source.lat);
   let keepCoords = isFinite(lon) && isFinite(lat);
   if (keepCoords) {
     if (contextProvince && provinceCode !== contextProvince) keepCoords = false;
@@ -649,6 +672,10 @@ function provinceForVisit(visit) {
       countryId: '156',
       countryZh: '中国'
     };
+  }
+  // 明确省码是港澳台时，本特别行政区内的城市/区县名优先于大陆同名区县别名（东区、大同区等）
+  if (explicitProvince && SPECIAL_BY_CODE[explicitProvince.code] && specialPlaceMatch(explicitProvince.code, place)) {
+    return explicitProvince;
   }
   if (explicitProvince && storedPref) {
     const explicitIndex = PREFECTURE_INDEX[explicitProvince.code];

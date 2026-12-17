@@ -205,7 +205,7 @@ check('per-visit missing counts stay separate between visits',
     perVisitCleaned.missingByVisit['pv-b'].photos === 0 && perVisitCleaned.missingByVisit['pv-b'].videos === 1,
   JSON.stringify(perVisitCleaned.missingByVisit));
 
-// 异常字段类型：非字符串的 place 视为无效记录，其余可选字段统一归一为空串。
+// 异常字段类型：非字符串的 place 视为无效记录；空/纯空白 place 是合法的空地点旅程（导出会 trim 成 ''），恢复时保留。
 const dirty = backup.parseBackup(JSON.stringify({
   app: 'planet-journal',
   version: 1,
@@ -215,12 +215,20 @@ const dirty = backup.parseBackup(JSON.stringify({
     { id: 'v-ok', countryId: '156', place: '杭州', note: 42, date: 20240101, countryZh: { x: 1 }, countryEn: ['Hangzhou'] }
   ]
 }));
-check('non-string and blank place rejected', dirty.ok && dirty.visits.length === 1 && dirty.invalid === 2,
-  JSON.stringify({ len: dirty.visits.length, invalid: dirty.invalid }));
+check('non-string place rejected while blank place kept as empty-place journey',
+  dirty.ok && dirty.visits.length === 2 && dirty.invalid === 1 &&
+    dirty.visits[0].id === 'v-blank' && dirty.visits[0].place === '',
+  JSON.stringify({ len: dirty.visits.length, invalid: dirty.invalid, first: dirty.visits[0] }));
 check('non-string optional fields normalized to empty strings',
-  dirty.visits[0].note === '' && dirty.visits[0].date === '' && dirty.visits[0].countryZh === '' && dirty.visits[0].countryEn === '',
-  JSON.stringify(dirty.visits[0]));
-check('valid place kept as string', dirty.visits[0].place === '杭州', dirty.visits[0].place);
+  dirty.visits[1].note === '' && dirty.visits[1].date === '' && dirty.visits[1].countryZh === '' && dirty.visits[1].countryEn === '',
+  JSON.stringify(dirty.visits[1]));
+check('valid place kept as string', dirty.visits[1].place === '杭州', dirty.visits[1].place);
+const blankRoundTrip = backup.parseBackup(JSON.stringify(backup.buildBackup([
+  { id: 'v-empty', countryId: '156', place: '', date: '2025-08-12', photos: [], videos: [] }
+])));
+check('exported empty-place journey survives backup round-trip',
+  blankRoundTrip.ok && blankRoundTrip.visits.length === 1 && blankRoundTrip.invalid === 0 && blankRoundTrip.visits[0].place === '',
+  JSON.stringify(blankRoundTrip));
 const dirtyExport = backup.buildBackup([{ id: 'v-x', countryId: '156', place: '杭州', note: 99, date: 2024 }], 0);
 check('export coerces non-string fields', dirtyExport.visits[0].note === '' && dirtyExport.visits[0].date === '', JSON.stringify(dirtyExport.visits[0]));
 

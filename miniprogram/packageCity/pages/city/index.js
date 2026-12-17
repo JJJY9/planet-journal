@@ -43,6 +43,14 @@ function shareTitle(d) {
   return d.place + (d.countryZh ? ' · ' + d.countryZh : '') + ' 的旅程手账';
 }
 
+// 导航标题：空地点旅程没有地名，不能拼出「 · 中国」这种带孤立分隔符的标题
+function navTitle(d) {
+  const place = String(d.place || '').trim();
+  const countryZh = String(d.countryZh || '').trim();
+  if (place && countryZh) return place + ' · ' + countryZh;
+  return place || countryZh || '旅程';
+}
+
 Page({
   data: {
     countryId: '',
@@ -90,7 +98,9 @@ Page({
     const place = decode(options.place);
     // 分享/旧链接里可能带数值 0/NaN 或 '0' 的国家编码：按缺失编码留空串，与 store.countryKey 的国内 156 口径一致
     const countryId = chinaUtil.countryCode(options.countryId);
-    const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
+    // 境外编码的链接即使残留省份编码也不回退：境外旅程解析不到国内省份，沿用会把整页过滤成空相册
+    const domestic = !countryId || countryId === '156' || countryId === '158';
+    const explicitProvince = domestic ? chinaUtil.validProvinceCode(decode(options.provinceCode)) : '';
     const province = chinaUtil.provinceForVisit({
       countryId: countryId,
       place: place,
@@ -220,11 +230,15 @@ Page({
       }));
     } else {
       let matches = store.byPlace(source, d.countryId, d.place, d.lon, d.lat);
+      // 与翻页手账/海报/我的小书分组口径一致：带省份编码的小书只收能归到该省的旅程；
+      // 无省份编码的空地点小书只收同样归不到省的旅程，台湾与大陆的空地点相册不再互相混入
       if (d.provinceCode) {
         matches = matches.filter((visit) => {
           const province = chinaUtil.provinceForVisit(visit);
-          return !province || province.code === d.provinceCode;
+          return !!province && province.code === d.provinceCode;
         });
+      } else if (!String(d.place || '').trim()) {
+        matches = matches.filter((visit) => !chinaUtil.provinceForVisit(visit));
       }
       allRaw = store.byDateDesc(matches);
     }
@@ -251,8 +265,7 @@ Page({
         loaded: true,
         guest: true
       });
-      if (d.countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + d.countryZh });
-      else wx.setNavigationBarTitle({ title: d.place || '旅程' });
+      wx.setNavigationBarTitle({ title: navTitle(d) });
       return;
     }
     const cityName = this.prefecture ? this.prefecture.name : '';
@@ -274,7 +287,7 @@ Page({
     let totalVideos = 0;
     for (let i = 0; i < yearRaw.length; i++) {
       favoriteCount += favoriteUtil.prune(yearRaw[i]).length;
-      totalPhotos += (Array.isArray(yearRaw[i].photos) ? yearRaw[i].photos : []).filter((path) => photoUtil.resolvePhotoPath(path)).length;
+      totalPhotos += photoUtil.effectivePhotos(yearRaw[i].photos).filter((path) => photoUtil.resolvePhotoPath(path)).length;
       totalVideos += photoUtil.effectiveVideos(yearRaw[i].videos).length;
     }
     const activeFilter = d.activeFilter === 'favorites' && favoriteCount ? 'favorites' : 'all';
@@ -292,10 +305,15 @@ Page({
       // 异常存储里 photos/videos 可能不是数组（字符串/对象）：按空列表处理，页面不再在 .map 上崩溃
       const rawPhotos = Array.isArray(v.photos) ? v.photos : [];
       const rawVideos = Array.isArray(v.videos) ? v.videos : [];
+      // 同段旅程重复的照片路径只展示一次（与 effectivePhotos/精选/翻页手账/备份导出口径一致），
+      // rawIndex 仍保留首次出现的原始下标，删除/排序能对准存储里的真实位置
+      const seenPhotoPaths = Object.create(null);
       const photos = rawPhotos
         .map((path, rawIndex) => {
+          if (typeof path !== 'string' || !path || seenPhotoPaths[path]) return null;
           const src = photoUtil.resolvePhotoPath(path);
           if (!src) return null;
+          seenPhotoPaths[path] = true;
           const thumbPath = ownText(photoThumbs, path);
           return {
             src: src,
@@ -385,8 +403,7 @@ Page({
       loaded: true,
       guest: false
     });
-    if (d.countryZh) wx.setNavigationBarTitle({ title: d.place + ' · ' + d.countryZh });
-    else wx.setNavigationBarTitle({ title: d.place || '旅程' });
+    wx.setNavigationBarTitle({ title: navTitle(d) });
   },
 
   persistError() {
@@ -710,9 +727,11 @@ Page({
     const raw = store.get(visit.id);
     if (!raw || !raw.photos || !raw.photos[rawIndex]) return;
     const isFavorite = favoriteUtil.has(raw, raw.photos[rawIndex]);
+    // 示例占位图是包内演示插画，不作为分享图片（与翻页手账/精选/我的页同一口径）
+    const isSeed = store.isSeedPhoto(raw.photos[rawIndex]);
     // wx.showActionSheet 最多 6 项：排序/封面收进二级菜单
     const actions = [isFavorite ? '取消精选' : '加入精选', '排序与封面', '写备注'];
-    if (wx.showShareImageMenu) actions.push('分享照片');
+    if (wx.showShareImageMenu && !isSeed) actions.push('分享照片');
     actions.push('删除照片');
     wx.showActionSheet({
       itemList: actions,
@@ -725,6 +744,10 @@ Page({
         } else if (action === '写备注') {
           this.editPhotoNote(e);
         } else if (action === '分享照片') {
+          if (store.isSeedPhoto(raw.photos[rawIndex])) {
+            wx.showToast({ title: '示例图片不能分享', icon: 'none' });
+            return;
+          }
           photoUtil.prepareForAlbum(raw.photos[rawIndex], 'image').then((file) => {
             if (this.unloaded) {
               photoUtil.cleanupAlbumFile(file);
