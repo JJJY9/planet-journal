@@ -51,7 +51,7 @@ Page({
       place: textOf(visit.place),
       date: chinaUtil.validDate(visit.date),
       note: textOf(visit.note),
-      region: province ? province.name : (visit.countryZh || ''),
+      region: province ? province.name : textOf(visit.countryZh),
       photoCount: photoCount,
       videoCount: videoCount,
       loaded: true

@@ -300,5 +300,27 @@ check('legacy resume path without provinceCode keeps matching by name',
     [hainanVisits[1]]
   ) === true);
 
+// 异常存储里地点/国家名称不是字符串、坐标是脏值：小书用字符串兜底，不出现 [object Object] 或 NaN
+const dirtyFieldBooks = books.buildBooks([
+  { id: 'b-odd-1', countryId: '124', countryZh: { bad: 1 }, place: { bad: 1 }, date: '2025-01-01', photos: ['a'], videos: [], lon: 'abc', lat: 'def' },
+  { id: 'b-odd-2', countryId: '124', countryZh: '加拿大', place: '维多利亚', date: '2025-01-02', photos: ['b'], videos: [], lon: '123.4', lat: '48.4' }
+], () => 'cover');
+const dirtyForeign = dirtyFieldBooks.find((b) => b.name === '旅行');
+const numericCoords = dirtyFieldBooks.find((b) => b.name === '维多利亚');
+check('books fall back to string place and countryZh for dirty fields',
+  dirtyFieldBooks.length === 2 && !!dirtyForeign && dirtyForeign.place === '' &&
+    dirtyForeign.countryZh === '中国' && dirtyForeign.provinceName === '' &&
+    dirtyForeign.lon === null && dirtyForeign.lat === null && dirtyForeign.countryId === '124',
+  JSON.stringify(dirtyForeign));
+check('books keep finite numeric string coords as numbers',
+  !!numericCoords && numericCoords.lon === 123.4 && numericCoords.lat === 48.4,
+  JSON.stringify(numericCoords));
+const numericCountryBooks = books.buildBooks([
+  { id: 'b-num-country', countryId: 156, countryZh: '中国', place: '成都', date: '2025-01-01', photos: ['n'], videos: [] }
+], () => '');
+check('books normalize numeric countryId to string',
+  numericCountryBooks.length === 1 && numericCountryBooks[0].countryId === '156',
+  JSON.stringify(numericCountryBooks[0] && numericCountryBooks[0].countryId));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

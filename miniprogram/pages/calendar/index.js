@@ -4,6 +4,22 @@ const chinaUtil = require('../../utils/china');
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
+// 异常存储里地点/国家名称可能是对象或数字：只认字符串，当天旅程列表与跳转参数不出现 [object Object]
+function textOf(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+function idText(value) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
+// 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
+function numOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 Page({
   data: {
     years: [],
@@ -103,12 +119,14 @@ Page({
       return;
     }
     const open = (visit) => {
-      let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(visit.countryId || '') +
-        '&place=' + encodeURIComponent(visit.place || '') +
-        '&countryZh=' + encodeURIComponent(visit.countryZh || '') +
-        '&provinceCode=' + encodeURIComponent(visit.provinceCode || '') +
-        '&prefecture=' + encodeURIComponent(visit.prefecture || '');
-      if (visit.lon != null && visit.lat != null) url += '&lon=' + visit.lon + '&lat=' + visit.lat;
+      const lon = numOrNull(visit.lon);
+      const lat = numOrNull(visit.lat);
+      let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(idText(visit.countryId)) +
+        '&place=' + encodeURIComponent(textOf(visit.place)) +
+        '&countryZh=' + encodeURIComponent(textOf(visit.countryZh)) +
+        '&provinceCode=' + encodeURIComponent(textOf(visit.provinceCode)) +
+        '&prefecture=' + encodeURIComponent(textOf(visit.prefecture));
+      if (lon !== null && lat !== null) url += '&lon=' + lon + '&lat=' + lat;
       if (this.fromShare) url += '&from=share';
       wx.navigateTo({
         url: url,
@@ -122,7 +140,7 @@ Page({
     const shown = visits.length > 6 ? visits.slice(0, 5) : visits;
     const items = shown.map((v) => {
       const province = chinaUtil.provinceForVisit(v);
-      return (v.place || '旅程') + ' · ' + (province ? province.name : (v.countryZh || ''));
+      return (textOf(v.place) || '旅程') + ' · ' + (province ? province.name : textOf(v.countryZh));
     });
     if (visits.length > 6) items.push('查看全部旅程');
     wx.showActionSheet({

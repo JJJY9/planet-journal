@@ -333,8 +333,9 @@ function resolveVisitAttribution(visit) {
   const source = visit || {};
   const countryId = String(source.countryId || '');
   const place = String(source.place || '').trim();
-  const contextProvince = String(source.provinceCode || '');
-  const contextPref = String(source.prefecture || '').trim();
+  // 异常存储里的省份编码/地级市可能是对象、数字或原型键：只认合法省码与字符串，不把脏值写回归属结果
+  const contextProvince = validProvinceCode(source.provinceCode);
+  const contextPref = typeof source.prefecture === 'string' ? source.prefecture.trim() : '';
   const province = provinceForVisit({
     countryId: countryId,
     place: place,

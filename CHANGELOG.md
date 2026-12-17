@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 异常存储字段容错覆盖剩余页面与书架：恢复备份等带来的异常记录里，地点/国家名称/备注不是字符串、省份编码或地级市是对象/原型键、坐标不是有限数值时，我的小书书架（`utils/books.js` 的 `buildBooks`）书名、省份名与国家名只认字符串，不再拼出 `[object Object]` 或把数字/对象地点当成书名，`countryId` 归一为字符串，境外书的 `lon`/`lat` 只接受有限数值（数字字符串转成数字，`abc`/`NaN` 等按没有坐标处理）；旅行日历当天多段旅程的操作表与打开城市页的链接、我的页占用排行与城市页链接、精选瞬间列表与跳转（境外异常地点也不再被当成一座城市计数）、首页「那年今日」回忆卡片与跳转、编辑页的归属区域、添加页补充模式的国家标题与保存写回，都统一只认字符串与有限数值：显示与链接里不出现 `[object Object]`、`NaN` 或 `undefined`，补充保存时不再把异常存储里的脏坐标、脏省码/地级市原样写回。`utils/china.js` 的 `resolveVisitAttribution` 把上下文省份编码收窄为 `validProvinceCode` 认可的省码、地级市只认字符串。`scripts/test-pages.mjs` 补 8 条、`scripts/test-books.mjs` 补 3 条、`scripts/test-provinces.mjs` 补 1 条回归。
+
 - 翻页手账/海报/城市页链接参数与异常存储字段容错：翻页手账（`pages/flipbook`）与海报（`pages/poster`）解析链接里的 `lon`/`lat` 时改为只接受有限数值，`lon=abc` 这类异常坐标按没有坐标处理，不再以 `NaN` 参与坐标兜底匹配或被转发/回跳链接继续带出（与城市页同一口径）；城市页 `onLoad` 的 `provinceCode` 走 `chinaUtil.validProvinceCode` 校验，`provinceCode=constructor` 之类脏参数不再命中原型属性写进页面与转发链接。异常存储里的 `place`/`note`/`countryZh` 不是字符串时，旅程列表、城市页、翻页手账、海报（含年度/月度海报的地名汇总）统一只认字符串或退回占位，不再把 `[object Object]` 显示在页面、写进海报或被当成一座城市计数。`utils/store.js` 的 `get/update/remove` 对 id 改为按字符串比对，数字 id 的异常旅程也能被城市页批量删除、编辑页与旅程页正常打开（与 `merge` 的对象键去重口径一致）。`scripts/test-store.mjs` 补 3 条、`scripts/test-pages.mjs` 补 7 条回归。
 
 - 地图点按坐标换算与重叠光点修正：全国/省份/城市三张地图的触摸事件缺少画布相对 `x/y` 时，不再使用初始化时测量的旧画布 `rect`（页面滚动后 `rect.top` 已变化，落点会整体偏移），改为在 `touchend` 时现测画布位置，起止两点用同一份新 `rect` 换算，既有轻点位移判断不受滚动影响；异步测量返回前组件已销毁或又发生了新的触摸时丢弃旧点按。中心坐标完全相同的城市（新疆博尔塔拉与双河共用 `82.221, 44.708`）在全国地图与省份地图上光点完全重叠、只能点中排在前面那个，新增 `spreadOverlap` 把完全重合的光点轻微错开（只动真正重叠的点，近邻不同城市不移动），两个城市都能分别点亮和点按。`map.js` 新增 `snapshotTouch`/`touchPointOf`/`resolveTap`/`spreadOverlap` 并由三个地图组件共用，`scripts/test-map.mjs` 补充 11 条回归。
