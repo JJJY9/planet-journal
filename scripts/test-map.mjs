@@ -392,6 +392,12 @@ check('province-map hint anchored right to avoid overlap with review number',
   reviewAtLeft && /right\s*:/.test(provinceHintCss) && /text-align\s*:\s*right/.test(provinceHintCss) && !/left\s*:\s*0\s*;/.test(provinceHintCss),
   provinceHintCss);
 
+// 空足迹提示浮层覆盖在画布底部，必须不拦截点按（否则首次点海南等南部省份没有响应）
+const chinaWxss = fs.readFileSync('miniprogram/components/china-map/index.wxss', 'utf8');
+const mapEmptyCss = (chinaWxss.match(/\.map-empty\s*\{[^}]*\}/) || [''])[0];
+check('china-map empty overlay does not block canvas taps',
+  /pointer-events\s*:\s*none/.test(mapEmptyCss), mapEmptyCss);
+
 // —— 组件销毁（detached）后不再执行挂起的定时器与异步回调 ——
 const realSetTimeout = global.setTimeout;
 const realClearTimeout = global.clearTimeout;
@@ -479,6 +485,27 @@ check('china-map detached clears export retry timer', fakeTimers[0].cleared === 
 pendingFail.fail();
 check('china-map failure callback after detach schedules nothing', fakeTimers.length === 1);
 
+// china-map：导出进行中地图又重绘，旧画面的快照不能写回分享图，需按最新画面再导一次
+useFakeTimers();
+const staleExportOpts = [];
+global.wx.canvasToTempFilePath = (opts) => { staleExportOpts.push(opts); };
+const cmStale = makeInstance(chinaDef);
+cmStale.canvas = {};
+cmStale.scheduleExport();
+fakeTimers[0].fn();
+check('china-map starts export from scheduled timer', staleExportOpts.length === 1 && cmStale.exporting === true);
+cmStale.scheduleExport();
+staleExportOpts[0].success({ tempFilePath: 'old-map.jpg' });
+check('china-map stale export snapshot is not kept as share image',
+  cmStale.mapImage === '' && cmStale.exporting === false && fakeTimers.length === 3 && fakeTimers[2].ms === 0,
+  JSON.stringify({ image: cmStale.mapImage, timers: fakeTimers.map((t) => t.ms) }));
+fakeTimers[2].fn();
+staleExportOpts[1].success({ tempFilePath: 'new-map.jpg' });
+check('china-map re-exports and keeps latest share image',
+  cmStale.mapImage === 'new-map.jpg' && staleExportOpts.length === 2 && cmStale.exportPending === false,
+  JSON.stringify({ image: cmStale.mapImage, calls: staleExportOpts.length }));
+chinaDef.lifetimes.detached.call(cmStale);
+
 // china-map：initCanvas 重试定时器与销毁后的 draw
 useFakeTimers();
 const cmInit = makeInstance(chinaDef);
@@ -518,6 +545,49 @@ check('province-map detached clears delayed redraw timer', fakeTimers[0].cleared
 pmCanvas.images[0].onload();
 check('province-map texture callback after detach does nothing',
   fakeTimers.length === 1 && pmDraws === 1 && pmInit.lowTexture === undefined);
+
+// ready 与 pageLifetimes.show 可能同时触发 initCanvas：异步查询返回前只允许一条初始化链
+const pmPendingQueries = [];
+const deferredSelectorQuery = () => {
+  const q = {
+    select() { return q; },
+    fields() { return q; },
+    boundingClientRect(cb) { cb({ left: 0, top: 0 }); return q; },
+    exec(cb) { pmPendingQueries.push(cb); }
+  };
+  return q;
+};
+const pmDoubleCanvas = fakeCanvas();
+const pmDouble = makeInstance(provinceDef);
+pmDouble.createSelectorQuery = deferredSelectorQuery;
+pmDouble.initCanvas();
+pmDouble.initCanvas();
+check('province-map concurrent initCanvas only queries once',
+  pmPendingQueries.length === 1 && pmDouble.initing === true,
+  JSON.stringify({ queries: pmPendingQueries.length, initing: pmDouble.initing }));
+pmDouble.setData = (patch) => Object.assign(pmDouble.data, patch);
+pmDouble.draw = () => {};
+pmPendingQueries[0]([{ node: pmDoubleCanvas, width: 200, height: 160 }]);
+check('province-map initCanvas clears initing after query resolves',
+  pmDouble.initing === false && pmDouble.ctx !== undefined, JSON.stringify({ initing: pmDouble.initing }));
+provinceDef.lifetimes.detached.call(pmDouble);
+const cityPendingQueries = [];
+const cityDouble = makeInstance(cityDef);
+cityDouble.createSelectorQuery = () => {
+  const q = {
+    select() { return q; },
+    fields() { return q; },
+    boundingClientRect(cb) { cb({ left: 0, top: 0 }); return q; },
+    exec(cb) { cityPendingQueries.push(cb); }
+  };
+  return q;
+};
+cityDouble.initCanvas();
+cityDouble.initCanvas();
+check('city-map concurrent initCanvas only queries once',
+  cityPendingQueries.length === 1 && cityDouble.initing === true,
+  JSON.stringify({ queries: cityPendingQueries.length, initing: cityDouble.initing }));
+cityDef.lifetimes.detached.call(cityDouble);
 
 useFakeTimers();
 const pmCanvas2 = fakeCanvas();
@@ -572,6 +642,40 @@ cityDraw.height = 100;
 cityDef.lifetimes.detached.call(cityDraw);
 cityDraw.draw();
 check('city-map draw is a no-op after detach', cityCleared === 0);
+
+// province-map：按方位筛选时只命中当前方向的城市光点，与列表口径一致
+const provinceGradient = { addColorStop() {} };
+const provinceDrawCtx = new Proxy({}, {
+  get(target, key) {
+    if (key in target) return target[key];
+    if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => provinceGradient;
+    if (key === 'measureText') return () => ({ width: 10 });
+    return () => {};
+  },
+  set() { return true; }
+});
+const makeProvinceDraw = (focusDirection) => {
+  const inst = makeInstance(provinceDef);
+  inst.data = Object.assign({}, provinceDef.data, {
+    code: '32', color: '#FF7A18', focusDirection: focusDirection, reviewNumber: '', source: '',
+    cities: [
+      { name: '成都', lon: 104.06, lat: 30.67, direction: 'north', visited: true },
+      { name: '攀枝花', lon: 101.72, lat: 26.58, direction: 'south', visited: true }
+    ]
+  });
+  inst.ctx = provinceDrawCtx;
+  inst.width = 200;
+  inst.height = 160;
+  return inst;
+};
+const pmAllFocus = makeProvinceDraw('all');
+pmAllFocus.draw();
+const pmNorthFocus = makeProvinceDraw('north');
+pmNorthFocus.draw();
+check('province-map hit areas follow active direction filter',
+  pmAllFocus.hitAreas.length === 2 && pmNorthFocus.hitAreas.length === 1 &&
+    pmNorthFocus.hitAreas[0].city.name === '成都',
+  JSON.stringify({ all: pmAllFocus.hitAreas.length, north: pmNorthFocus.hitAreas.map((a) => a.city.name) }));
 restoreTimers();
 
 // —— 城市地图取景：三沙市管辖到南沙群岛（约 4°N），不能被全国主图 17.5°N 的南界裁掉 ——

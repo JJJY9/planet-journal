@@ -1673,6 +1673,75 @@ delete wx.canvasToTempFilePath;
 delete wx.previewImage;
 delete wx.saveImageToPhotosAlbum;
 
+// —— 海报：链接地点去空白、作废缓存同步清 data、缺保存相册接口不锁死按钮、等待图片期间只保留一条重试链 ——
+storage[store.KEY] = [
+  { id: 'pad-city', countryId: '156', countryZh: '中国', place: '我家小镇', date: '2025-05-01',
+    photos: ['local://photos/pad1.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const paddedPoster = instantiate(posterConfig);
+paddedPoster.onLoad({ countryId: '156', place: encodeURIComponent(' 我家小镇 '), countryZh: encodeURIComponent('中国'), provinceCode: '' });
+check('poster city mode trims padded place from share link',
+  paddedPoster.data.place === '我家小镇' && paddedPoster.query.place === '我家小镇',
+  JSON.stringify({ place: paddedPoster.data.place, query: paddedPoster.query && paddedPoster.query.place }));
+
+const invalidPosterCache = instantiate(posterConfig);
+invalidPosterCache.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+invalidPosterCache.setData({ posterPath: 'stale-placeholder.jpg' });
+invalidPosterCache.posterPath = '';
+invalidPosterCache.invalidatePoster();
+check('poster invalidatePoster clears data.posterPath as well',
+  invalidPosterCache.data.posterPath === '' && invalidPosterCache.posterPath === '',
+  JSON.stringify({ data: invalidPosterCache.data.posterPath, inst: invalidPosterCache.posterPath }));
+
+const noApiPoster = instantiate(posterConfig);
+noApiPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+noApiPoster.canvas = {};
+noApiPoster.posterPath = 'cached.jpg';
+const toastsBeforeNoApi = toasts.length;
+noApiPoster.saveToAlbum();
+check('poster saveToAlbum releases lock when album API is missing',
+  noApiPoster.data.saving === false && toasts.length === toastsBeforeNoApi + 1,
+  JSON.stringify({ saving: noApiPoster.data.saving, toasts: toasts.length - toastsBeforeNoApi }));
+
+const pendingPosterCalls = [];
+wx.canvasToTempFilePath = (opts) => { pendingPosterCalls.push(opts); };
+const pendingPreviews = [];
+wx.previewImage = (opts) => { pendingPreviews.push(opts); };
+const pendingWaitPoster = instantiate(posterConfig);
+pendingWaitPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+pendingWaitPoster.canvas = {};
+pendingWaitPoster.ctx = fakeCtx;
+pendingWaitPoster.width = 375;
+pendingWaitPoster.height = 600;
+pendingWaitPoster.dpr = 2;
+pendingWaitPoster.images = [];
+pendingWaitPoster.imagesPending = 2;
+pendingWaitPoster.previewPoster();
+const firstRetryTimer = pendingWaitPoster.retryTimer;
+pendingWaitPoster.previewPoster();
+check('poster pending export keeps one retry chain for repeated previews',
+  !!firstRetryTimer && pendingWaitPoster.retryTimer === firstRetryTimer &&
+    (pendingWaitPoster.exportWaiters || []).length === 2 && pendingPosterCalls.length === 0,
+  JSON.stringify({
+    same: pendingWaitPoster.retryTimer === firstRetryTimer,
+    waiters: (pendingWaitPoster.exportWaiters || []).length,
+    calls: pendingPosterCalls.length
+  }));
+clearTimeout(firstRetryTimer);
+pendingWaitPoster.retryTimer = null;
+pendingWaitPoster.imagesPending = 0;
+pendingWaitPoster.exportPoster();
+check('poster pending waiters share a single export',
+  pendingPosterCalls.length === 1 && pendingPreviews.length === 0,
+  JSON.stringify({ calls: pendingPosterCalls.length, previews: pendingPreviews.length }));
+pendingPosterCalls.pop().success({ tempFilePath: 'shared-poster.jpg' });
+check('poster waiters all receive the shared export result',
+  pendingPreviews.length === 2 && pendingPreviews.every((p) => p.urls[0] === 'shared-poster.jpg') &&
+    pendingWaitPoster.data.posterPath === 'shared-poster.jpg',
+  JSON.stringify({ previews: pendingPreviews.length, data: pendingWaitPoster.data.posterPath }));
+delete wx.canvasToTempFilePath;
+delete wx.previewImage;
+
 // —— 统计页年度行：这一年已有无媒体旅程时，弹窗说明真实原因并去全部旅程 ——
 storage[store.KEY] = [
   { id: 'ins1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
@@ -1762,6 +1831,21 @@ check('manual next stops auto play timer',
   autoFlip.data.autoPlay === false && autoFlip.autoTimer === null,
   JSON.stringify({ autoPlay: autoFlip.data.autoPlay, timer: autoFlip.autoTimer }));
 if (autoFlip.flipTimer) clearTimeout(autoFlip.flipTimer);
+// 自动翻阅中直接返回：卸载时只停定时器，不再对已卸载页面 setData
+const unloadAutoFlip = instantiate(flipbookConfig);
+unloadAutoFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+unloadAutoFlip.setData({ autoPlay: true });
+unloadAutoFlip.autoTimer = setInterval(() => {}, 100000);
+let unloadAutoSetData = 0;
+const unloadAutoOrigSetData = unloadAutoFlip.setData;
+unloadAutoFlip.setData = function (patch, cb) {
+  unloadAutoSetData++;
+  return unloadAutoOrigSetData.call(this, patch, cb);
+};
+unloadAutoFlip.onUnload();
+check('flipbook unload stops autoplay without setData on unloaded page',
+  unloadAutoSetData === 0 && unloadAutoFlip.autoTimer === null,
+  JSON.stringify({ setData: unloadAutoSetData, timer: unloadAutoFlip.autoTimer }));
 const multiFlip = instantiate(flipbookConfig);
 multiFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
 const multiIndexBefore = multiFlip.data.index;

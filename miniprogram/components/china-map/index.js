@@ -241,6 +241,7 @@ Component({
       if (!this.canvas || typeof wx.canvasToTempFilePath !== 'function') return;
       // 地图内容已经变化，旧分享图立即失效，避免分享到上一版。
       this.mapImage = '';
+      this.drawSeq = (this.drawSeq || 0) + 1;
       this.exportTries = 0;
       if (this.exportTimer) clearTimeout(this.exportTimer);
       this.exportTimer = setTimeout(() => this.exportMapImage(), 300);
@@ -253,6 +254,7 @@ Component({
         return;
       }
       this.exporting = true;
+      const seq = this.drawSeq || 0;
       try {
         wx.canvasToTempFilePath({
           canvas: this.canvas,
@@ -261,9 +263,12 @@ Component({
           success: (res) => {
             this.exporting = false;
             if (this.disposed) return;
-            this.mapImage = res.tempFilePath;
+            // 导出期间地图又重绘过：这是旧画面的快照，不能写回分享图，改为针对最新画面再导一次
+            if ((this.drawSeq || 0) !== seq) this.exportPending = true;
+            else this.mapImage = res.tempFilePath;
             if (this.exportPending) {
               this.exportPending = false;
+              if (this.exportTimer) clearTimeout(this.exportTimer);
               this.exportTimer = setTimeout(() => this.exportMapImage(), 0);
             }
           },

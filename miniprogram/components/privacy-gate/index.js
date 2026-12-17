@@ -23,10 +23,10 @@ Component({
     // 由 app.js 的全局隐私回调调用，组件只负责展示
     showPrivacy(referrer) {
       this.lastReferrer = referrer || '';
-      if (this.data.visible) return;
       const actionText = privacyUtil.actionFor(this.lastReferrer);
       const description = privacyUtil.descriptionFor(this.lastReferrer);
-      this.triggerEvent('change', { open: true });
+      // 弹窗已显示时又有新的隐私请求进来：刷新成最新动作的文案，但不再重复派发打开事件
+      if (!this.data.visible) this.triggerEvent('change', { open: true });
       this.setData({ visible: true, actionText: actionText, description: description });
       this.loadContractName();
     },

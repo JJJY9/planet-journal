@@ -788,12 +788,13 @@ Page({
     }, 2800);
   },
 
-  stopAuto() {
+  stopAuto(silent) {
     if (this.autoTimer) {
       clearInterval(this.autoTimer);
       this.autoTimer = null;
     }
-    if (this.data.autoPlay) this.setData({ autoPlay: false });
+    // 页面卸载时只清定时器，不再对已卸载页面 setData
+    if (!silent && this.data.autoPlay) this.setData({ autoPlay: false });
   },
 
   goAdd() {
@@ -923,7 +924,7 @@ Page({
     if (this.dragTimer) clearTimeout(this.dragTimer);
     this.dragSettling = false;
     this.dragging = false;
-    this.stopAuto();
+    this.stopAuto(true);
   },
 
   shareQuery() {
