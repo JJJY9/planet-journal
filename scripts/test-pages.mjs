@@ -5281,6 +5281,26 @@ check('calendar day action sheet hides non-string place and countryZh without st
   dirtyFieldSheet.length === 2 && dirtyFieldSheet.indexOf('旅程') >= 0 && dirtyFieldSheet.indexOf('东京 · 日本') >= 0 &&
     dirtyFieldSheet.every((text) => String(text).indexOf('object') < 0),
   JSON.stringify(dirtyFieldSheet));
+// 日历当天旅程列表的国内地区标签与全部旅程同口径：吉林省「吉林市」仍带省份「吉林市 · 吉林」，
+// 省份全称本身（北京市、香港特别行政区）不重复拼接
+storage[store.KEY] = [
+  { id: 'cal-jl', countryId: '156', countryZh: '中国', place: '吉林市', date: '2025-08-13', photos: [], videos: [], createdAt: 3 },
+  { id: 'cal-bj', countryId: '156', countryZh: '中国', place: '北京市', date: '2025-08-13', photos: [], videos: [], createdAt: 2 },
+  { id: 'cal-hk', countryId: '156', countryZh: '中国', place: '香港特别行政区', date: '2025-08-13', photos: [], videos: [], createdAt: 1 }
+];
+const jilinCalendar = instantiate(calendarConfig);
+jilinCalendar.onLoad({});
+jilinCalendar.onShow();
+const jilinSheets = [];
+wx.showActionSheet = (opts) => { jilinSheets.push(opts.itemList); };
+jilinCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-13' } } });
+const jilinSheet = jilinSheets[jilinSheets.length - 1] || [];
+wx.showActionSheet = origActionSheet;
+check('calendar day action sheet keeps province for same-short-name prefecture like 吉林市',
+  jilinSheet.length === 3 && jilinSheet.indexOf('吉林市 · 吉林') >= 0 &&
+    jilinSheet.indexOf('北京市') >= 0 && jilinSheet.indexOf('香港特别行政区') >= 0 &&
+    jilinSheet.indexOf('北京市 · 北京') < 0 && jilinSheet.indexOf('吉林市') < 0,
+  JSON.stringify(jilinSheet));
 storage[store.KEY] = [
   { id: 'cal-odd-3', countryId: { bad: 1 }, countryZh: { bad: 1 }, place: { bad: 1 }, provinceCode: { bad: 1 }, prefecture: { bad: 1 }, date: '2025-08-12', photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 1 }
 ];
