@@ -153,8 +153,9 @@ Page({
         id: v.id,
         countryId: chinaUtil.countryCode(v.countryId),
         countryZh: countryZh,
-        provinceCode: typeof v.provinceCode === 'string' ? v.provinceCode : '',
-        prefecture: typeof v.prefecture === 'string' ? v.prefecture : '',
+        // 异常存储里省码/地级市可能是数值：与 china.provinceForVisit 口径一致带给城市页，点击不会落进未归类相册
+        provinceCode: chinaUtil.codeText(v.provinceCode),
+        prefecture: chinaUtil.codeText(v.prefecture),
         region: region,
         place: place,
         rawPlace: rawPlace,

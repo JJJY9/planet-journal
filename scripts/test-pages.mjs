@@ -6599,6 +6599,54 @@ check('city visit keys stay unique for missing and duplicate ids',
     new Set(keyCityList).size === 3,
   JSON.stringify(keyCityList));
 
+// —— 异常存储里省码是数值：全部旅程、首页那年今日、日历当天列表进入城市页的链接也带上省码（与我的页/精选页同口径） ——
+const numCodeDay = sameMonthDayAgo();
+storage[store.KEY] = [{
+  id: 'num-code-home', countryId: '156', countryZh: '中国', place: '洪崖洞', provinceCode: 33, prefecture: '重庆',
+  date: numCodeDay.date, photos: ['local://photos/nc-home.jpg'], videos: [], createdAt: 1
+}];
+const numCodeJourneys = instantiate(journeysConfig);
+numCodeJourneys.onShow();
+const numCodeJourneyEntry = numCodeJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), [])[0] || {};
+const numCodeJourneyNav = navUrls.length;
+numCodeJourneys.openVisit({ currentTarget: { dataset: numCodeJourneyEntry } });
+const numCodeJourneyUrl = navUrls[navUrls.length - 1] || '';
+check('journeys city link passes numeric provinceCode',
+  numCodeJourneyEntry.provinceCode === '33' && numCodeJourneyEntry.prefecture === '重庆' &&
+    navUrls.length === numCodeJourneyNav + 1 && numCodeJourneyUrl.indexOf('provinceCode=33') >= 0 &&
+    numCodeJourneyUrl.indexOf('prefecture=' + encodeURIComponent('重庆')) >= 0,
+  JSON.stringify({ entry: { provinceCode: numCodeJourneyEntry.provinceCode, prefecture: numCodeJourneyEntry.prefecture }, url: numCodeJourneyUrl }));
+
+storage[store.KEY] = [{
+  id: 'num-code-cal', countryId: '156', countryZh: '中国', place: '洪崖洞', provinceCode: 33, prefecture: '重庆',
+  date: '2025-08-12', photos: ['local://photos/nc-cal.jpg'], videos: [], createdAt: 1
+}];
+const numCodeCalendar = instantiate(calendarConfig);
+numCodeCalendar.onLoad({});
+numCodeCalendar.onShow();
+const numCodeCalNav = navUrls.length;
+numCodeCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+const numCodeCalUrl = navUrls[navUrls.length - 1] || '';
+check('calendar day sheet passes numeric provinceCode to city page',
+  navUrls.length === numCodeCalNav + 1 && numCodeCalUrl.indexOf('provinceCode=33') >= 0 &&
+    numCodeCalUrl.indexOf('prefecture=' + encodeURIComponent('重庆')) >= 0,
+  JSON.stringify({ url: numCodeCalUrl }));
+
+storage[store.KEY] = [{
+  id: 'num-code-mem', countryId: '156', countryZh: '中国', place: '洪崖洞', provinceCode: 33, prefecture: '重庆',
+  date: numCodeDay.date, photos: ['local://photos/nc-mem.jpg'], videos: [], createdAt: 1
+}];
+const numCodeHome = instantiate(chinaConfig);
+numCodeHome.onLoad({});
+numCodeHome.onShow();
+const numCodeMemNav = navUrls.length;
+numCodeHome.openMemory();
+const numCodeMemUrl = navUrls[navUrls.length - 1] || '';
+check('home on-this-day memory card passes numeric provinceCode to city page',
+  navUrls.length === numCodeMemNav + 1 && numCodeMemUrl.indexOf('provinceCode=33') >= 0 &&
+    numCodeMemUrl.indexOf('prefecture=' + encodeURIComponent('重庆')) >= 0,
+  JSON.stringify({ url: numCodeMemUrl }));
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;
