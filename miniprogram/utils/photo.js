@@ -326,9 +326,13 @@ function effectivePhotos(value) {
 function effectiveVideos(value) {
   if (!Array.isArray(value)) return [];
   const out = [];
+  const seen = Object.create(null);
   for (let i = 0; i < value.length; i++) {
     const item = value[i];
-    if (item && typeof item === 'object' && typeof item.src === 'string' && item.src) out.push(item);
+    if (item && typeof item === 'object' && typeof item.src === 'string' && item.src && !seen[item.src]) {
+      seen[item.src] = true;
+      out.push(item);
+    }
   }
   return out;
 }
@@ -550,7 +554,16 @@ function videoItems(value) {
   return [];
 }
 
-// 同一 local:// 文件可能被多段旅程共用（恢复备份后常见）：删文件前确认没有别的记录还在引用它
+// 同一 local:// 文件可能被多段旅程共用（恢复备份后常见）：删文件前确认没有别的记录还在引用它。
+// 旧数据里的 photos//… 重复斜杠路径与归一化路径指向同一文件，两种写法都登记，避免别的记录仍以另一种写法引用时误删
+function addReference(refs, path) {
+  if (!path || typeof path !== 'string') return;
+  refs[path] = true;
+  if (path.indexOf(LOCAL_PREFIX) === 0) {
+    refs[LOCAL_PREFIX + path.slice(LOCAL_PREFIX.length).replace(/\/{2,}/g, '/')] = true;
+  }
+}
+
 function collectReferences(visits) {
   const refs = Object.create(null);
   const list = Array.isArray(visits) ? visits : [];
@@ -558,18 +571,16 @@ function collectReferences(visits) {
     const v = list[i];
     if (!v || typeof v !== 'object') continue;
     const photos = mediaPaths(v.photos);
-    for (let j = 0; j < photos.length; j++) refs[photos[j]] = true;
+    for (let j = 0; j < photos.length; j++) addReference(refs, photos[j]);
     const thumbs = v.photoThumbs;
     if (thumbs && typeof thumbs === 'object') {
       const keys = Object.keys(thumbs);
-      for (let j = 0; j < keys.length; j++) {
-        if (typeof thumbs[keys[j]] === 'string' && thumbs[keys[j]]) refs[thumbs[keys[j]]] = true;
-      }
+      for (let j = 0; j < keys.length; j++) addReference(refs, thumbs[keys[j]]);
     }
     const videos = videoItems(v.videos);
     for (let j = 0; j < videos.length; j++) {
-      if (videos[j].src) refs[videos[j].src] = true;
-      if (videos[j].thumb) refs[videos[j].thumb] = true;
+      addReference(refs, videos[j].src);
+      addReference(refs, videos[j].thumb);
     }
   }
   return refs;
@@ -755,7 +766,11 @@ function clearAllMedia() {
 function formatBytes(bytes) {
   const n = Number(bytes) || 0;
   if (n < 1024) return n + 'B';
-  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + 'KB';
+  if (n < 1024 * 1024) {
+    // 1023.5KB 起四舍五入会得到「1024KB」：进位到「1.0MB」，不出现 1024KB
+    const kb = Math.round(n / 1024);
+    if (kb < 1024) return kb + 'KB';
+  }
   return (n / (1024 * 1024)).toFixed(1) + 'MB';
 }
 

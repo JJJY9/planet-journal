@@ -28,7 +28,9 @@ function loadingTitle(current, total) {
   const cur = Math.min(all, Math.max(0, Math.floor(Number(current) || 0)));
   const text = '保存' + cur + '/' + all;
   if (charLength(text) <= SUCCESS_MAX_CHARS) return text;
-  return '保存' + Math.min(100, Math.round((cur / all) * 100)) + '%';
+  // 还没保存完时四舍五入可能到 100（如 199/200），封顶 99%，避免提前显示「保存100%」
+  const pct = Math.min(100, Math.round((cur / all) * 100));
+  return '保存' + (cur < all && pct >= 100 ? 99 : pct) + '%';
 }
 
 function success(title) {

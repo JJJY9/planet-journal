@@ -54,6 +54,10 @@ check('loading title switches to percent when text would exceed 7 chars',
   toastUtil.loadingTitle(50, 150) === '保存33%' && toastUtil.loadingTitle(0, 100) === '保存0/100' &&
     toastUtil.loadingTitle(100, 100) === '保存100%',
   JSON.stringify([toastUtil.loadingTitle(50, 150), toastUtil.loadingTitle(0, 100), toastUtil.loadingTitle(100, 100)]));
+check('loading title never shows 100% before the last item',
+  toastUtil.loadingTitle(199, 200) === '保存99%' && toastUtil.loadingTitle(999, 1000) === '保存99%' &&
+    toastUtil.loadingTitle(1, 1000) === '保存0%' && toastUtil.loadingTitle(200, 200) === '保存100%',
+  JSON.stringify([toastUtil.loadingTitle(199, 200), toastUtil.loadingTitle(999, 1000), toastUtil.loadingTitle(1, 1000), toastUtil.loadingTitle(200, 200)]));
 check('loading title clamps overflow and dirty values',
   toastUtil.loadingTitle(500, 12) === '保存12/12' && toastUtil.loadingTitle(-1, 3) === '保存0/3' &&
     toastUtil.loadingTitle(1, 0) === '保存中' && toastUtil.loadingTitle('x', 'y') === '保存中',
