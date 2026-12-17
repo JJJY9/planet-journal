@@ -91,7 +91,8 @@ Page({
       if (bytes <= 0) continue;
       storageRank.push({
         id: visits[i].id,
-        countryId: visits[i].countryId,
+        // 异常存储里旧旅程可能没有 countryId：留空串，跳转城市页才不会拼出 countryId=undefined
+        countryId: visits[i].countryId || '',
         countryZh: visits[i].countryZh || '',
         provinceCode: visits[i].provinceCode || '',
         prefecture: visits[i].prefecture || '',
@@ -222,7 +223,7 @@ Page({
     const item = this.data.topStorage[index];
     if (!item) return;
     const place = item.rawPlace != null ? item.rawPlace : item.place;
-    let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
+    let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(item.countryId || '') +
       '&place=' + encodeURIComponent(place) +
       '&countryZh=' + encodeURIComponent(item.countryZh || '') +
       '&provinceCode=' + encodeURIComponent(item.provinceCode || '') +

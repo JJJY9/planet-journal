@@ -94,11 +94,13 @@ Component({
 
   methods: {
     initCanvas() {
-      if (this.ctx || this.disposed) return;
+      if (this.ctx || this.disposed || this.initing) return;
+      this.initing = true;
       this.createSelectorQuery()
         .select('#city-canvas')
         .fields({ node: true, size: true })
         .exec((res) => {
+          this.initing = false;
           if (this.disposed) return;
           const info = res && res[0];
           if (!info || !info.node || !info.width || !info.height) {

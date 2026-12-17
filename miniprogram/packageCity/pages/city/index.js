@@ -37,6 +37,12 @@ function decode(value) {
   }
 }
 
+// 分享标题：countryZh 可能为空（旧分享链接、未归类地点），不要拼出「杭州 ·  的旅程手账」这种双空格标题
+function shareTitle(d) {
+  if (!d.place) return '我的旅行手账';
+  return d.place + (d.countryZh ? ' · ' + d.countryZh : '') + ' 的旅程手账';
+}
+
 Page({
   data: {
     countryId: '',
@@ -138,6 +144,15 @@ Page({
     } else if (cityDistricts.length && matchedDistricts < cityDistricts.length) {
       districtNote = '部分区划暂无边界 · 仍可筛选';
     }
+    // 异常存储/分享参数里的坐标可能不是数字（如 "abc"）：非有限值按没有坐标处理，
+    // 否则坐标兜底匹配和分享链接会带上 NaN 或原始脏字符串
+    const numOrNull = (value) => {
+      if (value == null || value === '') return null;
+      const n = Number(value);
+      return isFinite(n) ? n : null;
+    };
+    const lon = numOrNull(options.lon);
+    const lat = numOrNull(options.lat);
     const prefPoints = prefecture ? (prefecture.points || []).filter((p) => p && p.length >= 2) : [];
     const hasShape = !!(prefecture && ((prefecture.boundary || []).length || prefPoints.length >= 2));
     // 台湾城市与新疆新星/白杨没有单独边界数据：用省域轮廓 + 城市点做位置示意。
@@ -171,8 +186,8 @@ Page({
       activeDistrict: decode(options.district) || initialDistrict,
       activeYear: chinaUtil.validYear(decode(options.filterYear)) || 'all',
       activeFilter: decode(options.filter) === 'favorites' ? 'favorites' : 'all',
-      lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
-      lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
+      lon: lon,
+      lat: lat
     });
   },
 
@@ -1213,7 +1228,7 @@ Page({
     if (d.activeFilter === 'favorites') path += '&filter=favorites';
     path += '&from=share';
     return {
-      title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
+      title: shareTitle(d),
       path: path,
       imageUrl: d.shareImage || undefined
     };
@@ -1231,7 +1246,7 @@ Page({
     if (d.activeFilter === 'favorites') query += '&filter=favorites';
     query += '&from=share';
     return {
-      title: (d.place || '我的') + ' · ' + (d.countryZh || '') + ' 的旅程手账',
+      title: shareTitle(d),
       query: query,
       imageUrl: d.shareImage || undefined
     };

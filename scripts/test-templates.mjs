@@ -174,6 +174,11 @@ for (const pair of requiredLabels) {
   check('aria label present: ' + pair[0] + ' (' + pair[1].slice(0, 28) + ')', src.indexOf(pair[1]) >= 0);
 }
 
+// 海报访客态：「这张海报由朋友的本地照片生成」只在从朋友分享进入时显示；本机没有旅程时不能冒充朋友分享
+const posterTpl = fs.readFileSync(path.join(ROOT, 'pages/poster/index.wxml'), 'utf8');
+check('poster guest card only shows for shared links',
+  posterTpl.indexOf('<view class="guest-card" wx:if="{{!invalidLink && guestFromShare}}">') >= 0);
+
 // 读取 showToast 对象字面量里某个属性的表达式（到顶层逗号或右花括号为止）
 function propertyExpr(body, name) {
   const re = new RegExp('\\b' + name + '\\s*:');

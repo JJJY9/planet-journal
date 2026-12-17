@@ -127,11 +127,13 @@ Component({
 
   methods: {
     initCanvas() {
-      if (this.ctx || this.disposed) return;
+      if (this.ctx || this.disposed || this.initing) return;
+      this.initing = true;
       this.createSelectorQuery()
         .select('#province-canvas')
         .fields({ node: true, size: true })
         .exec((res) => {
+          this.initing = false;
           if (this.disposed) return;
           const info = res && res[0];
           if (!info || !info.node || !info.width || !info.height) {
@@ -381,7 +383,8 @@ Component({
           ctx.lineWidth = 0.8;
           ctx.stroke();
         }
-        hitAreas.push({ city: city, x: p[0], y: p[1], radius: 14 });
+        // 按方位筛选时只命中当前方向的城市，与列表一致；被淡化的其他方向光点不响应点按
+        if (focus === 'all' || inFocus) hitAreas.push({ city: city, x: p[0], y: p[1], radius: 14 });
         if (focus === 'all' || inFocus) {
           labels.push({ name: city.name, x: p[0] + 7, y: p[1] - 1, visited: city.visited });
         }

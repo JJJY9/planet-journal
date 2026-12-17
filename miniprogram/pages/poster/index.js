@@ -251,7 +251,8 @@ Page({
       return;
     }
     const countryId = options.countryId || '';
-    const place = decode(options.place);
+    // 与翻页手账一致：分享/旧链接里带首尾空白的地点名按去空白后的名字展示与重新分享
+    const place = decode(options.place).trim();
     const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
     const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place, provinceCode: explicitProvince });
     // 与翻页手账/城市页同一口径：地名能明确归位时以解析结果为准，分享/深链里过期或错写的省码不能把海报过滤成空图
@@ -487,11 +488,13 @@ Page({
   // 清掉缓存图并让尚未返回的导出作废：旧主题/旧画面的导出结果晚到时不能覆盖新海报
   invalidatePoster() {
     this.posterPath = '';
+    if (this.data.posterPath) this.setData({ posterPath: '' });
     this.exportSeq = (this.exportSeq || 0) + 1;
   },
 
   onUnload() {
     this.unloaded = true;
+    this.exportWaiters = [];
     if (this.initTimer) clearTimeout(this.initTimer);
     if (this.exportTimer) clearTimeout(this.exportTimer);
     if (this.retryTimer) clearTimeout(this.retryTimer);
@@ -553,7 +556,12 @@ Page({
           this.draw();
           if (pending === 0) {
             this.invalidatePoster();
+            // 图片都到位后由这里统一触发导出：清掉还在轮询的 retryTimer，避免和这条导出并发
             if (this.exportTimer) clearTimeout(this.exportTimer);
+            if (this.retryTimer) {
+              clearTimeout(this.retryTimer);
+              this.retryTimer = null;
+            }
             this.exportTimer = setTimeout(() => this.exportPoster(), 120);
           }
         };
@@ -563,7 +571,12 @@ Page({
           if (pending === 0) this.imagesPending = 0;
           if (pending === 0) {
             this.invalidatePoster();
+            // 图片都到位后由这里统一触发导出：清掉还在轮询的 retryTimer，避免和这条导出并发
             if (this.exportTimer) clearTimeout(this.exportTimer);
+            if (this.retryTimer) {
+              clearTimeout(this.retryTimer);
+              this.retryTimer = null;
+            }
             this.exportTimer = setTimeout(() => this.exportPoster(), 120);
           }
         };
@@ -778,18 +791,36 @@ Page({
     ctx.restore();
   },
 
+  // 导出完成后统一结算所有等待中的回调（预览/保存/自动导出）；连点不会创建多条并行导出链
+  flushExportWaiters(path) {
+    const waiters = this.exportWaiters || [];
+    this.exportWaiters = [];
+    for (let i = 0; i < waiters.length; i++) {
+      try {
+        waiters[i](path);
+      } catch (e) {}
+    }
+  },
+
   exportPoster(callback) {
+    if (typeof callback === 'function') {
+      if (!this.exportWaiters) this.exportWaiters = [];
+      this.exportWaiters.push(callback);
+    }
     if (this.unloaded) {
-      if (callback) callback('');
+      this.flushExportWaiters('');
       return;
     }
     if (this.imagesPending > 0) {
       this.exportTries = (this.exportTries || 0) + 1;
       if (this.exportTries < 50) {
-        this.retryTimer = setTimeout(() => {
-          this.retryTimer = null;
-          this.exportPoster(callback);
-        }, 120);
+        // 只保留一条重试链，后续调用只追加回调
+        if (!this.retryTimer) {
+          this.retryTimer = setTimeout(() => {
+            this.retryTimer = null;
+            this.exportPoster();
+          }, 120);
+        }
         return;
       }
       // 图片事件长时间不返回时不再无限轮询，按当前画面导出。
@@ -797,11 +828,11 @@ Page({
     }
     this.exportTries = 0;
     if (!this.canvas) {
-      if (callback) callback('');
+      this.flushExportWaiters('');
       return;
     }
     if (this.posterPath) {
-      if (callback) callback(this.posterPath);
+      this.flushExportWaiters(this.posterPath);
       return;
     }
     const seq = this.exportSeq || 0;
@@ -817,21 +848,21 @@ Page({
         // 页面已离开：旧画面的导出结果不能在新页面弹提示、调起预览或写回已卸载页面
         if (this.unloaded) return;
         if ((this.exportSeq || 0) !== seq) {
-          // 导出期间主题/画面已变，丢弃旧画面并按最新画面重新导出
-          if (callback) this.exportPoster(callback);
+          // 导出期间主题/画面已变，丢弃旧画面并按最新画面重新导出（等待中的回调保留到新导出完成）
+          this.exportPoster();
           return;
         }
         this.posterPath = res.tempFilePath;
         this.setData({ posterPath: this.posterPath });
-        if (callback) callback(this.posterPath);
+        this.flushExportWaiters(this.posterPath);
       },
       fail: () => {
         if (this.unloaded) return;
         if ((this.exportSeq || 0) !== seq) {
-          if (callback) this.exportPoster(callback);
+          this.exportPoster();
           return;
         }
-        if (callback) callback('');
+        if (this.exportWaiters && this.exportWaiters.length) this.flushExportWaiters('');
         else wx.showToast({ title: '海报生成失败', icon: 'none' });
       }
     });
@@ -846,6 +877,13 @@ Page({
       if (!path) {
         release();
         wx.showToast({ title: '海报生成失败', icon: 'none' });
+        return;
+      }
+      // 旧版基础库没有保存相册接口时不能同步抛错把按钮锁死在「生成中…」
+      if (typeof wx.saveImageToPhotosAlbum !== 'function') {
+        release();
+        wx.showToast({ title: '保存失败，可长按预览保存', icon: 'none' });
+        if (typeof wx.previewImage === 'function') wx.previewImage({ urls: [path] });
         return;
       }
       // 缓存命中时 exportPoster 会同步回调，锁定状态要一直保持到相册写入完成，连点不会保存两次

@@ -311,6 +311,22 @@ check(
   JSON.stringify({ settled: gateSettled, toast: calls.toast })
 );
 
+// 弹窗显示期间又有新的隐私请求：文案刷新为最新动作，但不重复派发打开事件
+const refreshGate = makeGate();
+let refreshEvents = 0;
+refreshGate.triggerEvent = function (name, detail) {
+  if (name === 'change' && detail && detail.open === true) refreshEvents++;
+};
+refreshGate.showPrivacy('chooseMedia');
+const firstActionText = refreshGate.data.actionText;
+refreshGate.showPrivacy('saveImageToPhotosAlbum');
+check(
+  'gate refreshes action copy when a newer privacy request arrives while visible',
+  firstActionText === '选择照片或视频' && refreshGate.data.actionText === '把图片保存到相册' &&
+    refreshGate.data.visible === true && refreshEvents === 1,
+  JSON.stringify({ first: firstActionText, next: refreshGate.data.actionText, events: refreshEvents })
+);
+
 // 隐私门销毁后，隐私设置查询回调不再 setData。
 let pendingContract = null;
 global.wx.getPrivacySetting = (opts) => {

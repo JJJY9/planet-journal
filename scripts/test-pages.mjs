@@ -1673,6 +1673,75 @@ delete wx.canvasToTempFilePath;
 delete wx.previewImage;
 delete wx.saveImageToPhotosAlbum;
 
+// —— 海报：链接地点去空白、作废缓存同步清 data、缺保存相册接口不锁死按钮、等待图片期间只保留一条重试链 ——
+storage[store.KEY] = [
+  { id: 'pad-city', countryId: '156', countryZh: '中国', place: '我家小镇', date: '2025-05-01',
+    photos: ['local://photos/pad1.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const paddedPoster = instantiate(posterConfig);
+paddedPoster.onLoad({ countryId: '156', place: encodeURIComponent(' 我家小镇 '), countryZh: encodeURIComponent('中国'), provinceCode: '' });
+check('poster city mode trims padded place from share link',
+  paddedPoster.data.place === '我家小镇' && paddedPoster.query.place === '我家小镇',
+  JSON.stringify({ place: paddedPoster.data.place, query: paddedPoster.query && paddedPoster.query.place }));
+
+const invalidPosterCache = instantiate(posterConfig);
+invalidPosterCache.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+invalidPosterCache.setData({ posterPath: 'stale-placeholder.jpg' });
+invalidPosterCache.posterPath = '';
+invalidPosterCache.invalidatePoster();
+check('poster invalidatePoster clears data.posterPath as well',
+  invalidPosterCache.data.posterPath === '' && invalidPosterCache.posterPath === '',
+  JSON.stringify({ data: invalidPosterCache.data.posterPath, inst: invalidPosterCache.posterPath }));
+
+const noApiPoster = instantiate(posterConfig);
+noApiPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+noApiPoster.canvas = {};
+noApiPoster.posterPath = 'cached.jpg';
+const toastsBeforeNoApi = toasts.length;
+noApiPoster.saveToAlbum();
+check('poster saveToAlbum releases lock when album API is missing',
+  noApiPoster.data.saving === false && toasts.length === toastsBeforeNoApi + 1,
+  JSON.stringify({ saving: noApiPoster.data.saving, toasts: toasts.length - toastsBeforeNoApi }));
+
+const pendingPosterCalls = [];
+wx.canvasToTempFilePath = (opts) => { pendingPosterCalls.push(opts); };
+const pendingPreviews = [];
+wx.previewImage = (opts) => { pendingPreviews.push(opts); };
+const pendingWaitPoster = instantiate(posterConfig);
+pendingWaitPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+pendingWaitPoster.canvas = {};
+pendingWaitPoster.ctx = fakeCtx;
+pendingWaitPoster.width = 375;
+pendingWaitPoster.height = 600;
+pendingWaitPoster.dpr = 2;
+pendingWaitPoster.images = [];
+pendingWaitPoster.imagesPending = 2;
+pendingWaitPoster.previewPoster();
+const firstRetryTimer = pendingWaitPoster.retryTimer;
+pendingWaitPoster.previewPoster();
+check('poster pending export keeps one retry chain for repeated previews',
+  !!firstRetryTimer && pendingWaitPoster.retryTimer === firstRetryTimer &&
+    (pendingWaitPoster.exportWaiters || []).length === 2 && pendingPosterCalls.length === 0,
+  JSON.stringify({
+    same: pendingWaitPoster.retryTimer === firstRetryTimer,
+    waiters: (pendingWaitPoster.exportWaiters || []).length,
+    calls: pendingPosterCalls.length
+  }));
+clearTimeout(firstRetryTimer);
+pendingWaitPoster.retryTimer = null;
+pendingWaitPoster.imagesPending = 0;
+pendingWaitPoster.exportPoster();
+check('poster pending waiters share a single export',
+  pendingPosterCalls.length === 1 && pendingPreviews.length === 0,
+  JSON.stringify({ calls: pendingPosterCalls.length, previews: pendingPreviews.length }));
+pendingPosterCalls.pop().success({ tempFilePath: 'shared-poster.jpg' });
+check('poster waiters all receive the shared export result',
+  pendingPreviews.length === 2 && pendingPreviews.every((p) => p.urls[0] === 'shared-poster.jpg') &&
+    pendingWaitPoster.data.posterPath === 'shared-poster.jpg',
+  JSON.stringify({ previews: pendingPreviews.length, data: pendingWaitPoster.data.posterPath }));
+delete wx.canvasToTempFilePath;
+delete wx.previewImage;
+
 // —— 统计页年度行：这一年已有无媒体旅程时，弹窗说明真实原因并去全部旅程 ——
 storage[store.KEY] = [
   { id: 'ins1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
@@ -1762,6 +1831,21 @@ check('manual next stops auto play timer',
   autoFlip.data.autoPlay === false && autoFlip.autoTimer === null,
   JSON.stringify({ autoPlay: autoFlip.data.autoPlay, timer: autoFlip.autoTimer }));
 if (autoFlip.flipTimer) clearTimeout(autoFlip.flipTimer);
+// 自动翻阅中直接返回：卸载时只停定时器，不再对已卸载页面 setData
+const unloadAutoFlip = instantiate(flipbookConfig);
+unloadAutoFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+unloadAutoFlip.setData({ autoPlay: true });
+unloadAutoFlip.autoTimer = setInterval(() => {}, 100000);
+let unloadAutoSetData = 0;
+const unloadAutoOrigSetData = unloadAutoFlip.setData;
+unloadAutoFlip.setData = function (patch, cb) {
+  unloadAutoSetData++;
+  return unloadAutoOrigSetData.call(this, patch, cb);
+};
+unloadAutoFlip.onUnload();
+check('flipbook unload stops autoplay without setData on unloaded page',
+  unloadAutoSetData === 0 && unloadAutoFlip.autoTimer === null,
+  JSON.stringify({ setData: unloadAutoSetData, timer: unloadAutoFlip.autoTimer }));
 const multiFlip = instantiate(flipbookConfig);
 multiFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
 const multiIndexBefore = multiFlip.data.index;
@@ -3498,6 +3582,87 @@ check('journeys list keeps display fallback but exposes raw place for navigation
   journeyEdgeItem.place === '旅行足迹' && journeyEdgeItem.rawPlace === '' &&
     navUrls.length === jeBefore + 1 && jeUrl.indexOf('place=&') >= 0,
   JSON.stringify({ place: journeyEdgeItem.place, raw: journeyEdgeItem.rawPlace, url: jeUrl }));
+
+// —— 打开城市页的链接：异常存储里旧旅程没有 countryId 时不能拼出 countryId=undefined ——
+const legacyNoCountry = {
+  id: 'legacy-no-country', place: '杭州', provinceCode: '02', date: '2025-08-12',
+  photos: ['local://photos/legacy1.jpg'], favorites: ['local://photos/legacy1.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+};
+storage[store.KEY] = [legacyNoCountry];
+const legacyCalendar = instantiate(calendarConfig);
+legacyCalendar.onLoad({});
+legacyCalendar.onShow();
+const calendarNavBefore = navUrls.length;
+legacyCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+const legacyCalendarUrl = navUrls[navUrls.length - 1] || '';
+check('calendar city link omits undefined countryId for legacy visit',
+  navUrls.length === calendarNavBefore + 1 &&
+    legacyCalendarUrl.indexOf('countryId=&') >= 0 && legacyCalendarUrl.indexOf('undefined') < 0,
+  legacyCalendarUrl);
+
+const origPathExistsLegacy = photoUtil.pathExists;
+photoUtil.pathExists = () => true;
+const legacyHighlights = instantiate(highlightsConfig);
+legacyHighlights.onShow();
+const legacyHighlightItem = legacyHighlights.items[0];
+const highlightsNavBefore = navUrls.length;
+legacyHighlights.openVisit(legacyHighlightItem);
+photoUtil.pathExists = origPathExistsLegacy;
+const legacyHighlightUrl = navUrls[navUrls.length - 1] || '';
+check('highlights city link omits undefined countryId for legacy visit',
+  legacyHighlights.items.length === 1 && navUrls.length === highlightsNavBefore + 1 &&
+    legacyHighlightUrl.indexOf('countryId=&') >= 0 && legacyHighlightUrl.indexOf('undefined') < 0,
+  legacyHighlightUrl);
+
+const origVisitBytesLegacy = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 2048;
+const legacyMe = instantiate(meConfig);
+legacyMe.onShow();
+photoUtil.visitBytes = origVisitBytesLegacy;
+const meNavBefore = navUrls.length;
+legacyMe.openStorageCity({ currentTarget: { dataset: { index: 0 } } });
+const legacyMeUrl = navUrls[navUrls.length - 1] || '';
+check('me storage city link omits undefined countryId for legacy visit',
+  legacyMe.data.topStorage.length === 1 && navUrls.length === meNavBefore + 1 &&
+    legacyMeUrl.indexOf('countryId=&') >= 0 && legacyMeUrl.indexOf('undefined') < 0,
+  legacyMeUrl);
+
+const legacyJourneysNavBefore = navUrls.length;
+journeyEdge.openVisit({ currentTarget: { dataset: {
+  place: '杭州', countryZh: '中国', provinceCode: '02', prefecture: '' } } });
+const legacyJourneyUrl = navUrls[navUrls.length - 1] || '';
+check('journeys city link treats missing dataset country as empty',
+  navUrls.length === legacyJourneysNavBefore + 1 &&
+    legacyJourneyUrl.indexOf('countryId=&') >= 0 && legacyJourneyUrl.indexOf('undefined') < 0,
+  legacyJourneyUrl);
+
+// 城市页收到空 countryId 链接仍能匹配没有 countryId 的旧旅程；非数字坐标按无坐标处理
+const legacyCity = instantiate(cityConfig);
+legacyCity.onLoad({ countryId: '', place: encodeURIComponent('杭州'), countryZh: '', provinceCode: '02', lon: 'abc', lat: 'def' });
+legacyCity.onShow();
+check('city page matches legacy visit with empty countryId and drops non-numeric coords',
+  legacyCity.data.visits.length === 1 && legacyCity.data.lon === null && legacyCity.data.lat === null &&
+    legacyCity.data.countryId === '',
+  JSON.stringify({ visits: legacyCity.data.visits.length, lon: legacyCity.data.lon, lat: legacyCity.data.lat }));
+const numericCity = instantiate(cityConfig);
+numericCity.onLoad({ countryId: '', place: encodeURIComponent('杭州'), provinceCode: '02', lon: '120.1551', lat: '30.2741' });
+check('city page keeps numeric coordinates from share link',
+  numericCity.data.lon === 120.1551 && numericCity.data.lat === 30.2741,
+  JSON.stringify({ lon: numericCity.data.lon, lat: numericCity.data.lat }));
+const shareNoCountryCity = instantiate(cityConfig);
+shareNoCountryCity.onLoad({ countryId: '', place: encodeURIComponent('杭州'), provinceCode: '02' });
+const shareNoCountryMsg = shareNoCountryCity.onShareAppMessage();
+const shareNoCountryTl = shareNoCountryCity.onShareTimeline();
+check('city share title omits empty countryZh instead of double spacing',
+  shareNoCountryMsg.title === '杭州 的旅程手账' && shareNoCountryTl.title === '杭州 的旅程手账' &&
+    shareNoCountryTl.query.indexOf('countryId=&') >= 0,
+  JSON.stringify({ msg: shareNoCountryMsg.title, tl: shareNoCountryTl.title }));
+const shareBlankCity = instantiate(cityConfig);
+shareBlankCity.onLoad({ countryId: '156', place: '' });
+check('city share title falls back when place is empty',
+  shareBlankCity.onShareAppMessage().title === '我的旅行手账',
+  shareBlankCity.onShareAppMessage().title);
 
 const shareMenuCalls = [];
 wx.showShareImageMenu = (opts) => { shareMenuCalls.push(opts); };
