@@ -481,15 +481,22 @@ Page({
   saveSelected() {
     if (this.batchSelecting || this.exportingPhotos) return;
     const paths = [];
+    let seedCount = 0;
     const visits = this.data.visits || [];
     for (let i = 0; i < visits.length; i++) {
       const photos = visits[i].photos || [];
       for (let j = 0; j < photos.length; j++) {
-        if (photos[j].selected) paths.push(photos[j].path);
+        if (!photos[j].selected) continue;
+        // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册（与「我的」页导出全部媒体同口径）
+        if (store.isSeedPhoto(photos[j].path)) {
+          seedCount++;
+          continue;
+        }
+        paths.push(photos[j].path);
       }
     }
     if (!paths.length) {
-      wx.showToast({ title: '先选择要保存的照片', icon: 'none' });
+      wx.showToast({ title: seedCount ? '选中的都是示例图片' : '先选择要保存的照片', icon: 'none' });
       return;
     }
     // 隐私授权与确认弹窗返回前是异步窗口，连点会同时进入两次导出
@@ -1022,6 +1029,8 @@ Page({
     const rawPhotos = photoUtil.effectivePhotos(raw.photos);
     const rawVideos = photoUtil.effectiveVideos(raw.videos);
     for (let i = 0; i < rawPhotos.length; i++) {
+      // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册（与「我的」页导出全部媒体同口径）
+      if (store.isSeedPhoto(rawPhotos[i])) continue;
       jobs.push({ path: rawPhotos[i], kind: 'image' });
       photoJobs++;
     }
@@ -1030,7 +1039,7 @@ Page({
       videoJobs++;
     }
     if (!jobs.length) {
-      wx.showToast({ title: '这段旅程没有媒体', icon: 'none' });
+      wx.showToast({ title: '这段旅程没有可保存的媒体', icon: 'none' });
       return;
     }
     // 隐私授权、确认弹窗与逐项保存期间都持有锁，连点不会同时跑两份导出

@@ -208,6 +208,12 @@ Page({
 
   saveAll() {
     if (this.data.saving || this.batchOpening || !this.items || !this.items.length) return;
+    // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册（与「我的」页导出全部媒体同口径）
+    const savable = this.items.filter((item) => !store.isSeedPhoto(item.path));
+    if (!savable.length) {
+      wx.showToast({ title: '精选里都是示例图片', icon: 'none' });
+      return;
+    }
     // 隐私授权与确认弹窗返回前是异步窗口，连点会同时进入两次导出
     this.batchOpening = true;
     const release = () => { this.batchOpening = false; };
@@ -218,7 +224,7 @@ Page({
       }
       wx.showModal({
         title: '保存全部精选',
-        content: '将保存 ' + this.items.length + ' 张照片到手机相册。',
+        content: '将保存 ' + savable.length + ' 张照片到手机相册。',
         confirmText: '保存',
         success: (res) => {
           if (res.confirm && !this.unloaded) this.exportAll();
@@ -231,8 +237,15 @@ Page({
 
   exportAll() {
     if (this.exporting) return;
+    const source = this.items || [];
+    if (!source.length) return;
+    // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册（与「我的」页导出全部媒体同口径）
+    const items = source.filter((item) => !store.isSeedPhoto(item.path));
+    if (!items.length) {
+      wx.showToast({ title: '精选里都是示例图片', icon: 'none' });
+      return;
+    }
     this.exporting = true;
-    const items = (this.items || []).slice();
     let index = 0;
     let saved = 0;
     let failed = 0;
