@@ -118,6 +118,13 @@ check(
     favorites.countExisting(null) === 0,
   String(favorites.countExisting([existingVisit]))
 );
+check(
+  'existing returns only present favorites',
+  JSON.stringify(favorites.existing(existingVisit)) === JSON.stringify(['local://photos/a.jpg']) &&
+    favorites.existing(null).length === 0 &&
+    favorites.existing({ photos: { a: 1 }, favorites: ['a'] }).length === 0,
+  JSON.stringify(favorites.existing(existingVisit))
+);
 photo.pathExists = origPathExistsFav;
 photo.resolvePhotoPath = origResolveFav;
 

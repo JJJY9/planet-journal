@@ -811,6 +811,55 @@ check('me highlight count matches highlights page and skips missing local files'
   meHlCount.data.highlightCount === 1 && hlPair.data.total === 1,
   JSON.stringify({ me: meHlCount.data.highlightCount, highlights: hlPair.data.total }));
 
+// —— 城市页精选筛选与精选页/我的页同口径：本机文件已丢失的精选不计入精选数、不展示，也不单独成行 ——
+storage[store.KEY] = [
+  {
+    id: 'city-fav-ok', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: ['local://photos/ok.jpg', 'local://photos/missing.jpg'],
+    favorites: ['local://photos/ok.jpg', 'local://photos/missing.jpg'],
+    photoThumbs: {}, videos: [], createdAt: 2
+  },
+  {
+    id: 'city-fav-gone', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-07-01',
+    photos: ['local://photos/missing2.jpg'], favorites: ['local://photos/missing2.jpg'],
+    photoThumbs: {}, videos: [], createdAt: 1
+  }
+];
+const origPathExistsCityFav = photoUtil.pathExists;
+photoUtil.pathExists = (p) => p !== 'local://photos/missing.jpg' && p !== 'local://photos/missing2.jpg';
+const cityFavAll = instantiate(cityConfig);
+cityFavAll.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+cityFavAll.onShow();
+const cityFavOnly = instantiate(cityConfig);
+cityFavOnly.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02', filter: 'favorites' });
+cityFavOnly.onShow();
+photoUtil.pathExists = origPathExistsCityFav;
+check('city favorite count matches highlights page and skips missing local files',
+  cityFavAll.data.favoriteCount === 1 && cityFavAll.data.visits.length === 2,
+  JSON.stringify({ count: cityFavAll.data.favoriteCount, visits: cityFavAll.data.visits.length }));
+check('city favorites filter hides missing favorites and visits without existing favorites',
+  cityFavOnly.data.activeFilter === 'favorites' && cityFavOnly.data.visits.length === 1 &&
+    cityFavOnly.data.visits[0].id === 'city-fav-ok' &&
+    cityFavOnly.data.visits[0].photos.length === 1 &&
+    cityFavOnly.data.visits[0].photos[0].path === 'local://photos/ok.jpg',
+  JSON.stringify(cityFavOnly.data.visits.map((v) => ({ id: v.id, photos: v.photos.map((p) => p.path) }))));
+// 所有精选文件都已丢失时，精选筛选回退到全部照片，不留一个空筛选页
+storage[store.KEY] = [{
+  id: 'city-fav-none', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-07-01',
+  photos: ['local://photos/missing2.jpg'], favorites: ['local://photos/missing2.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+const origPathExistsCityFav2 = photoUtil.pathExists;
+photoUtil.pathExists = (p) => p !== 'local://photos/missing2.jpg';
+const cityFavFallback = instantiate(cityConfig);
+cityFavFallback.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02', filter: 'favorites' });
+cityFavFallback.onShow();
+photoUtil.pathExists = origPathExistsCityFav2;
+check('city favorites filter falls back to all when every favorite file is missing',
+  cityFavFallback.data.favoriteCount === 0 && cityFavFallback.data.activeFilter === 'all' &&
+    cityFavFallback.data.visits.length === 1,
+  JSON.stringify({ count: cityFavFallback.data.favoriteCount, filter: cityFavFallback.data.activeFilter, visits: cityFavFallback.data.visits.length }));
+
 // 重新进入精选页开始新的导出时，旧页面链上晚到的回调不能收起新导出的加载框
 const hlSaveQueue = [];
 wx.saveImageToPhotosAlbum = (opts) => { hlSaveQueue.push(opts); };
