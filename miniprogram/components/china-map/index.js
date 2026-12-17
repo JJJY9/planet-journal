@@ -325,14 +325,14 @@ Component({
       const cities = this.data.cities || [];
       this.cityPoints = [];
       if (!cities.length) return;
-      const points = [];
+      const rawPoints = [];
       for (let i = 0; i < cities.length; i++) {
         const city = cities[i];
         if (!city || city.lon == null || city.lat == null) continue;
         const point = mapUtil.project(city.lon, city.lat, view);
         if (!point) continue;
         if (point[0] < 4 || point[1] < 4 || point[0] > this.width - 4 || point[1] > this.height - 4) continue;
-        points.push({
+        rawPoints.push({
           x: point[0],
           y: point[1],
           color: city.color || '#FFD24A',
@@ -344,6 +344,8 @@ Component({
           countryZh: city.countryZh || '中国'
         });
       }
+      // 官方中心坐标相同的城市（双河 / 博尔塔拉）完全重叠，点按只会命中排在前面那个，轻微微调错开
+      const points = mapUtil.spreadOverlap(rawPoints);
       this.cityPoints = points;
       for (let i = 0; i < points.length; i++) {
         const p = points[i];
@@ -546,7 +548,8 @@ Component({
         this.tapStart = null;
         return;
       }
-      this.tapStart = mapUtil.touchPoint(e, this.rect);
+      this.tapSeq = (this.tapSeq || 0) + 1;
+      this.tapStart = mapUtil.snapshotTouch(e);
     },
 
     onTouchCancel() {
@@ -554,9 +557,18 @@ Component({
     },
 
     onTouch(e) {
-      const start = this.tapStart;
+      const startTouch = this.tapStart;
       this.tapStart = null;
-      const point = mapUtil.touchPoint(e, this.rect);
+      if (!mapUtil.snapshotTouch(e)) return;
+      const seq = this.tapSeq || 0;
+      const points = mapUtil.resolveTap(this, '#china-map', startTouch, e, (start, point) => {
+        if ((this.tapSeq || 0) !== seq) return;
+        this.finishTap(start, point);
+      });
+      if (points) this.finishTap(points.start, points.end);
+    },
+
+    finishTap(start, point) {
       if (!point || !mapUtil.isTap(start, point)) return;
       const x = point.x;
       const y = point.y;

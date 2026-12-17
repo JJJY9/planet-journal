@@ -626,7 +626,8 @@ Component({
         this.tapStart = null;
         return;
       }
-      this.tapStart = mapUtil.touchPoint(e, this.rect);
+      this.tapSeq = (this.tapSeq || 0) + 1;
+      this.tapStart = mapUtil.snapshotTouch(e);
     },
 
     onTouchCancel() {
@@ -634,9 +635,18 @@ Component({
     },
 
     onTouch(e) {
-      const start = this.tapStart;
+      const startTouch = this.tapStart;
       this.tapStart = null;
-      const point = mapUtil.touchPoint(e, this.rect);
+      if (!mapUtil.snapshotTouch(e)) return;
+      const seq = this.tapSeq || 0;
+      const points = mapUtil.resolveTap(this, '#city-canvas', startTouch, e, (start, point) => {
+        if ((this.tapSeq || 0) !== seq) return;
+        this.finishTap(start, point);
+      });
+      if (points) this.finishTap(points.start, points.end);
+    },
+
+    finishTap(start, point) {
       if (!point || !mapUtil.isTap(start, point)) return;
       const areas = this.hitAreas || [];
       let best = null;

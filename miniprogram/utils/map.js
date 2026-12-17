@@ -234,16 +234,31 @@ function hitCity(areas, x, y) {
   return best ? best.city : null;
 }
 
-// 从触摸事件提取相对画布的坐标；缺少 x/y 时按 clientX/pageX 与画布 rect 换算
-function touchPoint(e, rect) {
+function firstTouch(e) {
   if (!e) return null;
-  const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+  return (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || null;
+}
+
+// 记录一次触摸的关键字段，供 touchstart/touchend 使用同一份 rect 换算起止点
+function snapshotTouch(e) {
+  const touch = firstTouch(e);
+  if (!touch) return null;
+  return {
+    x: touch.x,
+    y: touch.y,
+    clientX: touch.clientX != null ? touch.clientX : touch.pageX,
+    clientY: touch.clientY != null ? touch.clientY : touch.pageY
+  };
+}
+
+// 从触摸快照换算相对画布的坐标；缺少 x/y 时按 clientX/pageX 与画布 rect 换算
+function touchPointOf(touch, rect) {
   if (!touch) return null;
   let x = touch.x;
   let y = touch.y;
   if ((x == null || y == null) && rect) {
-    const clientX = touch.clientX != null ? touch.clientX : touch.pageX;
-    const clientY = touch.clientY != null ? touch.clientY : touch.pageY;
+    const clientX = touch.clientX;
+    const clientY = touch.clientY;
     if (clientX != null && clientY != null) {
       x = clientX - rect.left;
       y = clientY - rect.top;
@@ -251,6 +266,75 @@ function touchPoint(e, rect) {
   }
   if (x == null || y == null) return null;
   return { x: x, y: y };
+}
+
+function touchPoint(e, rect) {
+  return touchPointOf(snapshotTouch(e), rect);
+}
+
+// 点按起止点换算。原生事件带画布相对 x/y 时同步返回；只有 clientX/clientY 时必须现测画布 rect：
+// 初始化时测的 rect.top 会随页面滚动变化，旧 rect 会把落点整体偏移。现测为异步，结果通过 cb 回调，
+// 起止两点都用新 rect 换算，位移差不受页面滚动影响。缺少查询能力（测试替身）时退回缓存的 rect。
+function resolveTap(component, selector, startTouch, endTouch, cb) {
+  const end = snapshotTouch(endTouch) || endTouch;
+  if (!end) return null;
+  const needRect = end.x == null || end.y == null || (startTouch && (startTouch.x == null || startTouch.y == null));
+  if (!needRect || !component || typeof component.createSelectorQuery !== 'function') {
+    const rect = component ? component.rect : null;
+    return {
+      start: touchPointOf(startTouch, rect),
+      end: touchPointOf(end, rect)
+    };
+  }
+  component.createSelectorQuery()
+    .select(selector)
+    .boundingClientRect((rect) => {
+      if (component.disposed || !rect) return;
+      component.rect = rect;
+      cb(touchPointOf(startTouch, rect), touchPointOf(end, rect));
+    })
+    .exec();
+  return null;
+}
+
+// 地级市中心点偶尔共用同一个官方坐标（如 双河市 与 博尔塔拉州 都是 82.221,44.708）：
+// 全国/省级地图上两个光点完全重叠，点按只能命中排在前面那个，省级地图后一个城市的标签
+// 也会因重叠被跳过。只把与已落点几乎完全重合的光点按固定方向轻微错开，不影响本来就近但不同的城市。
+const OVERLAP_EPS = 0.25;
+
+function spreadOverlap(points, minDist) {
+  const gap = minDist == null ? 6 : minDist;
+  const offsets = [
+    [0, 0], [gap, 0], [-gap, 0], [0, gap], [0, -gap],
+    [gap, gap], [-gap, gap], [gap, -gap], [-gap, -gap],
+    [gap * 2, 0], [-gap * 2, 0], [0, gap * 2], [0, -gap * 2]
+  ];
+  const list = points || [];
+  const placed = [];
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const point = list[i];
+    if (!point) continue;
+    let pos = null;
+    for (let k = 0; k < offsets.length; k++) {
+      const x = point.x + offsets[k][0];
+      const y = point.y + offsets[k][1];
+      let taken = false;
+      for (let j = 0; j < placed.length; j++) {
+        if (Math.abs(placed[j].x - x) < OVERLAP_EPS && Math.abs(placed[j].y - y) < OVERLAP_EPS) {
+          taken = true;
+          break;
+        }
+      }
+      if (!taken) {
+        pos = { x: x, y: y };
+        break;
+      }
+    }
+    placed.push(pos);
+    out.push(Object.assign({}, point, pos));
+  }
+  return out;
 }
 
 // 轻点判定：起止位移不超过阈值才算点按，避免页面滚动或拖动时误触地图跳转
@@ -275,7 +359,11 @@ module.exports = {
   cityBoundsOf,
   pickCityOnTap,
   hitCity,
+  snapshotTouch,
   touchPoint,
+  touchPointOf,
+  resolveTap,
+  spreadOverlap,
   isTap,
   DIRECTIONS,
   DIRECTION_CENTER,

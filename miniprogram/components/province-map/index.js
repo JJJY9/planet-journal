@@ -359,11 +359,19 @@ Component({
       const labels = [];
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
+      const projected = [];
       for (let i = 0; i < cities.length; i++) {
         const city = cities[i];
         if (city.lon == null || city.lat == null) continue;
         const p = mapUtil.project(city.lon, city.lat, view);
         if (p[0] < 4 || p[0] > w - 4 || p[1] < 4 || p[1] > h - 4) continue;
+        projected.push({ city: city, x: p[0], y: p[1] });
+      }
+      // 官方中心坐标相同的城市（如新疆的博尔塔拉与双河）完全重叠，光点错开一点才能分别点中
+      const placedCities = mapUtil.spreadOverlap(projected);
+      for (let i = 0; i < placedCities.length; i++) {
+        const city = placedCities[i].city;
+        const p = [placedCities[i].x, placedCities[i].y];
         const inFocus = cityFocus === 'all' || city.direction === cityFocus;
         const dim = cityFocus !== 'all' && !inFocus;
         if (!dim && (city.visited || (focus !== 'all' && inFocus))) {
@@ -445,7 +453,8 @@ Component({
         this.tapStart = null;
         return;
       }
-      this.tapStart = mapUtil.touchPoint(e, this.rect);
+      this.tapSeq = (this.tapSeq || 0) + 1;
+      this.tapStart = mapUtil.snapshotTouch(e);
     },
 
     onTouchCancel() {
@@ -453,9 +462,18 @@ Component({
     },
 
     onTouch(e) {
-      const start = this.tapStart;
+      const startTouch = this.tapStart;
       this.tapStart = null;
-      const point = mapUtil.touchPoint(e, this.rect);
+      if (!mapUtil.snapshotTouch(e)) return;
+      const seq = this.tapSeq || 0;
+      const points = mapUtil.resolveTap(this, '#province-canvas', startTouch, e, (start, point) => {
+        if ((this.tapSeq || 0) !== seq) return;
+        this.finishTap(start, point);
+      });
+      if (points) this.finishTap(points.start, points.end);
+    },
+
+    finishTap(start, point) {
       if (!point || !mapUtil.isTap(start, point)) return;
       const city = mapUtil.hitCity(this.hitAreas || [], point.x, point.y);
       if (city) {
