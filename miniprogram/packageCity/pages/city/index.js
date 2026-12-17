@@ -237,7 +237,9 @@ Page({
           const province = chinaUtil.provinceForVisit(visit);
           return !!province && province.code === d.provinceCode;
         });
-      } else if (!String(d.place || '').trim()) {
+      } else {
+        // 无省份编码的相册（空地点或未归类地点）只收同样归不到省的旅程：
+        // 跨省同名地点（鼓楼区）里能归到省的旅程不能混进未归类的那一本
         matches = matches.filter((visit) => !chinaUtil.provinceForVisit(visit));
       }
       allRaw = store.byDateDesc(matches);

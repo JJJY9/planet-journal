@@ -56,8 +56,9 @@ function belongsToBook(visit, place, country, province) {
   const pref = chinaUtil.prefectureForVisit(visit);
   if (pref) return pref.name === place && (!province || pref.code === province);
   if (String(visit.place || '').trim() !== place) return false;
-  // 空地点小书按「归不到省份」匹配：台湾空地点旅程归到 TW，不能算进大陆空地点小书
-  if (!province) return !!place || !chinaUtil.provinceForVisit(visit);
+  // 空地点小书按「归不到省份」匹配：台湾空地点旅程归到 TW，不能算进大陆空地点小书；
+  // 无省份编码的地点小书同理只收归不到省的旅程，福州鼓楼区不算进未归类的「鼓楼区」小书
+  if (!province) return !chinaUtil.provinceForVisit(visit);
   const visitProvince = chinaUtil.provinceForVisit(visit);
   return !!visitProvince && visitProvince.code === province;
 }
@@ -66,7 +67,9 @@ function isValid(resume, books, visits) {
   if (!resume || !resume.path) return false;
   const query = parseQuery(resume.path);
   const list = visits || [];
-  const country = query.countryId ? countryKey(query.countryId) : '';
+  // 旧路径缺少 countryId 时按国内 156 校验（与翻页手账/城市页把缺失编码当国内的口径一致），
+  // 否则会按书名匹配到境外同名小书，点开却因按国内过滤而变成空书
+  const country = countryKey(query.countryId || '');
   if (query.mode === 'year') {
     const year = String(query.year || '');
     if (!/^\d{4}$/.test(year)) return false;
@@ -86,8 +89,10 @@ function isValid(resume, books, visits) {
     (!province || item.provinceCode === province));
   if (!book) return false;
   if (!query.filterYear && !query.district) return book.mediaCount > 0;
+  // 旧路径缺少 provinceCode 时以匹配到的小书自身省码为准，同省同名小书的旅程仍算数
+  const bookProvince = province || book.provinceCode || '';
   return list.some((visit) => {
-    if (!hasMedia(visit) || !belongsToBook(visit, place, country, province)) return false;
+    if (!hasMedia(visit) || !belongsToBook(visit, place, country, bookProvince)) return false;
     if (query.filterYear && chinaUtil.validDate(visit && visit.date).slice(0, 4) !== query.filterYear) return false;
     if (query.district && !districtUtil.matchesDistrict(visit.place, query.district, place)) return false;
     return true;

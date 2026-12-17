@@ -336,12 +336,21 @@ function prefectureNamed(provinceCode, place) {
   return best;
 }
 
+// 港澳常用片区简称：区界数据里只有「九龙城区」「大埔区」等全称/简称，
+// 从港澳旅程或港澳城市页填写「九龙」「氹仔」时仍留在本特别行政区，不被大陆同名区县别名（九龙→四川甘孜九龙县）抢走
+const SPECIAL_AREA_ALIASES = {
+  HK: ['九龙', '新界', '港岛', '香港岛', '九龙半岛'],
+  MO: ['澳门半岛', '澳门岛', '氹仔', '路环', '路氹', '路氹城']
+};
+
 // 港澳台的区县/城市名只认本特别行政区内的数据：老数据带明确省码但没有 prefecture 时，
 // 「东区」「大同区」「中山区」等香港/台湾区县不能被大陆同名区县别名抢到四川、黑龙江等地
 function specialPlaceMatch(code, place) {
   const index = PREFECTURE_INDEX[code];
   const value = String(place || '').trim();
   if (!index || !value) return false;
+  const areas = own(SPECIAL_AREA_ALIASES, code);
+  if (areas && areas.indexOf(value) >= 0) return true;
   for (let i = 0; i < index.list.length; i++) {
     const item = index.list[i];
     if (item.name === value || matchesPrefectureFullName(value, item.name)) return true;
@@ -405,7 +414,13 @@ function resolveVisitAttribution(visit) {
     if (named) prefecture = named.name;
     else if (!provinceOnly && inContext) prefecture = contextPref;
     else if (matched) prefecture = matched.name;
-    else if (!provinceOnly && provinceCode === contextProvince && contextEntry) prefecture = contextPref;
+    else if (!provinceOnly && provinceCode === contextProvince && contextEntry) {
+      // 港澳只有一个城市条目（香港/澳门），特区内的地名都归它；台湾有多个城市，改成未收录的县市（如花莲县）时
+      // 不能沿用旧城市（台北）和旧坐标，否则统计点亮错误城市、旧城市相册还会按坐标把这段旅程并进去
+      const special = SPECIAL_BY_CODE[provinceCode];
+      const contextIndex = PREFECTURE_INDEX[provinceCode];
+      if (!special || (contextIndex && contextIndex.list.length <= 1)) prefecture = contextPref;
+    }
   } else if (!contextProvince && contextPref) {
     prefecture = contextPref;
   }

@@ -380,5 +380,41 @@ check('books count duplicated photo path once',
   dupPhotoBooks.length === 1 && dupPhotoBooks[0].photoCount === 1 && dupPhotoBooks[0].mediaCount === 1,
   JSON.stringify(dupPhotoBooks[0] && { photoCount: dupPhotoBooks[0].photoCount, mediaCount: dupPhotoBooks[0].mediaCount }));
 
+// —— 无省份编码的地点小书只收归不到省的旅程：福州鼓楼区不混进未归类的「鼓楼区」小书 ——
+const gulouBooks = books.buildBooks([
+  { id: 'gl-u', countryId: '156', countryZh: '中国', place: '鼓楼区', date: '2025-03-01', photos: ['u'], videos: [] },
+  { id: 'gl-f', countryId: '156', countryZh: '中国', place: '鼓楼区', provinceCode: '07', prefecture: '福州', date: '2025-04-01', photos: ['f'], videos: [] }
+], () => 'cover');
+check('unresolved same-name place book stays separate from province book',
+  gulouBooks.length === 2 &&
+    gulouBooks.some((b) => b.provinceCode === '' && b.place === '鼓楼区') &&
+    gulouBooks.some((b) => b.provinceCode === '07' && b.name === '福州'),
+  JSON.stringify(gulouBooks.map((b) => ({ key: b.key, name: b.name, provinceCode: b.provinceCode }))));
+const gulouUnresolvedBook = gulouBooks.find((b) => b.provinceCode === '');
+const gulouResume = { path: '/pages/flipbook/index?countryId=156&place=' + encodeURIComponent('鼓楼区') + '&filterYear=2025' };
+const fuzhouGulouVisit = { id: 'gl-f', countryId: '156', countryZh: '中国', place: '鼓楼区', provinceCode: '07', prefecture: '福州', date: '2025-04-01', photos: ['f'], videos: [] };
+const unresolvedGulouVisit = { id: 'gl-u', countryId: '156', countryZh: '中国', place: '鼓楼区', date: '2025-03-01', photos: ['u'], videos: [] };
+check('resume for unresolved place book ignores visits resolved to a province',
+  lastBook.isValid(gulouResume, [gulouUnresolvedBook], [fuzhouGulouVisit]) === false &&
+    lastBook.isValid(gulouResume, [gulouUnresolvedBook], [unresolvedGulouVisit]) === true);
+check('bookKeyOf matches buildBooks key',
+  books.bookKeyOf({ id: 'bk-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['x'], videos: [] }) ===
+    books.buildBooks([{ id: 'bk-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['x'], videos: [] }], () => '')[0].key &&
+    books.bookKeyOf(null) === '' && books.bookKeyOf({ countryId: '392', place: ' 东京 ', photos: ['x'] }) === bookCover.keyForBook('392', '', '东京'),
+  books.bookKeyOf({ countryId: '392', place: ' 东京 ', photos: ['x'] }));
+
+// —— 旧最近翻看路径缺少 countryId：按国内 156 校验，不匹配境外同名小书 ——
+check('legacy resume path without countryId rejects foreign same-name book',
+  lastBook.isValid(
+    { path: '/pages/flipbook/index?place=' + encodeURIComponent('东京') + '&filterYear=2025' },
+    [{ name: '东京', place: '东京', countryId: '392', provinceCode: '', mediaCount: 1 }],
+    [{ countryId: '392', place: '东京', date: '2025-05-01', photos: ['a'], videos: [] }]
+  ) === false &&
+  lastBook.isValid(
+    { path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2025' },
+    [{ name: '成都', place: '成都', countryId: '156', provinceCode: '32', mediaCount: 1 }],
+    [{ countryId: '156', place: '成都', date: '2025-05-01', photos: ['a'], videos: [] }]
+  ) === true);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

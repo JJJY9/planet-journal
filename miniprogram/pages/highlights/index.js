@@ -214,10 +214,24 @@ Page({
     });
   },
 
+  // 可保存到相册的精选照片：示例占位图是包内演示插画，不是用户媒体；
+  // 同一照片路径被多段旅程共用（恢复备份后的同一文件）时只保存一次，不重复写入相册
+  savableItems() {
+    const source = this.items || [];
+    const seen = Object.create(null);
+    const out = [];
+    for (let i = 0; i < source.length; i++) {
+      const item = source[i];
+      if (!item || store.isSeedPhoto(item.path) || seen[item.path]) continue;
+      seen[item.path] = true;
+      out.push(item);
+    }
+    return out;
+  },
+
   saveAll() {
     if (this.data.saving || this.batchOpening || !this.items || !this.items.length) return;
-    // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册（与「我的」页导出全部媒体同口径）
-    const savable = this.items.filter((item) => !store.isSeedPhoto(item.path));
+    const savable = this.savableItems();
     if (!savable.length) {
       wx.showToast({ title: '精选里都是示例图片', icon: 'none' });
       return;
@@ -247,8 +261,7 @@ Page({
     if (this.exporting) return;
     const source = this.items || [];
     if (!source.length) return;
-    // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册（与「我的」页导出全部媒体同口径）
-    const items = source.filter((item) => !store.isSeedPhoto(item.path));
+    const items = this.savableItems();
     if (!items.length) {
       wx.showToast({ title: '精选里都是示例图片', icon: 'none' });
       return;

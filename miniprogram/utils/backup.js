@@ -1,5 +1,6 @@
 // 旅程记录备份：只包含元数据与媒体路径；照片/视频本体请用「导出全部媒体」
 const chinaUtil = require('./china');
+const photoUtil = require('./photo');
 const APP_ID = 'planet-journal';
 const BACKUP_VERSION = 1;
 const LAST_BACKUP_KEY = 'pj_last_backup';
@@ -24,6 +25,16 @@ function own(map, key) {
 
 function text(value) {
   return typeof value === 'string' ? value : '';
+}
+
+// 坐标只认有限数值或裁剪后非空的有限数值字符串，其余（空白串、数组、布尔、对象）按没有坐标处理
+function coordValue(value) {
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value.trim());
+    return isFinite(n) ? n : null;
+  }
+  return null;
 }
 
 // 异常存储里旅程 id 可能是数字 0：不能被 || '' 当成空串丢掉（否则导出备份后恢复时整条旅程被判无效）
@@ -57,9 +68,13 @@ function normalizeVisit(visit) {
   }
   const videos = [];
   const rawVideos = Array.isArray(visit.videos) ? visit.videos : [];
+  const seenVideos = Object.create(null);
   for (let i = 0; i < rawVideos.length; i++) {
     const item = rawVideos[i];
     if (!item || typeof item.src !== 'string' || !item.src) continue;
+    // 同一旅程里重复的视频条目只保留一条（与 stringList 对照片去重口径一致），不再双计、双展示同一段视频
+    if (seenVideos[item.src]) continue;
+    seenVideos[item.src] = true;
     videos.push({
       src: item.src,
       thumb: typeof item.thumb === 'string' ? item.thumb : '',
@@ -89,8 +104,10 @@ function normalizeVisit(visit) {
     prefecture: typeof visit.prefecture === 'string' ? visit.prefecture.slice(0, 40) : '',
     date: text(visit.date),
     note: text(visit.note),
-    lon: typeof visit.lon === 'number' && isFinite(visit.lon) ? visit.lon : null,
-    lat: typeof visit.lat === 'number' && isFinite(visit.lat) ? visit.lat : null,
+    // 与 china.resolveVisitAttribution 的坐标口径一致：有限数值或裁剪后非空的有限数值字符串（旧数据/手改备份），
+    // 空白串、数组、布尔、对象仍归为 null，不因 Number() 变成 0/1 写回存储
+    lon: coordValue(visit.lon),
+    lat: coordValue(visit.lat),
     photos: photos,
     videos: videos,
     cover: cover,
@@ -179,15 +196,17 @@ function safeLocalMediaPath(path) {
   if (typeof path !== 'string' || path.indexOf('local://') !== 0) return false;
   const rel = path.slice('local://'.length);
   if (!rel || rel.indexOf('..') >= 0 || rel.indexOf('\\') >= 0) return false;
-  return rel.indexOf('photos/') === 0 || rel.indexOf('videos/') === 0;
+  const prefix = rel.indexOf('photos/') === 0 ? 'photos/' : (rel.indexOf('videos/') === 0 ? 'videos/' : '');
+  if (!prefix) return false;
+  // 目录本身或尾斜杠（local://photos/）不是媒体文件
+  const rest = rel.slice(prefix.length);
+  return rest.length > 0 && rest.charAt(rest.length - 1) !== '/';
 }
 
 // 头像只认用户目录 avatar/ 下的本地文件，防止手改/损坏的备份把某张旅程照片写成头像，
-// 之后更换头像时把照片文件删掉。
+// 之后更换头像时把照片文件删掉；展示头像同样用 photoUtil.isAvatarPath 校验。
 function isAvatarPath(path) {
-  if (typeof path !== 'string' || path.indexOf('local://avatar/') !== 0) return false;
-  const rel = path.slice('local://'.length);
-  return rel.length > 'avatar/'.length && rel.indexOf('..') < 0 && rel.indexOf('\\') < 0;
+  return photoUtil.isAvatarPath(path);
 }
 
 // 备份是在别的设备上生成时，local:// 文件不会跟过来；恢复前剔除，避免出现裂图。
@@ -235,10 +254,14 @@ function stripMissingMedia(visits, exists) {
       visit.favorites = stringList(visit.favorites).filter((path) => visit.photos.indexOf(path) >= 0);
     }
     visit.cover = typeof visit.cover === 'string' && visit.photos.indexOf(visit.cover) >= 0 ? visit.cover : '';
-    // 视频封面同样只保留本机可用的路径：无效封面清空，视频本身仍保留
+    // 视频封面同样只保留本机可用的路径：无效封面清空，视频本身仍保留；同一 src 只保留第一条
+    const seenVideos = Object.create(null);
     visit.videos = (visit.videos || []).filter((video) => {
-      if (video && restorablePath(video.src, check)) return true;
-      visitMissingVideos++;
+      if (video && restorablePath(video.src, check) && !seenVideos[video.src]) {
+        seenVideos[video.src] = true;
+        return true;
+      }
+      if (!video || !seenVideos[video.src]) visitMissingVideos++;
       return false;
     }).map((video) => ({
       src: video.src,

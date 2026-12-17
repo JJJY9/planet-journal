@@ -963,5 +963,31 @@ check('non-string places do not count as special-region city names',
     hkStat.cities.every((c) => c.name !== '[object Object]' && c.name !== '123'),
   JSON.stringify({ prov: dirtySpecialStats.visitedProvinceCount, hk: hkStat.visited, mo: moStat.visited }));
 
+// —— 港澳常用片区简称（九龙、氹仔等）留在本特别行政区，不被大陆同名区县别名（九龙→四川甘孜）抢走 ——
+const hkKowloon = china.provinceForVisit({ countryId: '156', place: '九龙', provinceCode: 'HK', prefecture: '香港' });
+const moTaipa = china.provinceForVisit({ countryId: '156', place: '氹仔', provinceCode: 'MO', prefecture: '澳门' });
+const mainlandKowloon = china.provinceForVisit({ countryId: '156', place: '九龙' });
+check('HK/MO area shorthand stays in the SAR',
+  hkKowloon && hkKowloon.code === 'HK' && moTaipa && moTaipa.code === 'MO' && mainlandKowloon && mainlandKowloon.code === '32',
+  JSON.stringify({ hk: hkKowloon && hkKowloon.code, mo: moTaipa && moTaipa.code, mainland: mainlandKowloon && mainlandKowloon.code }));
+const hkKowloonAttr = china.resolveVisitAttribution({ countryId: '156', place: '九龙', provinceCode: 'HK', prefecture: '香港', lon: 114.17, lat: 22.32 });
+check('editing HK journey to Kowloon keeps HK, city and coords',
+  hkKowloonAttr.provinceCode === 'HK' && hkKowloonAttr.prefecture === '香港' &&
+    hkKowloonAttr.lon === 114.17 && hkKowloonAttr.lat === 22.32,
+  JSON.stringify(hkKowloonAttr));
+// 台湾旅程改成未收录县市（花莲县）：不再沿用旧城市台北与台北坐标
+const twHualienAttr = china.resolveVisitAttribution({ countryId: '156', place: '花莲县', provinceCode: 'TW', prefecture: '台北', lon: 121.5, lat: 25 });
+check('TW unlisted county drops stale city and coords',
+  twHualienAttr.provinceCode === 'TW' && twHualienAttr.prefecture === '' && twHualienAttr.lon === null && twHualienAttr.lat === null,
+  JSON.stringify(twHualienAttr));
+const twDistrictAttr = china.resolveVisitAttribution({ countryId: '156', place: '信义区', provinceCode: 'TW', prefecture: '台北', lon: 121.5, lat: 25 });
+check('TW district inside stored city keeps city and coords',
+  twDistrictAttr.provinceCode === 'TW' && twDistrictAttr.prefecture === '台北' && twDistrictAttr.lon === 121.5 && twDistrictAttr.lat === 25,
+  JSON.stringify(twDistrictAttr));
+const twTaichungAttr = china.resolveVisitAttribution({ countryId: '156', place: '台中', provinceCode: 'TW', prefecture: '台北', lon: 121.5, lat: 25 });
+check('TW city change updates city and clears coords',
+  twTaichungAttr.provinceCode === 'TW' && twTaichungAttr.prefecture === '台中' && twTaichungAttr.lon === null && twTaichungAttr.lat === null,
+  JSON.stringify(twTaichungAttr));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

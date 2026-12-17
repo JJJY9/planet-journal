@@ -5400,6 +5400,159 @@ check('welcome startFresh clears custom book covers',
   bookCoverUtil.get('22|北京') === '' && Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 0,
   JSON.stringify({ beijing: bookCoverUtil.get('22|北京'), stored: storage[store.KEY] }));
 
+// —— 编辑页：原记录地点为空（备份恢复/旧数据）时可只改备注保存，原本有地点的仍不能清空 ——
+storage[store.KEY] = [
+  { id: 'r19-edit-blank', countryId: '156', countryZh: '中国', place: '', date: '2024-06-01', note: '旧备注',
+    photos: [], videos: [], provinceCode: '', prefecture: '', lon: null, lat: null, createdAt: 1 }
+];
+const r19EditBlank = instantiate(editConfig);
+r19EditBlank.onLoad({ visitId: 'r19-edit-blank' });
+const r19EditToastsBefore = toasts.length;
+r19EditBlank.setData({ note: '只改备注' });
+r19EditBlank.save();
+const r19EditToasts = toasts.slice(r19EditToastsBefore);
+const r19EditSaved = (storage[store.KEY] || []).find((v) => v.id === 'r19-edit-blank');
+check('edit page allows saving blank-place journey without inventing a place',
+  r19EditBlank.data.place === '' && r19EditToasts.every((t) => t.title !== '填一下城市或地点') &&
+    r19EditToasts.some((t) => t.title === '已保存') && r19EditSaved &&
+    r19EditSaved.note === '只改备注' && r19EditSaved.place === '',
+  JSON.stringify({ toasts: r19EditToasts, saved: r19EditSaved && { place: r19EditSaved.place, note: r19EditSaved.note } }));
+r19EditBlank.onUnload();
+storage[store.KEY] = [
+  { id: 'r19-edit-named', countryId: '156', countryZh: '中国', place: '杭州', date: '2024-06-01', note: '',
+    photos: [], videos: [], provinceCode: '02', prefecture: '杭州', createdAt: 1 }
+];
+const r19EditClear = instantiate(editConfig);
+r19EditClear.onLoad({ visitId: 'r19-edit-named' });
+r19EditClear.setData({ place: '   ' });
+const r19ClearToastsBefore = toasts.length;
+r19EditClear.save();
+check('edit page still requires a place for journeys that had one',
+  toasts.length === r19ClearToastsBefore + 1 && toasts[toasts.length - 1].title === '填一下城市或地点',
+  JSON.stringify(toasts[toasts.length - 1]));
+r19EditClear.onUnload();
+
+// —— 无省份归属的同名地点小书：福州鼓楼区不混进未归类的「鼓楼区」翻页手账与城市相册 ——
+storage[store.KEY] = [
+  { id: 'r19-gl-u', countryId: '156', countryZh: '中国', place: '鼓楼区', date: '2025-03-01',
+    photos: ['local://photos/r19u.jpg'], videos: [], createdAt: 2 },
+  { id: 'r19-gl-f', countryId: '156', countryZh: '中国', place: '鼓楼区', provinceCode: '07', prefecture: '福州', date: '2025-04-01',
+    photos: ['local://photos/r19f.jpg'], videos: [], createdAt: 1 }
+];
+const r19FlipGulou = instantiate(flipbookConfig);
+r19FlipGulou.onLoad({ countryId: '156', place: encodeURIComponent('鼓楼区'), countryZh: encodeURIComponent('中国'), provinceCode: '' });
+const r19FlipGulouPhotos = r19FlipGulou.data.pages.filter((p) => p.type === 'photo');
+check('flipbook for unresolved place book excludes visits resolved to a province',
+  r19FlipGulouPhotos.length === 1 && r19FlipGulou.data.totalPhotos === 1,
+  JSON.stringify({ photos: r19FlipGulouPhotos.length, totalPhotos: r19FlipGulou.data.totalPhotos }));
+const r19CityGulou = instantiate(cityConfig);
+r19CityGulou.onLoad({ countryId: '156', place: encodeURIComponent('鼓楼区'), countryZh: encodeURIComponent('中国'), provinceCode: '' });
+r19CityGulou.onShow();
+check('city page for unresolved place keeps only unresolved visits',
+  r19CityGulou.data.visits.length === 1 && r19CityGulou.data.visits[0].id === 'r19-gl-u',
+  JSON.stringify(r19CityGulou.data.visits.map((v) => v.id)));
+
+// —— 多段旅程共用同一媒体路径：导出全部媒体只保存一次 ——
+storage[store.KEY] = [
+  { id: 'r19-dup-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01',
+    photos: ['local://photos/r19shared.jpg'], videos: [{ src: 'local://videos/r19shared.mp4', thumb: '', duration: 3 }], createdAt: 2 },
+  { id: 'r19-dup-2', countryId: '156', countryZh: '中国', place: '苏州', date: '2025-01-02',
+    photos: ['local://photos/r19shared.jpg'], videos: [{ src: 'local://videos/r19shared.mp4', thumb: '', duration: 3 }], createdAt: 1 }
+];
+const r19MeCalls = [];
+const r19MePrevImage = wx.saveImageToPhotosAlbum;
+const r19MePrevVideo = wx.saveVideoToPhotosAlbum;
+wx.saveImageToPhotosAlbum = (opts) => { r19MeCalls.push('i:' + opts.filePath); opts.success(); };
+wx.saveVideoToPhotosAlbum = (opts) => { r19MeCalls.push('v:' + opts.filePath); opts.success(); };
+pendingPrivacy = null;
+const r19MeExport = instantiate(meConfig);
+const r19MeModalsBefore = modals.length;
+r19MeExport.exportAllMedia();
+const r19MePrivacy = pendingPrivacy;
+if (r19MePrivacy) r19MePrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const r19MeModal = modals.slice(r19MeModalsBefore).find((m) => m.title === '导出到手机相册');
+check('me exportAllMedia dedupes media shared by multiple journeys',
+  r19MeCalls.length === 2 &&
+    r19MeCalls.filter((c) => c.indexOf('r19shared.jpg') >= 0).length === 1 &&
+    r19MeCalls.filter((c) => c.indexOf('r19shared.mp4') >= 0).length === 1 &&
+    !!r19MeModal && r19MeModal.content.indexOf('1 张照片') >= 0 && r19MeModal.content.indexOf('1 段视频') >= 0,
+  JSON.stringify({ calls: r19MeCalls, modal: r19MeModal && r19MeModal.content }));
+wx.saveImageToPhotosAlbum = r19MePrevImage;
+wx.saveVideoToPhotosAlbum = r19MePrevVideo;
+
+// —— 精选瞬间保存全部：同一照片路径被多段旅程共用时只保存一次 ——
+storage[store.KEY] = [
+  { id: 'r19-hl-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/r19hl.jpg'], favorites: ['local://photos/r19hl.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'r19-hl-2', countryId: '156', countryZh: '中国', place: '苏州', date: '2025-08-13',
+    photos: ['local://photos/r19hl.jpg'], favorites: ['local://photos/r19hl.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+pendingPrivacy = null;
+const r19Hl = instantiate(highlightsConfig);
+r19Hl.onShow();
+const r19HlModalsBefore = modals.length;
+const r19HlCallsBefore = albumTestCalls.length;
+r19Hl.saveAll();
+const r19HlPrivacy = pendingPrivacy;
+if (r19HlPrivacy) r19HlPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const r19HlModal = modals.slice(r19HlModalsBefore).find((m) => m.title === '保存全部精选');
+const r19HlSaved = albumTestCalls.slice(r19HlCallsBefore);
+check('highlights saveAll saves shared photo path once',
+  r19Hl.data.total === 2 && !!r19HlModal && r19HlModal.content === '将保存 1 张照片到手机相册。' &&
+    r19HlSaved.length === 1,
+  JSON.stringify({ total: r19Hl.data.total, modal: r19HlModal && r19HlModal.content, saved: r19HlSaved.length }));
+if (r19HlSaved.length) r19HlSaved[r19HlSaved.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+// —— 清除示例旅程：清掉被删除示例对应小书的自定义封面，用户自己小书的封面保留 ——
+const booksUtil = require('../miniprogram/utils/books.js');
+store.reset();
+const r19SeedVisit = storage[store.KEY].find((v) => v.id === 'seed-cn-beijing');
+const r19SeedKey = booksUtil.bookKeyOf(r19SeedVisit);
+const r19OwnVisit = { id: 'r19-cover-own', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01',
+  photos: ['local://photos/r19own.jpg'], videos: [], createdAt: 1 };
+const r19OwnKey = booksUtil.bookKeyOf(r19OwnVisit);
+storage[store.KEY].push(r19OwnVisit);
+bookCoverUtil.set(r19SeedKey, '/images/seed/leaf.jpg');
+bookCoverUtil.set(r19OwnKey, 'local://photos/r19own.jpg');
+const r19ClearMe = instantiate(meConfig);
+r19ClearMe.onShow();
+r19ClearMe.clearDemo();
+check('me clearDemo clears covers of removed demo books but keeps own covers',
+  bookCoverUtil.get(r19SeedKey) === '' && bookCoverUtil.get(r19OwnKey) === 'local://photos/r19own.jpg' &&
+    (storage[store.KEY] || []).length === 1 && (storage[store.KEY] || [])[0].id === 'r19-cover-own',
+  JSON.stringify({ seedKey: r19SeedKey, seedCover: bookCoverUtil.get(r19SeedKey), ownCover: bookCoverUtil.get(r19OwnKey) }));
+store.reset();
+storage[store.KEY].push(r19OwnVisit);
+bookCoverUtil.set(r19SeedKey, '/images/seed/leaf.jpg');
+bookCoverUtil.set(r19OwnKey, 'local://photos/r19own.jpg');
+const r19ClearWelcome = instantiate(welcomeConfig);
+r19ClearWelcome.startFresh();
+check('welcome startFresh clearing demo keeps own book covers and clears demo covers',
+  bookCoverUtil.get(r19SeedKey) === '' && bookCoverUtil.get(r19OwnKey) === 'local://photos/r19own.jpg' &&
+    (storage[store.KEY] || []).length === 1,
+  JSON.stringify({ seedCover: bookCoverUtil.get(r19SeedKey), ownCover: bookCoverUtil.get(r19OwnKey), count: (storage[store.KEY] || []).length }));
+
+// —— 异常存储里的头像路径（远程地址等）不展示，保存时不再写回 ——
+storage[profileUtil.KEY] = { name: '阿旅', avatar: 'https://example.com/a.png' };
+const r19BadAvatarProfile = instantiate(profileConfig);
+r19BadAvatarProfile.onLoad({});
+check('profile page ignores non-local avatar path',
+  r19BadAvatarProfile.data.avatar === '' && r19BadAvatarProfile.data.avatarRaw === '',
+  JSON.stringify({ avatar: r19BadAvatarProfile.data.avatar, raw: r19BadAvatarProfile.data.avatarRaw }));
+r19BadAvatarProfile.onUnload();
+const r19BadAvatarMe = instantiate(meConfig);
+r19BadAvatarMe.onShow();
+check('me page ignores non-local avatar path',
+  r19BadAvatarMe.data.profileAvatar === '', JSON.stringify({ profileAvatar: r19BadAvatarMe.data.profileAvatar }));
+const r19BadAvatarPassport = instantiate(passportConfig);
+r19BadAvatarPassport.onLoad({});
+r19BadAvatarPassport.onShow();
+check('passport page ignores non-local avatar path',
+  r19BadAvatarPassport.data.profileAvatar === '', JSON.stringify({ profileAvatar: r19BadAvatarPassport.data.profileAvatar }));
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;

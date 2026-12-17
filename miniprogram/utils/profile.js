@@ -1,4 +1,5 @@
 // 本地个人资料：昵称与头像只保存在本机
+const photoUtil = require('./photo');
 const KEY = 'pj_profile';
 const DEFAULT_NAME = '旅行者';
 
@@ -43,10 +44,18 @@ function initialOf(name) {
   return (chars[0] || '旅').toUpperCase();
 }
 
+// 可展示/可保留的头像：必须是用户目录 avatar/ 下的本机文件且存在，
+// 异常存储里的远程地址、旅程照片、包内示例图或目录路径都按没有头像处理
+function validAvatar(avatar) {
+  if (!photoUtil.isAvatarPath(avatar)) return '';
+  return photoUtil.pathExists(avatar) ? avatar : '';
+}
+
 module.exports = {
   KEY,
   DEFAULT_NAME,
   getProfile,
   saveProfile,
-  initialOf
+  initialOf,
+  validAvatar
 };

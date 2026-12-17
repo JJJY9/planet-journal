@@ -14,7 +14,8 @@ Page({
 
   onLoad() {
     const profile = profileUtil.getProfile();
-    const avatar = profile.avatar && photoUtil.pathExists(profile.avatar) ? profile.avatar : '';
+    // 异常存储里的头像路径（远程地址、旅程照片等）按没有头像处理，保存时也不会再写回资料
+    const avatar = profileUtil.validAvatar(profile.avatar);
     this.setData({
       name: profile.name,
       avatar: avatar ? photoUtil.resolvePhotoPath(avatar) : '',

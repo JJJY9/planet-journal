@@ -52,5 +52,22 @@ wx.setStorageSync('pj_profile', { name: { bad: true }, avatar: 'local://avatar/p
 check('stored dirty name does not become [object Object]',
   profile.getProfile().name === '旅行者', profile.getProfile().name);
 
+// 异常头像路径（远程地址、旅程照片、包内示例图、目录）按没有头像处理，只有本机存在的 avatar/ 文件才是头像
+wx.env = { USER_DATA_PATH: '/userdata' };
+wx.getFileSystemManager = () => ({
+  accessSync(path) {
+    if (path !== '/userdata/avatar/profile/ok.jpg') throw new Error('missing');
+  }
+});
+check('validAvatar accepts only existing local avatar files',
+  profile.validAvatar('local://avatar/profile/ok.jpg') === 'local://avatar/profile/ok.jpg' &&
+    profile.validAvatar('local://avatar/profile/gone.jpg') === '' &&
+    profile.validAvatar('https://example.com/a.png') === '' &&
+    profile.validAvatar('/images/seed/bamboo.jpg') === '' &&
+    profile.validAvatar('local://photos/visit-x/0.jpg') === '' &&
+    profile.validAvatar('local://avatar/profile/') === '' &&
+    profile.validAvatar('') === '',
+  JSON.stringify(['local://avatar/profile/ok.jpg', 'local://avatar/profile/gone.jpg', 'https://example.com/a.png'].map((p) => profile.validAvatar(p))));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
