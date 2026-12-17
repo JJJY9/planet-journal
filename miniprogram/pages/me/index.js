@@ -163,14 +163,14 @@ Page({
       this.promptAddTrip();
       return;
     }
-    const years = this.data.reportYears.slice(0, 6);
+    const allYears = this.data.reportYears.slice();
     const open = (year) => {
       wx.navigateTo({
         url: '/pages/poster/index?year=' + encodeURIComponent(year),
         fail: () => wx.showToast({ title: '报告暂时不可用', icon: 'none' })
       });
     };
-    if (!years.length) {
+    if (!allYears.length) {
       // 已有旅程但都没有合法日期（如恢复备份带来的异常日期）：不生成 0 省份 0 城市的空白海报
       wx.showModal({
         title: '还没有年度报告',
@@ -182,14 +182,26 @@ Page({
       });
       return;
     }
-    if (years.length === 1) {
-      open(years[0]);
+    if (allYears.length === 1) {
+      open(allYears[0]);
       return;
     }
-    wx.showActionSheet({
-      itemList: years.map((year) => year + ' 年'),
-      success: (res) => open(years[res.tapIndex])
-    });
+    // 微信 showActionSheet 最多 6 个选项：年份多于 6 个时前 5 项是年份，最后一项进入更早年份，
+    // 否则最早的年份在界面上永远选不到
+    const showSheet = (remaining) => {
+      const hasMore = remaining.length > 6;
+      const shown = hasMore ? remaining.slice(0, 5) : remaining;
+      const itemList = shown.map((year) => year + ' 年');
+      if (hasMore) itemList.push('更早的年份');
+      wx.showActionSheet({
+        itemList: itemList,
+        success: (res) => {
+          if (hasMore && res.tapIndex === shown.length) showSheet(remaining.slice(5));
+          else if (shown[res.tapIndex]) open(shown[res.tapIndex]);
+        }
+      });
+    };
+    showSheet(allYears);
   },
 
   openJourneys() {

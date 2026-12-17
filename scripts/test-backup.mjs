@@ -419,6 +419,27 @@ check(
   bomParsed.ok && bomParsed.visits.length === 1 && bomParsed.visits[0].id === 'bom',
   JSON.stringify(bomParsed.error || bomParsed.visits.length)
 );
+// —— 异常存储里 id 是数字 0：导出备份保留 '0'，恢复导入不把它当无效旅程丢弃 ——
+const zeroBuild = backup.buildBackup([{ id: 0, countryId: '156', place: '苏州', note: '零号', photos: [], videos: [], createdAt: 1 }], 0);
+check(
+  'buildBackup keeps numeric id 0 as string',
+  zeroBuild.visits.length === 1 && zeroBuild.visits[0].id === '0' && zeroBuild.visits[0].note === '零号',
+  JSON.stringify(zeroBuild.visits[0] && zeroBuild.visits[0].id)
+);
+const zeroParsed = backup.parseBackup(JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [
+    { id: 0, countryId: '156', place: '苏州', photos: [] },
+    { id: '   ', countryId: '156', place: '杭州' },
+    { countryId: '156', place: '北京' }
+  ]
+}));
+check(
+  'parseBackup accepts raw numeric id 0 and rejects blank or missing ids',
+  zeroParsed.ok && zeroParsed.visits.length === 1 && zeroParsed.visits[0].id === '0' && zeroParsed.invalid === 2,
+  JSON.stringify({ ok: zeroParsed.ok, ids: zeroParsed.visits.map((v) => v.id), invalid: zeroParsed.invalid })
+);
 delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

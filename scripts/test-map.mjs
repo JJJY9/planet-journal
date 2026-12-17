@@ -792,5 +792,20 @@ check('city bounds for ordinary city stay within national main-map bounds',
     hangzhouBounds.latMin < 29.5 && hangzhouBounds.latMax > 30.6,
   JSON.stringify(hangzhouBounds));
 
+// —— 同一点重合超过 13 个（偏移槽用尽）：保留原位，不因 null 占位抛异常 ——
+const crowdedPoints = [];
+for (let i = 1; i <= 15; i++) crowdedPoints.push({ x: 10, y: 10, name: '点' + i });
+let crowdedOut = null;
+let crowdedErr = null;
+try {
+  crowdedOut = map.spreadOverlap(crowdedPoints);
+} catch (e) {
+  crowdedErr = e;
+}
+check('spreadOverlap keeps numeric coordinates when more than 13 points coincide',
+  !crowdedErr && crowdedOut.length === 15 &&
+    crowdedOut.every((p) => typeof p.x === 'number' && typeof p.y === 'number' && p.name),
+  crowdedErr ? crowdedErr.message : JSON.stringify(crowdedOut.map((p) => [p.x, p.y])));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

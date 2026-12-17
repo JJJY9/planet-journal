@@ -110,7 +110,7 @@ function buildInsights(visits) {
         cities[cityKey].photos += photoCount;
         cities[cityKey].videos += videoCount;
       }
-    } else if (countryId !== '156' && countryId !== '158') {
+    } else if (countryId && countryId !== '156' && countryId !== '158') {
       const countryKey = countryId;
       const countryName = textOf(visit.countryZh) || textOf(visit.countryEn) || '未知国家';
       const place = textOf(visit.place).trim();
@@ -149,7 +149,7 @@ function buildInsights(visits) {
       bucket.photos += photoCount;
       bucket.videos += videoCount;
       const yearCountryKey = province ? province.code : (
-        countryId !== '156' && countryId !== '158' ? countryId : ''
+        countryId && countryId !== '156' && countryId !== '158' ? countryId : ''
       );
       if (yearCountryKey) bucket.countries[yearCountryKey] = true;
       if (month) {

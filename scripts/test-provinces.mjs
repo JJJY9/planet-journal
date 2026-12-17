@@ -179,7 +179,37 @@ check('156 Taipei normalizes to Taiwan', tq && tq.code === 'TW', JSON.stringify(
 const tqPref = china.prefectureForVisit({ countryId: '156', place: '台北' });
 check('156 Taipei prefecture', tqPref && tqPref.name === '台北', JSON.stringify(tqPref));
 const ambiguous = china.prefectureForVisit({ countryId: '156', provinceCode: '32', place: '市中区' });
-check('ambiguous district falls back to first alias', ambiguous && ambiguous.name === '乐山', JSON.stringify(ambiguous));
+check('ambiguous district within province is not guessed', ambiguous === null, JSON.stringify(ambiguous));
+const ambiguousMore = [
+  ['10', '桥西区', '石家庄', '张家口'],
+  ['25', '市中区', '济南', '枣庄'],
+  ['TW', '中正区', '台北', '基隆'],
+  ['TW', '大安区', '台北', '台中']
+];
+const ambiguousBad = [];
+for (const [code, place, a, b] of ambiguousMore) {
+  const visit = code === 'TW' ? { countryId: '158', provinceCode: 'TW', place } : { countryId: '156', provinceCode: code, place };
+  const pref = china.prefectureForVisit(visit);
+  if (pref !== null) ambiguousBad.push([code, place, pref && pref.name]);
+  for (const name of [a, b]) {
+    const withCtx = china.prefectureForVisit(Object.assign({}, visit, { prefecture: name }));
+    if (!withCtx || withCtx.name !== name) ambiguousBad.push([code, place, name, withCtx && withCtx.name]);
+  }
+}
+check('ambiguous district aliases resolve only with stored prefecture context', ambiguousBad.length === 0, JSON.stringify(ambiguousBad));
+const twCountyStats = china.buildStats([{ countryId: '158', place: '花莲县', provinceCode: 'TW' }]);
+const twCountyProv = twCountyStats.provinces.find((p) => p.code === 'TW');
+check('unmatched Taiwan county lights province but not Taipei',
+  twCountyProv.touched && twCountyProv.visited === 0 &&
+    twCountyStats.visitedProvinceCount === 1 && twCountyStats.visitedCityCount === 0 &&
+    china.prefectureStats([{ countryId: '158', place: '花莲县', provinceCode: 'TW' }]).visitedCityCount === 0,
+  JSON.stringify({ touched: twCountyProv.touched, visited: twCountyProv.visited, cityCount: twCountyStats.visitedCityCount }));
+const twDistrictStats = china.buildStats([{ countryId: '158', place: '中正区', provinceCode: 'TW', prefecture: '台北' }]);
+const twDistrictProv = twDistrictStats.provinces.find((p) => p.code === 'TW');
+check('Taiwan district lights its stored prefecture city',
+  twDistrictProv.visited === 1 && twDistrictProv.cities.find((c) => c.name === '台北').visited === true &&
+    twDistrictProv.cities.filter((c) => c.visited).length === 1,
+  JSON.stringify(twDistrictProv.cities.filter((c) => c.visited).map((c) => c.name)));
 const storedPref = china.prefectureForVisit({ countryId: '156', provinceCode: '32', place: '市中区', prefecture: '内江' });
 check('stored prefecture disambiguates', storedPref && storedPref.name === '内江', JSON.stringify(storedPref));
 const prefStats = china.prefectureStats([{ countryId: '156', provinceCode: '32', place: '市中区', prefecture: '内江' }]);
@@ -817,6 +847,16 @@ check('resolveVisitAttribution ignores dirty stored provinceCode and prefecture'
   dirtyAttrVisit.provinceCode === '' && dirtyAttrVisit.prefecture === '' && dirtyAttrVisit.lon === null && dirtyAttrVisit.lat === null &&
     protoAttrVisit.provinceCode === '' && protoAttrVisit.prefecture === '' && protoAttrVisit.lon === null,
   JSON.stringify({ dirtyAttrVisit, protoAttrVisit }));
+
+const blankCountryPlace = china.provinceForVisit({ place: '门头沟' });
+check('missing countryId falls back to domestic province map',
+  blankCountryPlace && blankCountryPlace.code === '22', JSON.stringify(blankCountryPlace));
+const blankCountryStats = china.buildStats([{ place: '杭州' }, { place: '未知小镇' }]);
+check('missing countryId counts as domestic in buildStats',
+  blankCountryStats.visitedProvinceCount === 1 && blankCountryStats.visitedCityCount === 1 &&
+    blankCountryStats.visitedCityCount === china.prefectureStats([{ place: '杭州' }]).visitedCityCount &&
+    blankCountryStats.unknownCities.indexOf('未知小镇') >= 0 && blankCountryStats.unknownCities.indexOf('杭州') < 0,
+  JSON.stringify({ prov: blankCountryStats.visitedProvinceCount, city: blankCountryStats.visitedCityCount, unknown: blankCountryStats.unknownCities }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

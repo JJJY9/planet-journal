@@ -8,7 +8,11 @@ function uniquePlaces(visits, countryId, aliases) {
   const set = Object.create(null);
   for (let i = 0; i < visits.length; i++) {
     const v = visits[i];
-    if (!v || String(v.countryId || '') !== countryId) continue;
+    if (!v) continue;
+    // 缺失国家编码的旧旅程按国内（156）口径处理，与 provinceForVisit 一致
+    const raw = String(v.countryId || '');
+    const effective = raw === '' ? '156' : raw;
+    if (effective !== countryId) continue;
     const place = String(v.place || '').trim();
     if (!place) continue;
     if (aliases && aliases.indexOf(place) < 0) continue;
@@ -135,8 +139,23 @@ function buildStats(visits, options) {
     const provinceOnly = generic.length > 0 && placeList.length > 0 &&
       placeList.every((place) => generic.indexOf(place) >= 0);
     if (!visited && touched && stats.length && placeList.length > 0 && !provinceOnly) {
-      stats[0].visited = true;
-      visited = 1;
+      // 区县名/旧别名没有直接命中城市表时，按解析出的地级市点亮对应城市（如台北中正区）；
+      // 只有单一城市的港澳才退回用主城兜底，台湾未识别的县市（如花莲县）不能凭空点亮台北
+      const prefList = opts.prefectureByVisit || [];
+      for (let j = 0; j < stats.length && !visited; j++) {
+        for (let k = 0; k < prefList.length; k++) {
+          const pref = prefList[k];
+          if (pref && pref.code === special.code && pref.name === stats[j].name) {
+            stats[j].visited = true;
+            visited = 1;
+            break;
+          }
+        }
+      }
+      if (!visited && stats.length === 1) {
+        stats[0].visited = true;
+        visited = 1;
+      }
     }
     visitedCityCount += visited;
     if (touched) visitedProvinceCount++;

@@ -73,7 +73,9 @@ check('prefecture lookup', books.prefectureOf('04', '昆山').name === '苏州')
 const duplicateVisit = { countryId: '156', place: '市中区', provinceCode: '32', date: '2025-01-01', photos: ['z'], videos: [] };
 const duplicateBook = books.buildBooks([duplicateVisit], () => 'cover')[0];
 const duplicatePref = chinaUtil.prefectureForVisit(duplicateVisit);
-check('duplicate district agrees with china resolver', duplicateBook.name === duplicatePref.name, duplicateBook.name + '/' + (duplicatePref && duplicatePref.name));
+check('ambiguous district book falls back to raw place when resolver declines to guess',
+  duplicatePref === null && duplicateBook.name === '市中区' && duplicateBook.place === '市中区',
+  duplicateBook.name + '/' + (duplicatePref && duplicatePref.name));
 const shortBook = books.buildBooks([{ countryId: '156', place: '白沙', provinceCode: '31', date: '2025-01-01', photos: ['s'], videos: [] }], () => 'cover');
 check('short autonomous county groups into full prefecture', shortBook[0].name === '白沙黎族自治县', shortBook[0].name);
 const foreignBooks = books.buildBooks([

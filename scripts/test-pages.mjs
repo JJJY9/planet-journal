@@ -287,6 +287,34 @@ check('me year report without any valid date explains instead of empty poster',
     modals[modals.length - 1].title === '还没有年度报告',
   JSON.stringify({ nav: navUrls.slice(navBeforeYearReport), modal: modals[modals.length - 1] && modals[modals.length - 1].title }));
 
+// —— 我的页年度报告：年份超过 6 个时分页选择，较早的年份也能选到 ——
+const manyYearVisits = [];
+for (let i = 0; i < 8; i++) {
+  manyYearVisits.push({ id: 'ry' + i, countryId: '156', countryZh: '中国', place: '杭州', date: (2016 + i) + '-05-01', photos: [], videos: [], createdAt: i });
+}
+storage[store.KEY] = manyYearVisits;
+const meManyYears = instantiate(meConfig);
+meManyYears.onShow();
+const reportSheets = [];
+let latestReportSheet = null;
+const origReportActionSheet = wx.showActionSheet;
+wx.showActionSheet = (opts) => { reportSheets.push(opts.itemList); latestReportSheet = opts.success; };
+const navBeforeManyYears = navUrls.length;
+meManyYears.openYearReport();
+check('me year report pages years beyond action sheet limit',
+  reportSheets.length === 1 &&
+    JSON.stringify(reportSheets[0]) === JSON.stringify(['2023 年', '2022 年', '2021 年', '2020 年', '2019 年', '更早的年份']),
+  JSON.stringify(reportSheets));
+latestReportSheet({ tapIndex: 5 });
+check('me year report second page lists older years',
+  reportSheets.length === 2 && JSON.stringify(reportSheets[1]) === JSON.stringify(['2018 年', '2017 年', '2016 年']),
+  JSON.stringify(reportSheets));
+latestReportSheet({ tapIndex: 2 });
+check('me year report opens the oldest year poster',
+  navUrls.length === navBeforeManyYears + 1 && /\/pages\/poster\/index\?year=2016$/.test(navUrls[navUrls.length - 1] || ''),
+  navUrls[navUrls.length - 1]);
+wx.showActionSheet = origReportActionSheet;
+
 // —— 旅程列表：异常日期不再按字典序排到最前，「未标日期」年份排在最后 ——
 require('../miniprogram/pages/journeys/index.js');
 const journeysConfig = capturedPages.pop();
@@ -3934,6 +3962,12 @@ check('city page matches legacy visit with empty countryId and drops non-numeric
   legacyCity.data.visits.length === 1 && legacyCity.data.lon === null && legacyCity.data.lat === null &&
     legacyCity.data.countryId === '',
   JSON.stringify({ visits: legacyCity.data.visits.length, lon: legacyCity.data.lon, lat: legacyCity.data.lat }));
+const legacyFromProvince = instantiate(cityConfig);
+legacyFromProvince.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: '中国', provinceCode: '02' });
+legacyFromProvince.onShow();
+check('city page opened with domestic countryId matches legacy visit missing countryId',
+  legacyFromProvince.data.visits.length === 1 && legacyFromProvince.data.visits[0].id === 'legacy-no-country',
+  JSON.stringify(legacyFromProvince.data.visits.map((v) => v.id)));
 const numericCity = instantiate(cityConfig);
 numericCity.onLoad({ countryId: '', place: encodeURIComponent('杭州'), provinceCode: '02', lon: '120.1551', lat: '30.2741' });
 check('city page keeps numeric coordinates from share link',
