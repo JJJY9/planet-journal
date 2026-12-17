@@ -49,11 +49,21 @@ function set(key, path) {
   }
 }
 
+function clear() {
+  try {
+    wx.removeStorageSync(KEY);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 module.exports = {
   keyForYear,
   keyForMonth,
   keyForPlace,
   keyForBook,
   get,
-  set
+  set,
+  clear
 };

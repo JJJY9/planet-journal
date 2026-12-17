@@ -59,6 +59,12 @@ check(
 
 check('description for chooseMedia', privacy.descriptionFor('chooseMedia').indexOf('照片和视频只保存在本机') >= 0);
 check('description for saveImage', privacy.descriptionFor('saveImageToPhotosAlbum').indexOf('写入手机相册') >= 0);
+check(
+  'saveImage description covers both trip photos and generated posters',
+  privacy.descriptionFor('saveImageToPhotosAlbum').indexOf('旅程照片') >= 0 &&
+    privacy.descriptionFor('saveImageToPhotosAlbum').indexOf('生成的图片') >= 0,
+  privacy.descriptionFor('saveImageToPhotosAlbum')
+);
 check('description for chooseMessageFile', privacy.descriptionFor('chooseMessageFile').indexOf('备份文件') >= 0);
 check('description for chooseAvatar', privacy.descriptionFor('button.chooseAvatar').indexOf('头像') >= 0);
 check('description fallback', privacy.descriptionFor('unknown').indexOf('不会上传云端') >= 0);

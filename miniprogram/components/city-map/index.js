@@ -382,33 +382,7 @@ Component({
       for (let i = 0; i < labelPoints.length; i++) {
         const point = labelPoints[i];
         if (point && point.length >= 2) continue;
-        const name = shortName((this.data.districts || [])[i] || '');
-        if (!name) continue;
-        let best = null;
-        let bestArea = -1;
-        for (let d = 0; d < districtBounds.length; d++) {
-          const region = districtBounds[d];
-          if (!region || shortName(region.name) !== name) continue;
-          for (let r = 0; r < region.rings.length; r++) {
-            const ring = region.rings[r];
-            if (!ring || ring.length < 6) continue;
-            let mnx = 999;
-            let mxx = -999;
-            let mny = 999;
-            let mxy = -999;
-            for (let j = 0; j < ring.length; j += 2) {
-              if (ring[j] < mnx) mnx = ring[j];
-              if (ring[j] > mxx) mxx = ring[j];
-              if (ring[j + 1] < mny) mny = ring[j + 1];
-              if (ring[j + 1] > mxy) mxy = ring[j + 1];
-            }
-            const area = (mxx - mnx) * (mxy - mny);
-            if (area > bestArea) {
-              bestArea = area;
-              best = [(mnx + mxx) / 2, (mny + mxy) / 2];
-            }
-          }
-        }
+        const best = districtUtil.boundsCenter((this.data.districts || [])[i] || '', districtBounds);
         if (best) labelPoints[i] = best;
       }
       ctx.textAlign = 'left';
@@ -626,6 +600,7 @@ Component({
 
     onTouchStart(e) {
       if (e && e.touches && e.touches.length > 1) {
+        this.tapSeq = (this.tapSeq || 0) + 1;
         this.tapStart = null;
         return;
       }
@@ -634,6 +609,7 @@ Component({
     },
 
     onTouchCancel() {
+      this.tapSeq = (this.tapSeq || 0) + 1;
       this.tapStart = null;
     },
 

@@ -249,6 +249,13 @@ for (const [code, prefName, cityName, countyName] of sameNamePairs) {
   }
 }
 check('same-name city/county boundaries stay distinct', badPairs.length === 0, badPairs.join(','));
+const districtUtil = require('../miniprogram/utils/districts.js');
+const qhdBounds = (districtBounds['10'] && districtBounds['10']['秦皇岛']) || [];
+check('boundsCenter does not borrow same-short-name boundary for new-area zones',
+  districtUtil.boundsCenter('北戴河新区', qhdBounds) === null &&
+    Array.isArray(districtUtil.boundsCenter('北戴河区', qhdBounds)) &&
+    districtUtil.boundsCenter('', qhdBounds) === null && districtUtil.boundsCenter('北戴河区', null) === null,
+  JSON.stringify({ zone: districtUtil.boundsCenter('北戴河新区', qhdBounds), area: districtUtil.boundsCenter('北戴河区', qhdBounds) }));
 
 // 地图轻点判定：touchend 时用起止位移过滤滚动/拖动，避免误触跳转
 check('isTap accepts stationary tap', map.isTap({ x: 10, y: 10 }, { x: 10, y: 10 }) === true);
@@ -425,6 +432,64 @@ chinaMap.events.length = 0;
 chinaMap.onTouchStart(start([80, 80]));
 chinaMap.onTouch(end([80, 80]));
 check('sea tap away from dots triggers nothing', chinaMap.events.length === 0, JSON.stringify(chinaMap.events));
+
+// 左下角南海诸岛示意图框覆盖在主图之上（小屏时会压住西藏/日喀则）：框内点按不触发省份/城市选中
+chinaMap.height = 213.3;
+chinaMap.hitAreas = [{ code: '22', paths: [[[0, 0], [100, 0], [100, 213], [0, 213]]] }];
+chinaMap.cityPoints = [];
+chinaMap.events.length = 0;
+chinaMap.onTouchStart(start([50, 150]));
+chinaMap.onTouch(end([50, 150]));
+check('china-map ignores taps inside South China Sea inset box', chinaMap.events.length === 0, JSON.stringify(chinaMap.events));
+chinaMap.onTouchStart(start([50, 120]));
+chinaMap.onTouch(end([50, 120]));
+check('china-map still selects outside inset box',
+  chinaMap.events.length === 1 && chinaMap.events[0].name === 'select' && chinaMap.events[0].detail.code === '22',
+  JSON.stringify(chinaMap.events));
+chinaMap.height = 0;
+
+// 双指按下 / touchcancel 要递增 tapSeq，让尚未返回的异步 rect 回调作废，不能在取消或开始双指后仍触发选中
+function pendingRectTap(componentPath, hits) {
+  const inst = makeInstance(loadComponent(componentPath));
+  inst.hitAreas = hits;
+  inst.rect = { left: 0, top: 0 };
+  let pending = null;
+  inst.createSelectorQuery = () => {
+    const q = {
+      select() { return q; },
+      boundingClientRect(cb) { pending = cb; return q; },
+      exec() {}
+    };
+    return q;
+  };
+  inst.beginAsyncTap = () => {
+    inst.onTouchStart({ touches: [{ clientX: 20, clientY: 20 }] });
+    inst.onTouch({ touches: [], changedTouches: [{ clientX: 21, clientY: 21 }] });
+  };
+  inst.flushRect = () => { if (pending) pending({ left: 0, top: 0 }); };
+  return inst;
+}
+const pmMulti = pendingRectTap('../miniprogram/components/province-map/index.js', [{ x: 20, y: 20, radius: 14, city: '成都' }]);
+pmMulti.beginAsyncTap();
+pmMulti.onTouchStart({ touches: [{ clientX: 10, clientY: 10 }, { clientX: 30, clientY: 30 }] });
+pmMulti.flushRect();
+check('province-map drops pending async tap when multi-touch starts', pmMulti.events.length === 0, JSON.stringify(pmMulti.events));
+const cmCancel = pendingRectTap('../miniprogram/components/city-map/index.js', [{ x: 20, y: 20, radius: 14, name: '武侯区' }]);
+cmCancel.beginAsyncTap();
+cmCancel.onTouchCancel();
+cmCancel.flushRect();
+check('city-map drops pending async tap after touchcancel', cmCancel.events.length === 0, JSON.stringify(cmCancel.events));
+const chMulti = pendingRectTap('../miniprogram/components/china-map/index.js', [{ code: '22', paths: [[[0, 0], [100, 0], [100, 100], [0, 100]]] }]);
+chMulti.height = 0;
+chMulti.beginAsyncTap();
+chMulti.onTouchStart({ touches: [{ clientX: 10, clientY: 10 }, { clientX: 30, clientY: 30 }] });
+chMulti.flushRect();
+check('china-map drops pending async tap when multi-touch starts', chMulti.events.length === 0, JSON.stringify(chMulti.events));
+const cmControl = pendingRectTap('../miniprogram/components/city-map/index.js', [{ x: 20, y: 20, radius: 14, name: '武侯区' }]);
+cmControl.beginAsyncTap();
+cmControl.flushRect();
+check('city-map still resolves async tap without interruption',
+  cmControl.events.length === 1 && cmControl.events[0].detail.name === '武侯区', JSON.stringify(cmControl.events));
 for (const [label, file] of [
   ['china-map', 'miniprogram/components/china-map/index.js'],
   ['province-map', 'miniprogram/components/province-map/index.js'],

@@ -8,7 +8,15 @@ const KEY = 'pj_last_book_v1';
 function get() {
   try {
     const value = wx.getStorageSync(KEY);
-    if (value && typeof value === 'object' && typeof value.path === 'string' && value.path) return value;
+    if (value && typeof value === 'object' && typeof value.path === 'string' && value.path) {
+      // 异常存储里 name/cover 可能是对象/数字：只认字符串，恢复卡片不显示 [object Object] 或裂图
+      return {
+        path: value.path,
+        name: typeof value.name === 'string' ? value.name : '',
+        cover: typeof value.cover === 'string' ? value.cover : '',
+        at: Number(value.at) || 0
+      };
+    }
   } catch (e) {}
   return null;
 }

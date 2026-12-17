@@ -450,6 +450,7 @@ Component({
 
     onTouchStart(e) {
       if (e && e.touches && e.touches.length > 1) {
+        this.tapSeq = (this.tapSeq || 0) + 1;
         this.tapStart = null;
         return;
       }
@@ -458,6 +459,7 @@ Component({
     },
 
     onTouchCancel() {
+      this.tapSeq = (this.tapSeq || 0) + 1;
       this.tapStart = null;
     },
 

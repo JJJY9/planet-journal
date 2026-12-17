@@ -56,4 +56,42 @@ function visitedDistrictsFor(places, districts, cityName) {
   return out;
 }
 
-module.exports = { baseDistrict, matchesDistrict, visitedDistrictsFor };
+// 没有官方中心点的区县：用区县多边形的包围盒中心补一个点（取面积最大的环）。
+// 新区/特区类功能区（如北戴河新区）只认同名边界，不借用同简称的行政区（北戴河区）边界。
+function boundsCenter(fullName, bounds) {
+  const target = String(fullName || '').trim();
+  const name = baseDistrict(target);
+  if (!name) return null;
+  const exactOnly = /(新区|特区)$/.test(target);
+  const list = Array.isArray(bounds) ? bounds : [];
+  let best = null;
+  let bestArea = -1;
+  for (let d = 0; d < list.length; d++) {
+    const region = list[d];
+    if (!region) continue;
+    if (exactOnly ? String(region.name || '').trim() !== target : baseDistrict(region.name) !== name) continue;
+    const rings = region.rings || [];
+    for (let r = 0; r < rings.length; r++) {
+      const ring = rings[r];
+      if (!ring || ring.length < 6) continue;
+      let mnx = 999;
+      let mxx = -999;
+      let mny = 999;
+      let mxy = -999;
+      for (let j = 0; j < ring.length; j += 2) {
+        if (ring[j] < mnx) mnx = ring[j];
+        if (ring[j] > mxx) mxx = ring[j];
+        if (ring[j + 1] < mny) mny = ring[j + 1];
+        if (ring[j + 1] > mxy) mxy = ring[j + 1];
+      }
+      const area = (mxx - mnx) * (mxy - mny);
+      if (area > bestArea) {
+        bestArea = area;
+        best = [(mnx + mxx) / 2, (mny + mxy) / 2];
+      }
+    }
+  }
+  return best;
+}
+
+module.exports = { baseDistrict, matchesDistrict, visitedDistrictsFor, boundsCenter };

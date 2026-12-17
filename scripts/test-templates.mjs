@@ -351,5 +351,15 @@ check('e2e smoke supports --allow-skip', /const ALLOW_SKIP = args\.indexOf\('--a
 check('e2e smoke has no bare skip console.log', (smokeSrc.match(/console\.log\('skip /g) || []).length === 1 && /function skipFlow\(name, reason\) \{[\s\S]*?console\.log\('skip ' \+ name/.test(smokeSrc));
 check('e2e smoke routes all three flow skips through skipFlow', (smokeSrc.match(/skipFlow\(/g) || []).length >= 4);
 
+// 帮助页 FAQ 不得出现与分享说明矛盾的绝对表述；护照完成态不再提示「点亮下一个省份 / 还有 0 枚」
+const helpTpl = fs.readFileSync(path.join(ROOT, 'pages/help/index.wxml'), 'utf8');
+check('help FAQ does not claim media never leaves the phone absolutely',
+  helpTpl.indexOf('不需要账号，照片和视频不会离开你的手机') < 0 && helpTpl.indexOf('不会上传服务器') >= 0);
+const passportTpl = fs.readFileSync(path.join(ROOT, 'pages/passport/index.wxml'), 'utf8');
+check('passport copy switches to completion state',
+  passportTpl.indexOf("complete ? '全部省份已点亮'") >= 0 &&
+    passportTpl.indexOf("complete ? '已点亮全部省份'") >= 0 &&
+    passportTpl.indexOf("{{complete ? '✓' : '＋'}}") >= 0);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
