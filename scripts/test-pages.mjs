@@ -983,6 +983,29 @@ posterOddPlace.onLoad({ year: '2025' });
 check('year poster ignores non-string place in city summary',
   posterOddPlace.data.dateText === '1 个国家 · 0 座城市' && posterOddPlace.data.note === '这一年，去过的地方都会发光。',
   JSON.stringify({ dateText: posterOddPlace.data.dateText, note: posterOddPlace.data.note }));
+// 本机文件已丢失的照片（恢复备份、清理缓存后）不参与海报拼贴：丢失的封面/精选/视频封面占用主图位会让海报主图留空，
+// 后续可用照片跳过丢失项补位（与精选页、城市页精选的 pathExists 口径一致）
+storage[store.KEY] = [
+  {
+    id: 'poster-missing-a', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-06-02',
+    photos: ['local://photos/missing.jpg', 'local://photos/kept.jpg'], favorites: ['local://photos/missing.jpg'],
+    cover: 'local://photos/missing.jpg', photoThumbs: {}, videos: [], createdAt: 2
+  },
+  {
+    id: 'poster-missing-b', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-06-01',
+    photos: ['local://photos/kept2.jpg'], favorites: ['local://photos/missing-fav.jpg'], photoThumbs: {},
+    videos: [{ src: 'local://videos/missing.mp4', thumb: 'local://photos/missing-thumb.jpg', duration: 3, size: 10 }], createdAt: 1
+  }
+];
+const origPathExistsPoster = photoUtil.pathExists;
+photoUtil.pathExists = (p) => p !== 'local://photos/missing.jpg' && p !== 'local://photos/missing-fav.jpg' &&
+  p !== 'local://photos/missing-thumb.jpg' && p !== 'local://videos/missing.mp4';
+const posterMissing = instantiate(posterConfig);
+posterMissing.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02' });
+photoUtil.pathExists = origPathExistsPoster;
+check('poster skips missing local photos and backfills with available ones',
+  JSON.stringify(posterMissing.photoUrls) === JSON.stringify(['/userdata/photos/kept.jpg', '/userdata/photos/kept2.jpg']),
+  JSON.stringify(posterMissing.photoUrls));
 
 // —— 访客从分享打开城市页/翻页手账/海报：只读本机已存数据，不在对方设备播种示例 ——
 delete storage[store.KEY];

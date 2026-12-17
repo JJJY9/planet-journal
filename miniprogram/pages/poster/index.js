@@ -133,6 +133,8 @@ function pickPhotos(visits, limit) {
   const seen = Object.create(null);
   const push = (path) => {
     if (out.length >= limit) return;
+    // 本机文件已丢失（恢复备份、清理缓存后）的照片不参与拼贴：否则主图位留空、后面的可用照片也无法补位
+    if (!photoUtil.pathExists(path)) return;
     const src = photoUtil.resolvePhotoPath(path);
     if (!src || seen[src]) return;
     seen[src] = true;
