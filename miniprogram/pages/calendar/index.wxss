@@ -99,6 +99,34 @@ page {
   color: #8C887E;
 }
 
+.year-links {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 16rpx;
+}
+
+.year-book,
+.year-poster {
+  margin-left: 10rpx;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 19rpx;
+  letter-spacing: 1rpx;
+}
+
+.year-book {
+  color: #3A5E8C;
+  background: rgba(120, 170, 220, 0.16);
+  border: 1rpx solid rgba(90, 130, 180, 0.24);
+}
+
+.year-poster {
+  color: #AD3346;
+  background: rgba(255, 150, 165, 0.18);
+  border: 1rpx solid rgba(200, 90, 110, 0.26);
+}
+
 .cal-card {
   margin-top: 24rpx;
   padding: 24rpx 20rpx 28rpx;
