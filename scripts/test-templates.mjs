@@ -386,5 +386,11 @@ check('calendar year links only show with media',
     calendarTpl.indexOf('bindtap="openYearBook"') >= 0 &&
     calendarTpl.indexOf('bindtap="openYearPoster"') >= 0);
 
+// 统计页年度行里的手账/海报入口：同样只在有媒体时显示，且用 catchtap 阻止冒泡触发行本身的年度手账跳转
+check('insights year links only show with media and stop propagation',
+  insightsTpl.indexOf('class="year-link-row" wx:if="{{year.photos || year.videos}}"') >= 0 &&
+    insightsTpl.indexOf('catchtap="openYearPoster"') >= 0 &&
+    insightsTpl.indexOf('catchtap="openYearBook"') >= 0);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

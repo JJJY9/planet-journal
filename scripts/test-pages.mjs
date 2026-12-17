@@ -1277,6 +1277,28 @@ check('guest insights opens year flipbook in visitor mode',
     navUrls[navUrls.length - 1].indexOf('mode=year&year=2025') >= 0 &&
     navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
   JSON.stringify({ hasData: ownInsights.data.hasData, url: navUrls[navUrls.length - 1] }));
+const beforeInsightsPosterNav = navUrls.length;
+ownInsights.openYearPoster({ currentTarget: { dataset: { year: 2025 } } });
+check('guest insights opens year poster in visitor mode',
+  navUrls.length === beforeInsightsPosterNav + 1 &&
+    navUrls[navUrls.length - 1] === '/pages/poster/index?year=2025&from=share',
+  JSON.stringify(navUrls.slice(beforeInsightsPosterNav)));
+// 没有媒体或年份不合法的年度行不跳海报，避免打开空白年度海报
+ownInsights.openYearPoster({ currentTarget: { dataset: { year: 2024 } } });
+ownInsights.openYearPoster({ currentTarget: { dataset: { year: 'abcd' } } });
+ownInsights.openYearPoster({ currentTarget: { dataset: { year: 2025.5 } } });
+check('insights year poster ignores years without media or invalid years',
+  navUrls.length === beforeInsightsPosterNav + 1,
+  JSON.stringify(navUrls.slice(beforeInsightsPosterNav)));
+const plainInsights = instantiate(insightsConfig);
+plainInsights.onLoad({});
+plainInsights.onShow();
+const beforePlainInsightsPosterNav = navUrls.length;
+plainInsights.openYearPoster({ currentTarget: { dataset: { year: 2025 } } });
+check('insights year poster works without visitor mode',
+  navUrls.length === beforePlainInsightsPosterNav + 1 &&
+    navUrls[navUrls.length - 1] === '/pages/poster/index?year=2025',
+  JSON.stringify(navUrls.slice(beforePlainInsightsPosterNav)));
 check('domestic-only insights keeps province title and zero foreign countries',
   ownInsights.data.stats.provinces === 1 && ownInsights.data.stats.foreignCountries === 0 &&
     ownInsights.data.topCountriesTitle === '去得最多的省份',
