@@ -10,6 +10,9 @@ const bookCover = require('../../utils/bookcover');
 const lastBook = require('../../utils/lastbook');
 const sound = require('../../utils/sound');
 
+// 翻页手账可以反复进出：上一页实例晚到的保存回调不能再收起新保存弹出的全局加载框
+let exportGeneration = 0;
+
 function decode(value) {
   if (value == null) return '';
   try {
@@ -661,24 +664,28 @@ Page({
   },
 
   doSaveVideo(page) {
+    const generation = ++exportGeneration;
+    const hideOwnLoading = () => {
+      if (generation === exportGeneration) wx.hideLoading();
+    };
     wx.showLoading({ title: '保存到相册', mask: true });
     photoUtil.prepareForAlbum(page.src, 'video').then((file) => {
       if (this.unloaded) {
         photoUtil.cleanupAlbumFile(file);
-        wx.hideLoading();
+        hideOwnLoading();
         return;
       }
       wx.saveVideoToPhotosAlbum({
         filePath: file.path,
         success: () => {
           photoUtil.cleanupAlbumFile(file);
-          wx.hideLoading();
+          hideOwnLoading();
           if (this.unloaded) return;
           wx.showToast({ title: '已保存到相册', icon: 'success' });
         },
         fail: (err) => {
           photoUtil.cleanupAlbumFile(file);
-          wx.hideLoading();
+          hideOwnLoading();
           if (this.unloaded) return;
           if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
@@ -697,7 +704,7 @@ Page({
         }
       });
     }).catch(() => {
-      wx.hideLoading();
+      hideOwnLoading();
       if (this.unloaded) return;
       wx.showToast({ title: '视频暂时无法保存', icon: 'none' });
     });
@@ -715,16 +722,20 @@ Page({
   },
 
   doSavePhoto(page) {
+    const generation = ++exportGeneration;
+    const hideOwnLoading = () => {
+      if (generation === exportGeneration) wx.hideLoading();
+    };
     wx.showLoading({ title: '保存到相册', mask: true });
     photoUtil.prepareForAlbum(page.src, 'image').then((file) => {
       if (this.unloaded) {
         photoUtil.cleanupAlbumFile(file);
-        wx.hideLoading();
+        hideOwnLoading();
         return;
       }
       if (!wx.saveImageToPhotosAlbum) {
         photoUtil.cleanupAlbumFile(file);
-        wx.hideLoading();
+        hideOwnLoading();
         wx.showToast({ title: '当前微信版本不支持保存', icon: 'none' });
         return;
       }
@@ -732,13 +743,13 @@ Page({
         filePath: file.path,
         success: () => {
           photoUtil.cleanupAlbumFile(file);
-          wx.hideLoading();
+          hideOwnLoading();
           if (this.unloaded) return;
           wx.showToast({ title: '已保存到相册', icon: 'success' });
         },
         fail: (err) => {
           photoUtil.cleanupAlbumFile(file);
-          wx.hideLoading();
+          hideOwnLoading();
           if (this.unloaded) return;
           if (privacyUtil.explain(err)) return;
           const msg = (err && err.errMsg) || '';
@@ -757,7 +768,7 @@ Page({
         }
       });
     }).catch(() => {
-      wx.hideLoading();
+      hideOwnLoading();
       if (this.unloaded) return;
       wx.showToast({ title: '照片暂时无法保存', icon: 'none' });
     });

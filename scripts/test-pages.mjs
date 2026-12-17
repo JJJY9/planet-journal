@@ -3994,6 +3994,49 @@ check('flipbook privacy authorization resolving after unload does not start albu
   albumTestCalls.length === flipPrivacyCalls,
   JSON.stringify({ calls: albumTestCalls.length - flipPrivacyCalls }));
 
+// —— 翻页手账旧实例晚到的保存回调不收起新保存弹出的加载框（照片成功、视频失败两条链） ——
+const genFlipOld = instantiate(flipbookConfig);
+genFlipOld.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const genFlipPhotoOldIndex = albumTestCalls.length;
+genFlipOld.doSavePhoto({ src: 'local://photos/f1.jpg' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+genFlipOld.onUnload();
+const genFlipNew = instantiate(flipbookConfig);
+genFlipNew.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+genFlipNew.doSavePhoto({ src: 'local://photos/f1.jpg' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+const genFlipHideBefore = albumLoading.hide;
+albumTestCalls[genFlipPhotoOldIndex].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const genFlipHideAfterOld = albumLoading.hide;
+albumTestCalls[albumTestCalls.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('flipbook stale photo save callback from previous page does not hide new export loading',
+  genFlipHideAfterOld === genFlipHideBefore && albumLoading.hide === genFlipHideBefore + 1,
+  JSON.stringify({ hideAfterOld: genFlipHideAfterOld - genFlipHideBefore,
+    hideTotal: albumLoading.hide - genFlipHideBefore }));
+
+const genFlipVidOld = instantiate(flipbookConfig);
+genFlipVidOld.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const genFlipVidOldIndex = albumTestCalls.length;
+genFlipVidOld.doSaveVideo({ src: 'local://videos/v1.mp4' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+genFlipVidOld.onUnload();
+const genFlipVidNew = instantiate(flipbookConfig);
+genFlipVidNew.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+genFlipVidNew.doSaveVideo({ src: 'local://videos/v1.mp4' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+const genFlipVidHideBefore = albumLoading.hide;
+albumTestCalls[genFlipVidOldIndex].fail({ errMsg: 'saveVideoToPhotosAlbum:fail system error' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+const genFlipVidHideAfterOld = albumLoading.hide;
+albumTestCalls[albumTestCalls.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('flipbook stale video save failure from previous page does not hide new export loading',
+  genFlipVidHideAfterOld === genFlipVidHideBefore && albumLoading.hide === genFlipVidHideBefore + 1,
+  JSON.stringify({ hideAfterOld: genFlipVidHideAfterOld - genFlipVidHideBefore,
+    hideTotal: albumLoading.hide - genFlipVidHideBefore }));
+
 // —— 批量保存含视频时隐私授权提示按实际媒体类型选择，不再一律写「把图片保存到相册」 ——
 const privacyUtil = require('../miniprogram/utils/privacy.js');
 storage[store.KEY] = [{
