@@ -88,7 +88,7 @@ Page({
     this.fromShare = options.from === 'share';
     const countryZh = decode(options.countryZh);
     const place = decode(options.place);
-    const explicitProvince = decode(options.provinceCode);
+    const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
     const province = chinaUtil.provinceForVisit({
       countryId: options.countryId || '',
       place: place,
@@ -324,7 +324,7 @@ Page({
       visits.push({
         id: v.id,
         date: dateText(v.date),
-        note: v.note || '',
+        note: typeof v.note === 'string' ? v.note : '',
         photos: photos,
         videos: videos,
         photoCount: photos.length,
@@ -332,7 +332,8 @@ Page({
       });
     }
     const usage = photoUtil.storageUsage();
-    const countryZh = d.countryZh || (yearRaw[0] && (yearRaw[0].countryZh || '')) || '';
+    const storedZh = yearRaw[0] && typeof yearRaw[0].countryZh === 'string' ? yearRaw[0].countryZh : '';
+    const countryZh = d.countryZh || storedZh || '';
     let shareImage = '';
     for (let i = 0; i < yearRaw.length && !shareImage; i++) {
       const ordered = favoriteUtil.order(yearRaw[i]);

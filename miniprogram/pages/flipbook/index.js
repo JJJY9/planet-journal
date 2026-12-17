@@ -24,6 +24,14 @@ function monthTitle(value) {
   return match ? match[1] + ' 年 ' + Number(match[2]) + ' 月' : '月度手账';
 }
 
+// 分享/深链里的坐标可能不是数字（如 "abc"）：非有限值按没有坐标处理，
+// 否则 NaN 会带进坐标兜底匹配并随转发链接继续传播
+function numOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 Page({
   data: {
     ready: false,
@@ -62,8 +70,8 @@ Page({
       provinceCode: chinaUtil.validProvinceCode(decode(options.provinceCode)),
       filterYear: /^\d{4}$/.test(options.filterYear || '') ? chinaUtil.validYear(options.filterYear) : '',
       district: decode(options.district),
-      lon: options.lon != null && options.lon !== '' ? Number(options.lon) : null,
-      lat: options.lat != null && options.lat !== '' ? Number(options.lat) : null
+      lon: numOrNull(options.lon),
+      lat: numOrNull(options.lat)
     };
     this.fromShare = options.from === 'share';
     this.mode = options.mode === 'year' ? 'year' : (options.mode === 'month' ? 'month' : 'place');
@@ -202,8 +210,8 @@ Page({
           thumb: photoUtil.resolvePhotoPath(rawThumb) || src,
           raw: ordered[j],
           date: validDate ? flipbookUtil.dateLabel(validDate) : '',
-          place: visit.place || q.place,
-          note: visit.note || '',
+          place: typeof visit.place === 'string' && visit.place ? visit.place : q.place,
+          note: typeof visit.note === 'string' ? visit.note : '',
           visitId: visit.id || ''
         });
       }
@@ -223,8 +231,8 @@ Page({
             ? flipbookUtil.formatDuration(video.duration)
             : '',
           date: validDate ? flipbookUtil.dateLabel(validDate) : '',
-          place: visit.place || q.place,
-          note: visit.note || '',
+          place: typeof visit.place === 'string' && visit.place ? visit.place : q.place,
+          note: typeof visit.note === 'string' ? visit.note : '',
           visitId: visit.id || ''
         });
       }

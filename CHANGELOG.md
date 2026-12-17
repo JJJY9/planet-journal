@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 翻页手账/海报/城市页链接参数与异常存储字段容错：翻页手账（`pages/flipbook`）与海报（`pages/poster`）解析链接里的 `lon`/`lat` 时改为只接受有限数值，`lon=abc` 这类异常坐标按没有坐标处理，不再以 `NaN` 参与坐标兜底匹配或被转发/回跳链接继续带出（与城市页同一口径）；城市页 `onLoad` 的 `provinceCode` 走 `chinaUtil.validProvinceCode` 校验，`provinceCode=constructor` 之类脏参数不再命中原型属性写进页面与转发链接。异常存储里的 `place`/`note`/`countryZh` 不是字符串时，旅程列表、城市页、翻页手账、海报（含年度/月度海报的地名汇总）统一只认字符串或退回占位，不再把 `[object Object]` 显示在页面、写进海报或被当成一座城市计数。`utils/store.js` 的 `get/update/remove` 对 id 改为按字符串比对，数字 id 的异常旅程也能被城市页批量删除、编辑页与旅程页正常打开（与 `merge` 的对象键去重口径一致）。`scripts/test-store.mjs` 补 3 条、`scripts/test-pages.mjs` 补 7 条回归。
+
 - 地图点按坐标换算与重叠光点修正：全国/省份/城市三张地图的触摸事件缺少画布相对 `x/y` 时，不再使用初始化时测量的旧画布 `rect`（页面滚动后 `rect.top` 已变化，落点会整体偏移），改为在 `touchend` 时现测画布位置，起止两点用同一份新 `rect` 换算，既有轻点位移判断不受滚动影响；异步测量返回前组件已销毁或又发生了新的触摸时丢弃旧点按。中心坐标完全相同的城市（新疆博尔塔拉与双河共用 `82.221, 44.708`）在全国地图与省份地图上光点完全重叠、只能点中排在前面那个，新增 `spreadOverlap` 把完全重合的光点轻微错开（只动真正重叠的点，近邻不同城市不移动），两个城市都能分别点亮和点按。`map.js` 新增 `snapshotTouch`/`touchPointOf`/`resolveTap`/`spreadOverlap` 并由三个地图组件共用，`scripts/test-map.mjs` 补充 11 条回归。
 - 地图组件、翻页手账与海报导出的一批交互与竞态修正（两路只读审查确认）：首页地图空足迹提示浮层 `.map-empty` 补 `pointer-events: none`，不再拦截画布底部（海南等南部省份）的点按；省份地图按方位筛选时只把当前方向的城市加入命中区，与列表口径一致；省份/城市地图 `initCanvas` 增加初始化中锁，避免 `ready` 与页面 `show` 同时触发重复建画布、重复加载纹理并泄漏定时器；首页地图分享图导出记录重绘序号，导出期间地图又重绘时旧快照不再写回 `mapImage`，改为按最新画面再导一次；隐私门弹窗显示期间又有新隐私请求时刷新为最新动作文案且不重复派发打开事件；翻页手账自动翻阅中返回时只停定时器，不再对已卸载页面 `setData`；海报页导出改为回调队列 `exportWaiters`，图片加载期间连点预览/保存只保留一条重试链并共用一次导出，图片到位后清掉轮询定时器；`invalidatePoster` 同步清空 `data.posterPath`；缺少 `wx.saveImageToPhotosAlbum` 时释放保存锁并提示；城市模式地点与翻页手账一致去掉首尾空白；访客态「这张海报由朋友的本地照片生成」卡片只在从分享进入时显示。`scripts/test-map`、`test-privacy`、`test-pages`、`test-templates` 补充对应回归。
 
