@@ -22,6 +22,18 @@ function decode(value) {
   }
 }
 
+// 异常存储里国家名称可能是对象或数字：只认字符串，页面标题不出现 [object Object]
+function textOf(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+// 异常存储/链接里的坐标可能不是数字（如 "abc"）：非有限值按没有坐标处理
+function numOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 function today() {
   const d = new Date();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -70,11 +82,9 @@ Page({
       }
     }
     let coords = null;
-    if (options.lon != null && options.lat != null && options.lon !== '' && options.lat !== '') {
-      const lon = Number(options.lon);
-      const lat = Number(options.lat);
-      if (isFinite(lon) && isFinite(lat)) coords = { lon: lon, lat: lat };
-    }
+    const optionLon = numOrNull(options.lon);
+    const optionLat = numOrNull(options.lat);
+    if (optionLon !== null && optionLat !== null) coords = { lon: optionLon, lat: optionLat };
 
     let appendVisit = null;
     // 默认日期在每次打开页面时现取今天，不能沿用模块加载时算好的值（小程序后台常驻跨过零点会停在昨天）
@@ -92,8 +102,10 @@ Page({
         // 原旅程日期异常（恢复备份带来的 abcd 等）时不预填，避免日期选择器拿到非法值
         date = chinaUtil.validDate(appendVisit.date) || date;
         if (typeof appendVisit.note === 'string') note = appendVisit.note;
-        if (appendVisit.lon != null && appendVisit.lat != null) {
-          coords = { lon: appendVisit.lon, lat: appendVisit.lat };
+        const storedLon = numOrNull(appendVisit.lon);
+        const storedLat = numOrNull(appendVisit.lat);
+        if (storedLon !== null && storedLat !== null) {
+          coords = { lon: storedLon, lat: storedLat };
         }
       }
     } else if (options.date && chinaUtil.validDate(options.date)) {
@@ -133,7 +145,7 @@ Page({
       place: place || this.data.place,
       date: date,
       note: note,
-      countryLabel: appendVisit ? (appendVisit.countryZh || this.country.zh) : this.country.zh,
+      countryLabel: appendVisit ? (textOf(appendVisit.countryZh) || this.country.zh) : this.country.zh,
       originalPhoto: originalPhoto,
       originalVideo: originalVideo,
       batchLimit: photoUtil.chooseBatchLimit(),
@@ -498,10 +510,11 @@ Page({
           // 补充模式地点输入框锁定，境外/未归类旅程也不参与中国省份归属：沿用原归属与坐标，
           // 不能按新旅程重新解析，否则未归类的国内地点或境外遗留旅程会被清成 null
           attribution = {
-            provinceCode: appendVisit.provinceCode || '',
-            prefecture: appendVisit.prefecture || '',
-            lon: appendVisit.lon != null ? appendVisit.lon : null,
-            lat: appendVisit.lat != null ? appendVisit.lat : null
+            provinceCode: textOf(appendVisit.provinceCode),
+            prefecture: textOf(appendVisit.prefecture),
+            // 异常存储里的坐标（NaN、脏字符串、对象）不再原样写回，只保留有限数值
+            lon: numOrNull(appendVisit.lon),
+            lat: numOrNull(appendVisit.lat)
           };
         }
       } else {

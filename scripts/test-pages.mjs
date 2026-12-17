@@ -4068,6 +4068,132 @@ check('home memory meta counts only valid media elements',
   !!memoryDirtyHome.data.memory && memoryDirtyHome.data.memory.meta === '1 张照片 · 1 段视频',
   JSON.stringify(memoryDirtyHome.data.memory));
 
+// 异常存储里地点/国家名称不是字符串、坐标是脏值：日历当天旅程列表与跳转参数不出现 [object Object] / NaN
+storage[store.KEY] = [
+  { id: 'cal-odd-1', countryId: { bad: 1 }, countryZh: { bad: 1 }, place: { bad: 1 }, prefecture: { bad: 1 }, date: '2025-08-12', photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 2 },
+  { id: 'cal-odd-2', countryId: '392', countryZh: '日本', place: '东京', date: '2025-08-12', photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 1 }
+];
+const dirtyFieldCalendar = instantiate(calendarConfig);
+dirtyFieldCalendar.onLoad({});
+dirtyFieldCalendar.onShow();
+const dirtyFieldSheets = [];
+wx.showActionSheet = (opts) => { dirtyFieldSheets.push(opts.itemList); };
+dirtyFieldCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+const dirtyFieldSheet = dirtyFieldSheets[dirtyFieldSheets.length - 1] || [];
+wx.showActionSheet = origActionSheet;
+check('calendar day action sheet hides non-string place and countryZh',
+  dirtyFieldSheet.length === 2 && dirtyFieldSheet.indexOf('旅程 · ') >= 0 && dirtyFieldSheet.indexOf('东京 · 日本') >= 0 &&
+    dirtyFieldSheet.every((text) => String(text).indexOf('object') < 0),
+  JSON.stringify(dirtyFieldSheet));
+storage[store.KEY] = [
+  { id: 'cal-odd-3', countryId: { bad: 1 }, countryZh: { bad: 1 }, place: { bad: 1 }, provinceCode: { bad: 1 }, prefecture: { bad: 1 }, date: '2025-08-12', photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 1 }
+];
+const dirtyFieldCalLink = instantiate(calendarConfig);
+dirtyFieldCalLink.onLoad({});
+dirtyFieldCalLink.onShow();
+const dirtyFieldCalNavBefore = navUrls.length;
+dirtyFieldCalLink.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+const dirtyFieldCalUrl = navUrls[navUrls.length - 1] || '';
+check('calendar city link drops dirty fields and non-finite coordinates',
+  navUrls.length === dirtyFieldCalNavBefore + 1 && dirtyFieldCalUrl.indexOf('countryId=&') >= 0 && dirtyFieldCalUrl.indexOf('place=&') >= 0 &&
+    dirtyFieldCalUrl.indexOf('countryZh=&') >= 0 && dirtyFieldCalUrl.indexOf('provinceCode=&') >= 0 &&
+    dirtyFieldCalUrl.indexOf('&prefecture=') >= 0 && /prefecture=$/.test(dirtyFieldCalUrl) &&
+    dirtyFieldCalUrl.indexOf('object') < 0 && dirtyFieldCalUrl.indexOf('lon=') < 0,
+  dirtyFieldCalUrl);
+
+// 异常存储里地点/国家名称不是字符串：我的页占用排行的显示与跳转同样只认字符串，坐标只认有限数值
+const origVisitBytesDirtyFieldMe = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 2048;
+storage[store.KEY] = [{
+  id: 'me-odd', countryId: { bad: 1 }, countryZh: { bad: 1 }, place: { bad: 1 }, provinceCode: { bad: 1 },
+  prefecture: { bad: 1 }, date: '2025-08-12', photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 1
+}];
+const dirtyFieldMe = instantiate(meConfig);
+dirtyFieldMe.onShow();
+photoUtil.visitBytes = origVisitBytesDirtyFieldMe;
+const dirtyFieldMeItem = dirtyFieldMe.data.topStorage[0] || {};
+const dirtyFieldMeNavBefore = navUrls.length;
+dirtyFieldMe.openStorageCity({ currentTarget: { dataset: { index: 0 } } });
+const dirtyFieldMeUrl = navUrls[navUrls.length - 1] || '';
+check('me storage rank sanitizes non-string fields and non-finite coords',
+  dirtyFieldMe.data.topStorage.length === 1 && dirtyFieldMeItem.place === '旅行足迹' && dirtyFieldMeItem.rawPlace === '' &&
+    dirtyFieldMeItem.countryZh === '' && dirtyFieldMeItem.countryId === '' && dirtyFieldMeItem.provinceCode === '' &&
+    dirtyFieldMeItem.prefecture === '' && dirtyFieldMeItem.lon === null && dirtyFieldMeItem.lat === null &&
+    navUrls.length === dirtyFieldMeNavBefore + 1 && dirtyFieldMeUrl.indexOf('object') < 0 && dirtyFieldMeUrl.indexOf('lon=') < 0,
+  JSON.stringify({ item: dirtyFieldMeItem, url: dirtyFieldMeUrl }));
+
+// 异常存储里境外旅程地点/国家名称不是字符串：精选瞬间不显示 [object Object]，也不把占位名当成一座城市计数
+storage[store.KEY] = [{
+  id: 'hl-odd', countryId: '124', countryZh: { bad: 1 }, place: { bad: 1 }, provinceCode: { bad: 1 }, prefecture: { bad: 1 },
+  date: '2025-08-12', photos: ['local://photos/hlod.jpg'], favorites: ['local://photos/hlod.jpg'], photoThumbs: {}, videos: [],
+  lon: 'abc', lat: 'def', createdAt: 1
+}];
+const origPathExistsDirtyFieldHl = photoUtil.pathExists;
+photoUtil.pathExists = () => true;
+const dirtyFieldHighlights = instantiate(highlightsConfig);
+dirtyFieldHighlights.onShow();
+const dirtyFieldHlItem = (dirtyFieldHighlights.items || [])[0] || {};
+const dirtyFieldHlNavBefore = navUrls.length;
+dirtyFieldHighlights.openVisit(dirtyFieldHlItem);
+photoUtil.pathExists = origPathExistsDirtyFieldHl;
+const dirtyFieldHlUrl = navUrls[navUrls.length - 1] || '';
+check('highlights sanitizes non-string fields and counts no phantom city for dirty foreign place',
+  (dirtyFieldHighlights.items || []).length === 1 && dirtyFieldHlItem.place === '旅行足迹' && dirtyFieldHlItem.rawPlace === '' &&
+    dirtyFieldHlItem.countryZh === '' && dirtyFieldHlItem.countryId === '124' && dirtyFieldHlItem.lon === null && dirtyFieldHlItem.lat === null &&
+    dirtyFieldHighlights.data.cityCount === 0 &&
+    navUrls.length === dirtyFieldHlNavBefore + 1 && dirtyFieldHlUrl.indexOf('object') < 0 && dirtyFieldHlUrl.indexOf('lon=') < 0,
+  JSON.stringify({ item: dirtyFieldHlItem, cityCount: dirtyFieldHighlights.data.cityCount, url: dirtyFieldHlUrl }));
+
+// 首页「那年今日」卡片：异常存储里地点/国家/备注不是字符串、坐标是脏值时兜底且不把脏值带进城市页链接
+storage['pj_welcomed_v1'] = true;
+storage[store.KEY] = [{
+  id: 'mem-odd', countryId: '124', countryZh: { bad: 1 }, place: { bad: 1 },
+  date: memoryDay.date, note: { bad: 1 }, photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 1
+}];
+const dirtyFieldMemoryHome = instantiate(chinaConfig);
+dirtyFieldMemoryHome.onLoad({});
+dirtyFieldMemoryHome.onShow();
+const dirtyFieldMemoryNavBefore = navUrls.length;
+dirtyFieldMemoryHome.openMemory();
+const dirtyFieldMemoryUrl = navUrls[navUrls.length - 1] || '';
+check('home memory card tolerates non-string fields and dirty coords',
+  !!dirtyFieldMemoryHome.data.memory && dirtyFieldMemoryHome.data.memory.place === '那天的旅程' &&
+    dirtyFieldMemoryHome.data.memory.region === '' && dirtyFieldMemoryHome.data.memory.note === '' &&
+    navUrls.length === dirtyFieldMemoryNavBefore + 1 && dirtyFieldMemoryUrl.indexOf('object') < 0 && dirtyFieldMemoryUrl.indexOf('lon=') < 0,
+  JSON.stringify({ memory: dirtyFieldMemoryHome.data.memory, url: dirtyFieldMemoryUrl }));
+
+// 编辑页：境外旅程 countryZh 不是字符串时归属区域留空，不显示 [object Object]
+storage[store.KEY] = [{
+  id: 'edit-odd-region', countryId: '392', countryZh: { bad: 1 }, place: { bad: 1 }, date: '2025-08-12',
+  photos: [], videos: [], createdAt: 1
+}];
+const dirtyFieldRegionEdit = instantiate(editConfig);
+dirtyFieldRegionEdit.onLoad({ visitId: 'edit-odd-region' });
+check('edit page region ignores non-string countryZh',
+  dirtyFieldRegionEdit.data.region === '' && dirtyFieldRegionEdit.data.place === '',
+  JSON.stringify({ region: dirtyFieldRegionEdit.data.region, place: dirtyFieldRegionEdit.data.place }));
+dirtyFieldRegionEdit.onUnload();
+
+// 添加页补充模式：countryZh 不是字符串时标题兜底；保存时异常存储里的脏坐标/脏省码不再原样写回
+storage[store.KEY] = [{
+  id: 'add-odd-append', countryId: '156', countryZh: { bad: 1 }, place: '杭州', provinceCode: { bad: 1 }, prefecture: { bad: 1 },
+  date: '2025-08-12', note: '', photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 1
+}];
+const dirtyFieldAppend = instantiate(addConfig);
+dirtyFieldAppend.onLoad({ visitId: 'add-odd-append' });
+check('add page append mode ignores non-string countryZh and dirty coords',
+  dirtyFieldAppend.data.appendMode === true && dirtyFieldAppend.data.countryLabel === '中国' && dirtyFieldAppend.data.place === '杭州' &&
+    dirtyFieldAppend.coords === null,
+  JSON.stringify({ append: dirtyFieldAppend.data.appendMode, label: dirtyFieldAppend.data.countryLabel, coords: dirtyFieldAppend.coords }));
+dirtyFieldAppend.setData({ note: '补一句' });
+dirtyFieldAppend.save();
+const dirtyFieldAppendSaved = (storage[store.KEY] || []).find((v) => v.id === 'add-odd-append') || {};
+check('add page append save does not write dirty stored coords or province fields back',
+  dirtyFieldAppendSaved.note === '补一句' && dirtyFieldAppendSaved.lon === null && dirtyFieldAppendSaved.lat === null &&
+    dirtyFieldAppendSaved.provinceCode === '' && dirtyFieldAppendSaved.prefecture === '',
+  JSON.stringify({ note: dirtyFieldAppendSaved.note, lon: dirtyFieldAppendSaved.lon, lat: dirtyFieldAppendSaved.lat, provinceCode: dirtyFieldAppendSaved.provinceCode, prefecture: dirtyFieldAppendSaved.prefecture }));
+dirtyFieldAppend.onUnload();
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;

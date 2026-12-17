@@ -16,6 +16,22 @@ function formatNum(n) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+// 异常存储里地点/国家名称可能是对象或数字：只认字符串，占用排行与跳转参数不出现 [object Object]
+function textOf(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+function idText(value) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
+// 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
+function numOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 function backupHint(lastBackup) {
   if (!lastBackup) return { text: '还没备份', warn: true };
   const days = Math.floor((Date.now() - Number(lastBackup)) / 86400000);
@@ -89,18 +105,20 @@ Page({
     for (let i = 0; i < visits.length; i++) {
       const bytes = photoUtil.visitBytes(visits[i]);
       if (bytes <= 0) continue;
+      const v = visits[i];
+      // 显示用「旅行足迹」兜底，跳转城市页仍按原始地点匹配；异常字段只认字符串/有限数值
+      const rawPlace = textOf(v.place);
       storageRank.push({
-        id: visits[i].id,
+        id: v.id,
         // 异常存储里旧旅程可能没有 countryId：留空串，跳转城市页才不会拼出 countryId=undefined
-        countryId: visits[i].countryId || '',
-        countryZh: visits[i].countryZh || '',
-        provinceCode: visits[i].provinceCode || '',
-        prefecture: visits[i].prefecture || '',
-        place: visits[i].place || '旅行足迹',
-        // 显示用「旅行足迹」兜底，跳转城市页仍按原始地点匹配
-        rawPlace: typeof visits[i].place === 'string' ? visits[i].place : '',
-        lon: visits[i].lon,
-        lat: visits[i].lat,
+        countryId: idText(v.countryId),
+        countryZh: textOf(v.countryZh),
+        provinceCode: textOf(v.provinceCode),
+        prefecture: textOf(v.prefecture),
+        place: rawPlace || '旅行足迹',
+        rawPlace: rawPlace,
+        lon: numOrNull(v.lon),
+        lat: numOrNull(v.lat),
         bytes: bytes,
         sizeText: photoUtil.formatBytes(bytes)
       });

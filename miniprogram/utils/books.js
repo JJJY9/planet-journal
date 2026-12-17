@@ -5,6 +5,22 @@ const prefectures = require('../data/cn-prefectures');
 const flipbookUtil = require('./flipbook');
 const bookCover = require('./bookcover');
 
+// 异常存储里地点/国家名称可能是对象或数字：只认字符串，书名与副标题不出现 [object Object]
+function textOf(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+function idText(value) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
+// 异常存储里的坐标可能是非数字：只接受有限数值，NaN/脏值按没有坐标处理
+function numOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 function prefectureOf(provinceCode, place) {
   const list = prefectures[provinceCode] || [];
   let aliasMatch = null;
@@ -37,10 +53,12 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
       if (resolved && resolved.code === provinceCode) pref = prefectureOf(provinceCode, resolved.name);
     }
     // 境外/未归类书名去掉首尾空白：封面键、翻页手账路径与最近翻看校验都按 trim 后的书名比对
-    const trimmedPlace = String(visit.place || '').trim();
+    const trimmedPlace = textOf(visit.place).trim();
     const placeValue = pref ? pref.name : trimmedPlace;
     const name = placeValue || '旅行';
-    const key = bookCover.keyForBook(visit.countryId, provinceCode, name);
+    const countryId = idText(visit.countryId) || '156';
+    const countryZh = textOf(visit.countryZh);
+    const key = bookCover.keyForBook(countryId, provinceCode, name);
     if (!map[key]) {
       map[key] = {
         key: key,
@@ -48,11 +66,11 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
         // 原始地点（空地点小书回退展示为「旅行」），书架打开翻页手账按它查询而不是展示名
         place: placeValue,
         provinceCode: provinceCode,
-        provinceName: province ? province.name : (visit.countryZh || ''),
-        countryId: visit.countryId || '156',
-        countryZh: visit.countryZh || '中国',
-        lon: pref ? pref.lon : visit.lon,
-        lat: pref ? pref.lat : visit.lat,
+        provinceName: province ? province.name : countryZh,
+        countryId: countryId,
+        countryZh: countryZh || '中国',
+        lon: pref ? pref.lon : numOrNull(visit.lon),
+        lat: pref ? pref.lat : numOrNull(visit.lat),
         photoCount: 0,
         videoCount: 0,
         mediaCount: 0,

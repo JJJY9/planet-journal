@@ -810,5 +810,13 @@ check('empty-place Hong Kong / Macau visits light their province only',
     mo: emptyMo.provinces.find((p) => p.code === 'MO')
   }));
 
+// 异常存储里的省份编码/地级市是对象或原型键：归属计算只认合法省码与字符串，不把脏值写回归属结果
+const dirtyAttrVisit = china.resolveVisitAttribution({ countryId: '156', place: '未知小镇', provinceCode: { bad: 1 }, prefecture: { bad: 1 }, lon: '120.1', lat: '30.2' });
+const protoAttrVisit = china.resolveVisitAttribution({ countryId: '156', place: '未知小镇', provinceCode: 'constructor' });
+check('resolveVisitAttribution ignores dirty stored provinceCode and prefecture',
+  dirtyAttrVisit.provinceCode === '' && dirtyAttrVisit.prefecture === '' && dirtyAttrVisit.lon === null && dirtyAttrVisit.lat === null &&
+    protoAttrVisit.provinceCode === '' && protoAttrVisit.prefecture === '' && protoAttrVisit.lon === null,
+  JSON.stringify({ dirtyAttrVisit, protoAttrVisit }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

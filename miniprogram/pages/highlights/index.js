@@ -16,6 +16,22 @@ function dateText(date) {
   return valid ? valid.replace(/-/g, '.') : '';
 }
 
+// 异常存储里地点/国家名称可能是对象或数字：只认字符串，列表与跳转参数不出现 [object Object]
+function textOf(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+function idText(value) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
+// 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
+function numOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
 // 照片路径可能是 constructor / __proto__ 等原型键（恢复备份带来），读备注与缩略图只认自有属性。
 function ownText(map, key) {
   if (!map || typeof map !== 'object' || key === null || key === undefined) return '';
@@ -32,9 +48,9 @@ function cityKeyOf(v) {
     const pref = chinaUtil.prefectureForVisit(v);
     return pref ? province.code + '|' + pref.name : '';
   }
-  const countryId = String(v.countryId || '');
+  const countryId = idText(v.countryId);
   if (countryId === '156' || countryId === '158') return '';
-  const place = String(v.place || '').trim();
+  const place = textOf(v.place).trim();
   if (!place) return '';
   return countryId + '|' + place;
 }
@@ -89,6 +105,7 @@ Page({
           groups.push(group);
         }
         const thumbPath = photoUtil.resolvePhotoPath(ownText(thumbs, path));
+        const rawPlace = textOf(v.place);
         const item = {
           index: items.length,
           // 同一张照片可能被多段旅程共用（示例占位图、恢复备份后的同一路径），列表键要带上旅程 id 才唯一
@@ -98,15 +115,15 @@ Page({
           path: path,
           visitId: v.id,
           // 异常存储里旧旅程可能没有 countryId：留空串而不是 undefined，跳转城市页才不会拼出 countryId=undefined
-          countryId: v.countryId || '',
-          countryZh: v.countryZh || '',
-          provinceCode: v.provinceCode || '',
-          prefecture: v.prefecture || '',
-          place: v.place || '旅行足迹',
+          countryId: idText(v.countryId),
+          countryZh: textOf(v.countryZh),
+          provinceCode: textOf(v.provinceCode),
+          prefecture: textOf(v.prefecture),
+          place: rawPlace || '旅行足迹',
           // 没填地点的旅程用「旅行足迹」占位显示；跳转城市页必须用原始空地点，否则按占位名匹配不到这段旅程
-          rawPlace: typeof v.place === 'string' ? v.place : '',
-          lon: v.lon,
-          lat: v.lat,
+          rawPlace: rawPlace,
+          lon: numOrNull(v.lon),
+          lat: numOrNull(v.lat),
           dateText: dateText(v.date),
           note: ownText(notes, path)
         };
