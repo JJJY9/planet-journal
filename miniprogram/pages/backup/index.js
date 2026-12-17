@@ -304,7 +304,9 @@ Page({
     if (result.replaced) parts.push('恢复了 ' + result.replaced + ' 段改过的示例旅程');
     if (result.skipped) parts.push('跳过 ' + result.skipped + ' 段本机已有的旅程');
     let content = parts.join('，');
+    if (!content) content = '备份里没有可恢复的旅程。';
     if (profileNotice) content += (content ? '\n\n' : '') + profileNotice;
+    if (parsed.newer) content += (content ? '\n\n' : '') + '备份来自更新版本的小程序，部分新内容可能无法恢复。';
     if (cleaned.missingPhotos || cleaned.missingVideos) {
       content += '\n\n有 ' + cleaned.missingPhotos + ' 张照片、' + cleaned.missingVideos +
         ' 段视频的文件不在本机，已从记录中移除。照片和视频需要通过「导出全部媒体到手机相册」单独保存。';

@@ -81,7 +81,8 @@ Page({
       wx.showModal({
         title: year + ' 年还没有照片',
         content: content,
-        confirmText: hasTrips ? '去全部旅程' : (this.fromShare ? '去记录' : '去添加'),
+        // showModal 按钮文案最多 4 个字符，超过会被微信截断
+        confirmText: hasTrips ? '去旅程' : (this.fromShare ? '去记录' : '去添加'),
         success: open
       });
       return;

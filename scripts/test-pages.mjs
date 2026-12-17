@@ -1900,6 +1900,7 @@ delete wx.previewImage;
 delete wx.saveImageToPhotosAlbum;
 
 // —— 统计页年度行：这一年已有无媒体旅程时，弹窗说明真实原因并去全部旅程 ——
+// 按钮文案按微信 showModal 4 字上限写作「去旅程」
 storage[store.KEY] = [
   { id: 'ins1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
 ];
@@ -1911,7 +1912,7 @@ insightsPage.openYearBook({ currentTarget: { dataset: { year: 2025 } } });
 const yearModal = modals[modals.length - 1];
 check('year report without media explains existing journeys',
   modals.length === insModalsBefore + 1 && yearModal.title === '2025 年还没有照片' &&
-  yearModal.content.indexOf('已有 1 段旅程') >= 0 && yearModal.confirmText === '去全部旅程' &&
+  yearModal.content.indexOf('已有 1 段旅程') >= 0 && yearModal.confirmText === '去旅程' &&
   navUrls.length === insNavBefore + 1 && navUrls[navUrls.length - 1] === '/pages/journeys/index',
   JSON.stringify({ content: yearModal.content, confirm: yearModal.confirmText, nav: navUrls[navUrls.length - 1] }));
 
@@ -2660,6 +2661,34 @@ bkObjectTime.onShow();
 check('backup page ignores object last backup timestamp',
   bkObjectTime.data.lastBackupText === '还没有备份过', JSON.stringify({ text: bkObjectTime.data.lastBackupText }));
 delete storage['pj_last_backup'];
+
+// 备份文件本身有效但没有任何旅程记录：恢复弹窗不能是空内容；来自更新版本的备份要提示可能无法完整恢复
+storage[store.KEY] = [];
+const emptyBackupText = JSON.stringify({ app: 'planet-journal', version: 1, visits: [] });
+wx.getFileSystemManager = () => ({ readFileSync() { return emptyBackupText; } });
+const emptyBackupPage = instantiate(backupConfig);
+emptyBackupPage.readBackup('/tmp/empty-backup.json');
+const emptyBackupModal = modals[modals.length - 1];
+check('restoring an empty backup shows a non-empty explanation',
+  emptyBackupModal && emptyBackupModal.title === '没有新的旅程' &&
+    emptyBackupModal.content.indexOf('没有可恢复的旅程') >= 0 &&
+    emptyBackupModal.content.indexOf('更新版本') < 0,
+  JSON.stringify(emptyBackupModal && { title: emptyBackupModal.title, content: emptyBackupModal.content }));
+const newerBackupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 2,
+  visits: [{ id: 'newer-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [] }]
+});
+wx.getFileSystemManager = () => ({ readFileSync() { return newerBackupText; } });
+const newerBackupPage = instantiate(backupConfig);
+newerBackupPage.readBackup('/tmp/newer-backup.json');
+wx.getFileSystemManager = origGetFs;
+const newerBackupModal = modals[modals.length - 1];
+check('restoring a backup from a newer app version adds a notice',
+  newerBackupModal && newerBackupModal.title === '备份已恢复' &&
+    newerBackupModal.content.indexOf('新增 1 段旅程') >= 0 &&
+    newerBackupModal.content.indexOf('更新版本') >= 0,
+  JSON.stringify(newerBackupModal && { title: newerBackupModal.title, content: newerBackupModal.content }));
 
 // —— 全部旅程搜索：地点只记区县时搜地级市/省份全称也能命中，自治州支持短名与「X州」 ——
 storage[store.KEY] = [
