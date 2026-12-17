@@ -408,6 +408,33 @@ zeroIdJourneys.editTrip({ currentTarget: { dataset: {} } });
 check('journeys edit ignores empty dataset id',
   navUrls.length === zeroNavBefore + 1, navUrls[navUrls.length - 1]);
 
+// 全部旅程搜索：单张照片备注也能搜到所在旅程；异常 photoNotes（数组/非字符串）不混入搜索文本
+storage[store.KEY] = [
+  {
+    id: 'j-photonote', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/a.jpg'], photoNotes: { 'local://photos/a.jpg': '西湖日落' }, videos: [], createdAt: 1
+  },
+  {
+    id: 'j-photonote-bad', countryId: '156', countryZh: '中国', place: '苏州', date: '2025-08-10',
+    photos: ['local://photos/b.jpg'], photoNotes: JSON.parse('{"__proto__":"平江路夜景","local://photos/b.jpg":{"bad":1},"x":123}'),
+    videos: [], createdAt: 0
+  }
+];
+const noteJourneys = instantiate(journeysConfig);
+noteJourneys.onShow();
+noteJourneys.setData({ query: '西湖日落' });
+noteJourneys.render();
+const noteHits = noteJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+check('journeys search matches per-photo notes',
+  noteJourneys.data.total === 1 && noteHits.length === 1 && noteHits[0].id === 'j-photonote',
+  JSON.stringify(noteHits.map((item) => item.id)));
+noteJourneys.setData({ query: '平江路夜景' });
+noteJourneys.render();
+const protoNoteHits = noteJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+check('journeys search tolerates photoNotes with prototype key and dirty values',
+  noteJourneys.data.total === 1 && protoNoteHits.length === 1 && protoNoteHits[0].id === 'j-photonote-bad',
+  JSON.stringify({ total: noteJourneys.data.total, hits: protoNoteHits.map((item) => item.id) }));
+
 // —— 访客从分享打开护照：不播种示例、不改动本地存储；离开访客页后不再停留访客视图 ——
 require('../miniprogram/pages/passport/index.js');
 const passportConfig = capturedPages.pop();
@@ -1462,6 +1489,33 @@ check('append mode keeps place locked for normal stored place',
   JSON.stringify({ placeLocked: lockedAppend.data.placeLocked, place: lockedAppend.data.place }));
 lockedAppend.onUnload();
 
+// —— 补充模式遇空地点旅程：允许保持空地点只补内容，不再强迫用户编造地点；新建旅程仍然必填 ——
+storage[store.KEY] = [
+  { id: 'empty-append', countryId: '156', countryZh: '中国', place: '', date: '2024-06-01', note: '', photos: [], videos: [],
+    provinceCode: '', prefecture: '', lon: null, lat: null, createdAt: 9 }
+];
+const emptyAppend = instantiate(addConfig);
+emptyAppend.onLoad({ visitId: 'empty-append' });
+const toastsBeforeEmptyAppend = toasts.length;
+emptyAppend.save();
+const emptyAppendToasts = toasts.slice(toastsBeforeEmptyAppend);
+const emptyStored = (storage[store.KEY] || []).find((v) => v.id === 'empty-append');
+check('append mode allows keeping empty place for empty-place visit',
+  emptyAppend.data.appendMode === true && emptyAppend.data.place === '' &&
+    emptyAppendToasts.every((t) => t.title !== '填一下城市或地点') &&
+    emptyAppendToasts.some((t) => t.title === '补充成功') &&
+    emptyStored && emptyStored.place === '',
+  JSON.stringify({ toasts: emptyAppendToasts, stored: emptyStored }));
+emptyAppend.onUnload();
+const newTripNoPlace = instantiate(addConfig);
+newTripNoPlace.onLoad({});
+const toastsBeforeNoPlace = toasts.length;
+newTripNoPlace.save();
+check('new journey still requires a place',
+  toasts.length === toastsBeforeNoPlace + 1 && toasts[toasts.length - 1].title === '填一下城市或地点',
+  JSON.stringify(toasts[toasts.length - 1]));
+newTripNoPlace.onUnload();
+
 // —— 我的页导出全部媒体：连点只走一条导出流程 ——
 storage[store.KEY] = [
   { id: 'm1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['local://photos/a.jpg'], videos: [], createdAt: 1 }
@@ -1673,6 +1727,37 @@ validYearPoster.onLoad({ year: '2025', from: 'share' });
 check('valid guest year poster is not marked invalid',
   validYearPoster.data.guest === true && validYearPoster.data.invalidLink === false,
   JSON.stringify({ guest: validYearPoster.data.guest, invalid: validYearPoster.data.invalidLink }));
+// 空地点旅程的海报：分享给没有这段旅程的朋友时访客页标题兜底「旅行手账」，不再是空白大标题
+const emptyGuestPoster = instantiate(posterConfig);
+emptyGuestPoster.onLoad({ countryId: '156', place: '', countryZh: '中国', provinceCode: '', from: 'share' });
+check('guest empty-place city poster uses fallback title',
+  emptyGuestPoster.data.guest === true && emptyGuestPoster.data.place === '旅行手账',
+  JSON.stringify({ guest: emptyGuestPoster.data.guest, place: emptyGuestPoster.data.place }));
+
+// —— 年度/月度手账链接缺少年份/月份或值不合法：按失效链接展示，不当作空手账，也不跳到无日期的添加页 ——
+const invalidYearBook = instantiate(flipbookConfig);
+invalidYearBook.onLoad({ mode: 'year', year: 'abc', from: 'share' });
+check('invalid year flipbook link shows invalid view',
+  invalidYearBook.data.invalidLink === true && invalidYearBook.data.pages.length === 0 &&
+    invalidYearBook.data.ready === true && invalidYearBook.data.fromShare === true,
+  JSON.stringify({ invalid: invalidYearBook.data.invalidLink, pages: invalidYearBook.data.pages.length }));
+const toastsBeforeInvalidBookAdd = toasts.length;
+invalidYearBook.goAdd();
+const invalidBookShare = invalidYearBook.onShareAppMessage();
+check('invalid flipbook link blocks add and shares invalid link',
+  toasts.length === toastsBeforeInvalidBookAdd + 1 && toasts[toasts.length - 1].title === '手账链接已失效' &&
+    invalidBookShare.path.indexOf('year=invalid') >= 0 && invalidBookShare.path.indexOf('mode=year') >= 0,
+  JSON.stringify({ toast: toasts[toasts.length - 1], path: invalidBookShare.path }));
+const invalidMonthBook = instantiate(flipbookConfig);
+invalidMonthBook.onLoad({ mode: 'month', month: '2025-13' });
+check('invalid month flipbook link shows invalid view',
+  invalidMonthBook.data.invalidLink === true && invalidMonthBook.data.ready === true,
+  JSON.stringify({ invalid: invalidMonthBook.data.invalidLink }));
+const validYearBook = instantiate(flipbookConfig);
+validYearBook.onLoad({ mode: 'year', year: '2025' });
+check('valid year flipbook is not marked invalid',
+  validYearBook.data.invalidLink === false && validYearBook.data.ready === true,
+  JSON.stringify({ invalid: validYearBook.data.invalidLink }));
 
 // —— 海报聚合与选图不再命中 Object 原型：原型键国家/城市/照片路径照常统计和出图 ——
 storage[store.KEY] = [

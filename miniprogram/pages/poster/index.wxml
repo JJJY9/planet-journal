@@ -2,7 +2,7 @@
   <block wx:if="{{guest}}">
     <view class="guest">
       <view class="guest-brand">PLANET JOURNAL · 星球手账</view>
-      <view class="guest-title">{{invalidLink ? '海报链接已失效' : (mode === 'year' ? year : place)}}</view>
+      <view class="guest-title">{{invalidLink ? '海报链接已失效' : (mode === 'year' ? year : (place || '旅行手账'))}}</view>
       <view class="guest-kicker" wx:if="{{invalidLink}}">链接里的年份或月份不正确，请让对方重新生成海报分享。</view>
       <view class="guest-kicker" wx:else>{{mode === 'year' ? '年度旅行报告' : (countryZh || '旅行海报')}} · {{guestFromShare ? '来自朋友的分享' : '还没有旅程'}}</view>
       <view class="guest-card" wx:if="{{!invalidLink && guestFromShare}}">
