@@ -5283,7 +5283,7 @@ r17IdZeroHighlights.onShow();
 const r17HighlightItems = r17IdZeroHighlights.data.groups.reduce((acc, g) => acc.concat(g.items), []);
 check('highlights list key keeps numeric id 0 distinct from missing id and trims blank place',
   r17HighlightItems.length === 2 && r17HighlightItems[0].key === '0|local://photos/r17same.jpg' &&
-    r17HighlightItems[1].key === '|local://photos/r17same.jpg' && r17HighlightItems[0].place === '旅行足迹',
+    r17HighlightItems[1].key === '@1|local://photos/r17same.jpg' && r17HighlightItems[0].place === '旅行足迹',
   JSON.stringify(r17HighlightItems.map((i) => ({ key: i.key, place: i.place }))));
 
 // —— 我的页占用排行 / 首页那年今日：纯空白地点按空地点兜底，不留空白地名 ——
@@ -5552,6 +5552,138 @@ r19BadAvatarPassport.onLoad({});
 r19BadAvatarPassport.onShow();
 check('passport page ignores non-local avatar path',
   r19BadAvatarPassport.data.profileAvatar === '', JSON.stringify({ profileAvatar: r19BadAvatarPassport.data.profileAvatar }));
+
+
+// —— 书架非地级市小书打开翻页手账不传坐标：不再按坐标兜底把附近其他书名的旅程并进来 ——
+storage[store.KEY] = [
+  { id: 'r20-bund', countryId: '156', countryZh: '中国', place: '外滩', date: '2025-05-01',
+    photos: ['local://photos/r20a.jpg'], videos: [], lon: 121.49, lat: 31.24, createdAt: 2 },
+  { id: 'r20-nanjing', countryId: '156', countryZh: '中国', place: '南京路', date: '2025-05-02',
+    photos: ['local://photos/r20b.jpg'], videos: [], lon: 121.4737, lat: 31.2304, createdAt: 1 }
+];
+const r20Books = instantiate(booksConfig);
+r20Books.onLoad({});
+r20Books.onShow();
+const r20BundIndex = r20Books.data.books.findIndex((b) => b.name === '外滩');
+const r20NavBefore = navUrls.length;
+r20Books.openBook({ currentTarget: { dataset: { index: r20BundIndex } } });
+const r20BundUrl = navUrls[navUrls.length - 1] || '';
+check('books openBook omits coords for non-prefecture place book',
+  r20BundIndex >= 0 && navUrls.length === r20NavBefore + 1 &&
+    r20BundUrl.indexOf('place=') >= 0 && r20BundUrl.indexOf('lon=') < 0 && r20BundUrl.indexOf('lat=') < 0,
+  r20BundUrl);
+// 用书架生成的链接参数打开翻页手账：只收「外滩」自己的照片，不并入坐标相近的「南京路」
+const r20BundQuery = new URLSearchParams(r20BundUrl.slice(r20BundUrl.indexOf('?') + 1));
+const r20BundFlip = instantiate(flipbookConfig);
+r20BundFlip.onLoad({
+  countryId: r20BundQuery.get('countryId'),
+  place: encodeURIComponent(r20BundQuery.get('place') || ''),
+  countryZh: encodeURIComponent(r20BundQuery.get('countryZh') || ''),
+  provinceCode: r20BundQuery.get('provinceCode') || '',
+  lon: r20BundQuery.get('lon') || '',
+  lat: r20BundQuery.get('lat') || ''
+});
+const r20BundFlipPhotos = r20BundFlip.data.pages.filter((p) => p.type === 'photo');
+check('flipbook opened from non-prefecture book does not merge nearby place journeys',
+  r20BundFlipPhotos.length === 1 && r20BundFlip.data.totalPhotos === 1,
+  JSON.stringify({ photos: r20BundFlipPhotos.length, totalPhotos: r20BundFlip.data.totalPhotos }));
+
+// —— 最近翻看记录的 name 为异常值时：恢复卡片用路径里的地点补回书名，不显示空书名 ——
+storage['pj_last_book_v1'] = {
+  path: '/pages/flipbook/index?countryId=156&place=' + encodeURIComponent('外滩') + '&countryZh=' + encodeURIComponent('中国') + '&provinceCode=',
+  name: { bad: 1 },
+  cover: { bad: 1 }
+};
+const r20ResumeBooks = instantiate(booksConfig);
+r20ResumeBooks.onLoad({});
+r20ResumeBooks.onShow();
+check('books resume card falls back to readable name for dirty stored name',
+  !!r20ResumeBooks.data.resume && r20ResumeBooks.data.resume.name === '外滩',
+  JSON.stringify(r20ResumeBooks.data.resume));
+delete storage['pj_last_book_v1'];
+
+// —— 欢迎页「从空白开始」弹窗数量按本机实际示例计（可在城市页删除部分示例） ——
+store.reset();
+storage[store.KEY] = (storage[store.KEY] || []).filter((v) => v.id !== 'seed-cn-lhasa');
+const r20WelcomeModalsBefore = modals.length;
+const r20Welcome = instantiate(welcomeConfig);
+r20Welcome.startFresh();
+const r20WelcomeModal = modals.slice(r20WelcomeModalsBefore).find((m) => m.title === '从空白开始');
+check('welcome startFresh modal counts actual remaining demo journeys',
+  !!r20WelcomeModal && r20WelcomeModal.content.indexOf('9 段示例旅程') >= 0 && r20WelcomeModal.content.indexOf('补充') < 0,
+  JSON.stringify(r20WelcomeModal && r20WelcomeModal.content));
+storage[store.KEY] = [];
+const r20WelcomeEmptyBefore = modals.length;
+const r20WelcomeEmpty = instantiate(welcomeConfig);
+r20WelcomeEmpty.startFresh();
+const r20WelcomeEmptyModal = modals.slice(r20WelcomeEmptyBefore).find((m) => m.title === '从空白开始');
+check('welcome startFresh with empty storage does not claim 10 demo journeys',
+  !!r20WelcomeEmptyModal && r20WelcomeEmptyModal.content.indexOf('10 段') < 0 &&
+    r20WelcomeEmptyModal.content.indexOf('还没有旅程记录') >= 0,
+  JSON.stringify(r20WelcomeEmptyModal && r20WelcomeEmptyModal.content));
+storage[store.KEY] = [
+  { id: 'r20-done', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: [], videos: [], createdAt: 1 }
+];
+
+
+// —— 精选取消：无 id 的旧旅程也能取消精选，列表键不重复 ——
+storage[store.KEY] = [
+  { countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12', photos: ['local://photos/r20noa.jpg'], favorites: ['local://photos/r20noa.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-13', photos: ['local://photos/r20noa.jpg'], favorites: ['local://photos/r20noa.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const r20IdlessHighlights = instantiate(highlightsConfig);
+r20IdlessHighlights.onShow();
+const r20IdlessItems = r20IdlessHighlights.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+check('highlight id-less visits get unique list keys',
+  r20IdlessItems.length === 2 && new Set(r20IdlessItems.map((i) => i.key)).size === 2,
+  JSON.stringify(r20IdlessItems.map((i) => i.key)));
+r20IdlessHighlights.removeFavorite(r20IdlessItems[0]);
+const r20FavCounts = (storage[store.KEY] || []).map((v) => (v.favorites || []).length);
+check('highlight removeFavorite works for id-less visit and keeps other visit',
+  r20FavCounts.length === 2 && r20FavCounts.filter((n) => n === 0).length === 1 && r20FavCounts.filter((n) => n === 1).length === 1,
+  JSON.stringify(r20FavCounts));
+
+// —— 分享进入但本机有自己旅程的日历：空白日期可照常添加；多段同日旅程菜单不重复省名；脏坐标不拼进链接 ——
+storage[store.KEY] = [
+  { id: 'r20-cal-a', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12', photos: [], videos: [], createdAt: 2 },
+  { id: 'r20-cal-b', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-12', photos: [], videos: [], createdAt: 1 },
+  { id: 'r20-cal-dirty', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-20', photos: [], videos: [], lon: '  ', lat: true, createdAt: 3 }
+];
+const r20CalShare = instantiate(calendarConfig);
+r20CalShare.onLoad({ from: 'share' });
+r20CalShare.onShow();
+const r20CalOrigSheet = wx.showActionSheet;
+const r20CalSheetList = [];
+wx.showActionSheet = (opts) => { r20CalSheetList.push(opts.itemList); };
+const r20CalModalsBefore = modals.length;
+r20CalShare.openDay({ currentTarget: { dataset: { date: '2025-08-13' } } });
+const r20CalModal = modals.slice(r20CalModalsBefore).pop();
+wx.showActionSheet = r20CalOrigSheet;
+check('calendar from share with own trips offers add on empty day',
+  !!r20CalModal && r20CalModal.title === '2025.08.13' && r20CalModal.confirmText === '添加',
+  JSON.stringify(r20CalModal && { title: r20CalModal.title, content: r20CalModal.content }));
+wx.showActionSheet = (opts) => { r20CalSheetList.push(opts.itemList); };
+r20CalShare.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+wx.showActionSheet = r20CalOrigSheet;
+const r20CalItems = r20CalSheetList[0] || [];
+check('calendar action sheet omits duplicated region for province-named place',
+  r20CalItems.length === 2 && r20CalItems.every((t) => t === '北京'),
+  JSON.stringify(r20CalItems));
+
+const r20DirtyJourneys = instantiate(journeysConfig);
+r20DirtyJourneys.onShow();
+const r20DirtyTrip = r20DirtyJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), []).find((t) => t.id === 'r20-cal-dirty');
+const r20DirtyNavBefore = navUrls.length;
+r20DirtyJourneys.openVisit({ currentTarget: { dataset: r20DirtyTrip } });
+const r20DirtyUrl = navUrls[navUrls.length - 1] || '';
+check('journeys openVisit drops whitespace/boolean coords',
+  !!r20DirtyTrip && navUrls.length === r20DirtyNavBefore + 1 && r20DirtyUrl.indexOf('lon=') < 0 && r20DirtyUrl.indexOf('lat=') < 0,
+  r20DirtyUrl);
+const r20DirtyCity = instantiate(cityConfig);
+r20DirtyCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), lon: '  ', lat: [30.2] });
+check('city page ignores whitespace/array lon/lat options',
+  r20DirtyCity.data.lon === null && r20DirtyCity.data.lat === null,
+  JSON.stringify({ lon: r20DirtyCity.data.lon, lat: r20DirtyCity.data.lat }));
 
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;

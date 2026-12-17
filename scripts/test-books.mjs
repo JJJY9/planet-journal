@@ -166,6 +166,12 @@ check('resume rejects another country same-name book', !lastBook.isValid(
   [{ name: '维多利亚', mediaCount: 1, countryId: '690' }],
   [{ countryId: '690', place: '维多利亚', date: '2025-01-01', photos: ['x'], videos: [] }]
 ));
+check('display name falls back for dirty resume name',
+  lastBook.displayName({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都'), name: '' }) === '成都' &&
+  lastBook.displayName({ path: '/pages/flipbook/index?mode=year&year=2025', name: '' }) === '2025 年' &&
+  lastBook.displayName({ path: '/pages/flipbook/index?mode=month&month=2025-08', name: '' }) === '2025 年 8 月' &&
+  lastBook.displayName({ path: '/pages/flipbook/index?mode=place&place=', name: '' }) === '上次翻看的手账' &&
+  lastBook.displayName({ path: '/pages/flipbook/index?place=x', name: '书名' }) === '书名');
 delete globalThis.wx;
 
 const messyBooks = books.buildBooks([

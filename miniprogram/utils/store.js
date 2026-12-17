@@ -443,6 +443,25 @@ function update(id, patch) {
   return null;
 }
 
+// 异常存储里缺少可用 id 的旧旅程无法按 id 定位：按读取时在存储数组里的下标记住它，
+// 写回前核对 id/地点/日期仍是读取时那一段（避免别的写入改了顺序后改错旅程）
+function sameLegacySlot(current, expect) {
+  if (!current || typeof current !== 'object' || !expect) return false;
+  return current.id === expect.id && current.place === expect.place && current.date === expect.date;
+}
+
+function updateAt(index, expect, patch) {
+  if (typeof index !== 'number' || index < 0 || Math.floor(index) !== index) return null;
+  const list = all();
+  if (index >= list.length) return null;
+  const current = list[index];
+  if (!sameLegacySlot(current, expect)) return null;
+  const changes = typeof patch === 'function' ? patch(current) : patch;
+  list[index] = Object.assign({}, current, changes);
+  persist(list);
+  return list[index];
+}
+
 // 恢复备份：按 id 去重，保留本机已有数据。
 // replaceUntouchedSeeds：本机还是未改动示例、备份里带来改过的同一示例时，用备份内容替换本机示例
 // （改过的示例属于用户数据，新设备上刚播种的示例不能把它当成重复旅程跳过）
@@ -711,6 +730,7 @@ module.exports = {
   get,
   remove,
   update,
+  updateAt,
   merge,
   reset,
   clear,

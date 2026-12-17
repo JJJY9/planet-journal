@@ -19,8 +19,9 @@ function setFlag(key, value) {
   }
 }
 
-// 存储写入失败时本次启动内也记住已看过引导，避免每次回到首页又被送回欢迎页
+// 存储写入失败时本次启动内也记住已看过引导/预说明，避免每次回到首页又被送回欢迎页、每次选图又弹预说明
 let welcomedInSession = false;
+let mediaPrimedInSession = false;
 
 function hasWelcomed() {
   return getFlag(WELCOME_KEY) || welcomedInSession;
@@ -33,11 +34,13 @@ function markWelcomed() {
 }
 
 function hasMediaPrimer() {
-  return getFlag(MEDIA_PRIMER_KEY);
+  return getFlag(MEDIA_PRIMER_KEY) || mediaPrimedInSession;
 }
 
 function markMediaPrimer() {
-  return setFlag(MEDIA_PRIMER_KEY, true);
+  const ok = setFlag(MEDIA_PRIMER_KEY, true);
+  if (!ok) mediaPrimedInSession = true;
+  return ok;
 }
 
 module.exports = {

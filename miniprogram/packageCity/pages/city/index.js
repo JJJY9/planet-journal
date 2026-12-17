@@ -159,9 +159,13 @@ Page({
     // 异常存储/分享参数里的坐标可能不是数字（如 "abc"）：非有限值按没有坐标处理，
     // 否则坐标兜底匹配和分享链接会带上 NaN 或原始脏字符串
     const numOrNull = (value) => {
-      if (value == null || value === '') return null;
-      const n = Number(value);
-      return isFinite(n) ? n : null;
+      // 只认有限数值或裁剪后非空的有限数值字符串：空白串、布尔、数组不当坐标
+      if (typeof value === 'number') return isFinite(value) ? value : null;
+      if (typeof value === 'string' && value.trim() !== '') {
+        const n = Number(value.trim());
+        return isFinite(n) ? n : null;
+      }
+      return null;
     };
     const lon = numOrNull(options.lon);
     const lat = numOrNull(options.lat);

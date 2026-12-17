@@ -9,9 +9,13 @@ function monthText(date) {
 
 // 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理，不把脏值带进城市页链接
 function numOrNull(value) {
-  if (value == null || value === '') return null;
-  const n = Number(value);
-  return isFinite(n) ? n : null;
+  // 只认有限数值或裁剪后非空的有限数值字符串：空白串、布尔、数组经 Number() 会悄悄变成 0/1/数值
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value.trim());
+    return isFinite(n) ? n : null;
+  }
+  return null;
 }
 
 // 搜索词若是日期（2025、2025年、2025.08、2025.8.12、2025年8月 等界面显示风格），换成列表里有的 2025-08-12 形式再匹配

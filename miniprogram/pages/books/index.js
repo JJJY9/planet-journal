@@ -4,6 +4,7 @@ const favoriteUtil = require('../../utils/favorites');
 const booksUtil = require('../../utils/books');
 const bookCover = require('../../utils/bookcover');
 const lastBook = require('../../utils/lastbook');
+const chinaUtil = require('../../utils/china');
 
 function coverOf(visit) {
   const ordered = favoriteUtil.order(visit);
@@ -83,6 +84,8 @@ Page({
       if (!this.fromShare) lastBook.clear();
       resume = null;
     }
+    // 异常存储里 name 不是字符串时 get() 归一为空串：按路径补回可读书名，恢复卡片不出现空书名与残缺读屏标签
+    if (resume) resume.name = lastBook.displayName(resume);
     this.setData({
       allCount: allBooks.length,
       provinces: provinces,
@@ -145,12 +148,14 @@ Page({
     const book = this.data.books[index];
     if (!book) return;
     const placeValue = book.place !== undefined ? book.place : book.name;
+    // 只有地级市小书在翻页手账里走地级市解析分支；未归类地点、境外与省级小书按地点名精确匹配，
+    // 不传坐标，避免翻页手账按坐标兜底把附近其他书名的旅程并进来（与空地点小书口径一致）
+    const prefectureBook = book.provinceCode ? chinaUtil.prefectureByName(book.provinceCode, placeValue) : null;
     let url = '/pages/flipbook/index?countryId=' + encodeURIComponent(book.countryId) +
       '&place=' + encodeURIComponent(placeValue) +
       '&countryZh=' + encodeURIComponent(book.countryZh) +
       '&provinceCode=' + encodeURIComponent(book.provinceCode || '');
-    // 空地点小书不传坐标，避免按坐标兜底把附近的其他旅程并进来
-    if (placeValue && book.lon != null && book.lat != null) url += '&lon=' + book.lon + '&lat=' + book.lat;
+    if (prefectureBook && placeValue && book.lon != null && book.lat != null) url += '&lon=' + book.lon + '&lat=' + book.lat;
     if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,

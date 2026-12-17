@@ -28,9 +28,13 @@ function idText(value) {
 
 // 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
 function numOrNull(value) {
-  if (value == null || value === '') return null;
-  const n = Number(value);
-  return isFinite(n) ? n : null;
+  // 只认有限数值或裁剪后非空的有限数值字符串：空白串、布尔、数组经 Number() 会悄悄变成 0/1/数值
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value.trim());
+    return isFinite(n) ? n : null;
+  }
+  return null;
 }
 
 // 照片路径可能是 constructor / __proto__ 等原型键（恢复备份带来），读备注与缩略图只认自有属性。
@@ -79,7 +83,10 @@ Page({
   },
 
   load() {
-    const visits = store.byDateDesc(store.all());
+    // byDateDesc 返回新数组但沿用同一批对象引用：记下每段旅程在原始存储数组里的位置，
+    // 缺少可用 id 的旧旅程取消精选时按这个位置核对后写回
+    const rawList = store.all();
+    const visits = store.byDateDesc(rawList);
     const groups = [];
     const groupIndex = {};
     const cities = Object.create(null);
@@ -112,15 +119,23 @@ Page({
         }
         const thumbPath = photoUtil.resolvePhotoPath(ownText(thumbs, path));
         const rawPlace = textOf(v.place);
+        // 异常存储里旧旅程可能没有可用 id（undefined/null/对象）：store.get/update 按 id 找不到它，
+        // 记下读取时的下标与核对字段；列表键改用下标兜底，两段无 id 旅程共用同一路径时也不重复
+        const usableId = (typeof v.id === 'string' && v.id.trim() !== '') ||
+          (typeof v.id === 'number' && isFinite(v.id));
+        const slotIndex = rawList.indexOf(v);
         const item = {
           index: items.length,
           // 同一张照片可能被多段旅程共用（示例占位图、恢复备份后的同一路径），列表键要带上旅程 id 才唯一；
           // 数字 id 0 是合法 id，不能按假值当成空串
-          key: (v.id === undefined || v.id === null || v.id === '' ? '' : String(v.id)) + '|' + path,
+          key: (usableId ? String(v.id) : '@' + slotIndex) + '|' + path,
           src: src,
           thumb: thumbPath || src,
           path: path,
-          visitId: v.id,
+          visitId: usableId ? v.id : '',
+          usableId: usableId,
+          slotIndex: slotIndex === -1 ? null : slotIndex,
+          slot: usableId ? null : { id: v.id, place: v.place, date: v.date },
           // 异常存储里旧旅程可能没有 countryId：留空串而不是 undefined，跳转城市页才不会拼出 countryId=undefined
           countryId: idText(v.countryId),
           countryZh: textOf(v.countryZh),
@@ -183,10 +198,23 @@ Page({
   },
 
   removeFavorite(item) {
-    const raw = store.get(item.visitId);
-    if (!raw) return;
-    const favorites = favoriteUtil.toggle(raw, item.path);
-    store.update(raw.id, { favorites: favorites });
+    if (!item) return;
+    let updated = null;
+    if (item.usableId) {
+      const raw = store.get(item.visitId);
+      if (raw) updated = store.update(raw.id, { favorites: favoriteUtil.toggle(raw, item.path) });
+    } else if (item.slotIndex !== null && item.slotIndex !== undefined) {
+      // 无 id 的旧旅程按读取时下标定位，写回前核对 id/地点/日期未变，避免改错别的旅程
+      updated = store.updateAt(item.slotIndex, item.slot, (current) => ({ favorites: favoriteUtil.toggle(current, item.path) }));
+    }
+    if (!updated) {
+      wx.showModal({
+        title: '操作未保存',
+        content: '没有找到这段旅程，它可能已被修改或删除。请返回后重新进入精选瞬间再试。',
+        showCancel: false
+      });
+      return;
+    }
     if (!store.lastWriteOk()) {
       wx.showModal({
         title: '操作未保存',

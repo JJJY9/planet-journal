@@ -27,9 +27,13 @@ function monthTitle(value) {
 // 分享/深链里的坐标可能不是数字（如 "abc"）：非有限值按没有坐标处理，
 // 否则 NaN 会带进坐标兜底匹配并随转发链接继续传播
 function numOrNull(value) {
-  if (value == null || value === '') return null;
-  const n = Number(value);
-  return isFinite(n) ? n : null;
+  // 只认有限数值或裁剪后非空的有限数值字符串：空白串、布尔、数组经 Number() 会悄悄变成 0/1/数值
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value.trim());
+    return isFinite(n) ? n : null;
+  }
+  return null;
 }
 
 Page({

@@ -4,14 +4,15 @@ function countNotes(visits) {
   const list = Array.isArray(visits) ? visits : [];
   for (let i = 0; i < list.length; i++) {
     const visit = list[i] || {};
-    if (typeof visit.note === 'string' && visit.note) notes++;
+    // 仅空白的备注不算一条（与旅程列表搜索照片备注时的 trim 口径一致）
+    if (typeof visit.note === 'string' && visit.note.trim()) notes++;
     const photoNotes = visit.photoNotes && typeof visit.photoNotes === 'object' && !Array.isArray(visit.photoNotes)
       ? visit.photoNotes
       : {};
     const keys = Object.keys(photoNotes);
     for (let j = 0; j < keys.length; j++) {
       const text = photoNotes[keys[j]];
-      if (typeof text === 'string' && text) notes++;
+      if (typeof text === 'string' && text.trim()) notes++;
     }
   }
   return notes;
