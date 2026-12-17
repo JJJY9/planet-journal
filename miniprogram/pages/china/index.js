@@ -5,6 +5,7 @@ const config = require('../../utils/config');
 const onboarding = require('../../utils/onboarding');
 const favoritesUtil = require('../../utils/favorites');
 const memoryUtil = require('../../utils/memory');
+const booksUtil = require('../../utils/books');
 
 // 异常存储里地点/国家名称可能是对象或数字：只认字符串，回忆卡片与跳转参数不出现 [object Object]
 function textOf(value) {
@@ -237,6 +238,9 @@ Page({
           return;
         }
         for (let i = 0; i < removed.length; i++) photoUtil.cleanupVisitMedia(removed[i]);
+        // 被清除示例对应的小书自定义封面一并清掉，与「我的」页/欢迎页清除示例口径一致：
+        // 否则之后「恢复示例」时示例书会带着旧封面，长按菜单也会多出「恢复默认封面」
+        booksUtil.pruneCoversForRemoved(removed, store.storedVisits());
         this.clearingDemo = false;
         this.load();
         wx.showToast({ title: demoOnly ? '开始记录吧' : '示例已清除', icon: 'success' });
