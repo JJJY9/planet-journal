@@ -6712,6 +6712,132 @@ check('home on-this-day memory card passes numeric provinceCode to city page',
     numCodeMemUrl.indexOf('prefecture=' + encodeURIComponent('重庆')) >= 0,
   JSON.stringify({ url: numCodeMemUrl }));
 
+// —— 本机文件已丢失（恢复备份、清理缓存后）：封面与翻页手账跳过丢失媒体、缩略图丢失时退回原图 ——
+const origPathExistsMissing = photoUtil.pathExists;
+const goneMedia = {
+  'local://photos/gone.jpg': true,
+  'local://photos/gone-thumb.jpg': true,
+  'local://videos/gone.mp4': true
+};
+photoUtil.pathExists = (p) => !goneMedia[p];
+
+// 小书书架：第一张照片丢失时由下一张可用照片补位；可用照片的缩略图丢失时退回原图；
+// 自定义封面指向已丢失文件时回退默认封面
+storage[store.KEY] = [{
+  id: 'cover-missing-book', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33', prefecture: '杭州',
+  date: '2025-05-01', photos: ['local://photos/gone.jpg', 'local://photos/keep.jpg'],
+  photoThumbs: { 'local://photos/keep.jpg': 'local://photos/gone-thumb.jpg' }, videos: [], createdAt: 1
+}];
+storage['pj_book_covers_v1'] = { '33|杭州': 'local://photos/gone.jpg' };
+const missingCoverBooks = instantiate(booksConfig);
+missingCoverBooks.onLoad({});
+missingCoverBooks.onShow();
+const missingBook = missingCoverBooks.data.books.find((b) => b.name === '杭州');
+check('books cover skips missing media and falls back to original when thumb missing',
+  !!missingBook && missingBook.cover === '/userdata/photos/keep.jpg',
+  JSON.stringify(missingBook && { name: missingBook.name, cover: missingBook.cover }));
+delete storage['pj_book_covers_v1'];
+
+// 省份页城市卡封面：同样跳过丢失照片，由后面的可用照片补位
+storage[store.KEY] = [{
+  id: 'province-missing-cover', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33', prefecture: '杭州',
+  date: '2025-05-02', photos: ['local://photos/gone.jpg', 'local://photos/keep.jpg'],
+  photoThumbs: { 'local://photos/gone.jpg': 'local://photos/gone-thumb.jpg' }, videos: [], createdAt: 1
+}];
+const missingProvince = instantiate(provinceConfig);
+missingProvince.onLoad({ code: '02' });
+missingProvince.onShow();
+const missingProvinceCity = (missingProvince.data.visibleCities || []).find((c) => c.name === '杭州');
+check('province city card cover skips missing photo',
+  !!missingProvinceCity && missingProvinceCity.cover === '/userdata/photos/keep.jpg',
+  JSON.stringify(missingProvinceCity && { name: missingProvinceCity.name, cover: missingProvinceCity.cover }));
+
+// 全部旅程列表封面：跳过丢失照片与丢失的视频封面，缩略图丢失时退回原图
+storage[store.KEY] = [{
+  id: 'journey-missing-cover', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33', prefecture: '杭州',
+  date: '2025-05-03', photos: ['local://photos/gone.jpg', 'local://photos/keep.jpg'],
+  photoThumbs: { 'local://photos/keep.jpg': 'local://photos/gone-thumb.jpg' },
+  videos: [{ src: 'local://videos/gone.mp4', thumb: 'local://photos/gone-thumb.jpg', duration: 3 }], createdAt: 1
+}];
+const missingCoverJourneys = instantiate(journeysConfig);
+missingCoverJourneys.onShow();
+const missingJourneyTrip = missingCoverJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), [])[0] || {};
+check('journeys cover skips missing photos and uses available original',
+  missingJourneyTrip.cover === '/userdata/photos/keep.jpg',
+  JSON.stringify({ cover: missingJourneyTrip.cover }));
+
+// 首页「那年今日」回忆卡片封面：跳过丢失照片，使用可用缩略图
+const missingCoverDay = sameMonthDayAgo();
+storage[store.KEY] = [{
+  id: 'memory-missing-cover', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33', prefecture: '杭州',
+  date: missingCoverDay.date, photos: ['local://photos/gone.jpg', 'local://photos/keep.jpg'],
+  photoThumbs: { 'local://photos/gone.jpg': 'local://photos/gone-thumb.jpg', 'local://photos/keep.jpg': 'local://photos/keep-thumb.jpg' },
+  videos: [], createdAt: 1
+}];
+const missingMemoryHome = instantiate(chinaConfig);
+missingMemoryHome.onLoad({});
+missingMemoryHome.onShow();
+check('home memory cover skips missing photo and uses available thumb',
+  !!missingMemoryHome.data.memory && missingMemoryHome.data.memory.cover === '/userdata/photos/keep-thumb.jpg',
+  JSON.stringify(missingMemoryHome.data.memory && { cover: missingMemoryHome.data.memory.cover }));
+
+// 翻页手账：丢失原图的照片与丢失源文件的视频不进入书页，不占住书封；缩略图丢失时退回原图
+storage[store.KEY] = [{
+  id: 'flip-missing-media', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33', prefecture: '杭州',
+  date: '2025-05-04', note: '西湖',
+  photos: ['local://photos/gone.jpg', 'local://photos/keep.jpg'],
+  photoThumbs: { 'local://photos/keep.jpg': 'local://photos/gone-thumb.jpg' },
+  videos: [
+    { src: 'local://videos/gone.mp4', thumb: 'local://photos/keep.jpg', duration: 5 },
+    { src: 'local://videos/keep.mp4', thumb: 'local://photos/gone-thumb.jpg', duration: 6 }
+  ],
+  createdAt: 1
+}];
+const missingFlipbook = instantiate(flipbookConfig);
+missingFlipbook.onLoad({ countryId: '156', place: '杭州', provinceCode: '33' });
+const flipTypes = missingFlipbook.data.pages.map((p) => p.type).join(',');
+const flipPhotoPage = missingFlipbook.data.pages.find((p) => p.type === 'photo');
+const flipVideoPage = missingFlipbook.data.pages.find((p) => p.type === 'video');
+check('flipbook skips missing photos and videos and backfills book cover',
+  flipTypes === 'cover,photo,video,end' &&
+    missingFlipbook.data.totalPhotos === 1 && missingFlipbook.data.totalVideos === 1 &&
+    missingFlipbook.data.pages[0].cover === '/userdata/photos/keep.jpg' &&
+    flipPhotoPage.src === '/userdata/photos/keep.jpg' && flipPhotoPage.thumb === '/userdata/photos/keep.jpg' &&
+    flipVideoPage.src === '/userdata/videos/keep.mp4' && flipVideoPage.thumb === '' &&
+    missingFlipbook.data.thumbs.length === 3,
+  JSON.stringify({
+    types: flipTypes, cover: missingFlipbook.data.pages[0] && missingFlipbook.data.pages[0].cover,
+    photo: flipPhotoPage && { src: flipPhotoPage.src, thumb: flipPhotoPage.thumb },
+    video: flipVideoPage && { src: flipVideoPage.src, thumb: flipVideoPage.thumb }
+  }));
+
+// 城市页与精选页：缩略图文件丢失时退回原图，不显示裂图（原图丢失的条目仍照常展示，可删除）
+storage[store.KEY] = [{
+  id: 'city-missing-thumb', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33', prefecture: '杭州',
+  date: '2025-05-05', photos: ['local://photos/keep.jpg'], favorites: ['local://photos/keep.jpg'],
+  photoThumbs: { 'local://photos/keep.jpg': 'local://photos/gone-thumb.jpg' },
+  videos: [{ src: 'local://videos/keep.mp4', thumb: 'local://photos/gone-thumb.jpg', duration: 4 }], createdAt: 1
+}];
+const missingThumbCity = instantiate(cityConfig);
+missingThumbCity.onLoad({ countryId: '156', place: '杭州', provinceCode: '33' });
+missingThumbCity.onShow();
+const cityVisit = missingThumbCity.data.visits[0];
+check('city page falls back to original photo when thumbnail file is missing',
+  !!cityVisit && cityVisit.photos[0].src === '/userdata/photos/keep.jpg' && cityVisit.photos[0].thumb === '' &&
+    cityVisit.videos[0].src === 'local://videos/keep.mp4' && cityVisit.videos[0].thumb === '',
+  JSON.stringify(cityVisit && {
+    photo: cityVisit.photos[0] && { src: cityVisit.photos[0].src, thumb: cityVisit.photos[0].thumb },
+    video: cityVisit.videos[0] && { src: cityVisit.videos[0].src, thumb: cityVisit.videos[0].thumb }
+  }));
+const missingThumbHighlights = instantiate(highlightsConfig);
+missingThumbHighlights.onShow();
+const highlightItem = missingThumbHighlights.data.groups[0] && missingThumbHighlights.data.groups[0].items[0];
+check('highlights falls back to original photo when thumbnail file is missing',
+  !!highlightItem && highlightItem.thumb === '/userdata/photos/keep.jpg',
+  JSON.stringify(highlightItem && { thumb: highlightItem.thumb }));
+
+photoUtil.pathExists = origPathExistsMissing;
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;

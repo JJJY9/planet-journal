@@ -64,6 +64,10 @@ function skylineBars(name, color) {
   return bars;
 }
 
+function exists(text) {
+  return typeof text === 'string' && text !== '' && photoUtil.pathExists(text);
+}
+
 function coverOf(visits) {
   for (let i = 0; i < visits.length; i++) {
     const v = visits[i];
@@ -74,15 +78,22 @@ function coverOf(visits) {
       const thumb = Object.prototype.hasOwnProperty.call(thumbs, ordered[j]) && typeof thumbs[ordered[j]] === 'string'
         ? thumbs[ordered[j]]
         : '';
-      const src = photoUtil.resolvePhotoPath(thumb || ordered[j]);
-      if (src) return src;
+      // 本机文件已丢失（恢复备份、清理缓存后）的照片不参与城市卡封面，由后面的可用照片补位，
+      // 不显示裂图；缩略图丢失时退回原图
+      if (exists(thumb)) {
+        const src = photoUtil.resolvePhotoPath(thumb);
+        if (src) return src;
+      }
+      if (exists(ordered[j])) {
+        const src = photoUtil.resolvePhotoPath(ordered[j]);
+        if (src) return src;
+      }
     }
     const videos = photoUtil.effectiveVideos(v.videos);
     for (let j = 0; j < videos.length; j++) {
-      if (videos[j].thumb) {
-        const src = photoUtil.resolvePhotoPath(videos[j].thumb);
-        if (src) return src;
-      }
+      if (!exists(videos[j].thumb)) continue;
+      const src = photoUtil.resolvePhotoPath(videos[j].thumb);
+      if (src) return src;
     }
   }
   return '';

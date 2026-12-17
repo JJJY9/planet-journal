@@ -163,7 +163,11 @@ Page({
       const thumb = Object.prototype.hasOwnProperty.call(thumbs, ordered[i]) && typeof thumbs[ordered[i]] === 'string'
         ? thumbs[ordered[i]]
         : '';
-      const src = photoUtil.resolvePhotoPath(thumb || ordered[i]);
+      // 本机文件已丢失（恢复备份、清理缓存后）的照片/缩略图不参与回忆卡片封面，由后面的可用照片补位，
+      // 不显示裂图；缩略图丢失时退回原图
+      let src = '';
+      if (thumb && photoUtil.pathExists(thumb)) src = photoUtil.resolvePhotoPath(thumb);
+      if (!src && photoUtil.pathExists(ordered[i])) src = photoUtil.resolvePhotoPath(ordered[i]);
       if (src) {
         cover = src;
         break;
@@ -173,7 +177,8 @@ Page({
       // 异常存储里 photos/videos 可能不是数组或混入脏条目：按有效视频元素回退封面与统计数量
       const videos = photoUtil.effectiveVideos(v.videos);
       for (let i = 0; i < videos.length; i++) {
-        const src = videos[i].thumb ? photoUtil.resolvePhotoPath(videos[i].thumb) : '';
+        const thumb = videos[i].thumb;
+        const src = thumb && photoUtil.pathExists(thumb) ? photoUtil.resolvePhotoPath(thumb) : '';
         if (src) {
           cover = src;
           break;

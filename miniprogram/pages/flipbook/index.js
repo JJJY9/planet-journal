@@ -243,13 +243,16 @@ Page({
       let visitCover = '';
       const ordered = favoriteUtil.order(visit);
       for (let j = 0; j < ordered.length; j++) {
+        // 本机文件已丢失（恢复备份、清理缓存后）的照片/视频不进入书页：翻到裂图页、占住书封都无法查看或保存；
+        // 缩略图丢失时退回原图，原图也不在才跳过（与精选页、海报、城市页封面的 pathExists 口径一致）
+        if (!photoUtil.pathExists(ordered[j])) continue;
         const src = photoUtil.resolvePhotoPath(ordered[j]);
         if (!src) continue;
         if (!visitCover) visitCover = src;
         const orderedPath = ordered[j];
         const ownThumb = visit.photoThumbs && Object.prototype.hasOwnProperty.call(visit.photoThumbs, orderedPath) &&
           typeof visit.photoThumbs[orderedPath] === 'string' ? visit.photoThumbs[orderedPath] : '';
-        const rawThumb = ownThumb || orderedPath;
+        const rawThumb = ownThumb && photoUtil.pathExists(ownThumb) ? ownThumb : orderedPath;
         media.push({
           type: 'photo',
           src: src,
@@ -266,9 +269,10 @@ Page({
       for (let j = 0; j < videos.length; j++) {
         const video = videos[j];
         if (!video || !video.src) continue;
+        if (!photoUtil.pathExists(video.src)) continue;
         const src = photoUtil.resolvePhotoPath(video.src);
         if (!src) continue;
-        const thumb = video.thumb ? photoUtil.resolvePhotoPath(video.thumb) : '';
+        const thumb = video.thumb && photoUtil.pathExists(video.thumb) ? photoUtil.resolvePhotoPath(video.thumb) : '';
         if (!visitCover && thumb) visitCover = thumb;
         media.push({
           type: 'video',
