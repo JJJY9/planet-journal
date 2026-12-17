@@ -229,9 +229,10 @@ Page({
       return;
     }
     const id = e.currentTarget.dataset.id;
-    if (!id) return;
+    // 异常存储里旅程 id 可能是数字 0：不能用 !id 拦截
+    if (id === '' || id === undefined || id === null) return;
     wx.navigateTo({
-      url: '/pages/edit/index?visitId=' + encodeURIComponent(id),
+      url: '/pages/edit/index?visitId=' + encodeURIComponent(String(id)),
       fail: () => wx.showToast({ title: '编辑页打开失败', icon: 'none' })
     });
   },

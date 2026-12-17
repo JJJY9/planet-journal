@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const onboarding = require('../../utils/onboarding');
 const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
+const toastUtil = require('../../utils/toast');
 const CHINA = chinaUtil.CHINA;
 
 const MAX_PHOTOS = 200;
@@ -450,7 +451,7 @@ Page({
       savingText: mediaTotal ? '保存中 0 / ' + mediaTotal : (appendVisit ? '保存补充' : '保存旅程')
     });
     if (mediaTotal) {
-      wx.showLoading({ title: '保存 0/' + mediaTotal, mask: true });
+      wx.showLoading({ title: toastUtil.loadingTitle(0, mediaTotal), mask: true });
       this.pendingLoading = true;
     }
     // 只收起本页自己弹出的加载框：页面卸载时先收起一次，之后晚到的回调不再重复调用 hideLoading
@@ -463,7 +464,7 @@ Page({
     const progress = (current) => {
       if (this.unloaded) return;
       if (mediaTotal) {
-        wx.showLoading({ title: '保存 ' + Math.min(mediaTotal, current) + '/' + mediaTotal, mask: true });
+        wx.showLoading({ title: toastUtil.loadingTitle(current, mediaTotal), mask: true });
       }
     };
 

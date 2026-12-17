@@ -33,6 +33,14 @@ function visitIdText(value) {
   return '';
 }
 
+// 缺失国家编码的旧旅程统一按国内（156）口径导出/恢复，与 store.countryKey / lastbook.countryKey 一致；
+// 数组/对象等脏值不当编码（原 String([]) 会变成空串、String({}) 会变成 "[object Object]"），同样归入 156
+function countryIdText(value) {
+  if (typeof value === 'string') return value.trim() ? value.trim() : '156';
+  if (typeof value === 'number' && isFinite(value)) return String(value);
+  return '156';
+}
+
 function normalizeVisit(visit) {
   const photos = stringList(visit.photos);
   const favorites = stringList(visit.favorites).filter((path) => photos.indexOf(path) >= 0);
@@ -69,7 +77,7 @@ function normalizeVisit(visit) {
   const createdAt = Number(visit.createdAt) || dateStamp;
   const normalized = {
     id: visitIdText(visit.id),
-    countryId: String(visit.countryId || ''),
+    countryId: countryIdText(visit.countryId),
     countryZh: text(visit.countryZh),
     countryEn: text(visit.countryEn),
     place: text(visit.place).trim(),
@@ -136,7 +144,7 @@ function parseBackup(text) {
   let invalid = 0;
   for (let i = 0; i < data.visits.length; i++) {
     const raw = data.visits[i];
-    if (!raw || !visitIdText(raw.id) || !raw.countryId || typeof raw.place !== 'string' || !raw.place.trim()) {
+    if (!raw || !visitIdText(raw.id) || typeof raw.place !== 'string' || !raw.place.trim()) {
       invalid++;
       continue;
     }

@@ -389,6 +389,22 @@ check('journeys city link omits non-finite or empty coords and keeps finite ones
     okCoordsUrl.indexOf('&lon=104.0665&lat=30.5728') >= 0,
   JSON.stringify({ dirty: dirtyCoordsUrl, empty: emptyCoordsUrl, ok: okCoordsUrl }));
 
+// —— 旅程列表编辑入口：异常存储里数字 id 0 的旅程也能打开编辑页（不能用 !id 拦截）——
+storage[store.KEY] = [
+  { id: 0, countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const zeroIdJourneys = instantiate(journeysConfig);
+zeroIdJourneys.onShow();
+const zeroNavBefore = navUrls.length;
+zeroIdJourneys.editTrip({ currentTarget: { dataset: { id: 0 } } });
+check('journeys edit opens edit page for numeric id 0',
+  navUrls.length === zeroNavBefore + 1 && navUrls[navUrls.length - 1] === '/pages/edit/index?visitId=0',
+  navUrls[navUrls.length - 1]);
+zeroIdJourneys.editTrip({ currentTarget: { dataset: { id: '' } } });
+zeroIdJourneys.editTrip({ currentTarget: { dataset: {} } });
+check('journeys edit ignores empty dataset id',
+  navUrls.length === zeroNavBefore + 1, navUrls[navUrls.length - 1]);
+
 // —— 访客从分享打开护照：不播种示例、不改动本地存储；离开访客页后不再停留访客视图 ——
 require('../miniprogram/pages/passport/index.js');
 const passportConfig = capturedPages.pop();

@@ -302,6 +302,30 @@ for (const jsFile of listFiles(ROOT, []).filter((file) => file.endsWith('.js')))
 }
 check('showModal button labels are at most 4 characters', longModalButtons.length === 0, longModalButtons.join(', '));
 
+// —— 4c. showLoading 标题单行展示，超过 7 个字会被截断：字面量 ≤7 字，动态进度文案必须走 utils/toast 的 loadingTitle ——
+const longLoadings = [];
+const loadingRe = /showLoading\(\{([\s\S]*?)\}\)/g;
+for (const jsFile of listFiles(ROOT, []).filter((file) => file.endsWith('.js'))) {
+  const src = fs.readFileSync(jsFile, 'utf8');
+  loadingRe.lastIndex = 0;
+  let match;
+  while ((match = loadingRe.exec(src))) {
+    const titleExpr = propertyExpr(match[1], 'title');
+    if (titleExpr.indexOf('loadingTitle(') >= 0) continue;
+    const literals = staticTitleLiterals(titleExpr);
+    const where = path.relative(ROOT, jsFile) + ':showLoading';
+    if (!literals) {
+      longLoadings.push(where + ':dynamic(' + titleExpr.slice(0, 30) + ')');
+      continue;
+    }
+    for (const literal of literals) {
+      const length = Array.from(literal).length;
+      if (length > 7) longLoadings.push(where + ':' + literal + '(' + length + ')');
+    }
+  }
+}
+check('showLoading titles fit 7 characters or use loadingTitle()', longLoadings.length === 0, longLoadings.join(', '));
+
 // —— 5. e2e 烟测的关键流程缺元素不得静默跳过：默认算失败，只有 --allow-skip 才降级为跳过 ——
 const smokeSrc = fs.readFileSync(path.resolve('scripts/e2e-smoke.mjs'), 'utf8');
 check('e2e smoke supports --allow-skip', /const ALLOW_SKIP = args\.indexOf\('--allow-skip'\) >= 0/.test(smokeSrc));
