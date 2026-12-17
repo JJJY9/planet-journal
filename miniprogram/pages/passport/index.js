@@ -100,6 +100,25 @@ Page({
     this.goChina();
   },
 
+  // 印章与幽灵章直接进入对应省份的足迹页（与统计榜单跳转到省份页同一口径）；
+  // 离开访客视图后同样清掉分享标记，跳转失败时恢复访客态并提示；缺编码的异常数据回退首页
+  openStamp(e) {
+    const code = e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.code : '';
+    if (typeof code !== 'string' || !code) {
+      this.openChina();
+      return;
+    }
+    const prevShare = this.fromShare;
+    this.fromShare = false;
+    wx.navigateTo({
+      url: '/pages/province/index?code=' + encodeURIComponent(code) + (prevShare ? '&from=share' : ''),
+      fail: () => {
+        this.fromShare = prevShare;
+        wx.showToast({ title: '省份页暂时不可用', icon: 'none' });
+      }
+    });
+  },
+
   goChina() {
     // 离开访客视图后，护照 tab 常驻实例不再停留在「朋友分享了旅行护照」；跳转失败时恢复访客态
     const prevShare = this.fromShare;
