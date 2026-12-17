@@ -331,6 +331,8 @@ function spreadOverlap(points, minDist) {
         break;
       }
     }
+    // 偏移槽用尽时（同一点重合超过 13 个）保留原位，不能把 null 放进 placed 弄坏后续点
+    if (!pos) pos = { x: point.x, y: point.y };
     placed.push(pos);
     out.push(Object.assign({}, point, pos));
   }

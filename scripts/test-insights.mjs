@@ -168,5 +168,17 @@ check('numeric countryId merges with string countryId in year buckets',
   dirtyNames.years.length === 1 && dirtyNames.years[0].countryCount === 2,
   JSON.stringify(dirtyNames.years.map((y) => ({ year: y.year, countryCount: y.countryCount }))));
 
+// —— 缺失 countryId 的旧旅程按国内口径：不混进境外榜单，也不把未识别地点算成「未知国家」 ——
+const blankCountryInsights = insights.buildInsights([
+  { place: '杭州', date: '2025-01-01', photos: ['a'] },
+  { place: '未知小镇', date: '2025-01-02', photos: [] }
+]);
+check('missing countryId treated as domestic in insights',
+  blankCountryInsights.countries === 1 && blankCountryInsights.cities === 1 &&
+    blankCountryInsights.topCountries.length === 1 && blankCountryInsights.topCountries[0].name === '浙江' &&
+    blankCountryInsights.topCities.length === 1 && blankCountryInsights.topCities[0].name === '杭州' &&
+    blankCountryInsights.years.length === 1 && blankCountryInsights.years[0].countryCount === 1,
+  JSON.stringify({ countries: blankCountryInsights.topCountries, cities: blankCountryInsights.topCities, years: blankCountryInsights.years }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

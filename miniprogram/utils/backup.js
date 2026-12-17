@@ -26,6 +26,13 @@ function text(value) {
   return typeof value === 'string' ? value : '';
 }
 
+// 异常存储里旅程 id 可能是数字 0：不能被 || '' 当成空串丢掉（否则导出备份后恢复时整条旅程被判无效）
+function visitIdText(value) {
+  if (typeof value === 'string') return value.trim() ? value : '';
+  if (typeof value === 'number' && isFinite(value)) return String(value);
+  return '';
+}
+
 function normalizeVisit(visit) {
   const photos = stringList(visit.photos);
   const favorites = stringList(visit.favorites).filter((path) => photos.indexOf(path) >= 0);
@@ -61,7 +68,7 @@ function normalizeVisit(visit) {
   }
   const createdAt = Number(visit.createdAt) || dateStamp;
   const normalized = {
-    id: String(visit.id || ''),
+    id: visitIdText(visit.id),
     countryId: String(visit.countryId || ''),
     countryZh: text(visit.countryZh),
     countryEn: text(visit.countryEn),
@@ -129,7 +136,7 @@ function parseBackup(text) {
   let invalid = 0;
   for (let i = 0; i < data.visits.length; i++) {
     const raw = data.visits[i];
-    if (!raw || !raw.id || !raw.countryId || typeof raw.place !== 'string' || !raw.place.trim()) {
+    if (!raw || !visitIdText(raw.id) || !raw.countryId || typeof raw.place !== 'string' || !raw.place.trim()) {
       invalid++;
       continue;
     }

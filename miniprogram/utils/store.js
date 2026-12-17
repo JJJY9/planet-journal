@@ -404,6 +404,13 @@ function sameId(a, b) {
   return a === b || String(a) === String(b);
 }
 
+// 数字 id 0 是合法旅程 id（与 sameId 一致）；对象/布尔等脏值不能当 id 合并进来
+function visitIdKey(value) {
+  if (typeof value === 'string') return value.trim() ? value : '';
+  if (typeof value === 'number' && isFinite(value)) return String(value);
+  return '';
+}
+
 function get(id) {
   const list = all();
   for (let i = 0; i < list.length; i++) {
@@ -457,7 +464,8 @@ function merge(incoming, options) {
   const items = Array.isArray(incoming) ? incoming : [];
   for (let i = 0; i < items.length; i++) {
     const visit = items[i];
-    if (!visit || !visit.id) {
+    const id = visitIdKey(visit && visit.id);
+    if (!visit || !id) {
       skipped++;
       continue;
     }
@@ -467,23 +475,23 @@ function merge(incoming, options) {
       skipped++;
       continue;
     }
-    if (seen[visit.id]) {
-      const at = index[visit.id];
+    if (seen[id]) {
+      const at = index[id];
       if (opts.replaceUntouchedSeeds && at !== undefined &&
           isUntouchedSeed(next[at]) && !isUntouchedSeed(visit) && !isUntouchedLegacySeed(visit)) {
         next[at] = visit;
         replaced++;
-        adopted.push(visit.id);
+        adopted.push(id);
         continue;
       }
       skipped++;
       continue;
     }
-    seen[visit.id] = true;
-    index[visit.id] = next.length;
+    seen[id] = true;
+    index[id] = next.length;
     next.push(visit);
     added++;
-    adopted.push(visit.id);
+    adopted.push(id);
   }
   if (added || replaced) {
     next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
@@ -504,10 +512,11 @@ function isSeed(visit) {
   return String((visit && visit.id) || '').indexOf('seed-') === 0;
 }
 
-// 台湾在数据源中是独立 feature，但在护照/统计中并入中国口径
+// 台湾在数据源中是独立 feature，但在护照/统计中并入中国口径；
+// 缺少国家编码的旧旅程与 provinceForVisit 口径一致按国内（156）处理
 function countryKey(countryId) {
   const id = String(countryId || '');
-  return id === '158' ? '156' : id;
+  return id === '158' || id === '' ? '156' : id;
 }
 
 function realVisits(list) {
@@ -629,7 +638,8 @@ function removeSeeds() {
 }
 
 function byCountry(list, countryId) {
-  return list.filter((v) => v.countryId === countryId);
+  const target = countryKey(countryId);
+  return list.filter((v) => countryKey(v.countryId) === target);
 }
 
 function byPlace(list, countryId, place, lon, lat) {

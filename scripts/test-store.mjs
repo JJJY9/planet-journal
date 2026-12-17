@@ -573,6 +573,39 @@ check('update matches numeric stored id',
 const numericRemoved = store.remove('123');
 check('remove matches numeric stored id', !!numericRemoved && store.all().length === 0, JSON.stringify(numericRemoved));
 
+// —— 缺失国家编码的旧旅程按国内口径处理：统计/按地名取旅程都与 provinceForVisit 一致 ——
+check('countryKey treats missing countryId as China',
+  store.countryKey('') === '156' && store.countryKey(null) === '156' && store.countryKey('392') === '392',
+  JSON.stringify([store.countryKey(''), store.countryKey(null), store.countryKey('392')]));
+const blankCountryStats = store.stats([{ place: '杭州' }, { countryId: '392', place: '京都' }]);
+check('stats counts missing countryId as China',
+  blankCountryStats.countries === 2 && blankCountryStats.cities === 2, JSON.stringify(blankCountryStats));
+const blankCountryPlaces = [
+  { id: 'blank-c', place: '杭州', photos: ['a.jpg'] },
+  { id: 'cn-c', countryId: '156', place: '杭州', photos: ['b.jpg'] }
+];
+check('byPlace treats missing countryId as domestic',
+  store.byPlace(blankCountryPlaces, '156', '杭州', null, null).length === 2 &&
+    store.byPlace(blankCountryPlaces, '158', '杭州', null, null).length === 2 &&
+    store.byPlace(blankCountryPlaces, '392', '杭州', null, null).length === 0,
+  JSON.stringify(store.byPlace(blankCountryPlaces, '156', '杭州', null, null).map((v) => v.id)));
+
+// —— merge：数字 id 0 是合法 id；空白/对象 id 不合并 ——
+store.clear();
+const zeroMerge = store.merge([{ id: 0, countryId: '156', place: '苏州', date: '2025-01-01', photos: [], createdAt: 1 }]);
+check('merge accepts numeric id 0',
+  zeroMerge.added === 1 && JSON.stringify(zeroMerge.adopted) === JSON.stringify(['0']) &&
+    store.all().length === 1 && !!store.get('0') && store.get('0').place === '苏州',
+  JSON.stringify(zeroMerge));
+const zeroAgain = store.merge([{ id: '0', countryId: '156', place: '苏州' }]);
+check('merge dedupes numeric 0 against string id', zeroAgain.added === 0 && zeroAgain.skipped === 1, JSON.stringify(zeroAgain));
+const badIdMerge = store.merge([
+  { id: { x: 1 }, countryId: '156', place: '苏州' },
+  { id: '   ', countryId: '156', place: '杭州' },
+  { countryId: '156', place: '北京' }
+]);
+check('merge skips blank and non-string ids', badIdMerge.added === 0 && badIdMerge.skipped === 3 && store.all().length === 1, JSON.stringify(badIdMerge));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

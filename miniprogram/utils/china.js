@@ -133,6 +133,8 @@ function prefectureAliases(pref) {
 }
 
 // 地级市/自治州层级索引：用于省份页、首页城市卡和护照城市数。
+// 同省不同地级市下同名的区县简称（石家庄/张家口都有桥西区、内江/乐山都有市中区、
+// 台北/基隆都有中正区）在别名表里记为 null，没有已存地级市上下文时不猜归属。
 const PREFECTURE_INDEX = Object.create(null);
 for (const code of Object.keys(PREFECTURES)) {
   const list = PREFECTURES[code] || [];
@@ -140,7 +142,10 @@ for (const code of Object.keys(PREFECTURES)) {
   for (let i = 0; i < list.length; i++) {
     const aliases = prefectureAliases(list[i]);
     for (let j = 0; j < aliases.length; j++) {
-      if (aliases[j]) alias[aliases[j]] = list[i].name;
+      const value = aliases[j];
+      if (!value) continue;
+      if (!Object.prototype.hasOwnProperty.call(alias, value)) alias[value] = list[i].name;
+      else if (alias[value] !== list[i].name) alias[value] = null;
     }
   }
   PREFECTURE_INDEX[code] = { list: list, alias: alias };
@@ -227,8 +232,11 @@ function prefectureByName(provinceCode, place) {
   for (let i = 0; i < index.list.length; i++) {
     if (index.list[i].name === value) return index.list[i];
   }
-  const aliasName = index.alias[value];
-  if (aliasName) {
+  const aliasOwned = Object.prototype.hasOwnProperty.call(index.alias, value);
+  if (aliasOwned) {
+    const aliasName = index.alias[value];
+    // 值被标成 null 表示同省多个地级市共用这个区县简称：直接判为未分类，不再落到全称匹配
+    if (!aliasName) return null;
     for (let i = 0; i < index.list.length; i++) {
       if (index.list[i].name === aliasName) return index.list[i];
     }
@@ -531,7 +539,7 @@ function cityAdjustedVisits(visits) {
       continue;
     }
     const countryId = String(visit.countryId || '');
-    if (countryId !== '156' && countryId !== '158') {
+    if (countryId && countryId !== '156' && countryId !== '158') {
       out.push(visit);
       continue;
     }
@@ -553,11 +561,13 @@ function buildStats(visits) {
   const provinceByPlace = Object.create(null);
   const placeProvinces = Object.create(null);
   const provinceByVisit = [];
+  const prefectureByVisit = [];
   for (let i = 0; i < list.length; i++) {
     const place = String((list[i] && list[i].place) || '').trim();
     const province = provinceForVisit(list[i]);
     const code = province ? province.code : '';
     provinceByVisit.push(code);
+    prefectureByVisit.push(prefectureForVisit(list[i]));
     if (!place || !code) continue;
     provinceByPlace[place] = code;
     if (!placeProvinces[place]) placeProvinces[place] = Object.create(null);
@@ -572,7 +582,8 @@ function buildStats(visits) {
     specials: SPECIALS,
     provinceByPlace: provinceByPlace,
     placeProvinces: placeProvinces,
-    provinceByVisit: provinceByVisit
+    provinceByVisit: provinceByVisit,
+    prefectureByVisit: prefectureByVisit
   });
 }
 
@@ -662,7 +673,8 @@ function provinceForVisit(visit) {
   const specialByAlias = SPECIAL_BY_ALIAS[place];
   if (specialByAlias) return specialByAlias;
   if (explicitProvince) return explicitProvince;
-  if (countryId !== '156') return null;
+  // countryId 为空视为国内旧数据（与函数开头 guard 一致），只有明确的外国编码才停止解析
+  if (countryId && countryId !== '156') return null;
   // 西湖、江北这类跨省同名区县简称在地级市别名表里已被标成歧义（值为 null），
   // 不能再靠旧的省市映射表猜一个省份（旧表把「西湖」记成了重庆）
   if (aliasOwned) return null;

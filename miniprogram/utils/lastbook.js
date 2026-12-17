@@ -38,7 +38,8 @@ function hasMedia(visit) {
 
 function countryKey(value) {
   const id = String(value || '');
-  return id === '158' ? '156' : id;
+  // 与 store.countryKey / 小书 countryId 口径一致：缺失国家编码的旧旅程按国内（156）处理
+  return id === '158' || id === '' ? '156' : id;
 }
 
 function belongsToBook(visit, place, country, province) {
