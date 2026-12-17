@@ -107,7 +107,7 @@ Page({
   onLoad(options) {
     options = options || {};
     this.fromShare = options.from === 'share';
-    const countryZh = decode(options.countryZh);
+    let countryZh = decode(options.countryZh);
     const place = decode(options.place);
     // 分享/旧链接里可能带数值 0/NaN 或 '0' 的国家编码：按缺失编码留空串，与 store.countryKey 的国内 156 口径一致
     const countryId = chinaUtil.countryCode(options.countryId);
@@ -119,6 +119,9 @@ Page({
       place: place,
       provinceCode: explicitProvince
     });
+    // 台湾旅程统一按「中国台湾省」口径展示与分享：旧数据或旧链接里的 countryZh 可能还是「中国」或空，
+    // 从全部旅程/日历/那年今日/存储排行/精选进入时导航标题与分享标题要和省份页、统计榜单一致
+    if (province && province.code === 'TW') countryZh = province.countryZh || '中国台湾省';
     let provinceCode = province ? province.code : explicitProvince;
     const storedPref = decode(options.prefecture);
     // 境外编码没有国内地级市：地点恰好与某个中国地级市同名（丽水市、太原市）时也不能回退到国内省份

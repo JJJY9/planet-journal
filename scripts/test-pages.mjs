@@ -6412,6 +6412,38 @@ check('journeys search by countryEn matches foreign country ranking rows',
   enJourneys.data.total === 1 && enHits.length === 1 && enHits[0].id === 'j-en-country',
   JSON.stringify({ total: enJourneys.data.total, hits: enHits.map((i) => i.id) }));
 
+// —— 旧数据台湾旅程 countryZh 为「中国」或空：从全部旅程/日历/那年今日/存储排行/精选进入城市页时
+// 导航标题、分享标题与分享链接统一按「中国台湾省」展示，与省份页、统计榜单口径一致 ——
+storage[store.KEY] = [
+  { id: 'tw-legacy', countryId: '156', countryZh: '中国', place: '台北', date: '2025-08-09', photos: [], videos: [], createdAt: 1 },
+  { id: 'cn-keep', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-08', photos: [], videos: [], createdAt: 0 }
+];
+const twLegacyCity = instantiate(cityConfig);
+twLegacyCity.onLoad({ countryId: '156', place: encodeURIComponent('台北'), countryZh: encodeURIComponent('中国') });
+twLegacyCity.onShow();
+const twLegacyShare = twLegacyCity.onShareAppMessage();
+check('legacy Taiwan city page normalizes countryZh to 中国台湾省 across entries',
+  twLegacyCity.data.visits.length === 1 && twLegacyCity.data.visits[0].id === 'tw-legacy' &&
+    twLegacyCity.data.countryZh === '中国台湾省' &&
+    navTitles[navTitles.length - 1] === '台北 · 中国台湾省' &&
+    twLegacyShare.title === '台北 · 中国台湾省 的旅程手账' &&
+    twLegacyShare.path.indexOf('countryZh=%E4%B8%AD%E5%9B%BD%E5%8F%B0%E6%B9%BE%E7%9C%81') >= 0,
+  JSON.stringify({ visits: twLegacyCity.data.visits.map((v) => v.id), countryZh: twLegacyCity.data.countryZh, title: navTitles[navTitles.length - 1], share: twLegacyShare.title }));
+const twNoZhCity = instantiate(cityConfig);
+twNoZhCity.onLoad({ countryId: '156', place: encodeURIComponent('台北') });
+twNoZhCity.onShow();
+check('Taiwan city page fills missing countryZh with 中国台湾省',
+  twNoZhCity.data.countryZh === '中国台湾省' && twNoZhCity.data.visits.length === 1 &&
+    twNoZhCity.onShareAppMessage().title === '台北 · 中国台湾省 的旅程手账',
+  JSON.stringify({ countryZh: twNoZhCity.data.countryZh, share: twNoZhCity.onShareAppMessage().title }));
+const cnKeepCity = instantiate(cityConfig);
+cnKeepCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国') });
+cnKeepCity.onShow();
+check('mainland city page keeps countryZh 中国',
+  cnKeepCity.data.countryZh === '中国' && cnKeepCity.data.visits.length === 1 &&
+    navTitles[navTitles.length - 1] === '杭州 · 中国',
+  JSON.stringify({ countryZh: cnKeepCity.data.countryZh, title: navTitles[navTitles.length - 1] }));
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;
