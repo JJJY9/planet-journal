@@ -164,6 +164,8 @@ function summarize(raw) {
   const cities = Object.create(null);
   const cityPhotos = Object.create(null);
   const cityNames = Object.create(null);
+  let provinceCount = 0;
+  let foreignCount = 0;
   let photoCount = 0;
   let videoCount = 0;
   for (let i = 0; i < raw.length; i++) {
@@ -179,9 +181,13 @@ function summarize(raw) {
     const list = photoUtil.effectivePhotos(v.photos).map(photoUtil.resolvePhotoPath).filter(Boolean);
     if (province || foreign) {
       // 国内省份与境外国家分开命名空间：异常备份里的境外国家编码可能与省份编码相同（如 '03'），
-      // 不加前缀会少算「N 个省份」
+      // 不加前缀会少算「N 个省份」；副标题里省份与国家也分开报数，境外旅程不冒充省份
       const countryKey = province ? 'P:' + province.code : 'F:' + countryId;
-      countries[countryKey] = true;
+      if (!countries[countryKey]) {
+        countries[countryKey] = true;
+        if (province) provinceCount++;
+        else foreignCount++;
+      }
       const cityName = prefecture ? prefecture.name : (province ? '' : (typeof v.place === 'string' ? v.place.trim() : ''));
       if (cityName) {
         const cityKey = countryKey + '|' + cityName;
@@ -201,8 +207,13 @@ function summarize(raw) {
       topCity = cityNames[key];
     }
   });
+  const parts = [];
+  if (provinceCount) parts.push(provinceCount + ' 个省份');
+  if (foreignCount) parts.push(foreignCount + ' 个国家');
+  if (!parts.length) parts.push('0 个省份');
+  parts.push(Object.keys(cities).length + ' 座城市');
   return {
-    dateText: Object.keys(countries).length + ' 个省份 · ' + Object.keys(cities).length + ' 座城市',
+    dateText: parts.join(' · '),
     topCity: topCity,
     photoCount: photoCount,
     videoCount: videoCount

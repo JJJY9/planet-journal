@@ -199,19 +199,29 @@ function buildInsights(visits) {
       if (years[i].months[m] > maxYearMonth) maxYearMonth = years[i].months[m];
     }
   }
-  const yearList = years.map((bucket) => ({
-    year: bucket.year,
-    journeys: bucket.journeys,
-    photos: bucket.photos,
-    videos: bucket.videos,
-    countryCount: Object.keys(bucket.countries).length,
-    barPercent: maxYearJourneys ? Math.round((bucket.journeys / maxYearJourneys) * 100) : 0,
-    monthBars: bucket.months.map((count, index) => ({
-      key: index,
-      count: count,
-      height: count ? Math.max(12, Math.round((count / (maxYearMonth || 1)) * 100)) : 0
-    }))
-  }));
+  const yearList = years.map((bucket) => {
+    // 年度省份数只算国内省份（P:），境外国家（F:）单独计数：境外旅程不冒充「省份」
+    const yearKeys = Object.keys(bucket.countries);
+    let yearProvinces = 0;
+    for (let j = 0; j < yearKeys.length; j++) {
+      if (yearKeys[j].indexOf('P:') === 0) yearProvinces++;
+    }
+    return {
+      year: bucket.year,
+      journeys: bucket.journeys,
+      photos: bucket.photos,
+      videos: bucket.videos,
+      countryCount: yearKeys.length,
+      provinceCount: yearProvinces,
+      foreignCount: yearKeys.length - yearProvinces,
+      barPercent: maxYearJourneys ? Math.round((bucket.journeys / maxYearJourneys) * 100) : 0,
+      monthBars: bucket.months.map((count, index) => ({
+        key: index,
+        count: count,
+        height: count ? Math.max(12, Math.round((count / (maxYearMonth || 1)) * 100)) : 0
+      }))
+    };
+  });
 
   let maxMonthCount = 0;
   let peakMonth = 0;
@@ -245,10 +255,18 @@ function buildInsights(visits) {
 
   const activeYears = years.map((bucket) => bucket.year);
   const busiest = years.slice().sort((a, b) => b.journeys - a.journeys)[0] || null;
+  // countries 是省份 + 境外国家的合计（兼容旧调用）；页面分开显示省份与国家时用下面两个字段
+  const countryKeys = Object.keys(countries);
+  let provinces = 0;
+  for (let i = 0; i < countryKeys.length; i++) {
+    if (countryKeys[i].indexOf('P:') === 0) provinces++;
+  }
 
   return {
     journeys: list.length,
-    countries: Object.keys(countries).length,
+    countries: countryKeys.length,
+    provinces: provinces,
+    foreignCountries: countryKeys.length - provinces,
     cities: Object.keys(cities).length,
     photos: photos,
     videos: videos,

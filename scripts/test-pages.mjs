@@ -843,7 +843,7 @@ storage[store.KEY] = [
 const posterOddPlace = instantiate(posterConfig);
 posterOddPlace.onLoad({ year: '2025' });
 check('year poster ignores non-string place in city summary',
-  posterOddPlace.data.dateText === '1 个省份 · 0 座城市' && posterOddPlace.data.note === '这一年，去过的地方都会发光。',
+  posterOddPlace.data.dateText === '1 个国家 · 0 座城市' && posterOddPlace.data.note === '这一年，去过的地方都会发光。',
   JSON.stringify({ dateText: posterOddPlace.data.dateText, note: posterOddPlace.data.note }));
 
 // —— 访客从分享打开城市页/翻页手账/海报：只读本机已存数据，不在对方设备播种示例 ——
@@ -1169,6 +1169,10 @@ check('guest insights opens year flipbook in visitor mode',
     navUrls[navUrls.length - 1].indexOf('mode=year&year=2025') >= 0 &&
     navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
   JSON.stringify({ hasData: ownInsights.data.hasData, url: navUrls[navUrls.length - 1] }));
+check('domestic-only insights keeps province title and zero foreign countries',
+  ownInsights.data.stats.provinces === 1 && ownInsights.data.stats.foreignCountries === 0 &&
+    ownInsights.data.topCountriesTitle === '去得最多的省份',
+  JSON.stringify({ p: ownInsights.data.stats.provinces, f: ownInsights.data.stats.foreignCountries, title: ownInsights.data.topCountriesTitle }));
 
 const ownJourneys = instantiate(journeysConfig);
 ownJourneys.onLoad({ from: 'share' });
@@ -1205,6 +1209,12 @@ check('insights rankings carry navigation fields',
     !!rankCity && rankCity.kind === 'city' && rankCity.countryId === '392' &&
     (rankInsights.data.stats.topCountries || []).find((c) => c.name === '日本').kind === 'country',
   JSON.stringify({ country: rankCountry, pref: rankPref, city: rankCity }));
+check('mixed insights splits province and foreign counts and widens ranking title',
+  rankInsights.data.stats.provinces === 1 && rankInsights.data.stats.foreignCountries === 1 &&
+    rankInsights.data.stats.countries === 2 &&
+    rankInsights.data.stats.years[0].provinceCount === 1 && rankInsights.data.stats.years[0].foreignCount === 1 &&
+    rankInsights.data.topCountriesTitle === '去得最多的省份 / 国家',
+  JSON.stringify({ p: rankInsights.data.stats.provinces, f: rankInsights.data.stats.foreignCountries, title: rankInsights.data.topCountriesTitle }));
 const beforeRankNav = navUrls.length;
 rankInsights.openRank({ currentTarget: { dataset: { kind: 'province', code: '02' } } });
 rankInsights.openRank({ currentTarget: { dataset: { kind: 'province', code: '' } } });
@@ -1243,6 +1253,21 @@ check('guest insights rank clicks keep visitor mode',
     ownRankUrls[2] === '/pages/journeys/index?q=%E6%97%A5%E6%9C%AC&from=share' &&
     ownRankUrls[3] === '/pages/journeys/index?from=share',
   JSON.stringify(ownRankUrls));
+
+// —— 只去境外时统计页不再显示「点亮 N 个省份」：省份数为 0，国家单独计数，榜单标题带「国家」 ——
+const rankStorage = storage[store.KEY];
+storage[store.KEY] = [
+  { id: 'fk-1', countryId: '392', countryZh: '日本', place: '京都', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const foreignInsights = instantiate(insightsConfig);
+foreignInsights.onLoad({});
+foreignInsights.onShow();
+check('foreign-only insights reports zero provinces and country ranking title',
+  foreignInsights.data.stats.provinces === 0 && foreignInsights.data.stats.foreignCountries === 1 &&
+    foreignInsights.data.stats.years[0].provinceCount === 0 && foreignInsights.data.stats.years[0].foreignCount === 1 &&
+    foreignInsights.data.topCountriesTitle === '去得最多的省份 / 国家',
+  JSON.stringify({ p: foreignInsights.data.stats.provinces, f: foreignInsights.data.stats.foreignCountries, title: foreignInsights.data.topCountriesTitle }));
+storage[store.KEY] = rankStorage;
 
 // —— 旅程列表 ?q= 关键词预填（统计榜单等入口跳转）：第一次加载过滤，清零后返回不再被填回，非法编码回退原始串 ——
 const qJourneys = instantiate(journeysConfig);
@@ -1980,7 +2005,7 @@ const protoYearPoster = instantiate(posterConfig);
 protoYearPoster.onLoad({ year: '2025' });
 check('year poster aggregates prototype-key country and city',
   protoYearPoster.data.tripCount === 1 && protoYearPoster.data.photoCount === 2 &&
-  protoYearPoster.data.dateText === '1 个省份 · 1 座城市' &&
+  protoYearPoster.data.dateText === '1 个国家 · 1 座城市' &&
   protoYearPoster.data.note === '最常出现：constructor',
   JSON.stringify({ dateText: protoYearPoster.data.dateText, note: protoYearPoster.data.note, photoCount: protoYearPoster.data.photoCount }));
 check('poster pickPhotos keeps prototype-key photo paths',
@@ -2004,7 +2029,7 @@ const sameNameYearPoster = instantiate(posterConfig);
 sameNameYearPoster.onLoad({ year: '2025' });
 check('year poster keeps same-named cities in different countries separate',
   sameNameYearPoster.data.note === '最常出现：京都' &&
-    sameNameYearPoster.data.dateText === '3 个省份 · 3 座城市',
+    sameNameYearPoster.data.dateText === '3 个国家 · 3 座城市',
   JSON.stringify({ note: sameNameYearPoster.data.note, dateText: sameNameYearPoster.data.dateText }));
 const sameNameMonthPoster = instantiate(posterConfig);
 sameNameMonthPoster.onLoad({ month: '2025-04' });
@@ -2019,7 +2044,7 @@ storage[store.KEY] = [
 const codeCollideYearPoster = instantiate(posterConfig);
 codeCollideYearPoster.onLoad({ year: '2025' });
 check('year poster keeps foreign countryId equal to a province code separate',
-  codeCollideYearPoster.data.dateText === '2 个省份 · 2 座城市' && codeCollideYearPoster.data.photoCount === 2,
+  codeCollideYearPoster.data.dateText === '1 个省份 · 1 个国家 · 2 座城市' && codeCollideYearPoster.data.photoCount === 2,
   JSON.stringify({ dateText: codeCollideYearPoster.data.dateText, photoCount: codeCollideYearPoster.data.photoCount }));
 
 // —— 年度/月度海报「N 座城市」与「最常出现」：只填省名的国内旅程与未填地点的境外旅程只计省份/国家，不算城市 ——
@@ -2034,13 +2059,13 @@ storage[store.KEY] = [
 const provinceOnlyYearPoster = instantiate(posterConfig);
 provinceOnlyYearPoster.onLoad({ year: '2025' });
 check('year poster skips province-only and placeless trips from city count',
-  provinceOnlyYearPoster.data.dateText === '3 个省份 · 0 座城市' &&
+  provinceOnlyYearPoster.data.dateText === '2 个省份 · 1 个国家 · 0 座城市' &&
     provinceOnlyYearPoster.data.note === '这一年，去过的地方都会发光。',
   JSON.stringify({ dateText: provinceOnlyYearPoster.data.dateText, note: provinceOnlyYearPoster.data.note }));
 const provinceOnlyMonthPoster = instantiate(posterConfig);
 provinceOnlyMonthPoster.onLoad({ month: '2025-06' });
 check('month poster skips province-only and placeless trips from city count',
-  provinceOnlyMonthPoster.data.dateText === '3 个省份 · 0 座城市' &&
+  provinceOnlyMonthPoster.data.dateText === '2 个省份 · 1 个国家 · 0 座城市' &&
     provinceOnlyMonthPoster.data.note === '这个月，去过的地方都会发光。',
   JSON.stringify({ dateText: provinceOnlyMonthPoster.data.dateText, note: provinceOnlyMonthPoster.data.note }));
 
@@ -2067,13 +2092,13 @@ const noCountryYearPoster = instantiate(posterConfig);
 noCountryYearPoster.onLoad({ year: '2025' });
 check('year poster treats missing or malformed countryId as domestic, not a phantom province',
   noCountryYearPoster.data.tripCount === 3 &&
-    noCountryYearPoster.data.dateText === '1 个省份 · 1 座城市' &&
+    noCountryYearPoster.data.dateText === '1 个国家 · 1 座城市' &&
     noCountryYearPoster.data.note === '最常出现：京都',
   JSON.stringify({ dateText: noCountryYearPoster.data.dateText, note: noCountryYearPoster.data.note }));
 const noCountryMonthPoster = instantiate(posterConfig);
 noCountryMonthPoster.onLoad({ month: '2025-07' });
 check('month poster treats missing or malformed countryId as domestic, not a phantom province',
-  noCountryMonthPoster.data.dateText === '1 个省份 · 1 座城市' &&
+  noCountryMonthPoster.data.dateText === '1 个国家 · 1 座城市' &&
     noCountryMonthPoster.data.note === '最常出现：京都',
   JSON.stringify({ dateText: noCountryMonthPoster.data.dateText, note: noCountryMonthPoster.data.note }));
 

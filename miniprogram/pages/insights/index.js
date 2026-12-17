@@ -20,7 +20,8 @@ Page({
     stats: null,
     hasData: false,
     peakText: '—',
-    guest: false
+    guest: false,
+    topCountriesTitle: '去得最多的省份'
   },
 
   onLoad(options) {
@@ -34,11 +35,14 @@ Page({
     // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
     const visits = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     const stats = insightsUtil.buildInsights(visits);
+    // 榜单里混有境外国家（kind: 'country'）时标题不能只写「省份」
+    const topHasForeign = (stats.topCountries || []).some((item) => item.kind === 'country');
     this.setData({
       stats: stats,
       hasData: visits.length > 0,
       peakText: stats.peakMonth ? stats.peakMonth + ' 月' : '—',
-      guest: !!this.fromShare && visits.length === 0
+      guest: !!this.fromShare && visits.length === 0,
+      topCountriesTitle: topHasForeign ? '去得最多的省份 / 国家' : '去得最多的省份'
     });
   },
 

@@ -2,14 +2,15 @@
   <view class="intro">
     <view class="intro-title">旅行统计</view>
     <view class="intro-sub" wx:if="{{hasData && stats.firstDate}}">{{stats.firstDate}} — {{stats.lastDate}} · 跨越 {{stats.spanDays}} 天</view>
-    <view class="intro-sub" wx:elif="{{hasData}}">共 {{stats.journeys}} 段旅程 · 点亮 {{stats.countries}} 个省份</view>
+    <view class="intro-sub" wx:elif="{{hasData}}">共 {{stats.journeys}} 段旅程{{stats.provinces ? ' · 点亮 ' + stats.provinces + ' 个省份' : ''}}{{stats.foreignCountries ? ' · 走过 ' + stats.foreignCountries + ' 个国家' : ''}}</view>
     <view class="intro-sub" wx:elif="{{guest}}">朋友分享了 TA 的旅行统计，点亮一个地方就会长出你的节奏。</view>
     <view class="intro-sub" wx:else>还没有旅程数据，先去点亮一个地方。</view>
   </view>
 
   <block wx:if="{{hasData}}">
     <view class="summary">
-      <view class="summary-item"><text class="summary-num">{{stats.countries}}</text><text class="summary-lbl">省份</text></view>
+      <view class="summary-item"><text class="summary-num">{{stats.provinces}}</text><text class="summary-lbl">省份</text></view>
+      <view class="summary-item" wx:if="{{stats.foreignCountries}}"><text class="summary-num">{{stats.foreignCountries}}</text><text class="summary-lbl">国家</text></view>
       <view class="summary-item"><text class="summary-num">{{stats.cities}}</text><text class="summary-lbl">城市</text></view>
       <view class="summary-item"><text class="summary-num">{{stats.journeys}}</text><text class="summary-lbl">旅程</text></view>
       <view class="summary-item"><text class="summary-num">{{stats.photos}}</text><text class="summary-lbl">照片</text></view>
@@ -30,10 +31,10 @@
       <view class="section-title">年度节奏</view>
       <view class="year-row" wx:for="{{stats.years}}" wx:for-item="year" wx:key="year"
         bindtap="openYearBook" data-year="{{year.year}}" aria-role="button"
-        aria-label="{{year.year}} 年，{{year.journeys}} 段旅程，{{year.countryCount}} 个省份，{{year.photos}} 张照片{{year.videos ? '，' + year.videos + ' 段视频' : ''}}{{year.photos || year.videos ? '，点击翻看年度手账' : '，点击查看'}}">
+        aria-label="{{year.year}} 年，{{year.journeys}} 段旅程，{{year.provinceCount}} 个省份{{year.foreignCount ? '，' + year.foreignCount + ' 个国家' : ''}}，{{year.photos}} 张照片{{year.videos ? '，' + year.videos + ' 段视频' : ''}}{{year.photos || year.videos ? '，点击翻看年度手账' : '，点击查看'}}">
         <view class="year-head">
           <text class="year-num">{{year.year}}</text>
-          <text class="year-meta">{{year.journeys}} 段 · {{year.countryCount}} 省 · {{year.photos}} 张照片</text>
+          <text class="year-meta">{{year.journeys}} 段{{year.provinceCount ? ' · ' + year.provinceCount + ' 省' : ''}}{{year.foreignCount ? ' · ' + year.foreignCount + ' 国' : ''}} · {{year.photos}} 张照片</text>
         </view>
         <view class="year-bar"><view class="year-fill" style="width: {{year.barPercent}}%"></view></view>
         <view class="month-strip">
@@ -60,7 +61,7 @@
     </view>
 
     <view class="section" wx:if="{{stats.topCountries.length}}">
-      <view class="section-title">去得最多的省份</view>
+      <view class="section-title">{{topCountriesTitle}}</view>
       <view class="rank-row" wx:for="{{stats.topCountries}}" wx:for-item="item" wx:key="rank"
         data-kind="{{item.kind}}" data-code="{{item.code}}" data-name="{{item.name}}"
         bindtap="openRank" aria-role="{{item.kind ? 'button' : ''}}"
