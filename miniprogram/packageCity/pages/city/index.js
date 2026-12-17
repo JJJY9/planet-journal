@@ -346,7 +346,8 @@ Page({
           const thumbPath = ownText(photoThumbs, path);
           return {
             src: src,
-            thumb: thumbPath ? photoUtil.resolvePhotoPath(thumbPath) : '',
+            // 缩略图文件已丢失时退回原图，不让列表出现裂图（原图也不在的条目仍照常展示，可在批量选择里删除）
+            thumb: thumbPath && photoUtil.pathExists(thumbPath) ? photoUtil.resolvePhotoPath(thumbPath) : '',
             path: path,
             rawIndex: rawIndex,
             note: ownText(notes, path),
@@ -367,7 +368,7 @@ Page({
           seenVideoSrc[item.src] = true;
           videos.push({
             src: item.src,
-            thumb: item.thumb ? photoUtil.resolvePhotoPath(item.thumb) : '',
+            thumb: item.thumb && photoUtil.pathExists(item.thumb) ? photoUtil.resolvePhotoPath(item.thumb) : '',
             durationText: Math.round(Number(item.duration) || 0) > 0 ? photoUtil.formatDuration(item.duration) : '',
             rawIndex: j
           });

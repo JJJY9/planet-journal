@@ -114,8 +114,13 @@ Page({
         if (typeof text === 'string' && text.trim()) photoNoteTexts.push(text.trim());
       }
       let cover = '';
+      // 本机文件已丢失（恢复备份、清理缓存后）的照片/缩略图不参与列表封面，由后面的可用照片补位；
+      // 缩略图丢失时退回原图，不显示裂图
       for (let j = 0; j < ordered.length; j++) {
-        const src = photoUtil.resolvePhotoPath(ownText(photoThumbs, ordered[j]) || ordered[j]);
+        const thumb = ownText(photoThumbs, ordered[j]);
+        let src = '';
+        if (thumb && photoUtil.pathExists(thumb)) src = photoUtil.resolvePhotoPath(thumb);
+        if (!src && photoUtil.pathExists(ordered[j])) src = photoUtil.resolvePhotoPath(ordered[j]);
         if (src) {
           cover = src;
           break;
@@ -125,7 +130,7 @@ Page({
         // 首段视频没有封面时继续往后找，与省份页/小书/那年今日的封面口径一致
         for (let j = 0; j < videos.length; j++) {
           const thumb = videos[j].thumb;
-          const src = thumb ? photoUtil.resolvePhotoPath(thumb) : '';
+          const src = thumb && photoUtil.pathExists(thumb) ? photoUtil.resolvePhotoPath(thumb) : '';
           if (src) {
             cover = src;
             break;

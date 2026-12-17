@@ -6,6 +6,10 @@ const bookCover = require('../../utils/bookcover');
 const lastBook = require('../../utils/lastbook');
 const chinaUtil = require('../../utils/china');
 
+function exists(text) {
+  return typeof text === 'string' && text !== '' && photoUtil.pathExists(text);
+}
+
 function coverOf(visit) {
   const ordered = favoriteUtil.order(visit);
   const thumbs = visit.photoThumbs || {};
@@ -14,12 +18,20 @@ function coverOf(visit) {
     const thumb = Object.prototype.hasOwnProperty.call(thumbs, ordered[i]) && typeof thumbs[ordered[i]] === 'string'
       ? thumbs[ordered[i]]
       : '';
-    const src = photoUtil.resolvePhotoPath(thumb || ordered[i]);
-    if (src) return src;
+    // 恢复备份或清理缓存后本机文件可能已丢失：丢失的照片跳过，由后面的可用照片补位；
+    // 缩略图丢失时退回原图，原图也不在才跳过，不让书封出现裂图
+    if (exists(thumb)) {
+      const src = photoUtil.resolvePhotoPath(thumb);
+      if (src) return src;
+    }
+    if (exists(ordered[i])) {
+      const src = photoUtil.resolvePhotoPath(ordered[i]);
+      if (src) return src;
+    }
   }
   const videos = photoUtil.effectiveVideos(visit.videos);
   for (let i = 0; i < videos.length; i++) {
-    if (!videos[i].thumb) continue;
+    if (!exists(videos[i].thumb)) continue;
     const src = photoUtil.resolvePhotoPath(videos[i].thumb);
     if (src) return src;
   }
@@ -57,7 +69,8 @@ Page({
     const visits = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
     const allBooks = booksUtil.buildBooks(visits, coverOf, (book) => {
       const raw = bookCover.get(book.key);
-      if (!raw || book.photoPaths.indexOf(raw) < 0) return '';
+      // 自定义封面文件可能已不在本机（恢复备份/清理缓存）：回退到默认封面，不显示裂图
+      if (!raw || book.photoPaths.indexOf(raw) < 0 || !photoUtil.pathExists(raw)) return '';
       return photoUtil.resolvePhotoPath(raw);
     });
     this.allBooks = allBooks;

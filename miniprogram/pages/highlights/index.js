@@ -120,7 +120,9 @@ Page({
           groupIndex[year] = group;
           groups.push(group);
         }
-        const thumbPath = photoUtil.resolvePhotoPath(ownText(thumbs, path));
+        // 缩略图文件已丢失时退回原图，不让精选网格出现裂图
+        const thumbRaw = ownText(thumbs, path);
+        const thumbPath = thumbRaw && photoUtil.pathExists(thumbRaw) ? photoUtil.resolvePhotoPath(thumbRaw) : '';
         const rawPlace = textOf(v.place);
         // 异常存储里旧旅程可能没有可用 id（undefined/null/对象）：store.get/update 按 id 找不到它，
         // 记下读取时的下标与核对字段；列表键改用下标兜底，两段无 id 旅程共用同一路径时也不重复
