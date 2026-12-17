@@ -677,7 +677,10 @@ Page({
     ctx.fillText(displayTitle, pad, L.titleY);
     ctx.fillStyle = theme.sub;
     ctx.font = L.subSize + 'px sans-serif';
-    ctx.fillText((this.data.countryZh || '') + (this.data.dateText ? ' · ' + this.data.dateText : ''), pad, L.subY);
+    const measure = (value) => ctx.measureText(value).width;
+    // 副标题与页脚署名同样按画布宽度截断：超长地名/国家名/昵称不越过右边界压到角标
+    const subtitle = (this.data.countryZh || '') + (this.data.dateText ? ' · ' + this.data.dateText : '');
+    ctx.fillText(posterUtil.fitText(subtitle, maxTextWidth, measure), pad, L.subY);
 
     ctx.fillStyle = theme.accent;
     ctx.fillRect(pad, L.accentY, L.accentW, L.accentH);
@@ -791,8 +794,9 @@ Page({
     ctx.fillText('去过的地方，都会发光。', pad, L.footerY);
     ctx.fillStyle = theme.footerSub;
     ctx.font = L.footerSubSize + 'px sans-serif';
-    ctx.fillText('PLANET JOURNAL · ' + (this.data.place || '') +
-      (this.data.author ? ' · by ' + this.data.author : ''), pad, L.footerSubY);
+    const footerSub = 'PLANET JOURNAL · ' + (this.data.place || '') +
+      (this.data.author ? ' · by ' + this.data.author : '');
+    ctx.fillText(posterUtil.fitText(footerSub, L.footerSubMaxWidth, measure), pad, L.footerSubY);
     ctx.textAlign = 'right';
     ctx.fillStyle = theme.mark;
     ctx.fillText('✦', W - pad, L.footerMarkY);

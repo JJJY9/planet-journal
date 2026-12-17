@@ -32,6 +32,17 @@ function statsColumns(counts, scale) {
   };
 }
 
+// 画布单行文字按可用宽度截断加省略号：按码点截断不拆开代理对/表情，
+// measure 传 (value) => 宽度；未超宽或宽度不可用时原样返回
+function fitText(text, maxWidth, measure) {
+  const chars = Array.from(String(text == null ? '' : text));
+  const full = chars.join('');
+  const limit = Number(maxWidth) > 0 ? Number(maxWidth) : 0;
+  if (!chars.length || !limit || typeof measure !== 'function' || measure(full) <= limit) return full;
+  while (chars.length > 1 && measure(chars.join('') + '…') > limit) chars.pop();
+  return chars.join('') + '…';
+}
+
 function layout(W, H, opts) {
   opts = opts || {};
   const extras = Math.max(0, Math.min(2, Math.floor(Number(opts.extras) || 0)));
@@ -79,6 +90,8 @@ function layout(W, H, opts) {
   const footerSubSize = px(9);
   const footerSubY = px(526);
   const footerMarkY = px(524);
+  // 页脚右下角有「✦」角标：署名行右侧让出约两个字号宽度，长地名/长昵称截断后不压住角标
+  const footerSubMaxWidth = Math.max(0, r2(maxTextWidth - footerSubSize * 2));
   const noteSize = px(13);
 
   // 页脚第一行文字顶部之上留出空白，作为内容区下边界。
@@ -143,9 +156,10 @@ function layout(W, H, opts) {
     footerY: footerY,
     footerSubSize: footerSubSize,
     footerSubY: footerSubY,
+    footerSubMaxWidth: footerSubMaxWidth,
     footerMarkY: footerMarkY,
     extras: extras
   };
 }
 
-module.exports = { layout: layout, statsColumns: statsColumns, DESIGN_HEIGHT: DESIGN_HEIGHT };
+module.exports = { layout: layout, statsColumns: statsColumns, fitText: fitText, DESIGN_HEIGHT: DESIGN_HEIGHT };
