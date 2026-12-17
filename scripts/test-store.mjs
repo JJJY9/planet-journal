@@ -341,6 +341,12 @@ check(
     store.all().length === 1 && store.all()[0].id === 'mine-after-clear',
   JSON.stringify({ result: mixedSeedMerge, after: store.all().map((v) => v.id) })
 );
+check(
+  'merge reports ignored untouched seeds separately from skipped existing journeys',
+  stockOnlyMerge.skippedSeeds === 10 && mixedSeedMerge.skippedSeeds === 10 &&
+    mixedSeedMerge.skipped - mixedSeedMerge.skippedSeeds === 0,
+  JSON.stringify({ stock: stockOnlyMerge.skippedSeeds, mixed: mixedSeedMerge.skippedSeeds })
+);
 store.clear();
 store.reset();
 
@@ -544,6 +550,30 @@ check(
     Array.isArray(droppedOnlyBeijing) && droppedOnlyBeijing.length === 1 &&
     droppedOnlyBeijing[0].id === 'seed-cn-beijing',
   JSON.stringify(migratedOnlyBeijing.map((v) => v.id))
+);
+
+// 本机清过示例后恢复含「改过的旧世界版示例」的旧备份：转成用户旅程入库，不能再触发旧版迁移把 10 段中国版示例补回来
+storage[store.KEY] = [];
+const legacyTouchedBackup = Object.assign(copy(LEGACY_KYOTO), { note: '我改过的京都' });
+const legacyTouchedMerge = store.merge([legacyTouchedBackup], { replaceUntouchedSeeds: true });
+const afterLegacyTouchedMerge = store.all();
+const adoptedLegacy = afterLegacyTouchedMerge.filter((v) => v.convertedFromSeed);
+check(
+  'merge adopts touched legacy-world seed instead of re-seeding china demo',
+  legacyTouchedMerge.added === 1 && legacyTouchedMerge.skipped === 0 && legacyTouchedMerge.skippedSeeds === 0 &&
+    JSON.stringify(legacyTouchedMerge.adopted) === JSON.stringify(['seed-jp-kyoto']) &&
+    afterLegacyTouchedMerge.length === 1 && adoptedLegacy.length === 1 &&
+    adoptedLegacy[0].id.indexOf('visit-') === 0 && adoptedLegacy[0].convertedFromId === 'seed-jp-kyoto' &&
+    adoptedLegacy[0].note === '我改过的京都' && adoptedLegacy[0].place === '京都' &&
+    !afterLegacyTouchedMerge.some((v) => v.id.indexOf('seed-') === 0),
+  JSON.stringify({ result: legacyTouchedMerge, after: afterLegacyTouchedMerge.map((v) => [v.id, v.convertedFromId]) })
+);
+const legacyTouchedAgain = store.merge([legacyTouchedBackup], { replaceUntouchedSeeds: true });
+check(
+  'restoring same touched legacy seed again is skipped once adopted',
+  legacyTouchedAgain.added === 0 && legacyTouchedAgain.replaced === 0 && legacyTouchedAgain.skipped === 1 &&
+    store.all().length === 1,
+  JSON.stringify(legacyTouchedAgain)
 );
 
 delete storage[store.KEY];

@@ -139,7 +139,8 @@ function buildInsights(visits) {
       }
     } else if (countryId && countryId !== '156' && countryId !== '158') {
       const countryKey = 'F:' + countryId;
-      const countryName = textOf(visit.countryZh) || textOf(visit.countryEn) || '未知国家';
+      // 异常存储里 countryZh 可能是纯空白：先 trim 再回退英文名，否则榜单出现空白国家名
+      const countryName = textOf(visit.countryZh).trim() || textOf(visit.countryEn).trim() || '未知国家';
       const place = textOf(visit.place).trim();
       const cityKey = countryKey + '|' + place;
       if (!countries[countryKey]) {

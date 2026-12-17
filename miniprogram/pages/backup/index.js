@@ -314,9 +314,13 @@ Page({
     this.onShow();
 
     const parts = [];
+    // 未改动的示例旅程被忽略不是「本机已有的旅程」：分开计数，避免清过示例的设备恢复旧备份时提示跳过 10 段本机已有旅程
+    const skippedSeeds = Number(result.skippedSeeds) || 0;
+    const skippedExisting = Math.max(0, (Number(result.skipped) || 0) - skippedSeeds);
     if (result.added) parts.push('新增 ' + result.added + ' 段旅程');
     if (result.replaced) parts.push('恢复了 ' + result.replaced + ' 段改过的示例旅程');
-    if (result.skipped) parts.push('跳过 ' + result.skipped + ' 段本机已有的旅程');
+    if (skippedExisting) parts.push('跳过 ' + skippedExisting + ' 段本机已有的旅程');
+    if (skippedSeeds) parts.push('忽略 ' + skippedSeeds + ' 段未改动的示例旅程');
     let content = parts.join('，');
     if (!content) content = '备份里没有可恢复的旅程。';
     if (profileNotice) content += (content ? '\n\n' : '') + profileNotice;

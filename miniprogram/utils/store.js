@@ -488,6 +488,8 @@ function merge(incoming, options) {
   let added = 0;
   let replaced = 0;
   let skipped = 0;
+  // 未改动的示例旅程不是「本机已有的旅程」：单独计数，恢复提示不再把它们说成跳过本机已有旅程
+  let skippedSeeds = 0;
   // 实际新增/替换的旅程 id：恢复页据此只对真正写入本机的旅程提示缺失媒体
   const adopted = [];
   const next = list.slice();
@@ -503,12 +505,14 @@ function merge(incoming, options) {
     // 恢复时直接跳过，不计入「新增 N 段旅程」
     if (isUntouchedLegacySeed(visit)) {
       skipped++;
+      skippedSeeds++;
       continue;
     }
     // 未改动的当前版示例同样不是用户数据：本机清过示例（从空白开始/清除示例）或示例被单独删掉后，
     // 恢复之前导出的备份不能把示例旅程又当成「新增 N 段旅程」塞回来；改过的示例上面那条不会命中，照常恢复
     if (isUntouchedSeed(visit)) {
       skipped++;
+      skippedSeeds++;
       continue;
     }
     // 备份里由示例转换来的旅程（新 id，记着 convertedFromId）：与本机同一来源的旅程视为同一段，不重复恢复
@@ -552,7 +556,15 @@ function merge(incoming, options) {
     }
     seen[id] = true;
     index[id] = next.length;
-    next.push(visit);
+    // 备份里改过的旧世界版示例（id 不在当前 SEED 里）：不能以 seed- id 原样入库，
+    // 否则下次 all()/ensureSeed() 会把它当成整库旧版数据迁移，把 10 段中国版示例重新播种回来、清空的示例又出现；
+    // 与升级迁移、清除示例同口径转成用户自己的旅程（新 visit- id，记着原示例 id 防止重复恢复）
+    let stored = visit;
+    if (isSeed(visit) && !isChinaSeed(visit)) {
+      stored = adoptSeed(visit, i);
+      convertedFrom[id] = true;
+    }
+    next.push(stored);
     if (origin) convertedFrom[origin] = true;
     added++;
     adopted.push(id);
@@ -561,7 +573,7 @@ function merge(incoming, options) {
     next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
     persist(next);
   }
-  return { added: added, replaced: replaced, skipped: skipped, adopted: adopted, persisted: (added || replaced) ? lastOk : true };
+  return { added: added, replaced: replaced, skipped: skipped, skippedSeeds: skippedSeeds, adopted: adopted, persisted: (added || replaced) ? lastOk : true };
 }
 
 function reset() {
