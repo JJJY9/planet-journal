@@ -543,6 +543,7 @@ Page({
     // 多段旅程可能共用同一张照片（恢复备份后的同一文件）：按路径去重，确认数量与实际保存一致
     const seenPaths = Object.create(null);
     let seedCount = 0;
+    let missingCount = 0;
     const visits = this.data.visits || [];
     for (let i = 0; i < visits.length; i++) {
       const photos = visits[i].photos || [];
@@ -555,10 +556,24 @@ Page({
         }
         if (seenPaths[photos[j].path]) continue;
         seenPaths[photos[j].path] = true;
+        // 本机文件已丢失（恢复备份或清理缓存后）的照片不排进导出任务：确认数量与实际保存一致
+        if (!photoUtil.pathExists(photos[j].path)) {
+          missingCount++;
+          continue;
+        }
         paths.push(photos[j].path);
       }
     }
     if (!paths.length) {
+      if (missingCount) {
+        wx.showModal({
+          title: '媒体文件不在本机',
+          content: '选中的 ' + missingCount + ' 张照片文件不在本机，无法保存到手机相册。文件可能在恢复备份或清理缓存后丢失，可以在批量选择里删除这些记录。',
+          showCancel: false,
+          confirmText: '知道了'
+        });
+        return;
+      }
       wx.showToast({ title: seedCount ? '选中的都是示例图片' : '先选择要保存的照片', icon: 'none' });
       return;
     }
@@ -572,7 +587,8 @@ Page({
       }
       wx.showModal({
         title: '保存到手机相册',
-        content: '将保存选中的 ' + paths.length + ' 张照片。',
+        content: '将保存选中的 ' + paths.length + ' 张照片。' +
+          (missingCount ? '另有 ' + missingCount + ' 张照片的文件不在本机，将跳过。' : ''),
         confirmText: '保存',
         success: (res) => {
           if (res.confirm && !this.unloaded) this.exportPhotos(paths);
@@ -1158,20 +1174,41 @@ Page({
     const jobs = [];
     let photoJobs = 0;
     let videoJobs = 0;
+    let missingPhotos = 0;
+    let missingVideos = 0;
     const rawPhotos = photoUtil.effectivePhotos(raw.photos);
     const rawVideos = photoUtil.effectiveVideos(raw.videos);
     for (let i = 0; i < rawPhotos.length; i++) {
       // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册（与「我的」页导出全部媒体同口径）
       if (store.isSeedPhoto(rawPhotos[i])) continue;
+      // 本机文件已丢失（恢复备份或清理缓存后）的照片不排进导出任务：与封面/手账的 pathExists 口径一致
+      if (!photoUtil.pathExists(rawPhotos[i])) {
+        missingPhotos++;
+        continue;
+      }
       jobs.push({ path: rawPhotos[i], kind: 'image' });
       photoJobs++;
     }
     for (let i = 0; i < rawVideos.length; i++) {
+      if (!photoUtil.pathExists(rawVideos[i].src)) {
+        missingVideos++;
+        continue;
+      }
       jobs.push({ path: rawVideos[i].src, kind: 'video' });
       videoJobs++;
     }
+    const missingText = photoUtil.missingMediaText(missingPhotos, missingVideos);
     if (!jobs.length) {
-      wx.showToast({ title: '这段旅程没有可保存的媒体', icon: 'none' });
+      if (missingText) {
+        wx.showModal({
+          title: '媒体文件不在本机',
+          content: '这段旅程的 ' + missingText + '文件不在本机，无法导出到手机相册。文件可能在恢复备份或清理缓存后丢失，可以在城市相册里删除这些记录。',
+          showCancel: false,
+          confirmText: '知道了'
+        });
+      } else {
+        wx.showToast({ title: '这段旅程没有可保存的媒体', icon: 'none' });
+      }
       return;
     }
     // 隐私授权、确认弹窗与逐项保存期间都持有锁，连点不会同时跑两份导出
@@ -1184,7 +1221,8 @@ Page({
       }
       wx.showModal({
         title: '保存到手机相册',
-        content: '将保存 ' + photoJobs + ' 张照片、' + videoJobs + ' 段视频。',
+        content: '将保存 ' + photoJobs + ' 张照片、' + videoJobs + ' 段视频。' +
+          (missingText ? '另有 ' + missingText + '的文件不在本机，将跳过。' : ''),
       confirmText: '保存',
       success: (res) => {
         if (!res.confirm || this.unloaded) {

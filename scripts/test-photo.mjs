@@ -92,6 +92,14 @@ check('formatBytes carries 1024KB into MB instead of showing 1024KB',
     photoUtil.formatBytes(1048000) === '1023KB' && photoUtil.formatBytes(1048575) === '1.0MB' &&
     photoUtil.formatBytes(1048576) === '1.0MB',
   JSON.stringify([photoUtil.formatBytes(1023), photoUtil.formatBytes(1024), photoUtil.formatBytes(1048000), photoUtil.formatBytes(1048575), photoUtil.formatBytes(1048576)]));
+check('missingMediaText lists only non-zero media kinds',
+  photoUtil.missingMediaText(0, 0) === '' &&
+    photoUtil.missingMediaText(2, 0) === '2 张照片' &&
+    photoUtil.missingMediaText(0, 1) === '1 段视频' &&
+    photoUtil.missingMediaText(3, 4) === '3 张照片、4 段视频' &&
+    photoUtil.missingMediaText(-1, 'x') === '',
+  JSON.stringify([photoUtil.missingMediaText(0, 0), photoUtil.missingMediaText(2, 0),
+    photoUtil.missingMediaText(0, 1), photoUtil.missingMediaText(3, 4), photoUtil.missingMediaText(-1, 'x')]));
 const dupVideos = photoUtil.effectiveVideos([
   { src: 'local://videos/a.mp4', thumb: 't1' },
   { src: 'local://videos/a.mp4', thumb: 't2' },
