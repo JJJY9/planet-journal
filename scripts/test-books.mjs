@@ -256,6 +256,22 @@ const stringMediaBooks = books.buildBooks([
 ], () => 'cover');
 check('string photos/videos are not counted with string length', stringMediaBooks.length === 0, JSON.stringify(stringMediaBooks.map((b) => b.mediaCount)));
 
+// 数组里混入脏条目（null、空字符串、数字、无 src 的视频对象）：只按有效媒体元素计数，纯脏旅程不生成小书
+const dirtyElementBooks = books.buildBooks([
+  { id: 'e1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [null, '', 42, 'ok'], videos: [{ thumb: 'no-src' }, null, 'bad', { src: 'v' }] },
+  { id: 'e2', countryId: '156', countryZh: '中国', place: '成都', date: '2025-05-04', photos: [null, 3, ''], videos: [{ thumb: 'x' }] }
+], () => 'cover');
+check('dirty media elements are ignored in book counts',
+  dirtyElementBooks.length === 1 && dirtyElementBooks[0].name === '杭州' &&
+    dirtyElementBooks[0].photoCount === 1 && dirtyElementBooks[0].videoCount === 1 && dirtyElementBooks[0].mediaCount === 2,
+  JSON.stringify(dirtyElementBooks.map((b) => ({ name: b.name, media: b.mediaCount, photos: b.photoCount, videos: b.videoCount }))));
+check('resume year ignores visits with only dirty media elements',
+  lastBook.isValid(
+    { path: '/pages/flipbook/index?mode=year&year=2025' },
+    [],
+    [{ date: '2025-08-01', place: '成都', photos: [null, ''], videos: [{ thumb: 'x' }, 'bad'] }]
+  ) === false);
+
 // 同国同名不同省的「海南」：青海海南州（06）与海南省（31）的小书与最近翻看按省码区分
 const hainanVisits = [
   { id: 'hn-qh', countryId: '156', countryZh: '中国', place: '共和', provinceCode: '06', prefecture: '海南', date: '2025-07-01', photos: ['qh'], videos: [] },

@@ -141,5 +141,14 @@ check('non-array photos/videos count as empty without NaN',
     oddMedia.years.length === 1 && oddMedia.years[0].photos === 1 && oddMedia.years[0].videos === 0,
   JSON.stringify({ photos: oddMedia.photos, videos: oddMedia.videos, avg: oddMedia.averagePhotos, years: oddMedia.years }));
 
+// —— 数组里混入脏条目：只计有效媒体元素 ——
+const dirtyElementInsights = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [null, '', 'a', 3], videos: [{ src: 'v' }, { thumb: 't' }, null, 'bad'] }
+]);
+check('dirty media elements ignored in insights counts',
+  dirtyElementInsights.photos === 1 && dirtyElementInsights.videos === 1 &&
+    dirtyElementInsights.years.length === 1 && dirtyElementInsights.years[0].photos === 1 && dirtyElementInsights.years[0].videos === 1,
+  JSON.stringify({ photos: dirtyElementInsights.photos, videos: dirtyElementInsights.videos, years: dirtyElementInsights.years }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

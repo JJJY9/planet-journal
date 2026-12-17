@@ -51,6 +51,13 @@ const dirtyMediaMatch = memory.findOnThisDay([
 check('non-array media counts as zero instead of NaN',
   dirtyMediaMatch && dirtyMediaMatch.mediaCount === 0 && Number.isFinite(dirtyMediaMatch.mediaCount),
   JSON.stringify(dirtyMediaMatch && { media: dirtyMediaMatch.mediaCount }));
+const dirtyElementTie = memory.findOnThisDay([
+  { id: 'noisy', date: '2024-11-05', photos: [null, '', 5], videos: [{ thumb: 't' }, null, 'bad'] },
+  { id: 'real', date: '2024-11-05', photos: ['a'], videos: [] }
+], now);
+check('dirty media elements do not beat real media in tie-break',
+  dirtyElementTie && dirtyElementTie.visit.id === 'real' && dirtyElementTie.mediaCount === 1,
+  JSON.stringify(dirtyElementTie && { id: dirtyElementTie.visit.id, media: dirtyElementTie.mediaCount }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

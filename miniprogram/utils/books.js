@@ -1,5 +1,6 @@
 // 把旅程按地级市聚合成“小书”，供我的小书书架使用。
 const chinaUtil = require('./china');
+const photoUtil = require('./photo');
 const prefectures = require('../data/cn-prefectures');
 const flipbookUtil = require('./flipbook');
 const bookCover = require('./bookcover');
@@ -22,9 +23,9 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
   for (let i = 0; i < list.length; i++) {
     const visit = list[i];
     if (!visit || typeof visit !== 'object') continue;
-    // 异常存储里的 photos/videos 可能不是数组（对象、字符串），直接取 length 会把 mediaCount 算成 NaN 或字符数
-    const photos = Array.isArray(visit.photos) ? visit.photos : [];
-    const videos = Array.isArray(visit.videos) ? visit.videos : [];
+    // 异常存储里 photos/videos 可能不是数组（对象、字符串）或混入脏条目：只认有效媒体元素，口径与页面展示一致
+    const photos = photoUtil.effectivePhotos(visit.photos);
+    const videos = photoUtil.effectiveVideos(visit.videos);
     if (!photos.length && !videos.length) continue;
     const province = chinaUtil.provinceForVisit(visit);
     const provinceCode = province ? province.code : '';

@@ -77,9 +77,9 @@ function coverOf(visits) {
       const src = photoUtil.resolvePhotoPath(thumb || ordered[j]);
       if (src) return src;
     }
-    const videos = Array.isArray(v.videos) ? v.videos : [];
+    const videos = photoUtil.effectiveVideos(v.videos);
     for (let j = 0; j < videos.length; j++) {
-      if (videos[j] && videos[j].thumb) {
+      if (videos[j].thumb) {
         const src = photoUtil.resolvePhotoPath(videos[j].thumb);
         if (src) return src;
       }
@@ -185,8 +185,8 @@ Page({
       let photoCount = 0;
       let videoCount = 0;
       for (let i = 0; i < visits.length; i++) {
-        photoCount += Array.isArray(visits[i].photos) ? visits[i].photos.length : 0;
-        videoCount += Array.isArray(visits[i].videos) ? visits[i].videos.length : 0;
+        photoCount += photoUtil.effectivePhotos(visits[i].photos).length;
+        videoCount += photoUtil.effectiveVideos(visits[i].videos).length;
       }
       const direction = mapUtil.directionOf(pref.lon, pref.lat, centerLon, centerLat);
       return {

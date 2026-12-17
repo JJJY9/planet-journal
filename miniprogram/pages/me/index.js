@@ -288,12 +288,12 @@ Page({
     let photos = 0;
     let videos = 0;
     for (let i = 0; i < own.length; i++) {
-      // 异常存储里 photos/videos 可能不是数组：按空列表计，避免出现 NaN 或按字符数虚计
-      const list = Array.isArray(own[i].photos) ? own[i].photos : [];
+      // 异常存储里 photos/videos 可能不是数组或混入脏条目：只计有效媒体元素，避免出现 NaN 或虚计
+      const list = photoUtil.effectivePhotos(own[i].photos);
       for (let j = 0; j < list.length; j++) {
         if (!store.isSeedPhoto(list[j])) photos++;
       }
-      videos += Array.isArray(own[i].videos) ? own[i].videos.length : 0;
+      videos += photoUtil.effectiveVideos(own[i].videos).length;
     }
     const hasOwn = own.length > 0;
     wx.showModal({
@@ -357,19 +357,17 @@ Page({
     let videoCount = 0;
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
-      // 异常存储里 photos/videos 可能不是数组：按空列表处理，不再逐字符生成无效任务
-      const photos = Array.isArray(v.photos) ? v.photos : [];
+      // 异常存储里 photos/videos 可能不是数组或混入脏条目：只导出有效媒体元素，不再逐字符生成无效任务
+      const photos = photoUtil.effectivePhotos(v.photos);
       for (let j = 0; j < photos.length; j++) {
-        if (typeof photos[j] !== 'string' || !photos[j] || store.isSeedPhoto(photos[j])) continue;
+        if (store.isSeedPhoto(photos[j])) continue;
         jobs.push({ path: photos[j], kind: 'image' });
         photoCount++;
       }
-      const videos = Array.isArray(v.videos) ? v.videos : [];
+      const videos = photoUtil.effectiveVideos(v.videos);
       for (let j = 0; j < videos.length; j++) {
-        if (videos[j] && videos[j].src) {
-          jobs.push({ path: videos[j].src, kind: 'video' });
-          videoCount++;
-        }
+        jobs.push({ path: videos[j].src, kind: 'video' });
+        videoCount++;
       }
     }
     if (!jobs.length) {

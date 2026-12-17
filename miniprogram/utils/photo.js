@@ -295,19 +295,41 @@ function mediaBytes(path) {
   return fileSize(full);
 }
 
+// 有效媒体元素：只有非空字符串照片路径、带非空字符串 src 的视频对象才算一份媒体。
+// 异常存储的数组里可能混入 null/数字/字符串等脏条目，展示与统计统一按这里过滤，各处口径一致；
+// 字段本身不是数组时按空列表计（与此前全链路兜底口径一致）。
+function effectivePhotos(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (let i = 0; i < value.length; i++) {
+    if (typeof value[i] === 'string' && value[i]) out.push(value[i]);
+  }
+  return out;
+}
+
+function effectiveVideos(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (let i = 0; i < value.length; i++) {
+    const item = value[i];
+    if (item && typeof item === 'object' && typeof item.src === 'string' && item.src) out.push(item);
+  }
+  return out;
+}
+
 function visitBytes(visit) {
   if (!visit) return 0;
   let bytes = 0;
   const thumbs = visit.photoThumbs || {};
-  const photos = Array.isArray(visit.photos) ? visit.photos : [];
+  const photos = effectivePhotos(visit.photos);
   for (let i = 0; i < photos.length; i++) {
     bytes += mediaBytes(photos[i]);
     bytes += mediaBytes(thumbs[photos[i]]);
   }
-  const videos = Array.isArray(visit.videos) ? visit.videos : [];
+  const videos = effectiveVideos(visit.videos);
   for (let i = 0; i < videos.length; i++) {
-    bytes += mediaBytes(videos[i] && videos[i].src);
-    bytes += mediaBytes(videos[i] && videos[i].thumb);
+    bytes += mediaBytes(videos[i].src);
+    bytes += mediaBytes(videos[i].thumb);
   }
   return bytes;
 }
@@ -776,6 +798,8 @@ module.exports = {
   pathExists,
   mediaBytes,
   visitBytes,
+  effectivePhotos,
+  effectiveVideos,
   savePhoto,
   saveAvatar,
   saveVideo,

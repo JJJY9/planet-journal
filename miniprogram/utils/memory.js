@@ -1,14 +1,14 @@
 // 首页「那年今日」：找出与今天同月同日、往年的旅程
 const chinaUtil = require('./china');
+const photoUtil = require('./photo');
 
 function pad(n) {
   return String(n).padStart(2, '0');
 }
 
 function mediaCount(visit) {
-  const photos = visit && Array.isArray(visit.photos) ? visit.photos.length : 0;
-  const videos = visit && Array.isArray(visit.videos) ? visit.videos.length : 0;
-  return photos + videos;
+  if (!visit) return 0;
+  return photoUtil.effectivePhotos(visit.photos).length + photoUtil.effectiveVideos(visit.videos).length;
 }
 
 function findOnThisDay(visits, now) {

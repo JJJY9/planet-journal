@@ -258,7 +258,7 @@ Page({
     for (let i = 0; i < yearRaw.length; i++) {
       favoriteCount += favoriteUtil.prune(yearRaw[i]).length;
       totalPhotos += (Array.isArray(yearRaw[i].photos) ? yearRaw[i].photos : []).filter((path) => photoUtil.resolvePhotoPath(path)).length;
-      totalVideos += Array.isArray(yearRaw[i].videos) ? yearRaw[i].videos.length : 0;
+      totalVideos += photoUtil.effectiveVideos(yearRaw[i].videos).length;
     }
     const activeFilter = d.activeFilter === 'favorites' && favoriteCount ? 'favorites' : 'all';
     const raw = activeFilter === 'favorites'
@@ -292,11 +292,20 @@ Page({
         })
         .filter(Boolean)
         .filter((photo) => activeFilter !== 'favorites' || photo.favorite);
-      const videos = activeFilter === 'favorites' ? [] : rawVideos.filter((item) => item && typeof item === 'object').map((item) => ({
-        src: item.src,
-        thumb: item.thumb ? photoUtil.resolvePhotoPath(item.thumb) : '',
-        durationText: Math.round(Number(item.duration) || 0) > 0 ? photoUtil.formatDuration(item.duration) : ''
-      }));
+      // 视频同样记下原始下标：raw.videos 里混入脏条目被过滤后，删除时仍能对准存储里的真实位置
+      const videos = [];
+      if (activeFilter !== 'favorites') {
+        for (let j = 0; j < rawVideos.length; j++) {
+          const item = rawVideos[j];
+          if (!item || typeof item !== 'object' || typeof item.src !== 'string' || !item.src) continue;
+          videos.push({
+            src: item.src,
+            thumb: item.thumb ? photoUtil.resolvePhotoPath(item.thumb) : '',
+            durationText: Math.round(Number(item.duration) || 0) > 0 ? photoUtil.formatDuration(item.duration) : '',
+            rawIndex: j
+          });
+        }
+      }
       visits.push({
         id: v.id,
         date: dateText(v.date),
@@ -322,9 +331,9 @@ Page({
       }
     }
     for (let i = 0; i < yearRaw.length && !shareImage; i++) {
-      const videos = Array.isArray(yearRaw[i].videos) ? yearRaw[i].videos : [];
+      const videos = photoUtil.effectiveVideos(yearRaw[i].videos);
       for (let j = 0; j < videos.length; j++) {
-        const thumb = videos[j] && videos[j].thumb;
+        const thumb = videos[j].thumb;
         if (!thumb || !photoUtil.pathExists(thumb)) continue;
         shareImage = photoUtil.resolvePhotoPath(thumb);
         if (shareImage) break;
@@ -885,7 +894,11 @@ Page({
     const isVideo = kind === 'video';
     let rawIndex = index;
     if (isVideo) {
-      if (!Array.isArray(raw.videos) || index < 0 || index >= raw.videos.length) return;
+      // 展示列表过滤掉了脏条目并重新编号，删除位置要按视频自带的原始下标取，不能直接用展示下标
+      const video = visit.videos[index];
+      if (!video || video.rawIndex == null) return;
+      rawIndex = video.rawIndex;
+      if (!Array.isArray(raw.videos) || rawIndex < 0 || rawIndex >= raw.videos.length) return;
     } else {
       const photo = visit.photos[index];
       if (!photo || photo.rawIndex == null) return;
@@ -901,7 +914,7 @@ Page({
         if (!res.confirm) return;
         if (isVideo) {
           const videos = Array.isArray(raw.videos) ? raw.videos.slice() : [];
-          const removed = videos.splice(index, 1)[0];
+          const removed = videos.splice(rawIndex, 1)[0];
           store.update(raw.id, { videos: videos });
           if (!store.lastWriteOk()) {
             this.persistError();
@@ -937,8 +950,8 @@ Page({
     const visit = this.data.visits[vi];
     if (!visit) return;
     const rawVisit = store.get(visit.id);
-    const photoTotal = rawVisit ? (Array.isArray(rawVisit.photos) ? rawVisit.photos.length : 0) : visit.photoCount;
-    const videoTotal = rawVisit ? (Array.isArray(rawVisit.videos) ? rawVisit.videos.length : 0) : visit.videoCount;
+    const photoTotal = rawVisit ? photoUtil.effectivePhotos(rawVisit.photos).length : visit.photoCount;
+    const videoTotal = rawVisit ? photoUtil.effectiveVideos(rawVisit.videos).length : visit.videoCount;
     wx.showModal({
       title: '删除这段旅程？',
       content: '会同时删除 ' + photoTotal + ' 张照片、' + videoTotal + ' 段视频，无法恢复。',
@@ -990,18 +1003,15 @@ Page({
     const jobs = [];
     let photoJobs = 0;
     let videoJobs = 0;
-    const rawPhotos = Array.isArray(raw.photos) ? raw.photos : [];
-    const rawVideos = Array.isArray(raw.videos) ? raw.videos : [];
+    const rawPhotos = photoUtil.effectivePhotos(raw.photos);
+    const rawVideos = photoUtil.effectiveVideos(raw.videos);
     for (let i = 0; i < rawPhotos.length; i++) {
-      if (typeof rawPhotos[i] !== 'string' || !rawPhotos[i]) continue;
       jobs.push({ path: rawPhotos[i], kind: 'image' });
       photoJobs++;
     }
     for (let i = 0; i < rawVideos.length; i++) {
-      if (rawVideos[i] && rawVideos[i].src) {
-        jobs.push({ path: rawVideos[i].src, kind: 'video' });
-        videoJobs++;
-      }
+      jobs.push({ path: rawVideos[i].src, kind: 'video' });
+      videoJobs++;
     }
     if (!jobs.length) {
       wx.showToast({ title: '这段旅程没有媒体', icon: 'none' });
@@ -1017,7 +1027,7 @@ Page({
       }
       wx.showModal({
         title: '保存到手机相册',
-        content: '将保存 ' + rawPhotos.length + ' 张照片、' + rawVideos.length + ' 段视频。',
+        content: '将保存 ' + photoJobs + ' 张照片、' + videoJobs + ' 段视频。',
       confirmText: '保存',
       success: (res) => {
         if (!res.confirm || this.unloaded) {

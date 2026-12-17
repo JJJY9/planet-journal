@@ -76,7 +76,7 @@ Page({
       const ordered = favoriteUtil.order(v);
       const photoThumbs = v.photoThumbs || {};
       const photos = ordered.map(photoUtil.resolvePhotoPath).filter(Boolean);
-      const videos = Array.isArray(v.videos) ? v.videos : [];
+      const videos = photoUtil.effectiveVideos(v.videos);
       const note = typeof v.note === 'string' ? v.note : '';
       let cover = '';
       for (let j = 0; j < ordered.length; j++) {
@@ -89,7 +89,7 @@ Page({
       if (!cover) {
         // 首段视频没有封面时继续往后找，与省份页/小书/那年今日的封面口径一致
         for (let j = 0; j < videos.length; j++) {
-          const thumb = videos[j] && videos[j].thumb;
+          const thumb = videos[j].thumb;
           const src = thumb ? photoUtil.resolvePhotoPath(thumb) : '';
           if (src) {
             cover = src;
