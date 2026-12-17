@@ -145,7 +145,11 @@ Page({
         ? (chinaUtil.isProvinceSelfPlace(province, place) ? '' : province.name)
         : (chinaUtil.sameRegionName(countryZh, place) ? '' : countryZh);
       yearSet[year] = true;
+      // 列表键带原始下标：异常存储里缺 id 或重复 id 的旅程用 wx:key="id" 会键冲突
+      const usableId = (typeof v.id === 'string' && v.id.trim() !== '') ||
+        (typeof v.id === 'number' && isFinite(v.id));
       entries.push({
+        key: '@' + i + '|' + (usableId ? String(v.id) : ''),
         id: v.id,
         countryId: chinaUtil.countryCode(v.countryId),
         countryZh: countryZh,

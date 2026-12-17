@@ -394,5 +394,11 @@ check('insights year links only show with media and stop propagation',
     insightsTpl.indexOf('catchtap="openYearPoster"') >= 0 &&
     insightsTpl.indexOf('catchtap="openYearBook"') >= 0);
 
+// 全部旅程与城市页的旅程列表：缺 id / 重复 id 的异常旅程用 wx:key="id" 会键冲突，改按列表项自带的唯一 key 渲染
+const journeysTpl = fs.readFileSync(path.join(ROOT, 'pages/journeys/index.wxml'), 'utf8');
+check('journeys trip list uses unique item key', journeysTpl.indexOf('wx:for-item="trip" wx:key="key"') >= 0);
+const cityTpl = fs.readFileSync(path.join(ROOT, 'packageCity/pages/city/index.wxml'), 'utf8');
+check('city visit list uses unique item key', cityTpl.indexOf('wx:for-item="visit" wx:for-index="vi" wx:key="key"') >= 0);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -371,6 +371,8 @@ Page({
         }
       }
       visits.push({
+        // 列表键带原始下标：异常存储里缺 id 或重复 id 的旅程用 wx:key="id" 会键冲突
+        key: '@' + i + '|' + (hasVisitId(v) ? String(v.id) : ''),
         id: v.id,
         idMissing: !hasVisitId(v),
         date: dateText(v.date),
