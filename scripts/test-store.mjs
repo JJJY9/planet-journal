@@ -653,6 +653,63 @@ check('updateAt patches id-less visit at verified slot',
   JSON.stringify(storage[store.KEY]));
 check('updateAt rejects out-of-range slot', store.updateAt(9, legacySlot, { favorites: [] }) === null);
 
+// 异常存储里对象型 id/地点的旧旅程：重新读取存储后是新对象，updateAt 要按结构比对同一位置，不能一律判失败
+storage[store.KEY] = [
+  { id: { tag: 'legacy' }, place: { name: '北京' }, date: '2025-01-01', favorites: ['local://photos/obj1.jpg'] }
+];
+const objSlotCurrent = store.all()[0];
+const objSlotUpdated = store.updateAt(0, { id: objSlotCurrent.id, place: objSlotCurrent.place, date: objSlotCurrent.date },
+  (current) => ({ favorites: current.favorites.slice(1) }));
+check('updateAt matches object-valued legacy slot structurally',
+  !!objSlotUpdated && Array.isArray(storage[store.KEY][0].favorites) && storage[store.KEY][0].favorites.length === 0,
+  JSON.stringify(storage[store.KEY][0]));
+check('updateAt still rejects structurally different object slot',
+  store.updateAt(0, { id: { tag: 'other' }, place: { name: '北京' }, date: '2025-01-01' }, { favorites: [] }) === null &&
+    store.updateAt(0, { id: objSlotCurrent.id, place: { name: '上海' }, date: '2025-01-01' }, { favorites: [] }) === null,
+  JSON.stringify(storage[store.KEY][0]));
+
+// 旧世界版示例迁移后再恢复旧备份：迁移后的旅程记着原示例 id，同一条旧示例不再被重复加进来或顶掉本机中国版示例
+storage[store.KEY] = [
+  copy(LEGACY_KYOTO),
+  Object.assign(copy(LEGACY_NYC), { note: '我在纽约看百老汇' }),
+  Object.assign(copy(LEGACY_BEIJING), { note: '在北海公园划船' })
+];
+store.ensureSeed();
+const migratedDupes = store.all();
+const adoptedDupes = migratedDupes.filter((v) => v.convertedFromSeed);
+const restoredOwnAfterMigration = { id: 'restored-own-after', countryId: '156', place: '苏州', date: '2024-06-01', photos: [], createdAt: 1717200000000 };
+const dupeMerge = store.merge([
+  copy(LEGACY_KYOTO),
+  Object.assign(copy(LEGACY_BEIJING), { note: '在北海公园划船' }),
+  Object.assign(copy(LEGACY_NYC), { note: '我在纽约看百老汇' }),
+  restoredOwnAfterMigration
+], { replaceUntouchedSeeds: true });
+const afterDupeMerge = store.all();
+check('migrated legacy seeds remember their original id',
+  adoptedDupes.length === 2 &&
+    adoptedDupes.some((v) => v.convertedFromId === 'seed-cn-beijing' && v.note === '在北海公园划船') &&
+    adoptedDupes.some((v) => v.convertedFromId === 'seed-us-nyc' && v.note === '我在纽约看百老汇'),
+  JSON.stringify(adoptedDupes.map((v) => [v.id, v.convertedFromId, v.note])));
+check('restoring old-world backup after migration skips already-adopted seeds and keeps a single copy',
+  dupeMerge.added === 1 && dupeMerge.replaced === 0 && dupeMerge.skipped === 3 &&
+    JSON.stringify(dupeMerge.adopted) === JSON.stringify(['restored-own-after']) &&
+    afterDupeMerge.length === 13 &&
+    afterDupeMerge.filter((v) => v.note === '在北海公园划船').length === 1 &&
+    afterDupeMerge.filter((v) => v.note === '我在纽约看百老汇').length === 1 &&
+    store.get('seed-cn-beijing').note === '故宫与胡同' &&
+    store.ownVisits(afterDupeMerge).length === 3,
+  JSON.stringify({ dupeMerge, after: afterDupeMerge.map((v) => [v.id, v.note]) }));
+
+// 清除示例时转换来的旅程同样记下原示例 id
+const seedBeijingBase = copy(migratedDupes.find((v) => v.id === 'seed-cn-beijing'));
+storage[store.KEY] = [Object.assign(seedBeijingBase, { note: '我的北京' })];
+store.removeSeeds();
+const afterRemoveSeed = store.all();
+const convertedByRemove = afterRemoveSeed.find((v) => v.convertedFromSeed);
+check('removeSeeds conversion records original seed id',
+  !!convertedByRemove && convertedByRemove.convertedFromId === 'seed-cn-beijing' && convertedByRemove.note === '我的北京',
+  JSON.stringify(convertedByRemove && { id: convertedByRemove.id, from: convertedByRemove.convertedFromId }));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

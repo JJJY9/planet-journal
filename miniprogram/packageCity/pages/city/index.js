@@ -347,12 +347,15 @@ Page({
         })
         .filter(Boolean)
         .filter((photo) => activeFilter !== 'favorites' || photo.favorite);
-      // 视频同样记下原始下标：raw.videos 里混入脏条目被过滤后，删除时仍能对准存储里的真实位置
+      // 视频同样记下原始下标：raw.videos 里混入脏条目被过滤后，删除时仍能对准存储里的真实位置；
+      // 同段旅程重复登记同一 src 只展示一次（与 effectiveVideos/翻页手账/统计口径一致）
       const videos = [];
       if (activeFilter !== 'favorites') {
+        const seenVideoSrc = Object.create(null);
         for (let j = 0; j < rawVideos.length; j++) {
           const item = rawVideos[j];
-          if (!item || typeof item !== 'object' || typeof item.src !== 'string' || !item.src) continue;
+          if (!item || typeof item !== 'object' || typeof item.src !== 'string' || !item.src || seenVideoSrc[item.src]) continue;
+          seenVideoSrc[item.src] = true;
           videos.push({
             src: item.src,
             thumb: item.thumb ? photoUtil.resolvePhotoPath(item.thumb) : '',

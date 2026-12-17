@@ -302,6 +302,15 @@ function prefectureForVisit(visit) {
       }
     }
   }
+  if (!name) {
+    // 港澳只有一个城市条目（香港/澳门），特区内的其他地名（铜锣湾、九龙、氹仔…）都归它：
+    // 与 provinces.buildStats 的单城市兜底及 resolveVisitAttribution 口径一致，
+    // 从港澳省份页新添加、未存 prefecture 的旅程也能点亮城市；空地点/脏地点仍不算城市
+    const place = visit && visit.place;
+    if (SPECIAL_BY_CODE[province.code] && index.list.length === 1 && typeof place === 'string' && place.trim()) {
+      name = index.list[0].name;
+    }
+  }
   if (!name) return null;
   return { code: province.code, name: name, province: province };
 }
@@ -420,6 +429,15 @@ function resolveVisitAttribution(visit) {
       const special = SPECIAL_BY_CODE[provinceCode];
       const contextIndex = PREFECTURE_INDEX[provinceCode];
       if (!special || (contextIndex && contextIndex.list.length <= 1)) prefecture = contextPref;
+    }
+    if (!prefecture && !provinceOnly) {
+      // 从港澳省份页直接添加时只有省码、没有 prefecture：特区内的非空地名都归唯一城市条目；
+      // 空地点/脏地点与只填省名的旅程仍不点亮城市
+      const special = SPECIAL_BY_CODE[provinceCode];
+      const index = PREFECTURE_INDEX[provinceCode];
+      if (special && index && index.list.length === 1 && typeof source.place === 'string' && place) {
+        prefecture = index.list[0].name;
+      }
     }
   } else if (!contextProvince && contextPref) {
     prefecture = contextPref;
@@ -857,8 +875,9 @@ function searchPlaceText(visit) {
   const v = visit || {};
   const terms = [];
   const add = (value) => {
-    if (value === null || value === undefined) return;
-    const text = String(value).trim();
+    // 只认字符串：异常存储里对象/数字字段不能变成 "[object Object]"/数字参与搜索
+    if (typeof value !== 'string') return;
+    const text = value.trim();
     if (text && terms.indexOf(text) < 0) terms.push(text);
   };
   add(v.place);
@@ -870,6 +889,8 @@ function searchPlaceText(visit) {
     add(SPECIAL_FULL_NAMES[province.code] || PROVINCE_FULL_NAMES[province.code] || (province.name + '省'));
   }
   add(v.countryZh);
+  // 境外旅程可能只有英文国家名：旅行统计榜单按 countryEn 显示国家名，点榜单行按该名字搜索必须能命中
+  add(v.countryEn);
   const pref = prefectureForVisit(v);
   if (pref) {
     add(pref.name);

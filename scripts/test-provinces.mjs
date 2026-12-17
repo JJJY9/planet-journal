@@ -989,5 +989,51 @@ check('TW city change updates city and clears coords',
   twTaichungAttr.provinceCode === 'TW' && twTaichungAttr.prefecture === '台中' && twTaichungAttr.lon === null && twTaichungAttr.lat === null,
   JSON.stringify(twTaichungAttr));
 
+// —— 港澳单城市兜底：从省份页直接添加（只有省码、没有 prefecture）的特区内地名也归唯一城市条目 ——
+const hkCwbVisit = { id: 'hk-cwb', countryId: '156', countryZh: '中国', place: '铜锣湾', provinceCode: 'HK', date: '2025-08-12', photos: ['local://photos/hkcwb.jpg'], photoThumbs: {}, videos: [], createdAt: 1 };
+const moTaipaVisit = { id: 'mo-taipa', countryId: '156', countryZh: '中国', place: '氹仔', provinceCode: 'MO', date: '2025-08-13', photos: [], videos: [], createdAt: 2 };
+const hkCwbPref = china.prefectureForVisit(hkCwbVisit);
+const moTaipaPref = china.prefectureForVisit(moTaipaVisit);
+const hkCwbAttr = china.resolveVisitAttribution({ countryId: '156', place: '铜锣湾', provinceCode: 'HK', lon: 114.18, lat: 22.28 });
+const moTaipaAttr = china.resolveVisitAttribution({ countryId: '156', place: '氹仔', provinceCode: 'MO' });
+const hkCwbPrefStats = china.prefectureStats([hkCwbVisit]);
+const hkCwbInsights = require('../miniprogram/utils/insights.js').buildInsights([hkCwbVisit]);
+const hkBooks = require('../miniprogram/utils/books.js');
+const hkCwbBookKey = hkBooks.bookKeyOf(hkCwbVisit);
+const hkNamedBookKey = hkBooks.bookKeyOf(Object.assign({}, hkCwbVisit, { id: 'hk-named', place: '香港', prefecture: '香港' }));
+check('HK/MO places without stored prefecture fall back to the single SAR city',
+  !!hkCwbPref && hkCwbPref.name === '香港' && !!moTaipaPref && moTaipaPref.name === '澳门' &&
+    hkCwbAttr.provinceCode === 'HK' && hkCwbAttr.prefecture === '香港' &&
+    hkCwbAttr.lon === 114.18 && hkCwbAttr.lat === 22.28 &&
+    moTaipaAttr.provinceCode === 'MO' && moTaipaAttr.prefecture === '澳门',
+  JSON.stringify({ hk: hkCwbPref && hkCwbPref.name, mo: moTaipaPref && moTaipaPref.name, hkAttr: hkCwbAttr, moAttr: moTaipaAttr }));
+check('HK/MO single-city fallback keeps city stats, insights and books consistent',
+  hkCwbPrefStats.visitedCityCount === 1 && hkCwbPrefStats.byProvince.HK.visited === 1 &&
+    hkCwbInsights.cities === 1 && hkCwbInsights.provinces === 1 &&
+    hkCwbInsights.topCities.length === 1 && hkCwbInsights.topCities[0].name === '香港' &&
+    hkBooks.bookKeyOf(hkCwbVisit) === hkNamedBookKey && hkCwbBookKey === 'HK|香港',
+  JSON.stringify({ pref: hkCwbPrefStats.visitedCityCount, ins: { cities: hkCwbInsights.cities, top: hkCwbInsights.topCities.map((c) => c.name) }, book: hkCwbBookKey }));
+check('HK/MO fallback still ignores empty, dirty and unlisted TW places',
+  china.prefectureForVisit({ countryId: '156', place: '', provinceCode: 'HK' }) === null &&
+    china.prefectureForVisit({ countryId: '156', place: 123, provinceCode: 'MO' }) === null &&
+    china.prefectureForVisit({ countryId: '156', place: { bad: 1 }, provinceCode: 'HK' }) === null &&
+    china.resolveVisitAttribution({ countryId: '156', place: '', provinceCode: 'HK' }).prefecture === '' &&
+    china.resolveVisitAttribution({ countryId: '156', place: { bad: 1 }, provinceCode: 'HK' }).prefecture === '' &&
+    china.prefectureForVisit({ countryId: '158', place: '花莲县', provinceCode: 'TW' }) === null &&
+    china.resolveVisitAttribution({ countryId: '158', place: '花莲县', provinceCode: 'TW', prefecture: '台北' }).prefecture === '',
+  JSON.stringify({
+    emptyHk: china.resolveVisitAttribution({ countryId: '156', place: '', provinceCode: 'HK' }),
+    dirtyHk: china.resolveVisitAttribution({ countryId: '156', place: { bad: 1 }, provinceCode: 'HK' }),
+    tw: china.prefectureForVisit({ countryId: '158', place: '花莲县', provinceCode: 'TW' })
+  }));
+
+// —— 搜索文本包含英文国家名：旅行统计按 countryEn 显示的国家榜单行点击后能搜到对应旅程；脏值不再混入 ——
+const searchEn = china.searchPlaceText({ countryId: '392', place: '东京', countryZh: { bad: 1 }, countryEn: 'Japan' });
+const searchDirty = china.searchPlaceText({ countryId: '156', place: 123, prefecture: 456, countryZh: null, countryEn: ['Japan'] });
+check('searchPlaceText includes countryEn and ignores non-string fields',
+  searchEn.indexOf('Japan') >= 0 && searchEn.indexOf('[object Object]') < 0 &&
+    searchDirty === '',
+  JSON.stringify({ searchEn, searchDirty }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
