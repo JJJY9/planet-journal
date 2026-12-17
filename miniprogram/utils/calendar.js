@@ -1,5 +1,6 @@
 // 旅行日历：把旅程日期铺成年历，按天聚合
 const chinaUtil = require('./china');
+const photoUtil = require('./photo');
 
 function pad(n) {
   return String(n).padStart(2, '0');
@@ -30,8 +31,9 @@ function collectByDate(visits, year) {
     if (!map[date]) map[date] = { journeys: 0, photos: 0, videos: 0, visits: [] };
     const bucket = map[date];
     bucket.journeys++;
-    bucket.photos += Array.isArray(visit.photos) ? visit.photos.length : 0;
-    bucket.videos += Array.isArray(visit.videos) ? visit.videos.length : 0;
+    // 异常存储里 photos/videos 可能不是数组或混入脏条目：只计有效媒体元素
+    bucket.photos += photoUtil.effectivePhotos(visit.photos).length;
+    bucket.videos += photoUtil.effectiveVideos(visit.videos).length;
     bucket.visits.push(visit);
   }
   return map;

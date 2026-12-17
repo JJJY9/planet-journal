@@ -73,7 +73,7 @@ Page({
       const notes = v.photoNotes || {};
       const year = yearOf(v.date);
       let group = groupIndex[year];
-      const photos = Array.isArray(v.photos) ? v.photos : [];
+      const photos = photoUtil.effectivePhotos(v.photos);
       // 已存数据里可能有重复路径（旧备份原样导入），同一段旅程的同一张照片只列一次
       const seenPaths = Object.create(null);
       for (let j = 0; j < photos.length; j++) {

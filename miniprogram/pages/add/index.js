@@ -119,8 +119,9 @@ Page({
       const savedPhotoOriginal = wx.getStorageSync(PHOTO_ORIGINAL_KEY);
       if (typeof savedPhotoOriginal === 'boolean') originalPhoto = savedPhotoOriginal;
     } catch (e) {}
-    const existingPhotos = appendVisit && Array.isArray(appendVisit.photos) ? appendVisit.photos : [];
-    const existingVideos = appendVisit && Array.isArray(appendVisit.videos) ? appendVisit.videos : [];
+    // 异常存储里 photos/videos 可能不是数组或混入脏条目：只认有效媒体元素，计数与上限按有效条目算
+    const existingPhotos = appendVisit ? photoUtil.effectivePhotos(appendVisit.photos) : [];
+    const existingVideos = appendVisit ? photoUtil.effectiveVideos(appendVisit.videos) : [];
     const existingPhotoCount = existingPhotos.length;
     const existingVideoCount = existingVideos.length;
     let existingVideoBytes = 0;
@@ -525,8 +526,8 @@ Page({
           note: nextNote,
           lon: lon,
           lat: lat,
-          photos: (Array.isArray(appendVisit.photos) ? appendVisit.photos : []).concat(saved),
-          videos: (Array.isArray(appendVisit.videos) ? appendVisit.videos : []).concat(savedVideos),
+          photos: photoUtil.effectivePhotos(appendVisit.photos).concat(saved),
+          videos: photoUtil.effectiveVideos(appendVisit.videos).concat(savedVideos),
           photoThumbs: photoUtil.copyMediaMap(appendVisit.photoThumbs, savedThumbs)
         };
         if (!this.invalidStoredDate || this.dateEdited) patch.date = d.date;

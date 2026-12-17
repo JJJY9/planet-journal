@@ -537,6 +537,15 @@ check('stats tolerates non-array photos/videos',
   oddMediaStats.photos === 2 && oddMediaStats.videos === 1 && oddMediaStats.countries === 1,
   JSON.stringify(oddMediaStats));
 
+// —— 异常存储里数组混入脏条目：只计有效媒体元素（非空字符串照片、带 src 的视频对象） ——
+const dirtyElementStats = store.stats([
+  { countryId: '156', place: '杭州', photos: [null, '', 'a', 42], videos: [{ src: 'v' }, null, { thumb: 'x' }, 'bad'] },
+  { countryId: '156', place: '北京', photos: ['b'], videos: [{ src: '' }] }
+]);
+check('stats counts only valid media elements',
+  dirtyElementStats.photos === 2 && dirtyElementStats.videos === 1,
+  JSON.stringify(dirtyElementStats));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

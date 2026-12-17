@@ -82,6 +82,13 @@ const dirtyMediaCal = calendar.buildYearCalendar([
 check('non-array media counts as zero instead of NaN',
   dirtyMediaCal.photos === 0 && dirtyMediaCal.videos === 0 && dirtyMediaCal.months[4].photos === 0 && Number.isFinite(dirtyMediaCal.months[4].photos),
   JSON.stringify({ photos: dirtyMediaCal.photos, videos: dirtyMediaCal.videos, may: dirtyMediaCal.months[4].photos }));
+const dirtyElementCal = calendar.buildYearCalendar([
+  { date: '2025-06-02', photos: [null, '', 'a', 7], videos: [{ src: 'v' }, { thumb: 'x' }, null, 'bad'] }
+], 2025);
+check('dirty media elements ignored in calendar counts',
+  dirtyElementCal.photos === 1 && dirtyElementCal.videos === 1 &&
+    dirtyElementCal.months[5].photos === 1 && dirtyElementCal.months[5].videos === 1,
+  JSON.stringify({ photos: dirtyElementCal.photos, videos: dirtyElementCal.videos, june: dirtyElementCal.months[5] }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

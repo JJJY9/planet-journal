@@ -1,5 +1,6 @@
 // 本地数据层：v0.1 先用本地存储，后续换成云开发只需替换本文件
 const chinaUtil = require('./china');
+const photoUtil = require('./photo');
 const KEY = 'pj_visits_v1';
 let lastOk = true;
 let dataVersion = 0;
@@ -666,9 +667,9 @@ function stats(list) {
     const key = countryKey(v.countryId);
     countries[key] = true;
     cities[key + '|' + (v.place || '')] = true;
-    // 异常存储里 photos/videos 可能不是数组：按空列表计，不再出现 NaN 或把字符串按字符数当照片
-    photos += Array.isArray(v.photos) ? v.photos.length : 0;
-    videos += Array.isArray(v.videos) ? v.videos.length : 0;
+    // 异常存储里 photos/videos 可能不是数组或混入脏条目：只计有效媒体元素，与页面展示口径一致
+    photos += photoUtil.effectivePhotos(v.photos).length;
+    videos += photoUtil.effectiveVideos(v.videos).length;
   }
   return {
     countries: Object.keys(countries).length,

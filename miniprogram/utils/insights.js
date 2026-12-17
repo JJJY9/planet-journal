@@ -1,4 +1,5 @@
 // 旅行统计：纯函数，页面只负责渲染
+const photoUtil = require('./photo');
 function yearOf(date) {
   const year = parseInt(date.slice(0, 4), 10);
   return year >= 1900 && year <= 2100 ? year : 0;
@@ -65,9 +66,9 @@ function buildInsights(visits) {
     const date = chinaUtil.validDate(visit.date);
     const year = yearOf(date);
     const month = monthOf(date);
-    // 异常存储里 photos/videos 可能不是数组：按空列表计，避免统计出现 NaN 或虚增
-    const photoCount = Array.isArray(visit.photos) ? visit.photos.length : 0;
-    const videoCount = Array.isArray(visit.videos) ? visit.videos.length : 0;
+    // 异常存储里 photos/videos 可能不是数组或混入脏条目：只计有效媒体元素，避免统计出现 NaN 或虚增
+    const photoCount = photoUtil.effectivePhotos(visit.photos).length;
+    const videoCount = photoUtil.effectiveVideos(visit.videos).length;
     const province = chinaUtil.provinceForVisit(visit);
     const prefecture = chinaUtil.prefectureForVisit(visit);
 

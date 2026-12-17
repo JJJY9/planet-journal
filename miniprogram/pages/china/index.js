@@ -145,18 +145,18 @@ Page({
       }
     }
     if (!cover) {
-      // 异常存储里 photos/videos 可能不是数组：视频封面回退与数量统计按空列表处理
-      const videos = Array.isArray(v.videos) ? v.videos : [];
+      // 异常存储里 photos/videos 可能不是数组或混入脏条目：按有效视频元素回退封面与统计数量
+      const videos = photoUtil.effectiveVideos(v.videos);
       for (let i = 0; i < videos.length; i++) {
-        const src = videos[i] && videos[i].thumb ? photoUtil.resolvePhotoPath(videos[i].thumb) : '';
+        const src = videos[i].thumb ? photoUtil.resolvePhotoPath(videos[i].thumb) : '';
         if (src) {
           cover = src;
           break;
         }
       }
     }
-    const photoCount = Array.isArray(v.photos) ? v.photos.length : 0;
-    const videoCount = Array.isArray(v.videos) ? v.videos.length : 0;
+    const photoCount = photoUtil.effectivePhotos(v.photos).length;
+    const videoCount = photoUtil.effectiveVideos(v.videos).length;
     const parts = [];
     if (photoCount) parts.push(photoCount + ' 张照片');
     if (videoCount) parts.push(videoCount + ' 段视频');

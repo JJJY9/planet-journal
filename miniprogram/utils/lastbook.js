@@ -1,6 +1,7 @@
 // 最近翻看的书：只保存路径与封面，方便书架继续阅读。
 const chinaUtil = require('./china');
 const districtUtil = require('./districts');
+const photoUtil = require('./photo');
 
 const KEY = 'pj_last_book_v1';
 
@@ -32,7 +33,7 @@ function parseQuery(path) {
 
 function hasMedia(visit) {
   if (!visit) return false;
-  return (Array.isArray(visit.photos) && visit.photos.length > 0) || (Array.isArray(visit.videos) && visit.videos.length > 0);
+  return photoUtil.effectivePhotos(visit.photos).length > 0 || photoUtil.effectiveVideos(visit.videos).length > 0;
 }
 
 function countryKey(value) {

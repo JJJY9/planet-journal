@@ -2706,6 +2706,30 @@ check('append mode keeps prototype-key thumb while merging new photo thumb',
     hasOwn(appended.photoNotes, '__proto__') && appended.photoNotes['__proto__'] === '旧备注',
   JSON.stringify(appended && { photos: appended.photos, thumbs: Object.keys(appended.photoThumbs || {}) }));
 
+// 补充模式遇到异常媒体数组：上限与计数只算有效条目，保存时顺带清理脏条目
+storage[store.KEY] = [{
+  id: 'append-dirty-media', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: [null, '', 'local://photos/ad.jpg'], photoThumbs: {}, favorites: [],
+  videos: [null, { src: 'local://videos/ad.mp4', thumb: '' }], createdAt: 1
+}];
+const appendDirtyMedia = instantiate(addConfig);
+appendDirtyMedia.onLoad({ visitId: 'append-dirty-media' });
+check('add append mode counts only valid existing media',
+  appendDirtyMedia.data.existingPhotoCount === 1 && appendDirtyMedia.data.existingVideoCount === 1 &&
+    appendDirtyMedia.data.photoLimit === 199 && appendDirtyMedia.data.videoLimit === 11,
+  JSON.stringify({ photos: appendDirtyMedia.data.existingPhotoCount, videos: appendDirtyMedia.data.existingVideoCount,
+    photoLimit: appendDirtyMedia.data.photoLimit, videoLimit: appendDirtyMedia.data.videoLimit }));
+appendDirtyMedia.setData({ note: '补充备注' });
+appendDirtyMedia.save();
+await new Promise((resolve) => setTimeout(resolve, 20));
+appendDirtyMedia.onUnload();
+const appendDirtyStored = (storage[store.KEY] || [])[0];
+check('add append save drops dirty media elements while keeping valid ones',
+  appendDirtyStored && JSON.stringify(appendDirtyStored.photos) === JSON.stringify(['local://photos/ad.jpg']) &&
+    JSON.stringify(appendDirtyStored.videos) === JSON.stringify([{ src: 'local://videos/ad.mp4', thumb: '' }]) &&
+    appendDirtyStored.note === '补充备注',
+  JSON.stringify(appendDirtyStored && { photos: appendDirtyStored.photos, videos: appendDirtyStored.videos, note: appendDirtyStored.note }));
+
 // —— 省份页方位筛选计数：省直辖县级单位也计入筛选后的城市数，与筛选 chip 计数一致 ——
 delete storage[store.KEY];
 const hubeiProvince = instantiate(provinceConfig);
@@ -3706,6 +3730,107 @@ check('backup import falls back to stat size when file size is missing',
   !bigReadCalled && statBigBackup.data.importing === false &&
     modals.length === statModalsBefore + 1 && modals[modals.length - 1].title === '文件过大',
   JSON.stringify({ read: bigReadCalled, importing: statBigBackup.data.importing, modal: modals[modals.length - 1] && modals[modals.length - 1].title }));
+
+// —— 异常存储里媒体数组混入脏条目：只认有效媒体元素（非空字符串照片、带 src 的视频对象） ——
+storage[store.KEY] = [{
+  id: 'dirty-videos',
+  countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/dv.jpg', null, ''], photoThumbs: {}, favorites: [],
+  videos: [null, 'abc', { thumb: 'local://videos/no-src_thumb.jpg' }, { src: 'local://videos/real.mp4', thumb: '', duration: 5 }],
+  createdAt: 1
+}];
+const dirtyVideoCity = instantiate(cityConfig);
+dirtyVideoCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+dirtyVideoCity.onShow();
+const dirtyVideoVisit = dirtyVideoCity.data.visits && dirtyVideoCity.data.visits[0];
+check('city page keeps only valid media elements with original rawIndex',
+  dirtyVideoVisit && dirtyVideoVisit.videos.length === 1 && dirtyVideoVisit.videos[0].rawIndex === 3 &&
+    dirtyVideoVisit.videoCount === 1 && dirtyVideoVisit.photos.length === 1 && dirtyVideoVisit.photoCount === 1,
+  JSON.stringify(dirtyVideoVisit && { videos: dirtyVideoVisit.videos, photoCount: dirtyVideoVisit.photoCount, videoCount: dirtyVideoVisit.videoCount }));
+check('city page totals count only valid media elements',
+  dirtyVideoCity.data.totalPhotos === 1 && dirtyVideoCity.data.totalVideos === 1,
+  JSON.stringify({ photos: dirtyVideoCity.data.totalPhotos, videos: dirtyVideoCity.data.totalVideos }));
+dirtyVideoCity.removeMedia({ currentTarget: { dataset: { vindex: 0, index: 0, kind: 'video' } } });
+const dirtyVideoStored = (storage[store.KEY] || [])[0];
+check('city page removes the shown video by its rawIndex',
+  dirtyVideoStored && Array.isArray(dirtyVideoStored.videos) && dirtyVideoStored.videos.length === 3 &&
+    dirtyVideoStored.videos[0] === null && dirtyVideoStored.videos[1] === 'abc' &&
+    dirtyVideoStored.videos[2] && dirtyVideoStored.videos[2].thumb === 'local://videos/no-src_thumb.jpg' &&
+    !dirtyVideoStored.videos.some((v) => v && v.src === 'local://videos/real.mp4'),
+  JSON.stringify(dirtyVideoStored && dirtyVideoStored.videos));
+const dirtyDeleteModals = modals.length;
+dirtyVideoCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
+check('city delete confirmation counts only valid media elements',
+  modals.length === dirtyDeleteModals + 1 &&
+    modals[modals.length - 1].content === '会同时删除 1 张照片、0 段视频，无法恢复。',
+  JSON.stringify(modals[modals.length - 1] && modals[modals.length - 1].content));
+
+storage[store.KEY] = [{
+  id: 'dirty-save', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/ds.jpg', null, ''], photoThumbs: {}, favorites: [],
+  videos: [null, { src: 'local://videos/ds.mp4', thumb: '' }, 'x'], createdAt: 1
+}];
+const dirtySaveCity = instantiate(cityConfig);
+dirtySaveCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+dirtySaveCity.onShow();
+pendingPrivacy = null;
+const origModalForDirtySave = wx.showModal;
+let dirtySaveModal = null;
+wx.showModal = (opts) => { dirtySaveModal = opts; if (opts && opts.success) opts.success({ confirm: false }); };
+dirtySaveCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+if (pendingPrivacy && pendingPrivacy.success) pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+wx.showModal = origModalForDirtySave;
+check('city save confirmation counts only valid media elements',
+  dirtySaveModal && dirtySaveModal.content === '将保存 1 张照片、1 段视频。',
+  JSON.stringify(dirtySaveModal && dirtySaveModal.content));
+
+storage[store.KEY] = [{
+  id: 'dirty-elements', countryId: '156', countryZh: '中国', place: '杭州',
+  date: '2025-08-13', photos: [null, '', 'local://photos/de.jpg'],
+  videos: [null, { src: 'local://videos/de.mp4', thumb: 'local://videos/de_t.jpg' }, 'bad'], createdAt: 2
+}];
+const dirtyJourneys = instantiate(journeysConfig);
+dirtyJourneys.onShow();
+const dirtyJourneyTrip = (dirtyJourneys.data.groups || []).reduce((acc, g) => acc.concat(g.items), [])
+  .find((item) => item.id === 'dirty-elements');
+check('journeys counts only valid media elements',
+  dirtyJourneyTrip && dirtyJourneyTrip.photoCount === 1 && dirtyJourneyTrip.videoCount === 1 &&
+    dirtyJourneyTrip.cover === '/userdata/photos/de.jpg',
+  JSON.stringify(dirtyJourneyTrip && { photos: dirtyJourneyTrip.photoCount, videos: dirtyJourneyTrip.videoCount, cover: dirtyJourneyTrip.cover }));
+
+storage[store.KEY] = [{
+  id: 'edit-dirty-el', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: [null, '', 'local://photos/ed.jpg'], videos: [{ thumb: 'x' }, { src: 'local://videos/ed.mp4' }, null], createdAt: 1
+}];
+const editDirtyElements = instantiate(editConfig);
+editDirtyElements.onLoad({ visitId: 'edit-dirty-el' });
+check('edit page counts only valid media elements',
+  editDirtyElements.data.photoCount === 1 && editDirtyElements.data.videoCount === 1,
+  JSON.stringify({ photos: editDirtyElements.data.photoCount, videos: editDirtyElements.data.videoCount }));
+
+storage[store.KEY] = [{
+  id: 'poster-dirty', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: [null, '', 'local://photos/pd.jpg', 3],
+  videos: [{ thumb: 'no-src' }, null, { src: 'local://videos/pd.mp4', thumb: '' }], createdAt: 1
+}];
+const dirtyPoster = instantiate(posterConfig);
+dirtyPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+check('poster city counts only valid media elements',
+  dirtyPoster.data.photoCount === 1 && dirtyPoster.data.videoCount === 1,
+  JSON.stringify({ photos: dirtyPoster.data.photoCount, videos: dirtyPoster.data.videoCount }));
+
+storage[store.KEY] = [{
+  id: 'mem-dirty', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33', prefecture: '杭州',
+  date: memoryDay.date, photos: [null, '', 'local://photos/md.jpg', 5],
+  videos: [{ thumb: 'no-src' }, null, { src: 'local://videos/md.mp4', thumb: '' }], createdAt: 1
+}];
+const memoryDirtyHome = instantiate(chinaConfig);
+memoryDirtyHome.onLoad({});
+memoryDirtyHome.onShow();
+check('home memory meta counts only valid media elements',
+  !!memoryDirtyHome.data.memory && memoryDirtyHome.data.memory.meta === '1 张照片 · 1 段视频',
+  JSON.stringify(memoryDirtyHome.data.memory));
 
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;

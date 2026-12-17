@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const chinaUtil = require('../../utils/china');
+const photoUtil = require('../../utils/photo');
 
 function decode(value) {
   if (value == null) return '';
@@ -40,8 +41,8 @@ Page({
       return;
     }
     this.visitId = visit.id;
-    const photoCount = Array.isArray(visit.photos) ? visit.photos.length : 0;
-    const videoCount = Array.isArray(visit.videos) ? visit.videos.length : 0;
+    const photoCount = photoUtil.effectivePhotos(visit.photos).length;
+    const videoCount = photoUtil.effectiveVideos(visit.videos).length;
     const province = chinaUtil.provinceForVisit(visit);
     // 原旅程日期异常（恢复备份带来的 abcd 等）时日期选择器不预填，用户没改日期就不能把原值改写掉
     this.invalidStoredDate = !chinaUtil.validDate(visit.date);
