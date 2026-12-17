@@ -193,6 +193,24 @@ check('foreign countryId equal to a province code stays separate from the provin
     codeCollide.topCountries.map((c) => c.name).sort().join(',') === '江西,澳大利亚',
   JSON.stringify({ countries: codeCollide.topCountries, year: codeCollide.years[0] && codeCollide.years[0].countryCount }));
 
+// —— 省份与境外国家分开计数：省份数只算国内省份，境外国家单独成数，年度桶同样拆开 ——
+check('mixed province and foreign country counts split on stats and year buckets',
+  codeCollide.provinces === 1 && codeCollide.foreignCountries === 1 && codeCollide.countries === 2 &&
+    codeCollide.years[0].provinceCount === 1 && codeCollide.years[0].foreignCount === 1 && codeCollide.years[0].countryCount === 2,
+  JSON.stringify({ p: codeCollide.provinces, f: codeCollide.foreignCountries, year: codeCollide.years[0] }));
+check('foreign-only stats report zero provinces',
+  stats.provinces === 0 && stats.foreignCountries === 3 && stats.countries === 3 &&
+    stats.years.every((y) => y.provinceCount === 0 && y.foreignCount === y.countryCount && y.countryCount > 0),
+  JSON.stringify({ p: stats.provinces, f: stats.foreignCountries, years: stats.years.map((y) => [y.year, y.provinceCount, y.foreignCount]) }));
+check('domestic-only stats report zero foreign countries',
+  chinaProvinces.provinces === 3 && chinaProvinces.foreignCountries === 0 && chinaProvinces.countries === 3 &&
+    chinaProvinces.years[0].provinceCount === 3 && chinaProvinces.years[0].foreignCount === 0,
+  JSON.stringify({ p: chinaProvinces.provinces, f: chinaProvinces.foreignCountries, year: chinaProvinces.years[0] }));
+check('unclassified domestic trips count as neither province nor country',
+  unknownPlace.provinces === 0 && unknownPlace.foreignCountries === 0 && unknownPlace.countries === 0 &&
+    unknownPlace.years[0].provinceCount === 0 && unknownPlace.years[0].foreignCount === 0,
+  JSON.stringify({ p: unknownPlace.provinces, f: unknownPlace.foreignCountries, year: unknownPlace.years[0] }));
+
 // —— 重复照片路径只计一次；数值 0/NaN/'0' 国家编码不当作境外国家 ——
 const dupPhotoInsights = insights.buildInsights([
   { id: 'dup-1', countryId: '156', place: '杭州', date: '2025-01-01', photos: ['local://photos/dup.jpg', 'local://photos/dup.jpg'] }

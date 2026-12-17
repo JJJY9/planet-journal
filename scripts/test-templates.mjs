@@ -365,5 +365,17 @@ check('passport copy switches to completion state',
     passportTpl.indexOf("complete ? '已点亮全部省份'") >= 0 &&
     passportTpl.indexOf("{{complete ? '✓' : '＋'}}") >= 0);
 
+// 旅行统计模板：省份数只用国内省份数（不含境外国家），境外国家单独成数；榜单标题取自页面数据，不写死「省份」
+const insightsTpl = fs.readFileSync(path.join(ROOT, 'pages/insights/index.wxml'), 'utf8');
+check('insights template splits province and foreign country counts',
+  insightsTpl.indexOf('点亮 {{stats.countries}}') < 0 &&
+    insightsTpl.indexOf('{{stats.provinces}}') >= 0 &&
+    insightsTpl.indexOf('stats.foreignCountries') >= 0 &&
+    insightsTpl.indexOf('{{year.countryCount}}') < 0 &&
+    insightsTpl.indexOf('year.provinceCount') >= 0 &&
+    insightsTpl.indexOf('year.foreignCount') >= 0 &&
+    insightsTpl.indexOf('{{topCountriesTitle}}') >= 0 &&
+    insightsTpl.indexOf('<view class="section-title">去得最多的省份</view>') < 0);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
