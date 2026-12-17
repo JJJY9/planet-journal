@@ -249,6 +249,59 @@ for (const jsFile of listFiles(ROOT, []).filter((file) => file.endsWith('.js')))
 }
 check('success toast titles are short literals', longToasts.length === 0, longToasts.join(', '));
 
+// —— 4b. showModal 的确认 / 取消按钮文案最多 4 个字符，超过会被微信截断 ——
+// 按钮文案可能是普通字面量或三元表达式，逐个检查表达式里的每个字符串字面量；
+// 没有任何字面量（全靠变量/模板字符串拼接）的写法无法静态保证长度，也要报出来。
+const longModalButtons = [];
+for (const jsFile of listFiles(ROOT, []).filter((file) => file.endsWith('.js'))) {
+  const src = fs.readFileSync(jsFile, 'utf8');
+  const propRe = /\b(confirmText|cancelText)\s*:/g;
+  let match;
+  while ((match = propRe.exec(src))) {
+    let expr = '';
+    let quote = '';
+    let depth = 0;
+    for (let i = propRe.lastIndex; i < src.length; i++) {
+      const ch = src[i];
+      if (quote) {
+        expr += ch;
+        if (ch === '\\' && i + 1 < src.length) {
+          i++;
+          expr += src[i];
+        } else if (ch === quote) {
+          quote = '';
+        }
+        continue;
+      }
+      if (ch === "'" || ch === '"') {
+        quote = ch;
+        expr += ch;
+        continue;
+      }
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      if (ch === ')' || ch === ']' || ch === '}') {
+        if (depth === 0) break;
+        depth--;
+      }
+      if ((ch === ',' || ch === '\n') && depth === 0) break;
+      expr += ch;
+    }
+    expr = expr.trim();
+    const literals = expr.match(/'[^']*'/g) || [];
+    const where = path.relative(ROOT, jsFile) + ':' + match[1];
+    if (!literals.length || expr.indexOf('`') >= 0) {
+      longModalButtons.push(where + ':dynamic(' + expr.slice(0, 30) + ')');
+      continue;
+    }
+    for (let i = 0; i < literals.length; i++) {
+      const literal = literals[i].slice(1, -1);
+      const length = Array.from(literal).length;
+      if (length > 4) longModalButtons.push(where + ':' + literal + '(' + length + ')');
+    }
+  }
+}
+check('showModal button labels are at most 4 characters', longModalButtons.length === 0, longModalButtons.join(', '));
+
 // —— 5. e2e 烟测的关键流程缺元素不得静默跳过：默认算失败，只有 --allow-skip 才降级为跳过 ——
 const smokeSrc = fs.readFileSync(path.resolve('scripts/e2e-smoke.mjs'), 'utf8');
 check('e2e smoke supports --allow-skip', /const ALLOW_SKIP = args\.indexOf\('--allow-skip'\) >= 0/.test(smokeSrc));

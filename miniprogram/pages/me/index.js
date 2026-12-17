@@ -175,7 +175,7 @@ Page({
       wx.showModal({
         title: '还没有年度报告',
         content: '现有旅程都没有有效日期，给旅程补上日期后再来生成年度报告。',
-        confirmText: '去全部旅程',
+        confirmText: '去旅程',
         success: (res) => {
           if (res.confirm) this.openJourneys();
         }
