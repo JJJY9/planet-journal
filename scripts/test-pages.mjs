@@ -4770,6 +4770,161 @@ check('highlights skips bundled sample photos with a clear toast',
     toasts.length === hlSeedToasts + 2 && toasts[hlSeedToasts].title === '精选里都是示例图片',
   JSON.stringify(toasts.slice(hlSeedToasts)));
 
+// —— 导出到相册跳过本机已丢失的媒体文件：确认数量只算实际能导出的文件，并提示跳过的数量 ——
+const origPathExistsAlbum = photoUtil.pathExists;
+const albumLost = (p) => p !== 'local://photos/album-lost.jpg' && p !== 'local://videos/album-lost.mp4';
+photoUtil.pathExists = albumLost;
+
+storage[store.KEY] = [{
+  id: 'me-missing-album', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/album-keep.jpg', 'local://photos/album-lost.jpg'],
+  videos: [{ src: 'local://videos/album-lost.mp4', thumb: '' }, { src: 'local://videos/album-keep.mp4', thumb: '' }], createdAt: 1
+}];
+pendingPrivacy = null;
+const missingMePage = instantiate(meConfig);
+const missingMeModals = modals.length;
+const missingMeCalls = albumTestCalls.length;
+missingMePage.exportAllMedia();
+check('me export with missing files asks privacy for the remaining photo and video',
+  privacyUtil.consumePendingHint() === 'saveMediaToPhotosAlbum');
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const missingMeModal = modals.slice(missingMeModals).find((m) => m.title === '导出到手机相册');
+const missingMeSaved = albumTestCalls.slice(missingMeCalls);
+check('me export confirm modal counts existing media and notes skipped files',
+  !!missingMeModal && missingMeModal.content.indexOf('将保存全部 1 张照片、1 段视频') >= 0 &&
+    missingMeModal.content.indexOf('另有 1 张照片、1 段视频的文件不在本机，将跳过。') >= 0,
+  JSON.stringify(missingMeModal && missingMeModal.content));
+check('me export skips missing files and saves only the existing photo',
+  missingMeSaved.length === 1 && missingMeSaved[0].filePath === '/userdata/photos/album-keep.jpg',
+  JSON.stringify(missingMeSaved.map((c) => c.filePath)));
+if (missingMeSaved.length) missingMeSaved[0].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const missingMeVideoCalls = albumTestCalls.slice(missingMeCalls + 1);
+check('me export then saves the existing video and skips the missing one',
+  missingMeVideoCalls.length === 1 && missingMeVideoCalls[0].filePath === '/userdata/videos/album-keep.mp4',
+  JSON.stringify(missingMeVideoCalls.map((c) => c.filePath)));
+if (missingMeVideoCalls.length) missingMeVideoCalls[0].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+storage[store.KEY] = [{
+  id: 'me-missing-photo-only', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/album-lost.jpg'], videos: [{ src: 'local://videos/album-keep.mp4', thumb: '' }], createdAt: 1
+}];
+pendingPrivacy = null;
+const missingPhotoOnlyMe = instantiate(meConfig);
+missingPhotoOnlyMe.exportAllMedia();
+check('me export with only missing photos asks privacy with video-only copy',
+  privacyUtil.consumePendingHint() === 'saveVideoToPhotosAlbum');
+
+storage[store.KEY] = [{
+  id: 'me-all-missing-album', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/album-lost.jpg'], videos: [{ src: 'local://videos/album-lost.mp4', thumb: '' }], createdAt: 1
+}];
+pendingPrivacy = null;
+const allMissingMePage = instantiate(meConfig);
+const allMissingMeModals = modals.length;
+const allMissingMeCalls = albumTestCalls.length;
+allMissingMePage.exportAllMedia();
+const allMissingMeModal = modals.slice(allMissingMeModals).find((m) => m.title === '媒体文件不在本机');
+check('me export with all files missing explains instead of asking privacy or exporting',
+  !!allMissingMeModal && pendingPrivacy === null && allMissingMePage.exporting === false &&
+    albumTestCalls.length === allMissingMeCalls && allMissingMeModal.content.indexOf('1 张照片、1 段视频') >= 0,
+  JSON.stringify({ modal: allMissingMeModal && allMissingMeModal.content, pending: !!pendingPrivacy,
+    exporting: allMissingMePage.exporting, calls: albumTestCalls.length - allMissingMeCalls }));
+
+storage[store.KEY] = [{
+  id: 'city-missing-album', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/album-keep-city.jpg', 'local://photos/album-lost.jpg'], favorites: [],
+  photoThumbs: {}, videos: [{ src: 'local://videos/album-lost.mp4', thumb: '' }], createdAt: 1
+}];
+pendingPrivacy = null;
+const missingCitySave = instantiate(cityConfig);
+missingCitySave.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+missingCitySave.onShow();
+const missingCityModals = modals.length;
+const missingCityCalls = albumTestCalls.length;
+missingCitySave.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+check('city saveVisitMedia with missing files asks privacy for the existing photo only',
+  privacyUtil.consumePendingHint() === 'saveImageToPhotosAlbum');
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const missingCityModal = modals.slice(missingCityModals).find((m) => m.title === '保存到手机相册');
+const missingCitySaved = albumTestCalls.slice(missingCityCalls);
+check('city saveVisitMedia confirm modal counts existing media and notes skipped files',
+  !!missingCityModal && missingCityModal.content.indexOf('将保存 1 张照片、0 段视频') >= 0 &&
+    missingCityModal.content.indexOf('另有 1 张照片、1 段视频的文件不在本机，将跳过。') >= 0,
+  JSON.stringify(missingCityModal && missingCityModal.content));
+check('city saveVisitMedia skips missing files and saves only existing media',
+  missingCitySaved.length === 1 && missingCitySaved[0].filePath === '/userdata/photos/album-keep-city.jpg',
+  JSON.stringify(missingCitySaved.map((c) => c.filePath)));
+if (missingCitySaved.length) missingCitySaved[0].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+storage[store.KEY] = [{
+  id: 'city-all-missing-album', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/album-lost.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const allMissingCitySave = instantiate(cityConfig);
+allMissingCitySave.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+allMissingCitySave.onShow();
+const allMissingCityModals = modals.length;
+const allMissingCityCalls = albumTestCalls.length;
+allMissingCitySave.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+const allMissingCityModal = modals.slice(allMissingCityModals).find((m) => m.title === '媒体文件不在本机');
+check('city saveVisitMedia with all files missing explains and does not hold the export lock',
+  !!allMissingCityModal && pendingPrivacy === null && !allMissingCitySave.batchVisitMedia &&
+    albumTestCalls.length === allMissingCityCalls && allMissingCityModal.content.indexOf('1 张照片') >= 0,
+  JSON.stringify({ modal: allMissingCityModal && allMissingCityModal.content, pending: !!pendingPrivacy,
+    locked: allMissingCitySave.batchVisitMedia, calls: albumTestCalls.length - allMissingCityCalls }));
+
+storage[store.KEY] = [{
+  id: 'city-missing-select', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/album-keep-city.jpg', 'local://photos/album-lost.jpg'], favorites: [],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const missingSelectCity = instantiate(cityConfig);
+missingSelectCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+missingSelectCity.onShow();
+missingSelectCity.enterSelectMode();
+missingSelectCity.toggleSelectAll();
+const missingSelectModals = modals.length;
+const missingSelectCalls = albumTestCalls.length;
+missingSelectCity.saveSelected();
+pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const missingSelectModal = modals.slice(missingSelectModals).find((m) => m.title === '保存到手机相册');
+const missingSelectSaved = albumTestCalls.slice(missingSelectCalls);
+check('city saveSelected skips missing files, counts only existing photos and notes skipped ones',
+  !!missingSelectModal && missingSelectModal.content === '将保存选中的 1 张照片。另有 1 张照片的文件不在本机，将跳过。' &&
+    missingSelectSaved.length === 1 && missingSelectSaved[0].filePath === '/userdata/photos/album-keep-city.jpg',
+  JSON.stringify({ modal: missingSelectModal && missingSelectModal.content, saved: missingSelectSaved.map((c) => c.filePath) }));
+if (missingSelectSaved.length) missingSelectSaved[0].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+storage[store.KEY] = [{
+  id: 'city-all-missing-select', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/album-lost.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+pendingPrivacy = null;
+const allMissingSelectCity = instantiate(cityConfig);
+allMissingSelectCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+allMissingSelectCity.onShow();
+allMissingSelectCity.enterSelectMode();
+allMissingSelectCity.toggleSelectAll();
+const allMissingSelectModals = modals.length;
+const allMissingSelectCalls = albumTestCalls.length;
+allMissingSelectCity.saveSelected();
+const allMissingSelectModal = modals.slice(allMissingSelectModals).find((m) => m.title === '媒体文件不在本机');
+check('city saveSelected with all selected files missing explains instead of exporting',
+  !!allMissingSelectModal && pendingPrivacy === null && albumTestCalls.length === allMissingSelectCalls &&
+    allMissingSelectModal.content.indexOf('1 张照片') >= 0,
+  JSON.stringify({ modal: allMissingSelectModal && allMissingSelectModal.content, pending: !!pendingPrivacy,
+    calls: albumTestCalls.length - allMissingSelectCalls }));
+photoUtil.pathExists = origPathExistsAlbum;
+
 // —— 添加页保存媒体期间离开页面：停止后续保存、清理已写入的本地文件、不写回旅程记录 ——
 const origSavePhotoSetForLeave = photoUtil.savePhotoSet;
 const origSaveVideoForLeave = photoUtil.saveVideo;

@@ -449,6 +449,8 @@ Page({
     const seenMedia = Object.create(null);
     let photoCount = 0;
     let videoCount = 0;
+    let missingPhotos = 0;
+    let missingVideos = 0;
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
       // 异常存储里 photos/videos 可能不是数组或混入脏条目：只导出有效媒体元素，不再逐字符生成无效任务
@@ -458,6 +460,12 @@ Page({
         const key = 'image|' + photos[j];
         if (seenMedia[key]) continue;
         seenMedia[key] = true;
+        // 本机文件已丢失（恢复备份或清理缓存后）的照片不排进导出任务：与封面/手账的 pathExists 口径一致，
+        // 否则确认框按全部登记数量计数，逐张保存却全部失败
+        if (!photoUtil.pathExists(photos[j])) {
+          missingPhotos++;
+          continue;
+        }
         jobs.push({ path: photos[j], kind: 'image' });
         photoCount++;
       }
@@ -466,13 +474,27 @@ Page({
         const key = 'video|' + videos[j].src;
         if (seenMedia[key]) continue;
         seenMedia[key] = true;
+        if (!photoUtil.pathExists(videos[j].src)) {
+          missingVideos++;
+          continue;
+        }
         jobs.push({ path: videos[j].src, kind: 'video' });
         videoCount++;
       }
     }
+    const missingText = photoUtil.missingMediaText(missingPhotos, missingVideos);
     if (!jobs.length) {
       release();
-      wx.showToast({ title: '还没有可导出的媒体', icon: 'none' });
+      if (missingText) {
+        wx.showModal({
+          title: '媒体文件不在本机',
+          content: missingText + '的文件不在本机，无法导出到手机相册。文件可能在恢复备份或清理缓存后丢失，可以在城市相册里删除这些记录。',
+          showCancel: false,
+          confirmText: '知道了'
+        });
+      } else {
+        wx.showToast({ title: '还没有可导出的媒体', icon: 'none' });
+      }
       return;
     }
     privacyUtil.ensureAuthorized(privacyUtil.albumHint(photoCount, videoCount)).then((ok) => {
@@ -482,7 +504,8 @@ Page({
       }
       wx.showModal({
         title: '导出到手机相册',
-        content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。',
+        content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。' +
+          (missingText ? '另有 ' + missingText + '的文件不在本机，将跳过。' : ''),
         confirmText: '导出',
         fail: release,
       success: (res) => {
