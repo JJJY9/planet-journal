@@ -3499,6 +3499,87 @@ check('journeys list keeps display fallback but exposes raw place for navigation
     navUrls.length === jeBefore + 1 && jeUrl.indexOf('place=&') >= 0,
   JSON.stringify({ place: journeyEdgeItem.place, raw: journeyEdgeItem.rawPlace, url: jeUrl }));
 
+// —— 打开城市页的链接：异常存储里旧旅程没有 countryId 时不能拼出 countryId=undefined ——
+const legacyNoCountry = {
+  id: 'legacy-no-country', place: '杭州', provinceCode: '02', date: '2025-08-12',
+  photos: ['local://photos/legacy1.jpg'], favorites: ['local://photos/legacy1.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+};
+storage[store.KEY] = [legacyNoCountry];
+const legacyCalendar = instantiate(calendarConfig);
+legacyCalendar.onLoad({});
+legacyCalendar.onShow();
+const calendarNavBefore = navUrls.length;
+legacyCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+const legacyCalendarUrl = navUrls[navUrls.length - 1] || '';
+check('calendar city link omits undefined countryId for legacy visit',
+  navUrls.length === calendarNavBefore + 1 &&
+    legacyCalendarUrl.indexOf('countryId=&') >= 0 && legacyCalendarUrl.indexOf('undefined') < 0,
+  legacyCalendarUrl);
+
+const origPathExistsLegacy = photoUtil.pathExists;
+photoUtil.pathExists = () => true;
+const legacyHighlights = instantiate(highlightsConfig);
+legacyHighlights.onShow();
+const legacyHighlightItem = legacyHighlights.items[0];
+const highlightsNavBefore = navUrls.length;
+legacyHighlights.openVisit(legacyHighlightItem);
+photoUtil.pathExists = origPathExistsLegacy;
+const legacyHighlightUrl = navUrls[navUrls.length - 1] || '';
+check('highlights city link omits undefined countryId for legacy visit',
+  legacyHighlights.items.length === 1 && navUrls.length === highlightsNavBefore + 1 &&
+    legacyHighlightUrl.indexOf('countryId=&') >= 0 && legacyHighlightUrl.indexOf('undefined') < 0,
+  legacyHighlightUrl);
+
+const origVisitBytesLegacy = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 2048;
+const legacyMe = instantiate(meConfig);
+legacyMe.onShow();
+photoUtil.visitBytes = origVisitBytesLegacy;
+const meNavBefore = navUrls.length;
+legacyMe.openStorageCity({ currentTarget: { dataset: { index: 0 } } });
+const legacyMeUrl = navUrls[navUrls.length - 1] || '';
+check('me storage city link omits undefined countryId for legacy visit',
+  legacyMe.data.topStorage.length === 1 && navUrls.length === meNavBefore + 1 &&
+    legacyMeUrl.indexOf('countryId=&') >= 0 && legacyMeUrl.indexOf('undefined') < 0,
+  legacyMeUrl);
+
+const legacyJourneysNavBefore = navUrls.length;
+journeyEdge.openVisit({ currentTarget: { dataset: {
+  place: '杭州', countryZh: '中国', provinceCode: '02', prefecture: '' } } });
+const legacyJourneyUrl = navUrls[navUrls.length - 1] || '';
+check('journeys city link treats missing dataset country as empty',
+  navUrls.length === legacyJourneysNavBefore + 1 &&
+    legacyJourneyUrl.indexOf('countryId=&') >= 0 && legacyJourneyUrl.indexOf('undefined') < 0,
+  legacyJourneyUrl);
+
+// 城市页收到空 countryId 链接仍能匹配没有 countryId 的旧旅程；非数字坐标按无坐标处理
+const legacyCity = instantiate(cityConfig);
+legacyCity.onLoad({ countryId: '', place: encodeURIComponent('杭州'), countryZh: '', provinceCode: '02', lon: 'abc', lat: 'def' });
+legacyCity.onShow();
+check('city page matches legacy visit with empty countryId and drops non-numeric coords',
+  legacyCity.data.visits.length === 1 && legacyCity.data.lon === null && legacyCity.data.lat === null &&
+    legacyCity.data.countryId === '',
+  JSON.stringify({ visits: legacyCity.data.visits.length, lon: legacyCity.data.lon, lat: legacyCity.data.lat }));
+const numericCity = instantiate(cityConfig);
+numericCity.onLoad({ countryId: '', place: encodeURIComponent('杭州'), provinceCode: '02', lon: '120.1551', lat: '30.2741' });
+check('city page keeps numeric coordinates from share link',
+  numericCity.data.lon === 120.1551 && numericCity.data.lat === 30.2741,
+  JSON.stringify({ lon: numericCity.data.lon, lat: numericCity.data.lat }));
+const shareNoCountryCity = instantiate(cityConfig);
+shareNoCountryCity.onLoad({ countryId: '', place: encodeURIComponent('杭州'), provinceCode: '02' });
+const shareNoCountryMsg = shareNoCountryCity.onShareAppMessage();
+const shareNoCountryTl = shareNoCountryCity.onShareTimeline();
+check('city share title omits empty countryZh instead of double spacing',
+  shareNoCountryMsg.title === '杭州 的旅程手账' && shareNoCountryTl.title === '杭州 的旅程手账' &&
+    shareNoCountryTl.query.indexOf('countryId=&') >= 0,
+  JSON.stringify({ msg: shareNoCountryMsg.title, tl: shareNoCountryTl.title }));
+const shareBlankCity = instantiate(cityConfig);
+shareBlankCity.onLoad({ countryId: '156', place: '' });
+check('city share title falls back when place is empty',
+  shareBlankCity.onShareAppMessage().title === '我的旅行手账',
+  shareBlankCity.onShareAppMessage().title);
+
 const shareMenuCalls = [];
 wx.showShareImageMenu = (opts) => { shareMenuCalls.push(opts); };
 const leaveFlipShare = instantiate(flipbookConfig);

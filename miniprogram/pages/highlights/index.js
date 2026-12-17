@@ -97,7 +97,8 @@ Page({
           thumb: thumbPath || src,
           path: path,
           visitId: v.id,
-          countryId: v.countryId,
+          // 异常存储里旧旅程可能没有 countryId：留空串而不是 undefined，跳转城市页才不会拼出 countryId=undefined
+          countryId: v.countryId || '',
           countryZh: v.countryZh || '',
           provinceCode: v.provinceCode || '',
           prefecture: v.prefecture || '',
@@ -176,7 +177,7 @@ Page({
 
   openVisit(item) {
     const place = item.rawPlace != null ? item.rawPlace : item.place;
-    let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(item.countryId) +
+    let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(item.countryId || '') +
       '&place=' + encodeURIComponent(place) +
       '&countryZh=' + encodeURIComponent(item.countryZh) +
       '&provinceCode=' + encodeURIComponent(item.provinceCode || '') +
