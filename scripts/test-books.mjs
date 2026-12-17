@@ -351,5 +351,22 @@ check('books normalize numeric countryId to string',
   numericCountryBooks.length === 1 && numericCountryBooks[0].countryId === '156',
   JSON.stringify(numericCountryBooks[0] && numericCountryBooks[0].countryId));
 
+check('lastbook and bookcover treat 0/NaN/string 0 countryId as domestic 156',
+  bookCover.keyForBook(0, '02', '杭州') === bookCover.keyForBook('156', '02', '杭州') &&
+    bookCover.keyForBook('0', '02', '杭州') === bookCover.keyForBook('158', '02', '杭州') &&
+    bookCover.keyForBook('392', '02', '京都') === '392|02|京都' &&
+    lastBook.isValid(
+      { path: '/pages/flipbook/index?countryId=156&place=' + encodeURIComponent('杭州'), name: '杭州' },
+      books.buildBooks([{ id: 'lb-0', countryId: 0, countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['local://photos/lb.jpg'], videos: [] }], () => ''),
+      [{ id: 'lb-0', countryId: 0, countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['local://photos/lb.jpg'], videos: [] }]
+    ),
+  JSON.stringify([bookCover.keyForBook(0, '02', '杭州'), bookCover.keyForBook('392', '02', '京都')]));
+const dupPhotoBooks = books.buildBooks([
+  { id: 'b-dup', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: ['local://photos/x.jpg', 'local://photos/x.jpg'], videos: [] }
+], () => '');
+check('books count duplicated photo path once',
+  dupPhotoBooks.length === 1 && dupPhotoBooks[0].photoCount === 1 && dupPhotoBooks[0].mediaCount === 1,
+  JSON.stringify(dupPhotoBooks[0] && { photoCount: dupPhotoBooks[0].photoCount, mediaCount: dupPhotoBooks[0].mediaCount }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

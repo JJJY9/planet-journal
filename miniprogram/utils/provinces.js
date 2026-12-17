@@ -9,11 +9,13 @@ function uniquePlaces(visits, countryId, aliases) {
   for (let i = 0; i < visits.length; i++) {
     const v = visits[i];
     if (!v) continue;
-    // 缺失国家编码的旧旅程按国内（156）口径处理，与 provinceForVisit 一致
-    const raw = String(v.countryId || '');
-    const effective = raw === '' ? '156' : raw;
+    // 缺失国家编码的旧旅程与数值 0/NaN、字符串 '0' 等异常编码按国内（156）口径处理，与 provinceForVisit 一致
+    const raw = String(v.countryId || '').trim();
+    const effective = raw === '' || raw === '0' || raw === 'NaN' ? '156' : raw;
     if (effective !== countryId) continue;
-    const place = String(v.place || '').trim();
+    // 异常存储里地点可能是对象/数字：只认字符串，不把 [object Object] 计入未归类城市
+    if (typeof v.place !== 'string') continue;
+    const place = v.place.trim();
     if (!place) continue;
     if (aliases && aliases.indexOf(place) < 0) continue;
     set[place] = true;

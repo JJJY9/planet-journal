@@ -11,7 +11,8 @@ function textOf(value) {
 }
 
 function idText(value) {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  // 数值 0/NaN 与 '0' 不是合法国家编码：留空串，调用方按国内 156 兜底，与 store.countryKey 一致
+  return chinaUtil.countryCode(value);
 }
 
 // 异常存储里的坐标可能是非数字：只接受有限数值，NaN/脏值按没有坐标处理

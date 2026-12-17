@@ -64,7 +64,8 @@ Page({
   onLoad(options) {
     options = options || {};
     this.query = {
-      countryId: options.countryId || '',
+      // 分享/旧链接里的国家编码可能是数值 0/NaN 或 '0'：按缺失编码留空串，与 store.countryKey 的国内 156 口径一致
+      countryId: chinaUtil.countryCode(options.countryId),
       place: decode(options.place).trim(),
       countryZh: decode(options.countryZh),
       provinceCode: chinaUtil.validProvinceCode(decode(options.provinceCode)),
@@ -827,7 +828,7 @@ Page({
       url = '/pages/add/index' + (this.month ? '?date=' + this.month + '-01' : '');
     } else {
       // 与城市页一致：旧版境外小书不支持在添加页记录，避免境外地点被静默保存成中国旅程
-      const cid = String(q.countryId || '');
+      const cid = chinaUtil.countryCode(q.countryId);
       if (cid && cid !== '156' && cid !== '158') {
         wx.showToast({ title: '当前版本只记录中国旅程', icon: 'none' });
         return;

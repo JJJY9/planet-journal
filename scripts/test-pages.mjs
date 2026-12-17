@@ -4749,6 +4749,193 @@ check('add page append save does not write dirty stored coords or province field
   JSON.stringify({ note: dirtyFieldAppendSaved.note, lon: dirtyFieldAppendSaved.lon, lat: dirtyFieldAppendSaved.lat, provinceCode: dirtyFieldAppendSaved.provinceCode, prefecture: dirtyFieldAppendSaved.prefecture }));
 dirtyFieldAppend.onUnload();
 
+// —— 国家编码 0/'0'/NaN 统一按国内 156：日历/我的页跳转不再拼出 countryId=0 ——
+storage[store.KEY] = [{
+  id: 'cal-zero-country', countryId: 0, countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: [], videos: [], createdAt: 1
+}];
+const zeroCountryCalendar = instantiate(calendarConfig);
+zeroCountryCalendar.onLoad({});
+zeroCountryCalendar.onShow();
+const zeroCalBefore = navUrls.length;
+zeroCountryCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+const zeroCalUrl = navUrls[navUrls.length - 1] || '';
+check('calendar city link treats numeric 0 countryId as domestic',
+  navUrls.length === zeroCalBefore + 1 && zeroCalUrl.indexOf('countryId=&') >= 0 && zeroCalUrl.indexOf('countryId=0') < 0,
+  zeroCalUrl);
+
+const origVisitBytesZeroMe = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 1024;
+storage[store.KEY] = [{
+  id: 'me-zero-country', countryId: '0', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: ['local://photos/mz.jpg'], videos: [], createdAt: 1
+}];
+const zeroCountryMe = instantiate(meConfig);
+zeroCountryMe.onShow();
+photoUtil.visitBytes = origVisitBytesZeroMe;
+const zeroMeItem = zeroCountryMe.data.topStorage[0] || {};
+const zeroMeBefore = navUrls.length;
+zeroCountryMe.openStorageCity({ currentTarget: { dataset: { index: 0 } } });
+const zeroMeUrl = navUrls[navUrls.length - 1] || '';
+check('me storage rank link treats string 0 countryId as domestic',
+  zeroMeItem.countryId === '' && navUrls.length === zeroMeBefore + 1 &&
+    zeroMeUrl.indexOf('countryId=&') >= 0 && zeroMeUrl.indexOf('countryId=0') < 0,
+  JSON.stringify({ item: zeroMeItem, url: zeroMeUrl }));
+
+// 精选瞬间：缺失 countryId 的未归类国内地点不计成境外城市
+storage[store.KEY] = [{
+  id: 'hl-missing-country', place: '未知小镇', date: '2025-08-12',
+  photos: ['local://photos/hmc.jpg'], favorites: ['local://photos/hmc.jpg'], photoThumbs: {}, videos: [], createdAt: 1
+}];
+const origPathExistsHmc = photoUtil.pathExists;
+photoUtil.pathExists = () => true;
+const missingCountryHighlights = instantiate(highlightsConfig);
+missingCountryHighlights.onShow();
+photoUtil.pathExists = origPathExistsHmc;
+check('highlights does not count unclassified visit without countryId as a foreign city',
+  missingCountryHighlights.items.length === 1 && missingCountryHighlights.data.cityCount === 0,
+  JSON.stringify({ cityCount: missingCountryHighlights.data.cityCount }));
+
+// —— 空地点旅程跳转城市页不带坐标：避免城市页按坐标兜底把附近有名字的旅程并进来 ——
+storage[store.KEY] = [{
+  id: 'coordless-blank', countryId: '156', countryZh: '中国', place: '', provinceCode: '', prefecture: '',
+  date: '2025-08-12', photos: ['local://photos/cb.jpg'], favorites: ['local://photos/cb.jpg'], photoThumbs: {}, videos: [],
+  lon: 120.1551, lat: 30.2741, createdAt: 1
+}];
+const origPathExistsCb = photoUtil.pathExists;
+photoUtil.pathExists = () => true;
+const cbHighlights = instantiate(highlightsConfig);
+cbHighlights.onShow();
+photoUtil.pathExists = origPathExistsCb;
+const cbBefore = navUrls.length;
+cbHighlights.openVisit(cbHighlights.items[0]);
+const cbHlUrl = navUrls[navUrls.length - 1] || '';
+check('highlights omits coordinates for place-less visit links',
+  cbHighlights.items.length === 1 && navUrls.length === cbBefore + 1 &&
+    cbHlUrl.indexOf('place=&') >= 0 && cbHlUrl.indexOf('lon=') < 0 && cbHlUrl.indexOf('lat=') < 0,
+  cbHlUrl);
+const cbJourneys = instantiate(journeysConfig);
+cbJourneys.onShow();
+const cbJItem = cbJourneys.data.groups[0].items[0];
+const cbJBefore = navUrls.length;
+cbJourneys.openVisit({ currentTarget: { dataset: {
+  country: cbJItem.countryId, place: cbJItem.rawPlace, countryZh: cbJItem.countryZh,
+  provinceCode: cbJItem.provinceCode, prefecture: cbJItem.prefecture, lon: 120.1551, lat: 30.2741 } } });
+const cbJUrl = navUrls[navUrls.length - 1] || '';
+check('journeys omits coordinates for place-less visit links',
+  navUrls.length === cbJBefore + 1 && cbJUrl.indexOf('place=&') >= 0 &&
+    cbJUrl.indexOf('lon=') < 0 && cbJUrl.indexOf('lat=') < 0,
+  cbJUrl);
+const cbCalendar = instantiate(calendarConfig);
+cbCalendar.onLoad({});
+cbCalendar.onShow();
+const cbCalBefore = navUrls.length;
+cbCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+const cbCalUrl = navUrls[navUrls.length - 1] || '';
+check('calendar omits coordinates for place-less visit links',
+  navUrls.length === cbCalBefore + 1 && cbCalUrl.indexOf('place=&') >= 0 &&
+    cbCalUrl.indexOf('lon=') < 0 && cbCalUrl.indexOf('lat=') < 0,
+  cbCalUrl);
+const origVisitBytesCb = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 1024;
+const cbMe = instantiate(meConfig);
+cbMe.onShow();
+photoUtil.visitBytes = origVisitBytesCb;
+const cbMeBefore = navUrls.length;
+cbMe.openStorageCity({ currentTarget: { dataset: { index: 0 } } });
+const cbMeUrl = navUrls[navUrls.length - 1] || '';
+check('me storage rank omits coordinates for place-less visit links',
+  navUrls.length === cbMeBefore + 1 && cbMeUrl.indexOf('place=&') >= 0 &&
+    cbMeUrl.indexOf('lon=') < 0 && cbMeUrl.indexOf('lat=') < 0,
+  cbMeUrl);
+storage[store.KEY] = [{
+  id: 'coordless-blank-mem', countryId: '156', countryZh: '中国', place: '', date: memoryDay.date,
+  photos: [], videos: [], lon: 120.1551, lat: 30.2741, createdAt: 1
+}];
+const cbHome = instantiate(chinaConfig);
+cbHome.onLoad({});
+cbHome.onShow();
+const cbHomeBefore = navUrls.length;
+cbHome.openMemory();
+const cbHomeUrl = navUrls[navUrls.length - 1] || '';
+check('home memory card omits coordinates for place-less visit links',
+  cbHomeBefore + 1 === navUrls.length && cbHomeUrl.indexOf('place=&') >= 0 &&
+    cbHomeUrl.indexOf('lon=') < 0 && cbHomeUrl.indexOf('lat=') < 0,
+  cbHomeUrl);
+
+// —— 编辑页：境外旅程改成另一个城市时清空旧坐标，仅补/去行政后缀时保留 ——
+storage[store.KEY] = [{
+  id: 'edit-foreign-move', countryId: '392', countryZh: '日本', place: '京都', date: '2024-04-01', note: '',
+  lon: 135.7681, lat: 35.0116, provinceCode: '', prefecture: '', photos: [], videos: [], createdAt: 1
+}];
+const foreignMoveEdit = instantiate(editConfig);
+foreignMoveEdit.onLoad({ visitId: 'edit-foreign-move' });
+foreignMoveEdit.setData({ place: '大阪' });
+foreignMoveEdit.save();
+const foreignMoveStored = (storage[store.KEY] || []).find((v) => v.id === 'edit-foreign-move');
+check('edit foreign visit clears stale coordinates when place changes to another city',
+  !!foreignMoveStored && foreignMoveStored.place === '大阪' && foreignMoveStored.lon === null && foreignMoveStored.lat === null,
+  JSON.stringify(foreignMoveStored));
+foreignMoveEdit.onUnload();
+
+// —— 城市海报按小书口径过滤旅程：台湾/大陆空地点小书不互相混入 ——
+storage[store.KEY] = [
+  { id: 'poster-tw-empty', countryId: '158', countryZh: '中国台湾省', place: '', provinceCode: 'TW', date: '2025-01-01', photos: ['local://photos/twe.jpg'], videos: [], createdAt: 2 },
+  { id: 'poster-legacy-empty', place: '', date: '2024-01-01', photos: ['local://photos/le.jpg'], videos: [], createdAt: 1 }
+];
+const twEmptyPoster = instantiate(posterConfig);
+twEmptyPoster.onLoad({ countryId: '158', place: '', provinceCode: 'TW', countryZh: '中国台湾省' });
+const legacyEmptyPoster = instantiate(posterConfig);
+legacyEmptyPoster.onLoad({ countryId: '156', place: '', provinceCode: '' });
+check('city poster scopes empty-place books by province like flipbook',
+  twEmptyPoster.data.tripCount === 1 && twEmptyPoster.data.photoCount === 1 &&
+    twEmptyPoster.photoUrls.length === 1 && twEmptyPoster.photoUrls[0].indexOf('twe.jpg') >= 0 &&
+    legacyEmptyPoster.data.tripCount === 1 && legacyEmptyPoster.data.photoCount === 1 &&
+    legacyEmptyPoster.photoUrls[0].indexOf('le.jpg') >= 0,
+  JSON.stringify({ tw: { trip: twEmptyPoster.data.tripCount, urls: twEmptyPoster.photoUrls },
+    legacy: { trip: legacyEmptyPoster.data.tripCount, urls: legacyEmptyPoster.photoUrls } }));
+
+// 年度海报：数值 0 与字符串 '0' 国家编码不能当成境外国家凭空多出省份
+storage[store.KEY] = [
+  { id: 'poster-zero-country', countryId: 0, place: '无名小镇', date: '2025-09-01', photos: ['local://photos/pz.jpg'], videos: [], createdAt: 1 },
+  { id: 'poster-s0-country', countryId: '0', place: '另一个小镇', date: '2025-09-02', photos: [], videos: [], createdAt: 2 }
+];
+const zeroYearPoster = instantiate(posterConfig);
+zeroYearPoster.onLoad({ year: '2025' });
+check('year poster does not invent foreign provinces for numeric 0/string 0 countryId',
+  zeroYearPoster.data.dateText === '0 个省份 · 0 座城市',
+  JSON.stringify(zeroYearPoster.data.dateText));
+
+// —— 个人资料页：复制新头像期间离开页面不再写入资料或删除旧头像，只清理刚复制的新头像 ——
+let pendingAvatarCopyLeave = null;
+wx.getFileSystemManager = () => ({
+  mkdirSync() {},
+  accessSync() {},
+  statSync() { return { size: 0, isDirectory: false }; },
+  copyFile(opts) { pendingAvatarCopyLeave = opts; },
+  unlink(opts) { profileFs.unlinked.push(opts.filePath); if (opts.success) opts.success(); },
+  rmdirSync() {}
+});
+profileFs.unlinked.length = 0;
+storage[profileUtil.KEY] = { name: '阿旅', avatar: 'local://avatar/profile/0_oldleave.png' };
+const profileLeave = instantiate(profileConfig);
+profileLeave.onLoad({});
+profileLeave.onChooseAvatar({ detail: { avatarUrl: '/tmp/new-avatar-leave.png' } });
+profileLeave.save();
+if (pendingPrivacy && pendingPrivacy.success) pendingPrivacy.success();
+await new Promise((resolve) => setTimeout(resolve, 20));
+const copyStarted = !!pendingAvatarCopyLeave;
+profileLeave.onUnload();
+if (pendingAvatarCopyLeave && pendingAvatarCopyLeave.success) pendingAvatarCopyLeave.success({});
+await new Promise((resolve) => setTimeout(resolve, 40));
+check('profile leaving page during avatar copy does not save or delete old avatar',
+  copyStarted && storage[profileUtil.KEY].name === '阿旅' &&
+    storage[profileUtil.KEY].avatar === 'local://avatar/profile/0_oldleave.png' &&
+    profileFs.unlinked.length === 1 && profileFs.unlinked[0].indexOf('/userdata/avatar/profile/0_') === 0 &&
+    profileFs.unlinked[0] !== '/userdata/avatar/profile/0_oldleave.png',
+  JSON.stringify({ copyStarted, stored: storage[profileUtil.KEY], unlinked: profileFs.unlinked }));
+wx.getFileSystemManager = origProfileFs;
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;

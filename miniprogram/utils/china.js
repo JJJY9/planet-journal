@@ -337,6 +337,16 @@ function prefectureNamed(provinceCode, place) {
 
 // 旧记录本身能推导出的省份/地级市上下文：示例旅程与旧数据没有 provinceCode/prefecture 字段，
 // 编辑/补充改地点时先用记录本身补齐上下文，避免旧坐标被沿用到新城市、或同名区县失去归属
+// 异常存储/链接里的国家编码可能是数值 0、NaN 或字符串 '0'：都不是合法国家编码，
+// 与缺失编码同口径按国内（156）处理（与 store.countryKey 一致），不能变成 '0'/'NaN' 去当境外编码
+function countryCode(value) {
+  let text = '';
+  if (typeof value === 'string') text = value.trim();
+  else if (typeof value === 'number' && isFinite(value) && value !== 0) text = String(value);
+  if (!text || text === '0' || text === 'NaN') return '';
+  return text;
+}
+
 function attributionContext(visit) {
   const source = visit || {};
   const province = provinceForVisit(source);
@@ -353,7 +363,7 @@ function attributionContext(visit) {
 // 城市变化后丢弃旧坐标，避免把苏州的旅程记成南京、或把西湖区记成未归类。
 function resolveVisitAttribution(visit) {
   const source = visit || {};
-  const countryId = String(source.countryId || '');
+  const countryId = countryCode(source.countryId);
   const place = String(source.place || '').trim();
   // 异常存储里的省份编码/地级市可能是对象、数字或原型键：只认合法省码与字符串，不把脏值写回归属结果
   const contextProvince = validProvinceCode(source.provinceCode);
@@ -552,7 +562,7 @@ function cityAdjustedVisits(visits) {
       out.push(visit);
       continue;
     }
-    const countryId = String(visit.countryId || '');
+    const countryId = countryCode(visit.countryId);
     if (countryId && countryId !== '156' && countryId !== '158') {
       out.push(visit);
       continue;
@@ -604,7 +614,7 @@ function buildStats(visits) {
 // 把一条旅程归到省级行政区；港澳台作为特殊省份
 function provinceForVisit(visit) {
   if (!visit) return null;
-  const countryId = String(visit.countryId || '');
+  const countryId = countryCode(visit.countryId);
   const place = String(visit.place || '').trim();
   if (countryId === '158') return SPECIAL_BY_CODE.TW;
   if (countryId && countryId !== '156') return null;
@@ -837,6 +847,7 @@ function searchPlaceText(visit) {
 
 module.exports = {
   CHINA,
+  countryCode,
   PROVINCE_TOTAL,
   REGIONS,
   regionOf,

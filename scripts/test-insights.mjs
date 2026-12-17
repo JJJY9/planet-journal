@@ -193,5 +193,22 @@ check('foreign countryId equal to a province code stays separate from the provin
     codeCollide.topCountries.map((c) => c.name).sort().join(',') === '江西,澳大利亚',
   JSON.stringify({ countries: codeCollide.topCountries, year: codeCollide.years[0] && codeCollide.years[0].countryCount }));
 
+// —— 重复照片路径只计一次；数值 0/NaN/'0' 国家编码不当作境外国家 ——
+const dupPhotoInsights = insights.buildInsights([
+  { id: 'dup-1', countryId: '156', place: '杭州', date: '2025-01-01', photos: ['local://photos/dup.jpg', 'local://photos/dup.jpg'] }
+]);
+check('insights counts duplicated photo path once',
+  dupPhotoInsights.photos === 1 && dupPhotoInsights.topCities[0].photos === 1 && dupPhotoInsights.topCountries[0].photos === 1,
+  JSON.stringify({ photos: dupPhotoInsights.photos, city: dupPhotoInsights.topCities[0] }));
+const zeroCountryInsights = insights.buildInsights([
+  { place: '未知小镇', countryId: 0, date: '2025-09-01', photos: [] },
+  { place: '某地', countryId: '0', date: '2025-09-02', photos: [] },
+  { place: '某镇', countryId: NaN, date: '2025-09-03', photos: [] }
+]);
+check('numeric 0/NaN/string 0 countryId is not treated as foreign in insights',
+  zeroCountryInsights.countries === 0 && zeroCountryInsights.cities === 0 &&
+    zeroCountryInsights.years.length === 1 && zeroCountryInsights.years[0].countryCount === 0,
+  JSON.stringify({ countries: zeroCountryInsights.countries, top: zeroCountryInsights.topCountries, years: zeroCountryInsights.years }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -148,9 +148,9 @@ function pickPhotos(visits, limit) {
   return out;
 }
 
-// 异常存储里国家编码可能是对象/数组：只认字符串与数字，与旅行统计的 idText 口径一致
+// 异常存储里国家编码可能是对象/数组/数值 0/NaN：只认有效编码，与 store.countryKey 的国内 156 口径一致
 function idText(value) {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  return chinaUtil.countryCode(value);
 }
 
 // 年度/月度海报的地名汇总：省份/国家与「最常出现」城市的口径与旅行统计、精选城市数一致——
@@ -266,7 +266,7 @@ Page({
       this.loadYear(String(options.year));
       return;
     }
-    const countryId = options.countryId || '';
+    const countryId = chinaUtil.countryCode(options.countryId);
     // 与翻页手账一致：分享/旧链接里带首尾空白的地点名按去空白后的名字展示与重新分享
     const place = decode(options.place).trim();
     const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
@@ -294,12 +294,13 @@ Page({
       });
     } else {
       raw = store.byPlace(source, countryId, place, lon, lat);
-      if (provinceCode) {
-        raw = raw.filter((visit) => {
-          const province = chinaUtil.provinceForVisit(visit);
-          return !province || province.code === provinceCode;
-        });
-      }
+      // 与翻页手账/我的小书分组口径一致：带省份编码的小书只收能归到该省的旅程（归不到省的大陆空地点旅程不算）；
+      // 无省份编码的空地点小书只收同样归不到省的旅程，台湾与大陆的空地点小书不再互相混入
+      raw = raw.filter((visit) => {
+        const resolved = chinaUtil.provinceForVisit(visit);
+        if (provinceCode) return !!resolved && resolved.code === provinceCode;
+        return !!place || !resolved;
+      });
     }
     raw = store.byDateDesc(raw);
     const rawFilterYear = String(options.filterYear || '');

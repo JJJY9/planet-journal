@@ -37,8 +37,8 @@ function hasMedia(visit) {
 }
 
 function countryKey(value) {
-  const id = String(value || '');
-  // 与 store.countryKey / 小书 countryId 口径一致：缺失国家编码的旧旅程按国内（156）处理
+  const id = chinaUtil.countryCode(value);
+  // 与 store.countryKey / 小书 countryId 口径一致：缺失或异常国家编码（0、'0'、NaN）按国内（156）处理
   return id === '158' || id === '' ? '156' : id;
 }
 

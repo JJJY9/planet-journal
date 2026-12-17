@@ -858,5 +858,27 @@ check('missing countryId counts as domestic in buildStats',
     blankCountryStats.unknownCities.indexOf('未知小镇') >= 0 && blankCountryStats.unknownCities.indexOf('杭州') < 0,
   JSON.stringify({ prov: blankCountryStats.visitedProvinceCount, city: blankCountryStats.visitedCityCount, unknown: blankCountryStats.unknownCities }));
 
+// —— 异常国家编码与地点字段：0/NaN/'0' 按国内 156，非字符串地点不计入未归类城市 ——
+const zeroCountryStats = china.buildStats([
+  { countryId: 0, place: '杭州', date: '2025-01-01' },
+  { countryId: '0', place: '苏州', date: '2025-01-02' },
+  { countryId: NaN, place: '成都', date: '2025-01-03' }
+]);
+check('numeric 0/NaN and string 0 countryId fall back to domestic 156',
+  china.countryCode(0) === '' && china.countryCode('0') === '' && china.countryCode(NaN) === '' &&
+    china.countryCode(' 392 ') === '392' && china.countryCode('158') === '158' &&
+    china.provinceForVisit({ countryId: '0', place: '杭州' }).code === '02' &&
+    china.provinceForVisit({ countryId: NaN, place: '成都' }).code === '32' &&
+    zeroCountryStats.visitedProvinceCount === 3 &&
+    china.buildStats([{ countryId: '392', place: '京都' }]).visitedProvinceCount === 0,
+  JSON.stringify({ prov: zeroCountryStats.visitedProvinceCount, zero: china.provinceForVisit({ countryId: '0', place: '杭州' }) }));
+const badPlaceStats = china.buildStats([
+  { countryId: '156', place: { bad: 1 }, date: '2025-01-01' },
+  { countryId: '156', place: 123, date: '2025-01-02' }
+]);
+check('non-string place names are not counted as unknown cities',
+  badPlaceStats.unknownCities.length === 0 && badPlaceStats.visitedProvinceCount === 0,
+  JSON.stringify({ unknown: badPlaceStats.unknownCities, prov: badPlaceStats.visitedProvinceCount }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

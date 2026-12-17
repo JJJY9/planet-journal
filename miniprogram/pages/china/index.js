@@ -12,7 +12,8 @@ function textOf(value) {
 }
 
 function idText(value) {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  // 数值 0/NaN 与 '0' 不是合法国家编码：留空串，跳转时与 store.countryKey 的国内 156 口径一致
+  return chinaUtil.countryCode(value);
 }
 
 // 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
@@ -198,7 +199,8 @@ Page({
       '&countryZh=' + encodeURIComponent(textOf(visit.countryZh)) +
       '&provinceCode=' + encodeURIComponent(textOf(visit.provinceCode)) +
       '&prefecture=' + encodeURIComponent(textOf(visit.prefecture));
-    if (lon !== null && lat !== null) url += '&lon=' + lon + '&lat=' + lat;
+    // 空地点旅程不传坐标，避免城市页按坐标兜底把附近有名字的旅程并进来（与精选/小书口径一致）
+    if (textOf(visit.place).trim() && lon !== null && lat !== null) url += '&lon=' + lon + '&lat=' + lat;
     if (this.fromShare) url += '&from=share';
     wx.navigateTo({
       url: url,

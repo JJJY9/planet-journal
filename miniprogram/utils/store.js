@@ -515,7 +515,8 @@ function isSeed(visit) {
 // 台湾在数据源中是独立 feature，但在护照/统计中并入中国口径；
 // 缺少国家编码的旧旅程与 provinceForVisit 口径一致按国内（156）处理
 function countryKey(countryId) {
-  const id = String(countryId || '');
+  // 数值 0/NaN 与字符串 '0' 不是合法国家编码，统一按缺失编码归入国内 156，不能单独成组
+  const id = chinaUtil.countryCode(countryId);
   return id === '158' || id === '' ? '156' : id;
 }
 
@@ -537,7 +538,10 @@ function isUntouchedSeed(visit) {
 // 恢复旧备份时不能拿它顶掉本机未改动的中国版示例
 function isUntouchedLegacySeed(visit) {
   if (!isSeed(visit)) return false;
-  return LEGACY_SEED.some((item) => item.id === visit.id) && !legacySeedTouched(visit);
+  if (LEGACY_SEED.some((item) => item.id === visit.id)) return !legacySeedTouched(visit);
+  // 不在两条基线里的旧世界版示例 id（如 seed-kyoto）：ensureSeed 升级时同样按未改动旧示例移除，
+  // 恢复备份与访客只读要按同一口径不算用户数据，不能刚提示新增又悄悄删掉
+  return !isChinaSeed(visit);
 }
 
 // 用户旅程：自己添加的，加上在示例基础上改过的（与 removeSeeds 保留口径一致）；

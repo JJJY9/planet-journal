@@ -22,7 +22,8 @@ function textOf(value) {
 }
 
 function idText(value) {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  // 数值 0/NaN 与 '0' 不是合法国家编码：留空串，与 store.countryKey 的国内 156 口径一致
+  return chinaUtil.countryCode(value);
 }
 
 // 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
@@ -50,7 +51,8 @@ function cityKeyOf(v) {
     return pref ? 'P:' + province.code + '|' + pref.name : '';
   }
   const countryId = idText(v.countryId);
-  if (countryId === '156' || countryId === '158') return '';
+  // 缺失/异常国家编码（空串）按国内 156 口径处理：归不到省的国内地点不算城市，不能计成境外城市
+  if (!countryId || countryId === '156' || countryId === '158') return '';
   const place = textOf(v.place).trim();
   if (!place) return '';
   return 'F:' + countryId + '|' + place;
@@ -200,7 +202,8 @@ Page({
       '&countryZh=' + encodeURIComponent(item.countryZh) +
       '&provinceCode=' + encodeURIComponent(item.provinceCode || '') +
       '&prefecture=' + encodeURIComponent(item.prefecture || '');
-    if (item.lon != null && item.lat != null) url += '&lon=' + item.lon + '&lat=' + item.lat;
+    // 空地点旅程不传坐标，避免城市页按坐标兜底把附近有名字的旅程并进来（与小书打开口径一致）
+    if (String(place == null ? '' : place).trim() && item.lon != null && item.lat != null) url += '&lon=' + item.lon + '&lat=' + item.lat;
     wx.navigateTo({
       url: url,
       fail: () => wx.showToast({ title: '旅程暂时不可用', icon: 'none' })
