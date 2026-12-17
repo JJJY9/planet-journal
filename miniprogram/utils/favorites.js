@@ -1,4 +1,6 @@
 // 精选照片：按照片路径记录在旅程上，排序、设封面和补充照片都不会打乱
+const photoUtil = require('./photo');
+
 function list(visit) {
   if (!visit || !Array.isArray(visit.favorites)) return [];
   return visit.favorites.filter((path) => typeof path === 'string' && path);
@@ -43,6 +45,26 @@ function count(visits) {
   return total;
 }
 
+// 与精选页展示口径一致的现有精选数：本机文件已丢失（或解析不出地址）的 local:// 照片不计入，
+// 同一段旅程内重复登记的路径只算一次
+function countExisting(visits) {
+  const items = visits || [];
+  let total = 0;
+  for (let i = 0; i < items.length; i++) {
+    const favorites = prune(items[i]);
+    if (!favorites.length) continue;
+    const seen = Object.create(null);
+    for (let j = 0; j < favorites.length; j++) {
+      const path = favorites[j];
+      if (seen[path]) continue;
+      if (!photoUtil.pathExists(path) || !photoUtil.resolvePhotoPath(path)) continue;
+      seen[path] = true;
+      total++;
+    }
+  }
+  return total;
+}
+
 // 手动封面优先，其次是精选，最后保持原有顺序；用于旅程封面与首页缩略图
 function order(visit) {
   const photos = photoList(visit);
@@ -84,6 +106,7 @@ module.exports = {
   toggle,
   prune,
   count,
+  countExisting,
   pick,
   order
 };

@@ -171,7 +171,7 @@ Page({
       reportYears: reportYears,
       tripCount: visits.length,
       demoCount: demoCount,
-      highlightCount: favoriteUtil.count(visits),
+      highlightCount: favoriteUtil.countExisting(visits),
       bookCount: books.length
     });
   },

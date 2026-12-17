@@ -150,7 +150,7 @@ Page({
     const province = chinaUtil.provinceForVisit(v);
     const place = textOf(v.place).trim() || (province ? province.name : '那天的旅程');
     let region = '';
-    if (province) region = province.name !== place ? province.name : '';
+    if (province) region = chinaUtil.isProvinceSelfPlace(province, place) ? '' : province.name;
     else region = textOf(v.countryZh);
     let cover = '';
     const ordered = favoritesUtil.order(v);

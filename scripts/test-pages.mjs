@@ -426,6 +426,24 @@ check('journeys city link omits non-finite or empty coords and keeps finite ones
     okCoordsUrl.indexOf('&lon=104.0665&lat=30.5728') >= 0,
   JSON.stringify({ dirty: dirtyCoordsUrl, empty: emptyCoordsUrl, ok: okCoordsUrl }));
 
+// —— 旅程列表地区标签：省份全称作为地点（北京市、浙江省、香港特别行政区）时不再重复拼接省份名 ——
+storage[store.KEY] = [
+  { id: 'jr-bj', countryId: '156', countryZh: '中国', place: '北京市', date: '2025-08-12', photos: [], videos: [], createdAt: 6 },
+  { id: 'jr-zj', countryId: '156', countryZh: '中国', place: '浙江省', date: '2025-08-11', photos: [], videos: [], createdAt: 5 },
+  { id: 'jr-hk', countryId: '156', countryZh: '中国', place: '香港特别行政区', date: '2025-08-10', photos: [], videos: [], createdAt: 4 },
+  { id: 'jr-tpe', countryId: '158', countryZh: '中国台湾省', place: '台北', date: '2025-08-09', photos: [], videos: [], createdAt: 3 },
+  { id: 'jr-hz', countryId: '156', countryZh: '中国', place: '杭州市', date: '2025-08-08', photos: [], videos: [], createdAt: 2 }
+];
+const regionJourneys = instantiate(journeysConfig);
+regionJourneys.onShow();
+const regionById = {};
+(regionJourneys.entries || []).forEach((item) => { regionById[item.id] = item; });
+check('journeys omit repeated province name for province full-name places',
+  regionById['jr-bj'].region === '' && regionById['jr-zj'].region === '' &&
+    regionById['jr-hk'].region === '' && regionById['jr-tpe'].region === '台湾' &&
+    regionById['jr-hz'].region === '浙江',
+  JSON.stringify((regionJourneys.entries || []).map((item) => item.id + ':' + item.place + '|' + item.region)));
+
 // —— 旅程列表编辑入口：异常存储里数字 id 0 的旅程也能打开编辑页（不能用 !id 拦截）——
 storage[store.KEY] = [
   { id: 0, countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
@@ -759,6 +777,24 @@ check('highlights preview urls dedupe shared photo paths',
   sharedPreview && sharedPreview.urls.length === 1 &&
     sharedPreview.current === sharedItems[1].src && sharedPreview.current === sharedPreview.urls[0],
   JSON.stringify(sharedPreview));
+
+// —— 我的页精选数：与精选页同口径，本机文件已丢失的精选不计入，重复路径只算一次 ——
+storage[store.KEY] = [{
+  id: 'me-hl', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+  photos: ['local://photos/ok.jpg', 'local://photos/missing.jpg', 'local://photos/ok.jpg'],
+  favorites: ['local://photos/ok.jpg', 'local://photos/ok.jpg', 'local://photos/missing.jpg', 'local://photos/not-in-photos.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+const origPathExistsMeHl = photoUtil.pathExists;
+photoUtil.pathExists = (p) => p !== 'local://photos/missing.jpg';
+const meHlCount = instantiate(meConfig);
+meHlCount.onShow();
+const hlPair = instantiate(highlightsConfig);
+hlPair.onShow();
+photoUtil.pathExists = origPathExistsMeHl;
+check('me highlight count matches highlights page and skips missing local files',
+  meHlCount.data.highlightCount === 1 && hlPair.data.total === 1,
+  JSON.stringify({ me: meHlCount.data.highlightCount, highlights: hlPair.data.total }));
 
 // 重新进入精选页开始新的导出时，旧页面链上晚到的回调不能收起新导出的加载框
 const hlSaveQueue = [];
@@ -3877,6 +3913,18 @@ memoryNone.onShow();
 check('home without a same-day journey has no memory card',
   memoryNone.data.memory === null && memoryNone.data.loaded === true,
   JSON.stringify(memoryNone.data.memory));
+
+storage[store.KEY] = [{
+  id: 'mem-bj', countryId: '156', countryZh: '中国', place: '北京市', provinceCode: '22',
+  date: memoryDay.date, photos: [], videos: [], createdAt: 1
+}];
+const memoryProvinceFull = instantiate(chinaConfig);
+memoryProvinceFull.onLoad({});
+memoryProvinceFull.onShow();
+check('home memory card does not repeat province name for full-name places',
+  !!memoryProvinceFull.data.memory && memoryProvinceFull.data.memory.place === '北京市' &&
+    memoryProvinceFull.data.memory.region === '',
+  JSON.stringify(memoryProvinceFull.data.memory));
 
 delete storage[store.KEY];
 const memoryEmptyGuest = instantiate(chinaConfig);
