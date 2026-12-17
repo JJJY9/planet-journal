@@ -76,9 +76,13 @@ Page({
       });
       return;
     }
+    // 数量按本机实际示例计（城市页可单删示例）：这一分支没有改过的示例，不再写死 10 段
+    const seedCount = store.storedVisits().filter((visit) => store.isSeed(visit)).length;
     wx.showModal({
       title: '从空白开始',
-      content: '会清空 10 段示例旅程（含你在示例里补充的照片、视频和备注），之后可以在「我的」里恢复示例。',
+      content: seedCount
+        ? '会清空 ' + seedCount + ' 段示例旅程，之后可以在「我的」里恢复示例。'
+        : '本机还没有旅程记录，之后可以在「我的」里恢复示例。',
       confirmText: '开始',
       confirmColor: '#D9482E',
       success: (res) => {

@@ -99,6 +99,23 @@ function isValid(resume, books, visits) {
   });
 }
 
+// 恢复卡片的展示名：异常存储里 name 缺失或不是字符串时按路径里的年份/月份/地点补一个可读名称，
+// 书架卡片与读屏标签不显示空书名
+function displayName(resume) {
+  if (!resume) return '';
+  if (typeof resume.name === 'string' && resume.name.trim()) return resume.name.trim();
+  const query = parseQuery(resume.path);
+  if (query.mode === 'year') {
+    return /^\d{4}$/.test(String(query.year || '')) ? query.year + ' 年' : '年度手账';
+  }
+  if (query.mode === 'month') {
+    const match = /^(\d{4})-(\d{2})$/.exec(String(query.month || ''));
+    return match ? match[1] + ' 年 ' + Number(match[2]) + ' 月' : '月度手账';
+  }
+  const place = String(query.place || '').trim();
+  return place || '上次翻看的手账';
+}
+
 function set(book) {
   if (!book || !book.path) return false;
   try {
@@ -123,4 +140,4 @@ function clear() {
   }
 }
 
-module.exports = { get, set, clear, isValid, parseQuery };
+module.exports = { get, set, clear, isValid, parseQuery, displayName };

@@ -16,9 +16,13 @@ function idText(value) {
 
 // 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
 function numOrNull(value) {
-  if (value == null || value === '') return null;
-  const n = Number(value);
-  return isFinite(n) ? n : null;
+  // 只认有限数值或裁剪后非空的有限数值字符串：空白串、布尔、数组经 Number() 会悄悄变成 0/1/数值
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value.trim());
+    return isFinite(n) ? n : null;
+  }
+  return null;
 }
 
 Page({
@@ -104,10 +108,11 @@ Page({
     if (!date) return;
     const visits = calendarUtil.visitsOnDate(this.readVisits(), date);
     if (!visits.length) {
-      if (this.fromShare) {
+      if (this.data.guest) {
         wx.showToast({ title: '这一天还没有旅程', icon: 'none' });
         return;
       }
+      // 分享进入但本机已有自己旅程时 guest 为 false：与普通模式一致提供添加，不只是 toast
       wx.showModal({
         title: date.replace(/-/g, '.'),
         content: '这一天还没有旅程，去添加一段？',
@@ -144,9 +149,13 @@ Page({
     }
     const shown = visits.length > 6 ? visits.slice(0, 5) : visits;
     const items = shown.map((v) => {
+      const placeText = textOf(v.place).trim() || '旅程';
       const province = chinaUtil.provinceForVisit(v);
-      const region = province ? province.name : textOf(v.countryZh);
-      return (textOf(v.place).trim() || '旅程') + (region ? ' · ' + region : '');
+      // 地点本身就是省份/直辖市/特区名（北京、浙江、香港）时省略地区后缀，不显示「北京 · 北京」
+      let region = '';
+      if (province) region = province.name === placeText ? '' : province.name;
+      else region = textOf(v.countryZh);
+      return placeText + (region ? ' · ' + region : '');
     });
     if (visits.length > 6) items.push('查看全部旅程');
     wx.showActionSheet({

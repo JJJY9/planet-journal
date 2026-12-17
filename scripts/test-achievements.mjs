@@ -51,5 +51,10 @@ check('non-string notes and non-object photoNotes are ignored',
     { note: 'ok', photoNotes: { a: 'x', b: 5, c: '' } }
   ])));
 
+check('whitespace-only notes are not counted', achievements.countNotes([
+  { note: '   ', photoNotes: { a: '  ', b: ' \t ', c: '真备注' } },
+  { note: '\t' }
+]) === 1, String(achievements.countNotes([{ note: '   ', photoNotes: { a: '  ', b: ' \t ', c: '真备注' } }, { note: '\t' }])));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

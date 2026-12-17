@@ -636,6 +636,23 @@ check('merge skips unknown legacy seed ids instead of adding then dropping them'
     afterUnknownSeedMerge.some((v) => v.id === 'mine-seed-case'),
   JSON.stringify({ result: unknownSeedMerge, ids: afterUnknownSeedMerge.map((v) => v.id) }));
 
+// 无 id 旧旅程按读取时下标核对写回：核对字段不一致时不写入，避免改错别的旅程
+storage[store.KEY] = [
+  { place: '杭州', date: '2025-01-01', favorites: ['local://photos/u1.jpg'] },
+  { id: 'keep', place: '苏州', date: '2025-02-01', favorites: [] }
+];
+const legacySlot = { id: undefined, place: '杭州', date: '2025-01-01' };
+check('updateAt rejects mismatched legacy slot',
+  store.updateAt(0, { id: undefined, place: '别的', date: '2025-01-01' }, { favorites: [] }) === null &&
+    storage[store.KEY][0].favorites.length === 1,
+  JSON.stringify(storage[store.KEY][0]));
+const updatedLegacy = store.updateAt(0, legacySlot, (current) => ({ favorites: current.favorites.slice(1) }));
+check('updateAt patches id-less visit at verified slot',
+  !!updatedLegacy && Array.isArray(storage[store.KEY][0].favorites) &&
+    storage[store.KEY][0].favorites.length === 0 && storage[store.KEY][1].id === 'keep',
+  JSON.stringify(storage[store.KEY]));
+check('updateAt rejects out-of-range slot', store.updateAt(9, legacySlot, { favorites: [] }) === null);
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
