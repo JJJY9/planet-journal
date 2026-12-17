@@ -42,6 +42,8 @@ Page({
     }
     // 异常存储里旅程 id 可能是数字 0：统一按字符串保存，save() 与 store.update 都用它匹配
     this.visitId = String(visit.id);
+    // 原记录地点为空（备份恢复/旧数据）时允许保持空地点只改日期或备注，与添加页补充模式口径一致
+    this.originalBlank = !textOf(visit.place).trim();
     const photoCount = photoUtil.effectivePhotos(visit.photos).length;
     const videoCount = photoUtil.effectiveVideos(visit.videos).length;
     const province = chinaUtil.provinceForVisit(visit);
@@ -87,7 +89,7 @@ Page({
   save() {
     if (!this.visitId || this.saving) return;
     const place = textOf(this.data.place).trim();
-    if (!place) {
+    if (!place && !this.originalBlank) {
       wx.showToast({ title: '填一下城市或地点', icon: 'none' });
       return;
     }

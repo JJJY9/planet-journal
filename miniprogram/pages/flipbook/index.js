@@ -202,7 +202,9 @@ Page({
       visits = visits.filter((visit) => {
         const resolved = chinaUtil.provinceForVisit(visit);
         if (provinceCode) return !!resolved && resolved.code === provinceCode;
-        return !!q.place || !resolved;
+        // 无省份编码的小书只收同样归不到省的旅程：跨省同名地点（鼓楼区）分属各省的书，
+        // 像福州鼓楼区这种能归到省的旅程不能混进未归类的地点小书（与城市页、书架口径一致）
+        return !resolved;
       });
     }
     if (q.filterYear) {

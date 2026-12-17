@@ -522,6 +522,54 @@ check(
     zeroCountryRestored.visits[2].provinceCode === '' && zeroCountryRestored.visits[3].provinceCode === '33',
   JSON.stringify(zeroCountryRestored.visits.map((v) => [v.id, v.countryId, v.provinceCode]))
 );
+// —— 字符串坐标保留、脏坐标归 null；重复视频去重；目录/尾斜杠媒体路径拒绝；头像路径拒绝双斜杠与目录 ——
+const coordsBackup = backup.buildBackup([
+  { id: 'cv-1', countryId: '156', place: '杭州', date: '2025-05-01', lon: '116.4', lat: ' 39.9 ', photos: [], videos: [] },
+  { id: 'cv-2', countryId: '156', place: '苏州', date: '2025-05-02', lon: '  ', lat: [], photos: [], videos: [] },
+  { id: 'cv-3', countryId: '156', place: '南京', date: '2025-05-03', lon: true, lat: { a: 1 }, photos: [], videos: [] }
+], 0);
+check(
+  'buildBackup keeps finite numeric string coords and drops blank/array/boolean coords',
+  coordsBackup.visits[0].lon === 116.4 && coordsBackup.visits[0].lat === 39.9 &&
+    coordsBackup.visits[1].lon === null && coordsBackup.visits[1].lat === null &&
+    coordsBackup.visits[2].lon === null && coordsBackup.visits[2].lat === null,
+  JSON.stringify(coordsBackup.visits.map((v) => [v.id, v.lon, v.lat]))
+);
+const dupVideoBackup = backup.buildBackup([
+  { id: 'dv-1', countryId: '156', place: '杭州', date: '2025-05-01', photos: [],
+    videos: [{ src: 'local://videos/dv/v.mp4', thumb: 'local://videos/dv/t1.jpg' }, { src: 'local://videos/dv/v.mp4', thumb: 'local://videos/dv/t2.jpg' }] }
+], 0);
+check(
+  'buildBackup deduplicates repeated video src within a visit',
+  dupVideoBackup.visits[0].videos.length === 1 && dupVideoBackup.visits[0].videos[0].thumb === 'local://videos/dv/t1.jpg',
+  JSON.stringify(dupVideoBackup.visits[0].videos)
+);
+const dupVideoStrip = backup.stripMissingMedia([
+  { id: 'dv-2', countryId: '156', place: '杭州', date: '2025-05-01', photos: [],
+    videos: [{ src: 'local://videos/dv/v.mp4' }, { src: 'local://videos/dv/v.mp4' }] }
+], () => true);
+check(
+  'stripMissingMedia deduplicates repeated video src without counting as missing',
+  dupVideoStrip.visits[0].videos.length === 1 && dupVideoStrip.missingVideos === 0,
+  JSON.stringify({ videos: dupVideoStrip.visits[0].videos.length, missing: dupVideoStrip.missingVideos })
+);
+check(
+  'backup path validation rejects directory and trailing-slash media paths',
+  backup.restorablePath('local://photos/a.jpg', () => true) === true &&
+    backup.restorablePath('local://videos/a/v.mp4', () => true) === true &&
+    backup.restorablePath('local://photos/', () => true) === false &&
+    backup.restorablePath('local://photos/a/', () => true) === false &&
+    backup.restorablePath('local://videos/', () => true) === false,
+  JSON.stringify(['local://photos/', 'local://photos/a/', 'local://videos/'].map((p) => backup.restorablePath(p, () => true)))
+);
+check(
+  'avatar path validation rejects double slashes and directory paths',
+  backup.isAvatarPath('local://avatar/profile/old.jpg') === true &&
+    backup.isAvatarPath('local://avatar//x.jpg') === false &&
+    backup.isAvatarPath('local://avatar/profile/') === false &&
+    backup.isAvatarPath('local://avatar/profile') === false,
+  JSON.stringify(['local://avatar//x.jpg', 'local://avatar/profile/', 'local://avatar/profile'].map((p) => backup.isAvatarPath(p)))
+);
 delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

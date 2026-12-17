@@ -437,6 +437,13 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   check('removePhoto only deletes files inside media/avatar subdirectories',
     blockedUnlinks.length === 0 && syncUnlinked.length === 1 && syncUnlinked[0] === 'wxfile://usr/avatar/profile/0_old.png',
     JSON.stringify({ blocked: blockedUnlinks, after: syncUnlinked }));
+  // 旧版本写入的 photos//… 路径归一化后可以正常删除，不再永久残留；目录/尾斜杠路径不删
+  syncUnlinked.length = 0;
+  photoUtil.removePhoto('local://photos//race/2.jpg');
+  photoUtil.removePhoto('local://photos/race/');
+  check('removePhoto normalizes double slashes and skips directory paths',
+    syncUnlinked.length === 1 && syncUnlinked[0] === 'wxfile://usr/photos/race/2.jpg',
+    JSON.stringify(syncUnlinked));
   delete fakeStorage[storeUtil.KEY];
   wx.getFileSystemManager = baseFsFactory;
 

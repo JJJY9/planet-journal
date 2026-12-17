@@ -133,9 +133,8 @@ Page({
     }
     storageRank.sort((a, b) => b.bytes - a.bytes);
     const profile = profileUtil.getProfile();
-    const profileAvatar = profile.avatar && photoUtil.pathExists(profile.avatar)
-      ? photoUtil.resolvePhotoPath(profile.avatar)
-      : '';
+    const validAvatar = profileUtil.validAvatar(profile.avatar);
+    const profileAvatar = validAvatar ? photoUtil.resolvePhotoPath(validAvatar) : '';
     this.setData({
       profileName: profile.name,
       profileInitial: profileUtil.initialOf(profile.name),
@@ -315,6 +314,8 @@ Page({
           return;
         }
         for (let i = 0; i < removed.length; i++) photoUtil.cleanupVisitMedia(removed[i]);
+        // 被清除示例对应的小书自定义封面一并清掉，之后恢复示例时不会带着旧封面
+        booksUtil.pruneCoversForRemoved(removed, store.storedVisits());
         this.clearingDemo = false;
         this.onShow();
         wx.showToast({ title: '示例已清除', icon: 'success' });
@@ -402,6 +403,8 @@ Page({
     // 示例旅程的图片是包内占位图，不导出到用户相册；在示例里补充的照片/视频属于用户媒体，照常导出
     const visits = store.ownVisits(store.all());
     const jobs = [];
+    // 多段旅程可能共用同一媒体路径（恢复备份后的同一文件）：按类型+路径去重，相册里不重复写入同一文件
+    const seenMedia = Object.create(null);
     let photoCount = 0;
     let videoCount = 0;
     for (let i = 0; i < visits.length; i++) {
@@ -410,11 +413,17 @@ Page({
       const photos = photoUtil.effectivePhotos(v.photos);
       for (let j = 0; j < photos.length; j++) {
         if (store.isSeedPhoto(photos[j])) continue;
+        const key = 'image|' + photos[j];
+        if (seenMedia[key]) continue;
+        seenMedia[key] = true;
         jobs.push({ path: photos[j], kind: 'image' });
         photoCount++;
       }
       const videos = photoUtil.effectiveVideos(v.videos);
       for (let j = 0; j < videos.length; j++) {
+        const key = 'video|' + videos[j].src;
+        if (seenMedia[key]) continue;
+        seenMedia[key] = true;
         jobs.push({ path: videos[j].src, kind: 'video' });
         videoCount++;
       }

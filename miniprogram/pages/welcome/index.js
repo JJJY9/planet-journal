@@ -3,6 +3,7 @@ const photoUtil = require('../../utils/photo');
 const onboarding = require('../../utils/onboarding');
 const lastBook = require('../../utils/lastbook');
 const bookCover = require('../../utils/bookcover');
+const booksUtil = require('../../utils/books');
 
 Page({
   data: {
@@ -63,6 +64,8 @@ Page({
             return;
           }
           for (let i = 0; i < removed.length; i++) photoUtil.cleanupVisitMedia(removed[i]);
+          // 被清除示例对应的小书自定义封面一并清掉，用户自己的小书封面保持不动
+          booksUtil.pruneCoversForRemoved(removed, store.storedVisits());
           onboarding.markWelcomed();
           wx.switchTab({
             url: '/pages/china/index',

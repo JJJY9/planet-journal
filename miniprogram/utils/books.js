@@ -34,6 +34,43 @@ function prefectureOf(provinceCode, place) {
   return aliasMatch;
 }
 
+// 单条旅程的小书归属（书名、封面键）：buildBooks 分组与 bookKeyOf 共用，保证口径一致
+function identityOf(visit) {
+  const province = chinaUtil.provinceForVisit(visit);
+  const provinceCode = province ? province.code : '';
+  let pref = null;
+  if (provinceCode) {
+    // 与省份页、城市页、统计共用 prefectureForVisit：它会把只填省名（浙江、台湾省）的旅程
+    // 判为不属于任何地级市，不能让旧记录残留的 prefecture 字段在小书里凭空造出一本空书
+    const resolved = chinaUtil.prefectureForVisit(visit);
+    if (resolved && resolved.code === provinceCode) pref = prefectureOf(provinceCode, resolved.name);
+  }
+  // 境外/未归类书名去掉首尾空白：封面键、翻页手账路径与最近翻看校验都按 trim 后的书名比对
+  const trimmedPlace = textOf(visit.place).trim();
+  const placeValue = pref ? pref.name : trimmedPlace;
+  const name = placeValue || '旅行';
+  const countryId = idText(visit.countryId) || '156';
+  const countryZh = textOf(visit.countryZh);
+  // 封面键按原始地点：空地点小书的展示名回退「旅行」，但不能和用户手填地点「旅行」的旅程合并成一本
+  const key = bookCover.keyForBook(countryId, provinceCode, placeValue);
+  return {
+    province: province,
+    provinceCode: provinceCode,
+    pref: pref,
+    placeValue: placeValue,
+    name: name,
+    countryId: countryId,
+    countryZh: countryZh,
+    key: key
+  };
+}
+
+// 单条旅程会归到哪本小书：清除示例旅程时据此清理对应小书的自定义封面
+function bookKeyOf(visit) {
+  if (!visit || typeof visit !== 'object') return '';
+  return identityOf(visit).key;
+}
+
 function buildBooks(visits, resolveCover, resolveBookCover) {
   const map = {};
   const list = visits || [];
@@ -44,33 +81,20 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     const photos = photoUtil.effectivePhotos(visit.photos);
     const videos = photoUtil.effectiveVideos(visit.videos);
     if (!photos.length && !videos.length) continue;
-    const province = chinaUtil.provinceForVisit(visit);
-    const provinceCode = province ? province.code : '';
-    let pref = null;
-    if (provinceCode) {
-      // 与省份页、城市页、统计共用 prefectureForVisit：它会把只填省名（浙江、台湾省）的旅程
-      // 判为不属于任何地级市，不能让旧记录残留的 prefecture 字段在小书里凭空造出一本空书
-      const resolved = chinaUtil.prefectureForVisit(visit);
-      if (resolved && resolved.code === provinceCode) pref = prefectureOf(provinceCode, resolved.name);
-    }
-    // 境外/未归类书名去掉首尾空白：封面键、翻页手账路径与最近翻看校验都按 trim 后的书名比对
-    const trimmedPlace = textOf(visit.place).trim();
-    const placeValue = pref ? pref.name : trimmedPlace;
-    const name = placeValue || '旅行';
-    const countryId = idText(visit.countryId) || '156';
-    const countryZh = textOf(visit.countryZh);
-    // 封面键按原始地点：空地点小书的展示名回退「旅行」，但不能和用户手填地点「旅行」的旅程合并成一本
-    const key = bookCover.keyForBook(countryId, provinceCode, placeValue);
+    const identity = identityOf(visit);
+    const province = identity.province;
+    const pref = identity.pref;
+    const key = identity.key;
     if (!map[key]) {
       map[key] = {
         key: key,
-        name: name,
+        name: identity.name,
         // 原始地点（空地点小书回退展示为「旅行」），书架打开翻页手账按它查询而不是展示名
-        place: placeValue,
-        provinceCode: provinceCode,
-        provinceName: province ? province.name : countryZh,
-        countryId: countryId,
-        countryZh: countryZh || '中国',
+        place: identity.placeValue,
+        provinceCode: identity.provinceCode,
+        provinceName: province ? province.name : identity.countryZh,
+        countryId: identity.countryId,
+        countryZh: identity.countryZh || '中国',
         lon: pref ? pref.lon : numOrNull(visit.lon),
         lat: pref ? pref.lat : numOrNull(visit.lat),
         photoCount: 0,
@@ -140,8 +164,31 @@ function sortBooks(books, mode) {
   return list;
 }
 
+// 移除一组旅程（清除示例）后清理对应小书的自定义封面：只清移除后不再有任何旅程归入的小书，
+// 用户自己的小书或同一座城里还有用户旅程的小书封面保持不动
+function pruneCoversForRemoved(removed, remaining) {
+  const alive = Object.create(null);
+  const rest = remaining || [];
+  for (let i = 0; i < rest.length; i++) {
+    const key = bookKeyOf(rest[i]);
+    if (key) alive[key] = true;
+  }
+  const gone = removed || [];
+  let cleared = 0;
+  for (let i = 0; i < gone.length; i++) {
+    const key = bookKeyOf(gone[i]);
+    if (!key || alive[key]) continue;
+    // 同一次移除里可能有多段旅程归到同一本小书：清一次后标记，不再重复读存储
+    alive[key] = true;
+    if (bookCover.get(key) && bookCover.set(key, '')) cleared++;
+  }
+  return cleared;
+}
+
 module.exports = {
   prefectureOf,
+  bookKeyOf,
+  pruneCoversForRemoved,
   buildBooks,
   filterBooks,
   sortBooks

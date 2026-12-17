@@ -71,9 +71,8 @@ Page({
     const badges = achievementsUtil.buildBadges(stats, visits);
     const profile = profileUtil.getProfile();
     const latinName = profile.name.replace(/[^A-Za-z]/g, '').toUpperCase();
-    const profileAvatar = profile.avatar && photoUtil.pathExists(profile.avatar)
-      ? photoUtil.resolvePhotoPath(profile.avatar)
-      : '';
+    const validAvatar = profileUtil.validAvatar(profile.avatar);
+    const profileAvatar = validAvatar ? photoUtil.resolvePhotoPath(validAvatar) : '';
     this.setData({
       stats: {
         countries: stats.countries,

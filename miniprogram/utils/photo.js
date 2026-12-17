@@ -288,6 +288,17 @@ function pathExists(path) {
   return true;
 }
 
+// 头像只认用户目录 avatar/ 下的本地文件：远程地址、包内示例图、旅程照片或目录路径都不是头像，
+// 个人资料/「我的」/护照页展示头像与备份恢复共用这一口径，也避免保存时把异常路径写回资料
+function isAvatarPath(path) {
+  if (typeof path !== 'string' || path.indexOf('local://avatar/') !== 0) return false;
+  const rel = path.slice(LOCAL_PREFIX.length);
+  if (rel.length <= 'avatar/'.length || rel.indexOf('..') >= 0 || rel.indexOf('\\') >= 0 || rel.indexOf('//') >= 0) return false;
+  if (rel.charAt(rel.length - 1) === '/') return false;
+  // 头像文件在 avatar/<子目录>/<文件名> 下：只有容器目录（local://avatar/profile）不是文件
+  return rel.slice('avatar/'.length).indexOf('/') >= 0;
+}
+
 function mediaBytes(path) {
   if (!path || typeof path !== 'string' || path.indexOf(LOCAL_PREFIX) !== 0) return 0;
   const full = resolvePhotoPath(path);
@@ -576,16 +587,20 @@ function lookupReferences() {
 
 function removeFile(path, refs) {
   if (!path || typeof path !== 'string' || path.indexOf(LOCAL_PREFIX) !== 0) return;
-  const rel = path.slice(LOCAL_PREFIX.length);
+  let rel = path.slice(LOCAL_PREFIX.length);
   // 只删除用户目录下媒体与头像子目录里的文件：异常存储里的 local://../ 或指向别的子目录的「照片」路径
-  // 不能把媒体目录外的文件删掉（与备份恢复的路径校验口径一致）
+  // 不能把媒体目录外的文件删掉（与备份恢复的路径校验口径一致）。
+  // 旧版本曾写入 photos//… 这类重复斜杠路径：删除前归一化斜杠，不再因守卫拦 // 导致文件永远删不掉
+  if (rel.indexOf('..') >= 0 || rel.indexOf('\\') >= 0) return;
+  rel = rel.replace(/\/{2,}/g, '/');
   const inPhotos = rel.indexOf('photos/') === 0 && rel.length > 'photos/'.length;
   const inVideos = rel.indexOf('videos/') === 0 && rel.length > 'videos/'.length;
   const inAvatar = rel.indexOf('avatar/') === 0 && rel.length > 'avatar/'.length;
-  if ((!inPhotos && !inVideos && !inAvatar) || rel.indexOf('..') >= 0 || rel.indexOf('\\') >= 0 || rel.indexOf('//') >= 0) return;
+  if ((!inPhotos && !inVideos && !inAvatar) || rel.charAt(rel.length - 1) === '/') return;
   let references = refs;
   if (references === undefined) references = lookupReferences();
-  if (references && references[path]) return;
+  // 同一文件可能分别以原路径和归一化路径被引用：任一形式仍被引用都不删
+  if (references && (references[path] || (rel !== path.slice(LOCAL_PREFIX.length) && references[LOCAL_PREFIX + rel]))) return;
   try {
     const base = wx.env && wx.env.USER_DATA_PATH;
     if (!base) return;
@@ -811,6 +826,7 @@ module.exports = {
   savePhotoSet,
   compressionSavedBytes,
   pathExists,
+  isAvatarPath,
   mediaBytes,
   visitBytes,
   effectivePhotos,
