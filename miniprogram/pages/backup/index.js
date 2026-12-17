@@ -22,6 +22,8 @@ function formatTime(ms) {
   if (!ms) return '';
   const n = Number(ms);
   if (!isFinite(n)) return '';
+  // 早于 2000 年的时间戳（如布尔值 true 当作 1ms、秒级时间戳）是脏数据，按从未备份展示
+  if (n < 946684800000) return '';
   const d = new Date(n);
   if (isNaN(d.getTime())) return '';
   return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' +

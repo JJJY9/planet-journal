@@ -38,11 +38,18 @@ function numOrNull(value) {
   return null;
 }
 
+// 早于 2000 年的时间戳不可能是真实备份（秒级时间戳、布尔值等脏数据），按无效记录处理
+const MIN_BACKUP_TIME = 946684800000;
+
 function backupHint(lastBackup) {
   if (!lastBackup) return { text: '还没备份', warn: true };
-  const days = Math.floor((Date.now() - Number(lastBackup)) / 86400000);
-  if (!isFinite(days) || days < 0 || days >= 30) {
-    return { text: days >= 30 ? days + ' 天前备份' : '该备份了', warn: true };
+  const ts = Number(lastBackup);
+  const days = Math.floor((Date.now() - ts) / 86400000);
+  if (!isFinite(ts) || ts < MIN_BACKUP_TIME || !isFinite(days) || days < 0) {
+    return { text: '该备份了', warn: true };
+  }
+  if (days >= 30) {
+    return { text: days >= 365 ? '很久没备份了' : days + ' 天前备份', warn: true };
   }
   if (days <= 0) return { text: '今天已备份', warn: false };
   return { text: days + ' 天前备份', warn: false };

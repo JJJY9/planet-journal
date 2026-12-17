@@ -272,6 +272,40 @@ check('me reportYears ignores invalid dates',
   JSON.stringify(mePage.data.reportYears) === JSON.stringify(['2024', '2023']),
   JSON.stringify(mePage.data.reportYears));
 check('me reportYear defaults to latest valid year', mePage.data.reportYear === '2024', mePage.data.reportYear);
+// —— 我的页备份提示：脏时间戳不再显示天量天数，超过一年提示很久没备份 ——
+storage[store.KEY] = [
+  { id: 'bk1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
+];
+storage['pj_last_backup'] = true;
+const meDirtyBackup = instantiate(meConfig);
+meDirtyBackup.onShow();
+const dirtyHint = { text: meDirtyBackup.data.backupHint, warn: meDirtyBackup.data.backupWarn };
+storage['pj_last_backup'] = 1700000000;
+const meSecondsBackup = instantiate(meConfig);
+meSecondsBackup.onShow();
+const secondsHint = { text: meSecondsBackup.data.backupHint, warn: meSecondsBackup.data.backupWarn };
+storage['pj_last_backup'] = Date.now() - 400 * 86400000;
+const meOldBackup = instantiate(meConfig);
+meOldBackup.onShow();
+const oldHint = { text: meOldBackup.data.backupHint, warn: meOldBackup.data.backupWarn };
+storage['pj_last_backup'] = Date.now() - 45 * 86400000;
+const meMonthBackup = instantiate(meConfig);
+meMonthBackup.onShow();
+const monthHint = { text: meMonthBackup.data.backupHint, warn: meMonthBackup.data.backupWarn };
+storage['pj_last_backup'] = Date.now() - 3 * 86400000;
+const meRecentBackup = instantiate(meConfig);
+meRecentBackup.onShow();
+const recentHint = { text: meRecentBackup.data.backupHint, warn: meRecentBackup.data.backupWarn };
+delete storage['pj_last_backup'];
+check('me backup hint treats implausible timestamps as due',
+  dirtyHint.text === '该备份了' && dirtyHint.warn === true &&
+    secondsHint.text === '该备份了' && secondsHint.warn === true,
+  JSON.stringify({ dirtyHint, secondsHint }));
+check('me backup hint caps very old backups and keeps recent wording',
+  oldHint.text === '很久没备份了' && oldHint.warn === true &&
+    monthHint.text === '45 天前备份' && monthHint.warn === true &&
+    recentHint.text === '3 天前备份' && recentHint.warn === false,
+  JSON.stringify({ oldHint, monthHint, recentHint }));
 // 旅程全是没有合法日期的记录时，点「年度旅行报告」给出说明并引导去旅程列表，不打开 0 数据的空白海报
 storage[store.KEY] = [
   { id: 'bad1', countryId: '156', countryZh: '中国', place: '杭州', date: 'abcd', photos: [], videos: [], createdAt: 2 },
@@ -3169,6 +3203,15 @@ const bkObjectTime = instantiate(backupConfig);
 bkObjectTime.onShow();
 check('backup page ignores object last backup timestamp',
   bkObjectTime.data.lastBackupText === '还没有备份过', JSON.stringify({ text: bkObjectTime.data.lastBackupText }));
+storage['pj_last_backup'] = true;
+const bkBoolTime = instantiate(backupConfig);
+bkBoolTime.onShow();
+storage['pj_last_backup'] = 1700000000;
+const bkSecondsTime = instantiate(backupConfig);
+bkSecondsTime.onShow();
+check('backup page ignores boolean and seconds-scale backup timestamps',
+  bkBoolTime.data.lastBackupText === '还没有备份过' && bkSecondsTime.data.lastBackupText === '还没有备份过',
+  JSON.stringify({ bool: bkBoolTime.data.lastBackupText, seconds: bkSecondsTime.data.lastBackupText }));
 delete storage['pj_last_backup'];
 
 // 备份文件本身有效但没有任何旅程记录：恢复弹窗不能是空内容；来自更新版本的备份要提示可能无法完整恢复

@@ -87,6 +87,23 @@ check('older base library falls back to 9', photoUtil.chooseBatchLimit() === 9);
 sdkVersion = '2.25.0';
 check('2.25.0 allows 20 per pick', photoUtil.chooseBatchLimit() === 20);
 check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && photoUtil.formatDuration(5) === '0:05');
+check('formatBytes carries 1024KB into MB instead of showing 1024KB',
+  photoUtil.formatBytes(1023) === '1023B' && photoUtil.formatBytes(1024) === '1KB' &&
+    photoUtil.formatBytes(1048000) === '1023KB' && photoUtil.formatBytes(1048575) === '1.0MB' &&
+    photoUtil.formatBytes(1048576) === '1.0MB',
+  JSON.stringify([photoUtil.formatBytes(1023), photoUtil.formatBytes(1024), photoUtil.formatBytes(1048000), photoUtil.formatBytes(1048575), photoUtil.formatBytes(1048576)]));
+const dupVideos = photoUtil.effectiveVideos([
+  { src: 'local://videos/a.mp4', thumb: 't1' },
+  { src: 'local://videos/a.mp4', thumb: 't2' },
+  { src: '', thumb: 'x' },
+  null,
+  { src: 'local://videos/b.mp4', thumb: 't3' }
+]);
+check('effectiveVideos deduplicates repeated video src and keeps the first entry',
+  dupVideos.length === 2 && dupVideos[0].thumb === 't1' && dupVideos[1].src === 'local://videos/b.mp4',
+  JSON.stringify(dupVideos));
+check('effectiveVideos and effectivePhotos treat non-arrays as empty',
+  photoUtil.effectiveVideos('x').length === 0 && photoUtil.effectivePhotos(null).length === 0);
 
 (async () => {
   sdkVersion = '3.17.6';
@@ -414,6 +431,21 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   check('unreferenced local photo is still removed',
     syncUnlinked.length === 1 && !Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/race/0.jpg'),
     JSON.stringify(syncUnlinked));
+  // 旧版本 photos//… 重复斜杠路径与归一化路径指向同一文件：任一写法仍被引用都不能删
+  fakeStorage[storeUtil.KEY] = [
+    { id: 'v1', photos: ['local://photos//race/0.jpg'], videos: [] },
+    { id: 'v2', photos: ['local://photos/race/0.jpg'], videos: [] }
+  ];
+  raceFiles['wxfile://usr/photos/race/0.jpg'] = 1000;
+  syncUnlinked.length = 0;
+  photoUtil.removePhoto('local://photos/race/0.jpg');
+  const keptAgainstDirtyRef = syncUnlinked.length === 0 && Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/race/0.jpg');
+  syncUnlinked.length = 0;
+  photoUtil.removePhoto('local://photos//race/0.jpg');
+  check('double-slash legacy reference keeps the shared file in both directions',
+    keptAgainstDirtyRef && syncUnlinked.length === 0 && Object.prototype.hasOwnProperty.call(raceFiles, 'wxfile://usr/photos/race/0.jpg'),
+    JSON.stringify({ kept: keptAgainstDirtyRef, unlinked: syncUnlinked }));
+  fakeStorage[storeUtil.KEY] = [];
   // 异常存储里非数组的 photos/videos（单个字符串、数字键对象）清理时也要回收文件
   raceFiles['wxfile://usr/photos/race/1.jpg'] = 100;
   raceFiles['wxfile://usr/videos/race/1.mp4'] = 200;
