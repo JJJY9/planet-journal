@@ -3525,6 +3525,188 @@ check('flipbook restore cover clears override when storage write succeeds',
   JSON.stringify({ toast: toasts[toasts.length - 1] && toasts[toasts.length - 1].title, covers: storage['pj_book_covers_v1'] }));
 delete storage['pj_book_covers_v1'];
 
+// —— 海报深链省码：过期/错写的 provinceCode 以地名解析结果为准，不再把有照片的城市海报过滤成 0 段 ——
+storage[store.KEY] = [
+  { id: 'poster-stale', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['local://photos/ps1/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const staleCodePoster = instantiate(posterConfig);
+staleCodePoster.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '99' });
+check('poster resolves place over stale province code',
+  staleCodePoster.data.tripCount === 1 && staleCodePoster.data.photoCount === 1 &&
+    staleCodePoster.data.place === '杭州' && staleCodePoster.query.provinceCode === '02',
+  JSON.stringify({ trips: staleCodePoster.data.tripCount, photos: staleCodePoster.data.photoCount, code: staleCodePoster.query.provinceCode }));
+const posterShare = staleCodePoster.onShareAppMessage();
+const posterTimeline = staleCodePoster.onShareTimeline();
+check('poster timeline shares same query as app message',
+  posterShare.path.indexOf('?') >= 0 && posterTimeline &&
+    posterTimeline.query === posterShare.path.slice(posterShare.path.indexOf('?') + 1) &&
+    posterTimeline.query.indexOf('from=share') >= 0 && posterTimeline.query.indexOf(encodeURIComponent('杭州')) >= 0 &&
+    posterTimeline.title === posterShare.title,
+  JSON.stringify({ title: posterTimeline && posterTimeline.title, query: posterTimeline && posterTimeline.query }));
+const invalidPosterTl = instantiate(posterConfig);
+invalidPosterTl.onLoad({ year: 'invalid' });
+const invalidPosterShare = invalidPosterTl.onShareAppMessage();
+const invalidPosterTimeline = invalidPosterTl.onShareTimeline();
+check('poster timeline on invalid link forwards invalid marker',
+  invalidPosterTimeline && invalidPosterTimeline.query === invalidPosterShare.path.slice(invalidPosterShare.path.indexOf('?') + 1) &&
+    invalidPosterTimeline.query.indexOf('year=invalid') >= 0 && invalidPosterTimeline.query.indexOf('from=share') >= 0,
+  JSON.stringify({ query: invalidPosterTimeline && invalidPosterTimeline.query }));
+
+// —— 空地点小书：展示名回退「旅行」，但书架打开与最近翻看校验按原始空地点 ——
+storage[store.KEY] = [
+  { id: 'blank-book', countryId: '392', countryZh: '日本', place: '   ', date: '2025-05-01',
+    photos: ['local://photos/bk/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+delete storage['pj_last_book_v1'];
+const blankBooks = instantiate(booksConfig);
+blankBooks.onLoad({});
+blankBooks.onShow();
+const blankBook = blankBooks.data.books[0];
+check('blank place book keeps display fallback and raw place',
+  blankBooks.data.books.length === 1 && blankBook && blankBook.name === '旅行' && blankBook.place === '',
+  JSON.stringify(blankBooks.data.books.map((b) => ({ name: b.name, place: b.place }))));
+const blankNavBefore = navUrls.length;
+blankBooks.openBook({ currentTarget: { dataset: { index: 0 } } });
+const blankUrl = navUrls[navUrls.length - 1];
+check('books openBook uses raw place for blank place book',
+  navUrls.length === blankNavBefore + 1 && blankUrl && blankUrl.indexOf('place=&') >= 0 && blankUrl.indexOf('lon=') < 0,
+  blankUrl);
+const blankFlip = instantiate(flipbookConfig);
+blankFlip.onLoad({ countryId: '392', place: '', countryZh: '日本' });
+check('flipbook opened with blank place shows blank place book photos',
+  blankFlip.data.pages.length === 3 && blankFlip.data.totalPhotos === 1,
+  JSON.stringify({ pages: blankFlip.data.pages.length, photos: blankFlip.data.totalPhotos }));
+const blankResumeBooks = instantiate(booksConfig);
+blankResumeBooks.onLoad({});
+blankResumeBooks.onShow();
+check('blank place book stays as valid resume book',
+  !!blankResumeBooks.data.resume, JSON.stringify(blankResumeBooks.data.resume));
+delete storage['pj_last_book_v1'];
+
+// —— 小书省份筛选栏隐藏（只剩一个省份有书）时旧筛选复位为「全部」，境外小书不被藏起来 ——
+storage[store.KEY] = [
+  { id: 'flt-hz', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: ['local://photos/flt/a.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 },
+  { id: 'flt-tyo', countryId: '392', countryZh: '日本', place: '东京', date: '2025-08-13',
+    photos: ['local://photos/flt/b.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+delete storage['pj_last_book_v1'];
+const filterBooksPage = instantiate(booksConfig);
+filterBooksPage.onLoad({});
+filterBooksPage.onShow();
+check('books page lists domestic and foreign books with single province bar hidden',
+  filterBooksPage.data.books.length === 2 && filterBooksPage.data.provinces.length === 1,
+  JSON.stringify({ books: filterBooksPage.data.books.length, provinces: filterBooksPage.data.provinces.length }));
+filterBooksPage.setData({ filterProvince: '02' });
+filterBooksPage.load();
+check('books page resets stale province filter when filter bar is hidden',
+  filterBooksPage.data.filterProvince === 'all' && filterBooksPage.data.books.length === 2,
+  JSON.stringify({ filterProvince: filterBooksPage.data.filterProvince, books: filterBooksPage.data.books.length }));
+delete storage['pj_last_book_v1'];
+
+// —— 导出全部媒体的确认弹窗失败时要释放导出锁，不能永久卡住 ——
+storage[store.KEY] = [
+  { id: 'modal-fail', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01',
+    photos: ['local://photos/mf/a.jpg'], videos: [], createdAt: 1 }
+];
+const modalFailExport = instantiate(meConfig);
+const origModalForExport = wx.showModal;
+const origPrivacyForModalFail = wx.requirePrivacyAuthorize;
+wx.requirePrivacyAuthorize = (opts) => { if (opts && opts.success) opts.success({}); };
+wx.showModal = (opts) => {
+  if (opts && opts.title === '导出到手机相册') {
+    if (opts.fail) opts.fail({ errMsg: 'showModal:fail' });
+    return;
+  }
+  origModalForExport(opts);
+};
+modalFailExport.exportAllMedia();
+await new Promise((resolve) => setTimeout(resolve, 20));
+wx.showModal = origModalForExport;
+wx.requirePrivacyAuthorize = origPrivacyForModalFail;
+check('exportAllMedia releases lock when confirm modal fails',
+  modalFailExport.exporting === false, JSON.stringify(modalFailExport.exporting));
+
+// —— 没有时长的视频不在城市页与添加页显示 0:00 ——
+storage[store.KEY] = [
+  { id: 'city-zero-video', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: [], videos: [{ src: 'local://videos/zv/a.mp4', thumb: '', duration: 0 }], createdAt: 1 }
+];
+const zeroVideoCity = instantiate(cityConfig);
+zeroVideoCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+zeroVideoCity.onShow();
+check('city page hides 0:00 duration for videos without duration',
+  zeroVideoCity.data.visits.length === 1 && zeroVideoCity.data.visits[0].videos.length === 1 &&
+    zeroVideoCity.data.visits[0].videos[0].durationText === '',
+  JSON.stringify(zeroVideoCity.data.visits[0] && zeroVideoCity.data.visits[0].videos));
+const zeroVideoAdd = instantiate(addConfig);
+const origChooseMediaForAdd = wx.chooseMedia;
+wx.chooseMedia = (opts) => {
+  if (opts && opts.success) {
+    opts.success({ tempFiles: [{ tempFilePath: '/tmp/zero-duration.mp4', thumbTempFilePath: '', duration: 0, size: 1024 }] });
+  }
+};
+zeroVideoAdd.pickVideos(1, 0);
+wx.chooseMedia = origChooseMediaForAdd;
+check('add page hides 0:00 duration for videos without duration',
+  zeroVideoAdd.data.videos.length === 1 && zeroVideoAdd.data.videos[0].durationText === '',
+  JSON.stringify(zeroVideoAdd.data.videos));
+
+// —— 城市页与翻页手账跳转失败要如实提示，不能静默无反应 ——
+const origNavForFail = wx.navigateTo;
+let failNavCount = 0;
+wx.navigateTo = (opts) => {
+  failNavCount++;
+  if (opts && typeof opts.fail === 'function') opts.fail({ errMsg: 'navigateTo:fail page limit' });
+};
+const failNavCity = instantiate(cityConfig);
+failNavCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+failNavCity.onShow();
+const failNavToastsBefore = toasts.length;
+failNavCity.editVisitInfo({ currentTarget: { dataset: { vindex: 0 } } });
+failNavCity.editVisit({ currentTarget: { dataset: { vindex: 0 } } });
+failNavCity.goAdd();
+failNavCity.goPoster();
+const yearNavFlip = instantiate(flipbookConfig);
+yearNavFlip.onLoad({ mode: 'year', year: '2025' });
+yearNavFlip.openPoster();
+const monthNavFlip = instantiate(flipbookConfig);
+monthNavFlip.onLoad({ mode: 'month', month: '2025-08' });
+monthNavFlip.openPoster();
+wx.navigateTo = origNavForFail;
+const failNavTitles = toasts.slice(failNavToastsBefore).map((t) => t.title);
+check('city and flipbook navigation failures show toasts',
+  failNavCount === 6 &&
+    failNavTitles.join('|') === '编辑页暂时不可用|添加页暂时不可用|添加页暂时不可用|海报暂时不可用|海报暂时不可用|海报暂时不可用',
+  JSON.stringify({ count: failNavCount, titles: failNavTitles }));
+
+// —— 备份导入：误选超大文件在读入前直接拒绝，不卡死 JS 线程 ——
+const origGetFsForBig = wx.getFileSystemManager;
+let bigReadCalled = false;
+wx.getFileSystemManager = () => ({
+  readFileSync() { bigReadCalled = true; return '{}'; },
+  statSync() { return { size: 99 * 1024 * 1024 }; }
+});
+const bigBackup = instantiate(backupConfig);
+bigBackup.setData({ importing: true });
+const bigModalsBefore = modals.length;
+bigBackup.readBackup('/tmp/huge.json', 11 * 1024 * 1024);
+check('backup import rejects oversized file before reading',
+  !bigReadCalled && bigBackup.data.importing === false &&
+    modals.length === bigModalsBefore + 1 && modals[modals.length - 1].title === '文件过大',
+  JSON.stringify({ read: bigReadCalled, importing: bigBackup.data.importing, modal: modals[modals.length - 1] && modals[modals.length - 1].title }));
+const statBigBackup = instantiate(backupConfig);
+statBigBackup.setData({ importing: true });
+bigReadCalled = false;
+const statModalsBefore = modals.length;
+statBigBackup.readBackup('/tmp/huge-stat.json');
+wx.getFileSystemManager = origGetFsForBig;
+check('backup import falls back to stat size when file size is missing',
+  !bigReadCalled && statBigBackup.data.importing === false &&
+    modals.length === statModalsBefore + 1 && modals[modals.length - 1].title === '文件过大',
+  JSON.stringify({ read: bigReadCalled, importing: statBigBackup.data.importing, modal: modals[modals.length - 1] && modals[modals.length - 1].title }));
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;

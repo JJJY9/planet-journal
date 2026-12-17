@@ -279,7 +279,7 @@ Page({
             tempFilePath: f.tempFilePath,
             thumbTempFilePath: f.thumbTempFilePath || '',
             duration: Math.round(duration),
-            durationText: photoUtil.formatDuration(duration),
+            durationText: Math.round(duration) > 0 ? photoUtil.formatDuration(duration) : '',
             size: size
           });
         }

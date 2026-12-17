@@ -386,6 +386,7 @@ Page({
         title: '导出到手机相册',
         content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。',
         confirmText: '导出',
+        fail: release,
       success: (res) => {
         if (!res.confirm || stopped()) {
           release();

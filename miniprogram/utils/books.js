@@ -36,12 +36,16 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
       if (resolved && resolved.code === provinceCode) pref = prefectureOf(provinceCode, resolved.name);
     }
     // 境外/未归类书名去掉首尾空白：封面键、翻页手账路径与最近翻看校验都按 trim 后的书名比对
-    const name = pref ? pref.name : (String(visit.place || '').trim() || '旅行');
+    const trimmedPlace = String(visit.place || '').trim();
+    const placeValue = pref ? pref.name : trimmedPlace;
+    const name = placeValue || '旅行';
     const key = bookCover.keyForBook(visit.countryId, provinceCode, name);
     if (!map[key]) {
       map[key] = {
         key: key,
         name: name,
+        // 原始地点（空地点小书回退展示为「旅行」），书架打开翻页手账按它查询而不是展示名
+        place: placeValue,
         provinceCode: provinceCode,
         provinceName: province ? province.name : (visit.countryZh || ''),
         countryId: visit.countryId || '156',

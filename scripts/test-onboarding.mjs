@@ -40,6 +40,9 @@ global.wx.setStorageSync = () => {
 onboarding.markWelcomed();
 onboarding.markMediaPrimer();
 check('failed writes do not throw', true);
+check('welcome stays seen for this session when write fails',
+  onboarding.hasWelcomed() === true && onboarding.hasMediaPrimer() === false,
+  JSON.stringify({ welcomed: onboarding.hasWelcomed(), media: onboarding.hasMediaPrimer() }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

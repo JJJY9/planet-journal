@@ -255,7 +255,8 @@ Page({
     const place = decode(options.place);
     const explicitProvince = chinaUtil.validProvinceCode(decode(options.provinceCode));
     const province = chinaUtil.provinceForVisit({ countryId: countryId, place: place, provinceCode: explicitProvince });
-    const provinceCode = explicitProvince || (province ? province.code : '');
+    // 与翻页手账/城市页同一口径：地名能明确归位时以解析结果为准，分享/深链里过期或错写的省码不能把海报过滤成空图
+    const provinceCode = province ? province.code : (explicitProvince || '');
     const lon = options.lon != null && options.lon !== '' ? Number(options.lon) : null;
     const lat = options.lat != null && options.lat !== '' ? Number(options.lat) : null;
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储；
@@ -930,6 +931,17 @@ Page({
       title: (this.data.place || '我的') + ' · 星球手账',
       path: path,
       imageUrl: this.data.posterPath || undefined
+    };
+  },
+
+  onShareTimeline() {
+    const shared = this.onShareAppMessage();
+    const path = shared.path || '';
+    const index = path.indexOf('?');
+    return {
+      title: shared.title,
+      query: index >= 0 ? path.slice(index + 1) : '',
+      imageUrl: shared.imageUrl
     };
   }
 });

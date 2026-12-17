@@ -53,11 +53,11 @@
       <view class="label">视频 <text class="label-sub">本次 {{videos.length}} / {{videoLimit}}</text></view>
       <view class="video-grid">
         <view class="video-item" wx:for="{{videos}}" wx:key="tempFilePath" data-index="{{index}}" bindtap="previewVideos"
-          aria-role="button" aria-label="预览视频 {{item.durationText}}">
+          aria-role="button" aria-label="预览视频{{item.durationText ? ' ' + item.durationText : ''}}">
           <image class="video-thumb" src="{{item.thumbTempFilePath}}" mode="aspectFill" lazy-load="{{true}}" wx:if="{{item.thumbTempFilePath}}" />
           <view class="video-thumb video-placeholder" wx:else>▶</view>
           <view class="video-play">▶</view>
-          <view class="video-time">{{item.durationText}}</view>
+          <view class="video-time" wx:if="{{item.durationText}}">{{item.durationText}}</view>
           <view class="video-del" data-index="{{index}}" catchtap="removeVideo" aria-role="button" aria-label="移除第 {{index + 1}} 段视频">×</view>
         </view>
         <view class="video-add" wx:if="{{videos.length < videoLimit}}" bindtap="chooseVideos" aria-role="button" aria-label="添加视频">

@@ -847,12 +847,18 @@ Page({
     const guest = this.fromShare ? '&from=share' : '';
     if (this.mode === 'year') {
       if (!this.year) return;
-      wx.navigateTo({ url: '/pages/poster/index?year=' + this.year + guest });
+      wx.navigateTo({
+        url: '/pages/poster/index?year=' + this.year + guest,
+        fail: () => wx.showToast({ title: '海报暂时不可用', icon: 'none' })
+      });
       return;
     }
     if (this.mode === 'month') {
       if (!this.month) return;
-      wx.navigateTo({ url: '/pages/poster/index?month=' + encodeURIComponent(this.month) + guest });
+      wx.navigateTo({
+        url: '/pages/poster/index?month=' + encodeURIComponent(this.month) + guest,
+        fail: () => wx.showToast({ title: '海报暂时不可用', icon: 'none' })
+      });
       return;
     }
     const q = this.query;
