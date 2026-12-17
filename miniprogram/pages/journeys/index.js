@@ -35,6 +35,16 @@ function normalizeQuery(text) {
   return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
 }
 
+// 从旅行统计等入口带 ?q= 关键词打开：解码失败回退原始串，超长关键词截断，空白视为未传
+function decodeQuery(value) {
+  if (value == null) return '';
+  let text = String(value);
+  try {
+    text = decodeURIComponent(text);
+  } catch (e) {}
+  return text.trim().slice(0, 60);
+}
+
 // 照片路径可能是 constructor / __proto__ 等原型键（恢复备份带来），读缩略图只认自有属性。
 function ownText(map, key) {
   if (!map || typeof map !== 'object' || key === null || key === undefined) return '';
@@ -61,6 +71,9 @@ Page({
   onLoad(options) {
     options = options || {};
     this.fromShare = options.from === 'share';
+    // 关键词只取一次：用户清空搜索后返回本页不再被重新填回
+    const q = decodeQuery(options.q);
+    if (q) this.pendingQuery = q;
   },
 
   onShow() {
@@ -165,6 +178,11 @@ Page({
       guest: !!this.fromShare && list.length === 0,
       readOnly: !!this.fromShare
     });
+    if (this.pendingQuery) {
+      const q = this.pendingQuery;
+      this.pendingQuery = '';
+      this.setData({ query: q });
+    }
     this.render();
   },
 

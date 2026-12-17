@@ -1119,6 +1119,89 @@ check('guest journeys refuses edit',
     toasts[toasts.length - 1].title.indexOf('只读') >= 0,
   JSON.stringify(toasts[toasts.length - 1]));
 
+// —— 旅行统计榜单跳转：省份 → 省份页、城市 → 城市相册、境外国家 → 按国家名搜索旅程列表；访客透传 from=share ——
+storage[store.KEY] = [
+  { id: 'rk-1', countryId: '156', countryZh: '中国', place: '杭州市', provinceCode: '02', date: '2025-08-12', photos: ['local://photos/a.jpg'], videos: [], createdAt: 3 },
+  { id: 'rk-2', countryId: '392', countryZh: '日本', place: '东京', date: '2025-08-15', photos: ['local://photos/b.jpg'], videos: [], createdAt: 2 },
+  { id: 'rk-3', countryId: '392', countryZh: '日本', place: '京都', date: '2025-08-16', photos: [], videos: [], createdAt: 1 }
+];
+const rankInsights = instantiate(insightsConfig);
+rankInsights.onLoad({});
+rankInsights.onShow();
+const rankCountry = (rankInsights.data.stats.topCountries || []).find((c) => c.name === '浙江');
+const rankCity = (rankInsights.data.stats.topCities || []).find((c) => c.name === '东京');
+const rankPref = (rankInsights.data.stats.topCities || []).find((c) => c.name === '杭州');
+check('insights rankings carry navigation fields',
+  !!rankCountry && rankCountry.kind === 'province' && rankCountry.code === '02' &&
+    !!rankPref && rankPref.kind === 'city' && rankPref.provinceCode === '02' && rankPref.countryId === '156' &&
+    !!rankCity && rankCity.kind === 'city' && rankCity.countryId === '392' &&
+    (rankInsights.data.stats.topCountries || []).find((c) => c.name === '日本').kind === 'country',
+  JSON.stringify({ country: rankCountry, pref: rankPref, city: rankCity }));
+const beforeRankNav = navUrls.length;
+rankInsights.openRank({ currentTarget: { dataset: { kind: 'province', code: '02' } } });
+rankInsights.openRank({ currentTarget: { dataset: { kind: 'province', code: '' } } });
+rankInsights.openRank({ currentTarget: { dataset: { kind: 'city', country: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', lon: '120.204', lat: '30.248' } } });
+rankInsights.openRank({ currentTarget: { dataset: { kind: 'city', country: '392', countryZh: '日本', place: '东京', provinceCode: '', prefecture: '', lon: '', lat: '' } } });
+rankInsights.openRank({ currentTarget: { dataset: { kind: 'city', country: '156', countryZh: '中国', place: '北京', provinceCode: '22', prefecture: '北京', lon: 'abc', lat: 'NaN' } } });
+rankInsights.openRank({ currentTarget: { dataset: { kind: 'country', code: '392', name: '日本' } } });
+rankInsights.openRank({ currentTarget: { dataset: { kind: 'country', name: '未知国家' } } });
+rankInsights.openRank({ currentTarget: { dataset: {} } });
+const rankUrls = navUrls.slice(beforeRankNav);
+check('insights rank click opens province page and city album with valid coords only',
+  rankUrls.length === 6 &&
+    rankUrls[0] === '/pages/province/index?code=02' &&
+    rankUrls[1].indexOf('/packageCity/pages/city/index?countryId=156&place=%E6%9D%AD%E5%B7%9E&countryZh=%E4%B8%AD%E5%9B%BD&provinceCode=02&prefecture=%E6%9D%AD%E5%B7%9E&lon=120.204&lat=30.248') === 0 &&
+    rankUrls[2].indexOf('/packageCity/pages/city/index?countryId=392&place=%E4%B8%9C%E4%BA%AC&countryZh=%E6%97%A5%E6%9C%AC&provinceCode=&prefecture=') === 0 &&
+    rankUrls[2].indexOf('lon=') < 0 && rankUrls[2].indexOf('lat=') < 0 &&
+    rankUrls[3].indexOf('/packageCity/pages/city/index?countryId=156') === 0 &&
+    rankUrls[3].indexOf('lon=') < 0 && rankUrls[3].indexOf('lat=') < 0,
+  JSON.stringify(rankUrls));
+check('insights foreign country click searches journeys and unknown country opens unfiltered list',
+  rankUrls[4] === '/pages/journeys/index?q=%E6%97%A5%E6%9C%AC' && rankUrls[5] === '/pages/journeys/index',
+  JSON.stringify(rankUrls.slice(4)));
+const ownRankInsights = instantiate(insightsConfig);
+ownRankInsights.onLoad({ from: 'share' });
+ownRankInsights.onShow();
+const beforeOwnRankNav = navUrls.length;
+ownRankInsights.openRank({ currentTarget: { dataset: { kind: 'province', code: '02' } } });
+ownRankInsights.openRank({ currentTarget: { dataset: { kind: 'city', country: '392', countryZh: '日本', place: '东京', provinceCode: '', prefecture: '' } } });
+ownRankInsights.openRank({ currentTarget: { dataset: { kind: 'country', name: '日本' } } });
+ownRankInsights.openRank({ currentTarget: { dataset: { kind: 'country', name: '未知国家' } } });
+const ownRankUrls = navUrls.slice(beforeOwnRankNav);
+check('guest insights rank clicks keep visitor mode',
+  ownRankUrls.length === 4 &&
+    ownRankUrls[0].indexOf('/pages/province/index?code=02&from=share') === 0 &&
+    ownRankUrls[1].indexOf('/packageCity/pages/city/index') === 0 && ownRankUrls[1].indexOf('from=share') >= 0 &&
+    ownRankUrls[2] === '/pages/journeys/index?q=%E6%97%A5%E6%9C%AC&from=share' &&
+    ownRankUrls[3] === '/pages/journeys/index?from=share',
+  JSON.stringify(ownRankUrls));
+
+// —— 旅程列表 ?q= 关键词预填（统计榜单等入口跳转）：第一次加载过滤，清零后返回不再被填回，非法编码回退原始串 ——
+const qJourneys = instantiate(journeysConfig);
+qJourneys.onLoad({ q: encodeURIComponent('日本') });
+qJourneys.onShow();
+const qItems = qJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+check('journeys ?q= prefills query and filters list',
+  qJourneys.data.query === '日本' && qJourneys.data.total === 2 && qItems.length === 2 &&
+    qItems.map((item) => item.id).sort().join(',') === 'rk-2,rk-3',
+  JSON.stringify({ query: qJourneys.data.query, total: qJourneys.data.total, ids: qItems.map((item) => item.id) }));
+qJourneys.clearQuery();
+qJourneys.onShow();
+check('journeys ?q= prefill applied only once',
+  qJourneys.data.query === '' && qJourneys.data.total === 3,
+  JSON.stringify({ query: qJourneys.data.query, total: qJourneys.data.total }));
+const blankQJourneys = instantiate(journeysConfig);
+blankQJourneys.onLoad({ q: '%20%20' });
+blankQJourneys.onShow();
+check('journeys blank ?q= is ignored', blankQJourneys.data.query === '' && blankQJourneys.data.total === 3,
+  JSON.stringify({ query: blankQJourneys.data.query, total: blankQJourneys.data.total }));
+const badQJourneys = instantiate(journeysConfig);
+badQJourneys.onLoad({ q: '%E0%A4%A' });
+badQJourneys.onShow();
+check('journeys invalid ?q= encoding falls back to raw text',
+  badQJourneys.data.query === '%E0%A4%A' && badQJourneys.data.total === 0 && badQJourneys.data.loaded === true,
+  JSON.stringify({ query: badQJourneys.data.query, total: badQJourneys.data.total }));
+
 // —— 访客在分享进入的页面里记录了自己的旅程后，各分享页都退出访客视图（不只首页） ——
 const guestOwnTrip = {
   id: 'visit-guest-joined-page', countryId: '156', countryZh: '中国', place: '南京',

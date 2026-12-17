@@ -45,17 +45,33 @@ function longestStreak(years) {
   return best;
 }
 
-function topEntries(map, max, keyName) {
+function topEntries(map, max) {
   const list = Object.keys(map).map((key) => map[key]);
   list.sort((a, b) => b.journeys - a.journeys || b.photos - a.photos || b.count - a.count);
-  return list.slice(0, max).map((entry, index) => ({
-    rank: index + 1,
-    name: entry.name,
-    journeys: entry.journeys,
-    photos: entry.photos,
-    videos: entry.videos,
-    percent: 0
-  }));
+  return list.slice(0, max).map((entry, index) => {
+    const item = {
+      rank: index + 1,
+      name: entry.name,
+      journeys: entry.journeys,
+      photos: entry.photos,
+      videos: entry.videos,
+      percent: 0,
+      // 榜单行可点击跳转：kind 决定去向（province → 省份页、city → 城市页、country → 旅程搜索）
+      kind: entry.kind || '',
+      code: entry.code || ''
+    };
+    // 只把跳转需要的字段带到页面，境外国家名里不含可定位编码
+    const navFields = ['countryId', 'countryZh', 'place', 'provinceCode', 'prefecture', 'lon', 'lat'];
+    for (let i = 0; i < navFields.length; i++) {
+      if (entry[navFields[i]] !== undefined) item[navFields[i]] = entry[navFields[i]];
+    }
+    return item;
+  });
+}
+
+// 地级市榜单跳转城市页时带上地级市坐标：入口数据缺坐标或坐标非有限数值时不带
+function finiteCoord(value) {
+  return typeof value === 'number' && isFinite(value) ? value : null;
 }
 
 const chinaUtil = require('./china');
@@ -95,7 +111,7 @@ function buildInsights(visits) {
       const countryKey = 'P:' + province.code;
       const countryName = province.name;
       if (!countries[countryKey]) {
-        countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
+        countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0, kind: 'province', code: province.code };
       }
       countries[countryKey].journeys++;
       countries[countryKey].count++;
@@ -106,7 +122,15 @@ function buildInsights(visits) {
       if (prefecture) {
         const cityKey = countryKey + '|' + prefecture.name;
         if (!cities[cityKey]) {
-          cities[cityKey] = { name: prefecture.name, journeys: 0, photos: 0, videos: 0, count: 0 };
+          const prefEntry = chinaUtil.prefectureByName(province.code, prefecture.name);
+          const lon = prefEntry ? finiteCoord(prefEntry.lon) : null;
+          const lat = prefEntry ? finiteCoord(prefEntry.lat) : null;
+          cities[cityKey] = {
+            name: prefecture.name, journeys: 0, photos: 0, videos: 0, count: 0,
+            kind: 'city', countryId: '156', countryZh: '中国',
+            place: prefecture.name, provinceCode: province.code, prefecture: prefecture.name,
+            lon: lon, lat: lat
+          };
         }
         cities[cityKey].journeys++;
         cities[cityKey].count++;
@@ -119,7 +143,7 @@ function buildInsights(visits) {
       const place = textOf(visit.place).trim();
       const cityKey = countryKey + '|' + place;
       if (!countries[countryKey]) {
-        countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
+        countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0, kind: 'country', code: countryId };
       }
       countries[countryKey].journeys++;
       countries[countryKey].count++;
@@ -127,7 +151,11 @@ function buildInsights(visits) {
       countries[countryKey].videos += videoCount;
       if (place) {
         if (!cities[cityKey]) {
-          cities[cityKey] = { name: place, journeys: 0, photos: 0, videos: 0, count: 0 };
+          cities[cityKey] = {
+            name: place, journeys: 0, photos: 0, videos: 0, count: 0,
+            kind: 'city', countryId: countryId, countryZh: countryName,
+            place: place, provinceCode: '', prefecture: '', lon: null, lat: null
+          };
         }
         cities[cityKey].journeys++;
         cities[cityKey].count++;

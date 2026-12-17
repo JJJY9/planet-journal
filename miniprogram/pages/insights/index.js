@@ -1,6 +1,20 @@
 const store = require('../../utils/store');
 const insightsUtil = require('../../utils/insights');
 
+function textOf(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+// 榜单数据里的坐标经 WXML 序列化后可能是数字或数字字符串：只认有限数值，脏值不带进城市页链接
+function numOrNull(value) {
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value.trim());
+    return isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 Page({
   data: {
     stats: null,
@@ -91,6 +105,49 @@ Page({
       url: '/pages/flipbook/index?mode=year&year=' + year + (this.fromShare ? '&from=share' : ''),
       fail: () => wx.showToast({ title: '年度手账暂时不可用', icon: 'none' })
     });
+  },
+
+  // 榜单跳转：省份 → 省份页；城市（境内地级市/境外城市）→ 城市相册；境外国家 → 旅程列表按国家名搜索
+  openRank(e) {
+    const d = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const kind = textOf(d.kind);
+    const share = this.fromShare ? '&from=share' : '';
+    if (kind === 'province') {
+      const code = textOf(d.code);
+      if (!code) return;
+      wx.navigateTo({
+        url: '/pages/province/index?code=' + encodeURIComponent(code) + share,
+        fail: () => wx.showToast({ title: '省份页暂时不可用', icon: 'none' })
+      });
+      return;
+    }
+    if (kind === 'city') {
+      const place = textOf(d.place);
+      let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(textOf(d.country)) +
+        '&place=' + encodeURIComponent(place) +
+        '&countryZh=' + encodeURIComponent(textOf(d.countryZh)) +
+        '&provinceCode=' + encodeURIComponent(textOf(d.provinceCode)) +
+        '&prefecture=' + encodeURIComponent(textOf(d.prefecture));
+      const lon = numOrNull(d.lon);
+      const lat = numOrNull(d.lat);
+      if (place.trim() && lon !== null && lat !== null) url += '&lon=' + lon + '&lat=' + lat;
+      wx.navigateTo({
+        url: url + share,
+        fail: () => wx.showToast({ title: '城市页暂时不可用', icon: 'none' })
+      });
+      return;
+    }
+    if (kind === 'country') {
+      const name = textOf(d.name).trim();
+      let url = '/pages/journeys/index';
+      // 缺国家名的旅程在榜单里显示「未知国家」：搜索它匹配不到任何旅程，直接打开全部旅程
+      if (name && name !== '未知国家') url += '?q=' + encodeURIComponent(name);
+      if (this.fromShare) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'from=share';
+      wx.navigateTo({
+        url: url,
+        fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+      });
+    }
   },
 
   onShareAppMessage() {

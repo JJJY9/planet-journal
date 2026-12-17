@@ -61,23 +61,33 @@
 
     <view class="section" wx:if="{{stats.topCountries.length}}">
       <view class="section-title">去得最多的省份</view>
-      <view class="rank-row" wx:for="{{stats.topCountries}}" wx:for-item="item" wx:key="rank">
+      <view class="rank-row" wx:for="{{stats.topCountries}}" wx:for-item="item" wx:key="rank"
+        data-kind="{{item.kind}}" data-code="{{item.code}}" data-name="{{item.name}}"
+        bindtap="openRank" aria-role="{{item.kind ? 'button' : ''}}"
+        aria-label="{{item.name}}，{{item.journeys}} 段旅程，{{item.photos}} 张照片{{item.kind === 'province' ? '，点击进入省份' : (item.kind === 'country' ? '，点击查看相关旅程' : '')}}">
         <text class="rank-num">{{item.rank}}</text>
         <view class="rank-body">
           <view class="rank-head"><text class="rank-name">{{item.name}}</text><text class="rank-count">{{item.journeys}} 段</text></view>
           <view class="rank-bar"><view class="rank-fill" style="width: {{item.percent}}%"></view></view>
         </view>
+        <text class="rank-chev" wx:if="{{item.kind}}">›</text>
       </view>
     </view>
 
     <view class="section" wx:if="{{stats.topCities.length}}">
       <view class="section-title">去得最多的城市</view>
-      <view class="rank-row" wx:for="{{stats.topCities}}" wx:for-item="item" wx:key="rank">
+      <view class="rank-row" wx:for="{{stats.topCities}}" wx:for-item="item" wx:key="rank"
+        data-kind="{{item.kind}}" data-country="{{item.countryId}}" data-country-zh="{{item.countryZh}}"
+        data-place="{{item.place}}" data-province-code="{{item.provinceCode}}" data-prefecture="{{item.prefecture}}"
+        data-lon="{{item.lon}}" data-lat="{{item.lat}}"
+        bindtap="openRank" aria-role="{{item.kind ? 'button' : ''}}"
+        aria-label="{{item.name}}，{{item.journeys}} 段旅程，{{item.photos}} 张照片{{item.kind ? '，点击进入城市相册' : ''}}">
         <text class="rank-num">{{item.rank}}</text>
         <view class="rank-body">
           <view class="rank-head"><text class="rank-name">{{item.name}}</text><text class="rank-count">{{item.journeys}} 段 · {{item.photos}} 张照片</text></view>
           <view class="rank-bar city"><view class="rank-fill city" style="width: {{item.percent}}%"></view></view>
         </view>
+        <text class="rank-chev" wx:if="{{item.kind}}">›</text>
       </view>
     </view>
 
