@@ -535,7 +535,8 @@ Page({
           // 补充模式地点输入框锁定，境外/未归类旅程也不参与中国省份归属：沿用原归属与坐标，
           // 不能按新旅程重新解析，否则未归类的国内地点或境外遗留旅程会被清成 null
           attribution = {
-            provinceCode: textOf(appendVisit.provinceCode),
+            // 异常存储里的数值省码（如 33）按 codeText 转成字符串保留，不能被 textOf 丢成空串
+            provinceCode: chinaUtil.codeText(appendVisit.provinceCode),
             prefecture: textOf(appendVisit.prefecture),
             // 异常存储里的坐标（NaN、脏字符串、对象）不再原样写回，只保留有限数值
             lon: numOrNull(appendVisit.lon),

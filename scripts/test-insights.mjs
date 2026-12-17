@@ -279,5 +279,16 @@ check('Taiwan city top entry carries Taiwan country id/name like province page',
     !!hzRank && hzRank.countryId === '156' && hzRank.countryZh === '中国',
   JSON.stringify(taiwanCityNav.topCities));
 
+// 境外国家名 countryZh 是纯空白时回退到 countryEn，两者都空/空白才显示「未知国家」
+const blankCountryZh = insights.buildInsights([
+  { countryId: '392', countryZh: '  ', countryEn: ' Japan ', place: '东京', date: '2025-05-01' },
+  { countryId: '250', countryZh: ' ', countryEn: '   ', place: '巴黎', date: '2025-05-02' }
+]);
+check('foreign country name ignores whitespace-only countryZh',
+  blankCountryZh.topCountries.find((c) => c.code === '392').name === 'Japan' &&
+    blankCountryZh.topCountries.find((c) => c.code === '250').name === '未知国家' &&
+    blankCountryZh.topCities.find((c) => c.name === '东京').countryZh === 'Japan',
+  JSON.stringify(blankCountryZh.topCountries));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

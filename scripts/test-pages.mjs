@@ -1893,6 +1893,24 @@ check('append mode keeps unclassified domestic visit coordinates',
 foreignAppend.onUnload();
 unmappedAppend.onUnload();
 
+// —— 补充旅程地点未改：异常存储里的数值省码按 codeText 保留，不被清成空串导致省份归属丢失 ——
+storage[store.KEY] = [
+  { id: 'num-pc-append', countryId: '156', countryZh: '中国', place: '解放碑', date: '2024-07-01', note: '', lon: 106.583, lat: 29.563,
+    provinceCode: 33, prefecture: '重庆', photos: [], videos: [], createdAt: 3 }
+];
+const numPcAppend = instantiate(addConfig);
+numPcAppend.onLoad({ visitId: 'num-pc-append' });
+numPcAppend.setData({ note: '补一句' });
+numPcAppend.save();
+const numPcStored = (storage[store.KEY] || []).find((v) => v.id === 'num-pc-append');
+check('append mode keeps numeric provinceCode as string instead of dropping it',
+  numPcAppend.data.placeLocked === true &&
+    numPcStored && numPcStored.note === '补一句' &&
+    numPcStored.provinceCode === '33' && numPcStored.prefecture === '重庆' &&
+    numPcStored.lon === 106.583 && numPcStored.lat === 29.563,
+  JSON.stringify(numPcStored));
+numPcAppend.onUnload();
+
 // —— 补充模式兜底异常存储：非数组 photos/videos 与数字/对象地点备注不再崩溃或把数组写成字符串 ——
 storage[store.KEY] = [
   { id: 'odd-append', countryId: '156', countryZh: '中国', place: 123, date: '2024-06-01', note: { text: 'x' }, photos: 'local://photos/old.jpg', videos: {}, createdAt: 9 }
@@ -3285,6 +3303,58 @@ check('re-importing same backup does not claim missing media was removed',
     remoteAgainModal.content.indexOf('跳过 1 段本机已有的旅程') >= 0 &&
     remoteAgainModal.content.indexOf('已从记录中移除') < 0,
   JSON.stringify(remoteAgainModal && { title: remoteAgainModal.title, content: remoteAgainModal.content }));
+
+// —— 恢复含改过的旧世界版示例的旧备份：转成用户旅程入库，不再触发旧版迁移把 10 段中国版示例补回来 ——
+storage[store.KEY] = [];
+const legacyTouchedText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [{
+    id: 'seed-jp-kyoto', countryId: '392', countryZh: '日本', countryEn: 'Japan', place: '京都', date: '2025-08-12',
+    note: '我改过的京都', lon: 135.7681, lat: 35.0116, photos: ['/images/seed/bamboo.jpg'], videos: [], createdAt: 1754966400000
+  }]
+});
+wx.getFileSystemManager = () => ({ readFileSync() { return legacyTouchedText; } });
+const legacyTouchedPage = instantiate(backupConfig);
+legacyTouchedPage.readBackup('/tmp/legacy-touched.json');
+wx.getFileSystemManager = origGetFs;
+const legacyTouchedModal = modals[modals.length - 1];
+const legacyTouchedStored = store.storedVisits();
+const legacyTouchedAdopted = legacyTouchedStored[0] || {};
+check('restoring edited legacy-world seed does not reseed china demo journeys',
+  legacyTouchedModal && legacyTouchedModal.title === '备份已恢复' &&
+    legacyTouchedModal.content.indexOf('新增 1 段旅程') >= 0 &&
+    legacyTouchedStored.length === 1 &&
+    legacyTouchedAdopted.id.indexOf('visit-') === 0 && legacyTouchedAdopted.convertedFromSeed === true &&
+    legacyTouchedAdopted.convertedFromId === 'seed-jp-kyoto' && legacyTouchedAdopted.note === '我改过的京都' &&
+    store.all().length === 1 && !store.all().some((v) => v.id.indexOf('seed-') === 0),
+  JSON.stringify({ modal: legacyTouchedModal && legacyTouchedModal.content,
+    stored: legacyTouchedStored.map((v) => [v.id, v.convertedFromId]) }));
+
+// —— 恢复含未改动示例的备份：弹窗把忽略的示例旅程与跳过本机已有旅程分开说明 ——
+store.clear();
+const skippedSeedBackupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [
+    { id: 'seed-cn-beijing', countryId: '156', countryZh: '中国', countryEn: 'China', place: '北京', date: '2025-08-12',
+      note: '故宫与胡同', lon: 116.4074, lat: 39.9042,
+      photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg', '/images/seed/fields.jpg'], videos: [], createdAt: 1754966400000 },
+    { id: 'own-after-clear-restore', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
+  ]
+});
+wx.getFileSystemManager = () => ({ readFileSync() { return skippedSeedBackupText; } });
+const skippedSeedPage = instantiate(backupConfig);
+skippedSeedPage.readBackup('/tmp/skipped-seed.json');
+wx.getFileSystemManager = origGetFs;
+const skippedSeedModal = modals[modals.length - 1];
+check('restore notice lists ignored untouched samples instead of claiming they exist locally',
+  skippedSeedModal && skippedSeedModal.title === '备份已恢复' &&
+    skippedSeedModal.content.indexOf('新增 1 段旅程') >= 0 &&
+    skippedSeedModal.content.indexOf('忽略 1 段未改动的示例旅程') >= 0 &&
+    skippedSeedModal.content.indexOf('本机已有的旅程') < 0 &&
+    store.storedVisits().length === 1 && store.storedVisits()[0].id === 'own-after-clear-restore',
+  JSON.stringify(skippedSeedModal && { title: skippedSeedModal.title, content: skippedSeedModal.content }));
 
 // —— 备份恢复：个人资料写入失败时如实提示，不谎报已恢复 ——
 const profileFailBackupText = JSON.stringify({
