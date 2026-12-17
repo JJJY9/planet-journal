@@ -260,6 +260,30 @@ check('isTap custom threshold', map.isTap({ x: 0, y: 0 }, { x: 5, y: 0 }, 4) ===
 check('touchPoint prefers canvas x/y', JSON.stringify(map.touchPoint({ changedTouches: [{ x: 3, y: 4 }] }, { left: 100, top: 200 })) === JSON.stringify({ x: 3, y: 4 }));
 check('touchPoint falls back to rect', JSON.stringify(map.touchPoint({ touches: [{ clientX: 120, clientY: 230 }] }, { left: 100, top: 200 })) === JSON.stringify({ x: 20, y: 30 }));
 check('touchPoint empty event safe', map.touchPoint(null) === null && map.touchPoint({ touches: [] }) === null);
+check('snapshotTouch keeps x/y and client fallback',
+  JSON.stringify(map.snapshotTouch({ touches: [{ x: 3, y: 4, clientX: 9, clientY: 9 }] })) === JSON.stringify({ x: 3, y: 4, clientX: 9, clientY: 9 }) &&
+  JSON.stringify(map.snapshotTouch({ changedTouches: [{ pageX: 12, pageY: 34 }] })) === JSON.stringify({ x: undefined, y: undefined, clientX: 12, clientY: 34 }),
+  JSON.stringify(map.snapshotTouch({ changedTouches: [{ pageX: 12, pageY: 34 }] })));
+check('touchPointOf uses same rect for start and end',
+  JSON.stringify(map.touchPointOf({ clientX: 120, clientY: 30 }, { left: 100, top: 10 })) === JSON.stringify({ x: 20, y: 20 }));
+
+const spreadSrc = [
+  { x: 10, y: 10, name: '博尔塔拉' },
+  { x: 10, y: 10, name: '双河' },
+  { x: 60, y: 40, name: '成都' },
+  { x: 70.4, y: 40, name: '近邻' }
+];
+const spreadOut = map.spreadOverlap(spreadSrc);
+check('spreadOverlap separates exactly overlapping points and keeps others',
+  spreadOut.length === 4 &&
+    spreadOut[0].x === 10 && spreadOut[0].y === 10 &&
+    Math.hypot(spreadOut[1].x - spreadOut[0].x, spreadOut[1].y - spreadOut[0].y) >= 5 &&
+    spreadOut[1].name === '双河' &&
+    spreadOut[2].x === 60 && spreadOut[2].y === 40 &&
+    spreadOut[3].x === 70.4 && spreadOut[3].y === 40 &&
+    spreadSrc[1].x === 10,
+  JSON.stringify(spreadOut));
+check('spreadOverlap empty safe', map.spreadOverlap(null).length === 0 && map.spreadOverlap([]).length === 0);
 
 global.wx = { vibrateShort() {} };
 function loadComponent(path) {
@@ -344,6 +368,36 @@ chinaMap.onTouch({ touches: [], changedTouches: [{ clientX: 43, clientY: 43 }] }
 check('china-map falls back to canvas rect when touch has no x/y',
   chinaMap.events.length === 1 && chinaMap.events[0].detail.code === '22',
   JSON.stringify(chinaMap.events));
+
+// 页面滚动后初始化时测的画布 rect.top 已失效：触摸缺少 x/y 时必须现测 rect，
+// 起止两点用同一份新 rect 换算；旧 rect 会把落点整体偏移导致点不中或误判拖动。
+const pmFresh = makeInstance(loadComponent('../miniprogram/components/province-map/index.js'));
+pmFresh.hitAreas = [{ x: 20, y: 20, radius: 14, city: '成都' }];
+pmFresh.rect = { left: 100, top: 50 };
+let pmFreshQueries = 0;
+pmFresh.createSelectorQuery = () => {
+  const q = {
+    select() { return q; },
+    boundingClientRect(cb) { pmFreshQueries++; cb({ left: 100, top: 10 }); return q; },
+    exec() {}
+  };
+  return q;
+};
+pmFresh.onTouchStart({ touches: [{ clientX: 120, clientY: 30 }] });
+pmFresh.onTouch({ touches: [], changedTouches: [{ clientX: 121, clientY: 31 }] });
+check('province-map re-measures canvas rect when touch lacks x/y',
+  pmFreshQueries === 1 && pmFresh.rect.top === 10 && pmFresh.events.length === 1 &&
+    pmFresh.events[0].detail.city === '成都',
+  JSON.stringify({ queries: pmFreshQueries, events: pmFresh.events }));
+pmFresh.events.length = 0;
+pmFresh.onTouchStart({ touches: [{ clientX: 120, clientY: 30 }] });
+pmFresh.onTouch({ touches: [], changedTouches: [{ clientX: 121, clientY: 70 }] });
+check('province-map still rejects drag after re-measuring rect', pmFresh.events.length === 0, JSON.stringify(pmFresh.events));
+pmFresh.events.length = 0;
+pmFresh.disposed = true;
+pmFresh.onTouchStart({ touches: [{ clientX: 120, clientY: 30 }] });
+pmFresh.onTouch({ touches: [], changedTouches: [{ clientX: 121, clientY: 31 }] });
+check('province-map async tap callback is dropped after detach', pmFresh.events.length === 0, JSON.stringify(pmFresh.events));
 
 // 港澳容差圈附近的城市光点：光点比港澳中心更近（如紧挨澳门的珠海）时选城市，否则保持港澳
 chinaMap.hitAreas = [
@@ -676,6 +730,53 @@ check('province-map hit areas follow active direction filter',
   pmAllFocus.hitAreas.length === 2 && pmNorthFocus.hitAreas.length === 1 &&
     pmNorthFocus.hitAreas[0].city.name === '成都',
   JSON.stringify({ all: pmAllFocus.hitAreas.length, north: pmNorthFocus.hitAreas.map((a) => a.city.name) }));
+
+// 中心坐标相同的两个城市（新疆博尔塔拉 / 双河）光点不能完全重叠，否则全国地图与省份地图都只能点中排在前面那个
+const cmDup = makeInstance(chinaDef);
+cmDup.width = 343;
+cmDup.height = 260;
+cmDup.data = Object.assign({}, chinaDef.data, {
+  cities: [
+    { name: '博尔塔拉', lon: 82.221, lat: 44.708, code: '13' },
+    { name: '双河', lon: 82.221, lat: 44.708, code: '13' }
+  ]
+});
+cmDup.ctx = provinceDrawCtx;
+cmDup.hitAreas = [{ code: '13', paths: [[[0, 0], [343, 0], [343, 260], [0, 260]]] }];
+cmDup.drawCities(provinceDrawCtx, map.makeView(map.BOUNDS, 343, 260, 8));
+const dupPts = cmDup.cityPoints || [];
+check('china-map spreads overlapping city dots',
+  dupPts.length === 2 && Math.hypot(dupPts[0].x - dupPts[1].x, dupPts[0].y - dupPts[1].y) >= 5,
+  JSON.stringify(dupPts));
+cmDup.events.length = 0;
+cmDup.onTouchStart(start([dupPts[1].x, dupPts[1].y]));
+cmDup.onTouch(end([dupPts[1].x, dupPts[1].y]));
+check('china-map shifted second city dot is tappable',
+  cmDup.events.length === 1 && cmDup.events[0].name === 'selectcity' && cmDup.events[0].detail.name === '双河',
+  JSON.stringify(cmDup.events));
+cmDup.events.length = 0;
+cmDup.onTouchStart(start([dupPts[0].x, dupPts[0].y]));
+cmDup.onTouch(end([dupPts[0].x, dupPts[0].y]));
+check('china-map first city dot stays tappable',
+  cmDup.events.length === 1 && cmDup.events[0].name === 'selectcity' && cmDup.events[0].detail.name === '博尔塔拉',
+  JSON.stringify(cmDup.events));
+
+const pmDup = makeInstance(provinceDef);
+pmDup.data = Object.assign({}, provinceDef.data, {
+  code: '13', color: '#FF7A18', focusDirection: 'all', reviewNumber: '', source: '',
+  cities: [
+    { name: '博尔塔拉', lon: 82.221, lat: 44.708, direction: 'north', visited: true },
+    { name: '双河', lon: 82.221, lat: 44.708, direction: 'north', visited: true }
+  ]
+});
+pmDup.ctx = provinceDrawCtx;
+pmDup.width = 200;
+pmDup.height = 160;
+pmDup.draw();
+check('province-map spreads overlapping city dots so both are tappable',
+  pmDup.hitAreas.length === 2 &&
+    Math.hypot(pmDup.hitAreas[0].x - pmDup.hitAreas[1].x, pmDup.hitAreas[0].y - pmDup.hitAreas[1].y) >= 5,
+  JSON.stringify(pmDup.hitAreas.map((a) => ({ name: a.city.name, x: a.x, y: a.y }))));
 restoreTimers();
 
 // —— 城市地图取景：三沙市管辖到南沙群岛（约 4°N），不能被全国主图 17.5°N 的南界裁掉 ——
