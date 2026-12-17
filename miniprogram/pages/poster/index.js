@@ -300,12 +300,13 @@ Page({
       });
     } else {
       raw = store.byPlace(source, countryId, place, lon, lat);
-      // 与翻页手账/我的小书分组口径一致：带省份编码的小书只收能归到该省的旅程（归不到省的大陆空地点旅程不算）；
-      // 无省份编码的空地点小书只收同样归不到省的旅程，台湾与大陆的空地点小书不再互相混入
+      // 与翻页手账/城市页/我的小书分组口径一致：带省份编码的小书只收能归到该省的旅程（归不到省的大陆空地点旅程不算）；
+      // 无省份编码的地点/空地点小书只收同样归不到省的旅程，跨省同名地点（鼓楼区）里能归到省的旅程
+      // 不能混进未归类的那一本，台湾与大陆的空地点小书也不再互相混入
       raw = raw.filter((visit) => {
         const resolved = chinaUtil.provinceForVisit(visit);
         if (provinceCode) return !!resolved && resolved.code === provinceCode;
-        return !!place || !resolved;
+        return !resolved;
       });
     }
     raw = store.byDateDesc(raw);
@@ -685,8 +686,12 @@ Page({
     ctx.fillStyle = theme.sub;
     ctx.font = L.subSize + 'px sans-serif';
     const measure = (value) => ctx.measureText(value).width;
-    // 副标题与页脚署名同样按画布宽度截断：超长地名/国家名/昵称不越过右边界压到角标
-    const subtitle = (this.data.countryZh || '') + (this.data.dateText ? ' · ' + this.data.dateText : '');
+    // 副标题与页脚署名同样按画布宽度截断：超长地名/国家名/昵称不越过右边界压到角标；
+    // 空片段不参与拼接，空地点/缺国家名时不画出「 · 2025.08」这类孤立分隔符
+    const subtitleParts = [];
+    if (this.data.countryZh) subtitleParts.push(this.data.countryZh);
+    if (this.data.dateText) subtitleParts.push(this.data.dateText);
+    const subtitle = subtitleParts.join(' · ');
     ctx.fillText(posterUtil.fitText(subtitle, maxTextWidth, measure), pad, L.subY);
 
     ctx.fillStyle = theme.accent;
@@ -801,8 +806,10 @@ Page({
     ctx.fillText('去过的地方，都会发光。', pad, L.footerY);
     ctx.fillStyle = theme.footerSub;
     ctx.font = L.footerSubSize + 'px sans-serif';
-    const footerSub = 'PLANET JOURNAL · ' + (this.data.place || '') +
-      (this.data.author ? ' · by ' + this.data.author : '');
+    const footerParts = ['PLANET JOURNAL'];
+    if (this.data.place) footerParts.push(this.data.place);
+    if (this.data.author) footerParts.push('by ' + this.data.author);
+    const footerSub = footerParts.join(' · ');
     ctx.fillText(posterUtil.fitText(footerSub, L.footerSubMaxWidth, measure), pad, L.footerSubY);
     ctx.textAlign = 'right';
     ctx.fillStyle = theme.mark;
