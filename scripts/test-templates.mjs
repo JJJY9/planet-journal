@@ -166,6 +166,10 @@ const requiredLabels = [
   ['pages/me/index.wxml', 'bindtap="exportAllMedia" aria-role="button"'],
   ['pages/me/index.wxml', 'aria-label="编辑个人资料，当前昵称 {{profileName}}，{{level}}"'],
   ['pages/welcome/index.wxml', 'class="skip" bindtap="skip" aria-role="button"'],
+  // 护照印章与幽灵章点按直达对应省份足迹页，读屏标签与实际去向一致
+  ['pages/passport/index.wxml', 'data-code="{{item.code}}" bindtap="openStamp" aria-role="button"'],
+  ['pages/passport/index.wxml', 'aria-label="{{item.zh}}印章，{{item.year}}，点按查看省份足迹"'],
+  ['pages/passport/index.wxml', 'aria-label="{{item.zh}}，未点亮，点按查看省份足迹"'],
   // 首页地图页脚与画布左下角一致，同时标注审图号与数据来源
   ['components/china-map/index.wxml', "审图号 ' + reviewNumber + ' · ' + (source || '天地图')"],
   // 省份页、城市页地图来源文字必须是完整的模板表达式，读屏标签之外还要有可见的审图号标注

@@ -71,16 +71,16 @@
       <text class="sec-sub">{{stats.countries}} / {{countryTotal}} 枚 · {{complete ? '全部省份已点亮' : '未点亮的省份以幽灵章等待'}}</text>
     </view>
     <view class="grid">
-      <view class="cell" wx:for="{{stamps}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina" aria-role="button"
-        aria-label="{{item.zh}}印章，{{item.year}}，点按查看中国足迹">
+      <view class="cell" wx:for="{{stamps}}" wx:key="code" data-code="{{item.code}}" bindtap="openStamp" aria-role="button"
+        aria-label="{{item.zh}}印章，{{item.year}}，点按查看省份足迹">
         <view class="stamp" style="border-color: {{item.color}}; color: {{item.color}}; transform: rotate({{item.rot}}deg);">
           <view class="stamp-ring"></view>
           <text class="stamp-zh">{{item.zh}}</text>
           <text class="stamp-year">{{item.year}}</text>
         </view>
       </view>
-      <view class="cell" wx:for="{{ghosts}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina" aria-role="button"
-        aria-label="{{item.zh}}，未点亮，点按查看中国足迹">
+      <view class="cell" wx:for="{{ghosts}}" wx:key="code" data-code="{{item.code}}" bindtap="openStamp" aria-role="button"
+        aria-label="{{item.zh}}，未点亮，点按查看省份足迹">
         <view class="stamp ghost" style="transform: rotate({{item.rot}}deg);">
           <view class="stamp-ring"></view>
           <text class="stamp-zh">{{item.zh}}</text>

@@ -449,14 +449,48 @@ guestPassport.goChina();
 check('leaving guest clears share flag', guestPassport.fromShare === false);
 guestPassport.onShow();
 check('passport after leaving guest shows normal view', guestPassport.data.guest === false, String(guestPassport.data.guest));
-// 点印章/幽灵章走的 openChina 也要像 goChina 一样复位访客标记，否则 tab 常驻实例一直停在分享口径
+// 点印章/幽灵章走的 openStamp：直达对应省份足迹页，离开访客视图后也要像 goChina 一样复位访客标记，
+// 否则 tab 常驻实例一直停在分享口径；缺编码的异常印章回退首页，跳转失败恢复访客态并提示
 delete storage[store.KEY];
 const stampPassport = instantiate(passportConfig);
 stampPassport.onLoad({ from: 'share' });
 stampPassport.onShow();
-stampPassport.openChina();
-check('tapping stamp on shared passport clears share flag like goChina',
-  stampPassport.fromShare === false, String(stampPassport.fromShare));
+const stampNavBefore = navUrls.length;
+stampPassport.openStamp({ currentTarget: { dataset: { code: '02' } } });
+check('tapping stamp on shared passport opens that province page and clears share flag',
+  stampPassport.fromShare === false && navUrls.length === stampNavBefore + 1 &&
+    navUrls[navUrls.length - 1] === '/pages/province/index?code=02&from=share',
+  JSON.stringify({ fromShare: stampPassport.fromShare, url: navUrls[navUrls.length - 1] }));
+storage[store.KEY] = [
+  { id: 'st-1', countryId: '156', countryZh: '中国', place: '成都', date: '2025-05-01', photos: [], videos: [], createdAt: 1 }
+];
+const normalStampPassport = instantiate(passportConfig);
+normalStampPassport.onLoad({});
+normalStampPassport.onShow();
+const normalStampNavBefore = navUrls.length;
+normalStampPassport.openStamp({ currentTarget: { dataset: { code: '32' } } });
+check('tapping stamp on normal passport opens province page without share flag',
+  normalStampPassport.fromShare === false && normalStampPassport.data.stamps.length === 1 &&
+    normalStampPassport.data.stamps[0].code === '32' && navUrls.length === normalStampNavBefore + 1 &&
+    navUrls[navUrls.length - 1] === '/pages/province/index?code=32',
+  JSON.stringify({ url: navUrls[navUrls.length - 1], stamps: normalStampPassport.data.stamps.map((s) => s.code) }));
+const noCodeStampPassport = instantiate(passportConfig);
+noCodeStampPassport.onLoad({ from: 'share' });
+noCodeStampPassport.onShow();
+noCodeStampPassport.openStamp({ currentTarget: { dataset: {} } });
+check('stamp without code falls back to China home and clears share flag',
+  noCodeStampPassport.fromShare === false, String(noCodeStampPassport.fromShare));
+const failStampPassport = instantiate(passportConfig);
+failStampPassport.onLoad({ from: 'share' });
+failStampPassport.onShow();
+const origStampNavigateTo = wx.navigateTo;
+wx.navigateTo = (opts) => { if (opts && opts.fail) opts.fail({ errMsg: 'navigateTo:fail' }); };
+const toastsBeforeStampFail = toasts.length;
+failStampPassport.openStamp({ currentTarget: { dataset: { code: '32' } } });
+wx.navigateTo = origStampNavigateTo;
+check('failed stamp navigation restores guest state and shows toast',
+  failStampPassport.fromShare === true && toasts.length === toastsBeforeStampFail + 1,
+  JSON.stringify({ fromShare: failStampPassport.fromShare, toasts: toasts.slice(toastsBeforeStampFail) }));
 storage[store.KEY] = [
   { id: 'py1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-02-30', photos: [], videos: [], createdAt: 3 },
   { id: 'py2', countryId: '156', countryZh: '中国', place: '北京', date: '2025x-01-01', photos: [], videos: [], createdAt: 2 },
