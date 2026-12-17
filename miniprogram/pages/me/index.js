@@ -127,6 +127,12 @@ Page({
       const v = visits[i];
       // 显示用「旅行足迹」兜底，跳转城市页仍按原始地点匹配；异常字段只认字符串/有限数值
       const rawPlace = textOf(v.place);
+      const displayPlace = rawPlace.trim() || '旅行足迹';
+      // 国家名与地点同名（日本 · 日本）时省略国家后缀，占用排行与读屏标签不再重复
+      const countryZhText = textOf(v.countryZh).trim();
+      const title = countryZhText && !chinaUtil.sameRegionName(countryZhText, displayPlace)
+        ? displayPlace + ' · ' + countryZhText
+        : displayPlace;
       storageRank.push({
         id: v.id,
         // 异常存储里旧旅程可能没有 countryId：留空串，跳转城市页才不会拼出 countryId=undefined
@@ -134,7 +140,8 @@ Page({
         countryZh: textOf(v.countryZh),
         provinceCode: textOf(v.provinceCode),
         prefecture: textOf(v.prefecture),
-        place: rawPlace.trim() || '旅行足迹',
+        place: displayPlace,
+        title: title,
         rawPlace: rawPlace,
         lon: numOrNull(v.lon),
         lat: numOrNull(v.lat),

@@ -140,7 +140,10 @@ Page({
       const place = rawPlace.trim() || '旅行足迹';
       const countryZh = typeof v.countryZh === 'string' ? v.countryZh : '';
       const province = chinaUtil.provinceForVisit(v);
-      const region = province ? (chinaUtil.isProvinceSelfPlace(province, place) ? '' : province.name) : countryZh;
+      // 境外旅程地点与国家同名（日本 · 日本）或只差行政后缀时同样省略国家名，与日历当天行动表口径一致
+      const region = province
+        ? (chinaUtil.isProvinceSelfPlace(province, place) ? '' : province.name)
+        : (chinaUtil.sameRegionName(countryZh, place) ? '' : countryZh);
       yearSet[year] = true;
       entries.push({
         id: v.id,

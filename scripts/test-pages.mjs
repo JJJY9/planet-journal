@@ -443,6 +443,21 @@ check('journeys omit repeated province name for province full-name places',
     regionById['jr-hk'].region === '' && regionById['jr-tpe'].region === '台湾' &&
     regionById['jr-hz'].region === '浙江',
   JSON.stringify((regionJourneys.entries || []).map((item) => item.id + ':' + item.place + '|' + item.region)));
+// 境外旅程地点与国家同名（日本 · 日本）或只差行政后缀时不再重复国家名；普通境外城市仍带国家名
+storage[store.KEY] = [
+  { id: 'jf-jp', countryId: '392', countryZh: '日本', place: '日本', date: '2025-08-12', photos: [], videos: [], createdAt: 4 },
+  { id: 'jf-sg', countryId: '702', countryZh: '新加坡', place: '新加坡', date: '2025-08-11', photos: [], videos: [], createdAt: 3 },
+  { id: 'jf-tyo', countryId: '392', countryZh: '日本', place: '东京', date: '2025-08-10', photos: [], videos: [], createdAt: 2 },
+  { id: 'jf-tw', countryId: '158', countryZh: '中国台湾省', place: '台湾省', date: '2025-08-09', photos: [], videos: [], createdAt: 1 }
+];
+const foreignRegionJourneys = instantiate(journeysConfig);
+foreignRegionJourneys.onShow();
+const foreignRegionById = {};
+(foreignRegionJourneys.entries || []).forEach((item) => { foreignRegionById[item.id] = item; });
+check('journeys omit repeated country name for foreign places matching the country',
+  foreignRegionById['jf-jp'].region === '' && foreignRegionById['jf-sg'].region === '' &&
+    foreignRegionById['jf-tyo'].region === '日本' && foreignRegionById['jf-tw'].region === '',
+  JSON.stringify((foreignRegionJourneys.entries || []).map((item) => item.id + ':' + item.place + '|' + item.region)));
 
 // —— 旅程列表编辑入口：异常存储里数字 id 0 的旅程也能打开编辑页（不能用 !id 拦截）——
 storage[store.KEY] = [
@@ -886,6 +901,19 @@ posterHongKong.onLoad({ countryId: '156', place: '香港', provinceCode: 'HK' })
 check('poster province-name and HK places keep province subtitle',
   posterZhejiang.data.countryZh === '浙江' && posterHongKong.data.countryZh === '香港特别行政区',
   JSON.stringify({ zj: posterZhejiang.data.countryZh, hk: posterHongKong.data.countryZh }));
+// 境外地点与国家同名（日本 · 日本）时副标题省略国家名；普通境外城市仍显示国家名
+storage[store.KEY] = [
+  { id: 'jp-self-poster', countryId: '392', countryZh: '日本', place: '日本', date: '2025-05-01', photos: [], videos: [], createdAt: 2 },
+  { id: 'tyo-poster', countryId: '392', countryZh: '日本', place: '东京', date: '2025-05-02', photos: [], videos: [], createdAt: 1 }
+];
+const posterJapanSelf = instantiate(posterConfig);
+posterJapanSelf.onLoad({ countryId: '392', place: encodeURIComponent('日本'), countryZh: encodeURIComponent('日本') });
+const posterTokyoForeign = instantiate(posterConfig);
+posterTokyoForeign.onLoad({ countryId: '392', place: encodeURIComponent('东京'), countryZh: encodeURIComponent('日本') });
+check('poster omits country subtitle when foreign place equals country name',
+  posterJapanSelf.data.countryZh === '' && posterTokyoForeign.data.countryZh === '日本' &&
+    posterTokyoForeign.data.tripCount === 1,
+  JSON.stringify({ jpSelf: posterJapanSelf.data.countryZh, tokyo: posterTokyoForeign.data.countryZh, trips: posterTokyoForeign.data.tripCount }));
 // 分享/深链里坐标不是数字时按没有坐标处理，不把 NaN 带进转发链接；非字符串备注不写进海报
 storage[store.KEY] = [
   { id: 'poster-bad-coords', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', note: { bad: 1 }, photos: ['local://photos/poster-odd.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
@@ -3887,6 +3915,24 @@ check('home memory card opens city page without visitor flag for owner',
     navUrls[navUrls.length - 1].indexOf('place=' + encodeURIComponent('杭州')) >= 0 &&
     navUrls[navUrls.length - 1].indexOf('from=share') < 0,
   navUrls[navUrls.length - 1]);
+// 那年今日：境外旅程地点与国家同名（日本 · 日本）时回忆卡片不再重复国家名，普通境外城市仍显示国家名
+storage[store.KEY] = [
+  { id: 'mem-jp', countryId: '392', countryZh: '日本', place: '日本', date: memoryDay.date, photos: [], videos: [], createdAt: 1 }
+];
+const memoryJapanSelf = instantiate(chinaConfig);
+memoryJapanSelf.onLoad({});
+memoryJapanSelf.onShow();
+storage[store.KEY] = [
+  { id: 'mem-tyo', countryId: '392', countryZh: '日本', place: '东京', date: memoryDay.date, photos: [], videos: [], createdAt: 1 }
+];
+const memoryTokyoForeign = instantiate(chinaConfig);
+memoryTokyoForeign.onLoad({});
+memoryTokyoForeign.onShow();
+check('home memory card omits repeated country name for foreign self-place',
+  !!memoryJapanSelf.data.memory && memoryJapanSelf.data.memory.place === '日本' &&
+    memoryJapanSelf.data.memory.region === '' &&
+    !!memoryTokyoForeign.data.memory && memoryTokyoForeign.data.memory.region === '日本',
+  JSON.stringify({ jp: memoryJapanSelf.data.memory, tokyo: memoryTokyoForeign.data.memory }));
 
 storage[store.KEY] = [{
   id: 'mem-guest', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '33',
@@ -4788,6 +4834,22 @@ shareBlankCity.onLoad({ countryId: '156', place: '' });
 check('city share title falls back when place is empty',
   shareBlankCity.onShareAppMessage().title === '我的旅行手账',
   shareBlankCity.onShareAppMessage().title);
+// 境外地点与国家同名（日本 · 日本）时城市页导航标题与分享标题省略国家名；普通境外城市保留
+const selfCountryCity = instantiate(cityConfig);
+selfCountryCity.onLoad({ countryId: '392', place: encodeURIComponent('日本'), countryZh: encodeURIComponent('日本') });
+selfCountryCity.onShow();
+const foreignCity = instantiate(cityConfig);
+foreignCity.onLoad({ countryId: '392', place: encodeURIComponent('东京'), countryZh: encodeURIComponent('日本') });
+foreignCity.onShow();
+check('city nav and share titles omit repeated country name for foreign self-place',
+  navTitles[navTitles.length - 2] === '日本' && navTitles[navTitles.length - 1] === '东京 · 日本' &&
+    selfCountryCity.onShareAppMessage().title === '日本 的旅程手账' &&
+    foreignCity.onShareAppMessage().title === '东京 · 日本 的旅程手账',
+  JSON.stringify({
+    navTitles: navTitles.slice(-2),
+    selfShare: selfCountryCity.onShareAppMessage().title,
+    tokyoShare: foreignCity.onShareAppMessage().title
+  }));
 
 const shareMenuCalls = [];
 wx.showShareImageMenu = (opts) => { shareMenuCalls.push(opts); };
@@ -5255,6 +5317,23 @@ check('me storage rank sanitizes non-string fields and non-finite coords',
     dirtyFieldMeItem.prefecture === '' && dirtyFieldMeItem.lon === null && dirtyFieldMeItem.lat === null &&
     navUrls.length === dirtyFieldMeNavBefore + 1 && dirtyFieldMeUrl.indexOf('object') < 0 && dirtyFieldMeUrl.indexOf('lon=') < 0,
   JSON.stringify({ item: dirtyFieldMeItem, url: dirtyFieldMeUrl }));
+
+// 我的页占用排行：境外地点与国家同名（日本 · 日本）时标题只显示一次国名，普通城市仍拼「地点 · 国家」
+const origVisitBytesSelfCountryMe = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 2048;
+storage[store.KEY] = [
+  { id: 'me-jp-self', countryId: '392', countryZh: '日本', place: '日本', date: '2025-08-12', photos: [], videos: [], createdAt: 2 },
+  { id: 'me-tyo', countryId: '392', countryZh: '日本', place: '东京', date: '2025-08-11', photos: [], videos: [], createdAt: 1 }
+];
+const selfCountryMe = instantiate(meConfig);
+selfCountryMe.onShow();
+photoUtil.visitBytes = origVisitBytesSelfCountryMe;
+const selfCountryMeByPlace = {};
+(selfCountryMe.data.topStorage || []).forEach((item) => { selfCountryMeByPlace[item.place] = item; });
+check('me storage rank omits repeated country name for foreign self-place',
+  selfCountryMeByPlace['日本'] && selfCountryMeByPlace['日本'].title === '日本' &&
+    selfCountryMeByPlace['东京'] && selfCountryMeByPlace['东京'].title === '东京 · 日本',
+  JSON.stringify(selfCountryMe.data.topStorage || []));
 
 // 异常存储里境外旅程地点/国家名称不是字符串：精选瞬间不显示 [object Object]，也不把占位名当成一座城市计数
 storage[store.KEY] = [{

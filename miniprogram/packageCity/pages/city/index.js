@@ -47,17 +47,20 @@ function decode(value) {
   }
 }
 
-// 分享标题：countryZh 可能为空（旧分享链接、未归类地点），不要拼出「杭州 ·  的旅程手账」这种双空格标题
+// 分享标题：countryZh 可能为空（旧分享链接、未归类地点），不要拼出「杭州 ·  的旅程手账」这种双空格标题；
+// 地点与国家同名（日本 · 日本）时省略国家名，避免「日本 · 日本 的旅程手账」
 function shareTitle(d) {
   if (!d.place) return '我的旅行手账';
-  return d.place + (d.countryZh ? ' · ' + d.countryZh : '') + ' 的旅程手账';
+  const country = String(d.countryZh || '').trim();
+  const region = country && !chinaUtil.sameRegionName(country, d.place) ? ' · ' + country : '';
+  return d.place + region + ' 的旅程手账';
 }
 
-// 导航标题：空地点旅程没有地名，不能拼出「 · 中国」这种带孤立分隔符的标题
+// 导航标题：空地点旅程没有地名，不能拼出「 · 中国」这种带孤立分隔符的标题；地点与国家同名时不再重复
 function navTitle(d) {
   const place = String(d.place || '').trim();
   const countryZh = String(d.countryZh || '').trim();
-  if (place && countryZh) return place + ' · ' + countryZh;
+  if (place && countryZh && !chinaUtil.sameRegionName(countryZh, place)) return place + ' · ' + countryZh;
   return place || countryZh || '旅程';
 }
 

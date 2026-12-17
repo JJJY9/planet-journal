@@ -151,7 +151,10 @@ Page({
     const place = textOf(v.place).trim() || (province ? province.name : '那天的旅程');
     let region = '';
     if (province) region = chinaUtil.isProvinceSelfPlace(province, place) ? '' : province.name;
-    else region = textOf(v.countryZh);
+    else {
+      const country = textOf(v.countryZh).trim();
+      region = chinaUtil.sameRegionName(country, place) ? '' : country;
+    }
     let cover = '';
     const ordered = favoritesUtil.order(v);
     const thumbs = v.photoThumbs || {};

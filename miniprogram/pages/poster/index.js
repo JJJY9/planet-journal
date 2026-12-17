@@ -114,7 +114,11 @@ const MUNICIPALITY_CODES = ['22', '28', '23', '33'];
 // 城市海报副标题：直辖市（含全称「北京市」）显示「中国」；地点本身就是省份名或港澳台名时
 // 显示对应的省级名称（浙江、香港特别行政区），不能跟着直辖市规则写成「中国」
 function citySubtitle(province, cityPlace, fallback) {
-  if (!province) return fallback || '';
+  if (!province) {
+    // 境外地点与国家同名（新加坡 · 新加坡、日本 · 日本）时省略国家名，与全部旅程/日历口径一致
+    const country = String(fallback == null ? '' : fallback).trim();
+    return country && !chinaUtil.sameRegionName(country, cityPlace) ? country : '';
+  }
   if (province.name !== cityPlace) return province.name;
   if (MUNICIPALITY_CODES.indexOf(province.code) >= 0) return '中国';
   if (province.code === 'HK') return '香港特别行政区';
