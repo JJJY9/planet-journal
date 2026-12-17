@@ -32,7 +32,8 @@ Component({
     },
 
     hidePrivacy() {
-      if (!this.data.visible) return;
+      // 页面销毁时 cancelPrivacyForGate 也会调到这里：组件已销毁就不能再 setData/triggerEvent
+      if (this.disposed || !this.data.visible) return;
       this.setData({ visible: false });
       this.triggerEvent('change', { open: false });
     },

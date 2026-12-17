@@ -590,6 +590,28 @@ const editOk = instantiate(editConfig);
 editOk.onLoad({ visitId: 'd-valid' });
 check('edit page keeps valid date', editOk.data.date === '2025-08-12', editOk.data.date);
 
+// 异常存储里地点/备注不是字符串：编辑页不崩溃、不把 [object Object] 写回资料
+storage[store.KEY] = [
+  { id: 'dirty-fields', countryId: '156', countryZh: '中国', place: 123, note: { bad: true }, date: '2025-08-12', photos: {}, videos: 'abc', createdAt: 1 }
+];
+const editDirty = instantiate(editConfig);
+editDirty.onLoad({ visitId: 'dirty-fields' });
+check('edit page coerces dirty place/note/media fields',
+  editDirty.data.place === '' && editDirty.data.note === '' && editDirty.data.photoCount === 0 && editDirty.data.videoCount === 0,
+  JSON.stringify({ place: editDirty.data.place, note: editDirty.data.note, photos: editDirty.data.photoCount, videos: editDirty.data.videoCount }));
+let editDirtyThrew = false;
+try {
+  editDirty.setData({ place: '  成都  ', note: '  火锅  ' });
+  editDirty.save();
+} catch (e) {
+  editDirtyThrew = true;
+}
+const editDirtySaved = storage[store.KEY].find((v) => v.id === 'dirty-fields');
+check('edit page saves dirty stored record without crashing',
+  !editDirtyThrew && editDirtySaved && editDirtySaved.place === '成都' && editDirtySaved.note === '火锅',
+  JSON.stringify({ threw: editDirtyThrew, saved: editDirtySaved && { place: editDirtySaved.place, note: editDirtySaved.note } }));
+editDirty.onUnload();
+
 // —— 恢复备份带来的原型键照片路径：备注/缩略图查表不能命中 Object 原型 ——
 storage[store.KEY] = [
   {
@@ -632,6 +654,33 @@ const protoHighlight = (protoHighlights.data.groups || []).reduce((acc, g) => ac
 check('highlights note stays empty string for prototype-key photo path',
   protoHighlight && protoHighlight.path === 'constructor' && protoHighlight.note === '' && typeof protoHighlight.note === 'string',
   JSON.stringify(protoHighlight && { path: protoHighlight.path, note: typeof protoHighlight.note }));
+
+// 旅程列表的视频封面：首段视频没有缩略图时继续往后找，与省份页/小书口径一致
+storage[store.KEY] = [
+  {
+    id: 'multi-video',
+    countryId: '156',
+    countryZh: '中国',
+    place: '杭州',
+    date: '2025-08-12',
+    photos: [],
+    photoNotes: {},
+    photoThumbs: {},
+    favorites: [],
+    videos: [
+      { src: 'local://videos/a.mp4', thumb: '', duration: 3 },
+      { src: 'local://videos/b.mp4', thumb: 'local://videos/b_thumb.jpg', duration: 4 }
+    ],
+    createdAt: 1
+  }
+];
+const multiVideoJourneys = instantiate(journeysConfig);
+multiVideoJourneys.onShow();
+const multiVideoTrip = (multiVideoJourneys.data.groups || []).reduce((acc, g) => acc.concat(g.items), [])
+  .find((item) => item.id === 'multi-video');
+check('journeys video cover skips empty first thumb',
+  multiVideoTrip && multiVideoTrip.cover === '/userdata/videos/b_thumb.jpg',
+  JSON.stringify(multiVideoTrip && { cover: multiVideoTrip.cover }));
 
 // —— 访客从足迹地图分享进入省份页：不播种示例，不把示例显示成已点亮；访客身份沿导航传递 ——
 require('../miniprogram/pages/province/index.js');
@@ -2258,6 +2307,19 @@ check('backup import callbacks after unload do not restore or prompt',
   !!chooseFileOpts && modals.length === bkImportModals && toasts.length === bkImportToasts,
   JSON.stringify({ modals: modals.length - bkImportModals, toasts: toasts.length - bkImportToasts }));
 wx.getFileSystemManager = origGetFs;
+// 异常的上次备份时间戳不能让备份页显示 NaN，也不能中断 onShow
+storage['pj_last_backup'] = 'abc';
+const bkDirtyTime = instantiate(backupConfig);
+bkDirtyTime.onShow();
+check('backup page ignores malformed last backup timestamp',
+  bkDirtyTime.data.lastBackupText === '还没有备份过' && bkDirtyTime.data.visitCount >= 0,
+  JSON.stringify({ text: bkDirtyTime.data.lastBackupText }));
+storage['pj_last_backup'] = { bad: true };
+const bkObjectTime = instantiate(backupConfig);
+bkObjectTime.onShow();
+check('backup page ignores object last backup timestamp',
+  bkObjectTime.data.lastBackupText === '还没有备份过', JSON.stringify({ text: bkObjectTime.data.lastBackupText }));
+delete storage['pj_last_backup'];
 
 // —— 全部旅程搜索：地点只记区县时搜地级市/省份全称也能命中，自治州支持短名与「X州」 ——
 storage[store.KEY] = [
@@ -2299,6 +2361,11 @@ check('journeys search keeps non-date queries and impossible dates literal',
     JSON.stringify(journeySearch('sq')) === JSON.stringify([]) &&
     JSON.stringify(journeySearch('拙政园 2024')) === JSON.stringify([]),
   JSON.stringify({ badMonth: journeySearch('2025.13'), raw: journeySearch('sq'), mixed: journeySearch('拙政园 2024') }));
+check('journeys search accepts Chinese year-month without day',
+  JSON.stringify(journeySearch('2025年8月')) === JSON.stringify(['sq1', 'sq2', 'sq3']) &&
+    JSON.stringify(journeySearch('2025年08月')) === JSON.stringify(['sq1', 'sq2', 'sq3']) &&
+    JSON.stringify(journeySearch('2025年12月')) === JSON.stringify([]),
+  JSON.stringify({ cnMonth: journeySearch('2025年8月'), padded: journeySearch('2025年08月'), dec: journeySearch('2025年12月') }));
 
 // —— 精选城市数口径：区县与城市简称归到同一地级市，归属不到省份的国内地名不算城市 ——
 storage[store.KEY] = [

@@ -16,9 +16,14 @@ function toggle(visit, path) {
   return next;
 }
 
+function photoList(visit) {
+  if (!visit || !Array.isArray(visit.photos)) return [];
+  return visit.photos.filter((path) => typeof path === 'string' && path);
+}
+
 // 只保留仍然存在的照片，删除照片或恢复备份后调用；重复路径只保留一次
 function prune(visit) {
-  const photos = (visit && visit.photos) || [];
+  const photos = photoList(visit);
   const favorites = list(visit);
   const out = [];
   const seen = Object.create(null);
@@ -40,7 +45,7 @@ function count(visits) {
 
 // 手动封面优先，其次是精选，最后保持原有顺序；用于旅程封面与首页缩略图
 function order(visit) {
-  const photos = (visit && visit.photos) || [];
+  const photos = photoList(visit);
   const out = [];
   const seen = Object.create(null);
   const push = (path) => {

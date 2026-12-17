@@ -10,7 +10,7 @@ function monthText(date) {
 // 搜索词若是日期（2025.08、2025.8.12、2025年8月 等界面显示风格），换成列表里有的 2025-08-12 形式再匹配
 function normalizeQuery(text) {
   const q = String(text || '').trim().toLowerCase();
-  const match = /^(\d{4})\s*[.\-/年]\s*(\d{1,2})(?:\s*[.\-/月]\s*(\d{1,2})日?)?$/.exec(q);
+  const match = /^(\d{4})\s*[.\-/年]\s*(\d{1,2})(?:(?:\s*[.\-/月]\s*(\d{1,2})\s*日?)|月)?$/.exec(q);
   if (!match) return q;
   const year = match[1];
   const month = Number(match[2]);
@@ -85,7 +85,17 @@ Page({
           break;
         }
       }
-      if (!cover && videos[0] && videos[0].thumb) cover = photoUtil.resolvePhotoPath(videos[0].thumb);
+      if (!cover) {
+        // 首段视频没有封面时继续往后找，与省份页/小书/那年今日的封面口径一致
+        for (let j = 0; j < videos.length; j++) {
+          const thumb = videos[j] && videos[j].thumb;
+          const src = thumb ? photoUtil.resolvePhotoPath(thumb) : '';
+          if (src) {
+            cover = src;
+            break;
+          }
+        }
+      }
       const date = chinaUtil.validDate(v.date);
       const year = date.slice(0, 4) || '未标日期';
       const place = v.place || '旅行足迹';

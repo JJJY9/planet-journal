@@ -76,6 +76,12 @@ check('malformed dates ignored in years', calendar.availableYears([
   { date: '2025-02-30' }
 ]).join(',') === '2025', calendar.availableYears([{ date: '2025-08-12' }, { date: '2025x-01-01' }]).join(','));
 check('malformed dates do not inflate calendar totals', calendar.buildYearCalendar([{ date: '2025x-01-01' }, { date: '2025-08-12' }], 2025).journeys === 1);
+const dirtyMediaCal = calendar.buildYearCalendar([
+  { date: '2025-05-01', photos: { length: 5 }, videos: 'abc' }
+], 2025);
+check('non-array media counts as zero instead of NaN',
+  dirtyMediaCal.photos === 0 && dirtyMediaCal.videos === 0 && dirtyMediaCal.months[4].photos === 0 && Number.isFinite(dirtyMediaCal.months[4].photos),
+  JSON.stringify({ photos: dirtyMediaCal.photos, videos: dirtyMediaCal.videos, may: dirtyMediaCal.months[4].photos }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

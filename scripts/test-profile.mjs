@@ -43,6 +43,14 @@ check('name truncated to 12', current.name.length === 12, current.name);
 check('latin initial', profile.initialOf('alice') === 'A');
 check('emoji name preserved', profile.saveProfile({ name: '🌍旅行者' }).name === '🌍旅行者');
 check('emoji initial is whole', profile.initialOf('🌍旅行者') === '🌍');
+check('dirty non-string name in storage falls back to default',
+  profile.saveProfile({ name: { bad: true } }).name === '旅行者' &&
+    profile.saveProfile({ name: 42 }).name === '旅行者' &&
+    profile.saveProfile({ name: ['a'] }).name === '旅行者',
+  profile.saveProfile({ name: { bad: true } }).name);
+wx.setStorageSync('pj_profile', { name: { bad: true }, avatar: 'local://avatar/profile/a.jpg' });
+check('stored dirty name does not become [object Object]',
+  profile.getProfile().name === '旅行者', profile.getProfile().name);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

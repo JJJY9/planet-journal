@@ -39,6 +39,17 @@ const empty = achievements.buildBadges({}, []);
 check('empty stats no unlocks', empty.every((b) => !b.unlocked));
 check('empty notes', achievements.countNotes([]) === 0);
 check('null visit entries are ignored', achievements.countNotes([null, { note: '有备注' }, undefined]) === 1);
+check('non-string notes and non-object photoNotes are ignored',
+  achievements.countNotes([
+    { note: { text: 'x' }, photoNotes: 'abc' },
+    { note: 12, photoNotes: ['a'] },
+    { note: 'ok', photoNotes: { a: 'x', b: 5, c: '' } }
+  ]) === 2,
+  String(achievements.countNotes([
+    { note: { text: 'x' }, photoNotes: 'abc' },
+    { note: 12, photoNotes: ['a'] },
+    { note: 'ok', photoNotes: { a: 'x', b: 5, c: '' } }
+  ])));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

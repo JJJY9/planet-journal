@@ -22,8 +22,9 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
   for (let i = 0; i < list.length; i++) {
     const visit = list[i];
     if (!visit || typeof visit !== 'object') continue;
-    const photos = visit.photos || [];
-    const videos = visit.videos || [];
+    // 异常存储里的 photos/videos 可能不是数组（对象、字符串），直接取 length 会把 mediaCount 算成 NaN 或字符数
+    const photos = Array.isArray(visit.photos) ? visit.photos : [];
+    const videos = Array.isArray(visit.videos) ? visit.videos : [];
     if (!photos.length && !videos.length) continue;
     const province = chinaUtil.provinceForVisit(visit);
     const provinceCode = province ? province.code : '';

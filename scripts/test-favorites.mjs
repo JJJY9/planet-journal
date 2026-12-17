@@ -85,6 +85,22 @@ check(
   favorites.prune(dupVisit).join(',') === 'a,b' && favorites.count([dupVisit]) === 2,
   favorites.prune(dupVisit).join(',')
 );
+// 异常存储里 photos 不是数组（对象/字符串）时不能抛错，也不能把字符串按字符当成照片
+let badPhotosOk = true;
+try {
+  const badPhotos = { photos: { a: 1 }, favorites: ['a'] };
+  badPhotosOk = favorites.prune(badPhotos).length === 0 && favorites.order(badPhotos).length === 0 &&
+    favorites.count([badPhotos]) === 0 && favorites.pick([badPhotos], 5).length === 0;
+} catch (e) {
+  badPhotosOk = false;
+}
+check('non-array photos does not crash favorites', badPhotosOk);
+const stringPhotos = { photos: 'abc', favorites: ['a'] };
+check(
+  'string photos is not treated as photo list',
+  favorites.order(stringPhotos).length === 0 && favorites.prune(stringPhotos).length === 0,
+  favorites.order(stringPhotos).join(',')
+);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -235,5 +235,47 @@ check('books prefecture agrees with prefectureForVisit',
       : { countryId: '158', place: '台湾省', provinceCode: 'TW', prefecture: '台北' }
   ) === null));
 
+// 异常存储里 photos/videos 不是数组（对象、字符串）时不能把 mediaCount 算成 NaN 或字符数、连带丢掉整本书
+const dirtyMediaBooks = books.buildBooks([
+  { id: 'm1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-01', photos: { x: 1 }, videos: [{ src: 'v', thumb: '', duration: 1 }] },
+  { id: 'm2', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-05-02', photos: ['ok'], videos: [] }
+], () => 'cover');
+check('non-array photos does not drop book or produce NaN counts',
+  dirtyMediaBooks.length === 1 && dirtyMediaBooks[0].name === '杭州' &&
+    dirtyMediaBooks[0].mediaCount === 2 && dirtyMediaBooks[0].photoCount === 1 && dirtyMediaBooks[0].videoCount === 1,
+  JSON.stringify(dirtyMediaBooks.map((b) => ({ name: b.name, media: b.mediaCount, photos: b.photoCount, videos: b.videoCount }))));
+const stringMediaBooks = books.buildBooks([
+  { id: 'm3', countryId: '156', countryZh: '中国', place: '成都', date: '2025-05-03', photos: 'abc', videos: 'de' }
+], () => 'cover');
+check('string photos/videos are not counted with string length', stringMediaBooks.length === 0, JSON.stringify(stringMediaBooks.map((b) => b.mediaCount)));
+
+// 同国同名不同省的「海南」：青海海南州（06）与海南省（31）的小书与最近翻看按省码区分
+const hainanVisits = [
+  { id: 'hn-qh', countryId: '156', countryZh: '中国', place: '共和', provinceCode: '06', prefecture: '海南', date: '2025-07-01', photos: ['qh'], videos: [] },
+  { id: 'hn-hi', countryId: '156', countryZh: '中国', place: '海南', provinceCode: '31', date: '2025-08-01', photos: ['hi'], videos: [] }
+];
+const hainanBooks = books.buildBooks(hainanVisits, () => 'cover');
+const qhBook = hainanBooks.find((b) => b.name === '海南' && b.provinceCode === '06');
+const hiBook = hainanBooks.find((b) => b.name === '海南' && b.provinceCode === '31');
+check('same-name books across provinces stay separate',
+  hainanBooks.length === 2 && !!qhBook && !!hiBook,
+  JSON.stringify(hainanBooks.map((b) => b.name + ':' + b.provinceCode)));
+const resumeQh = { path: '/pages/flipbook/index?countryId=156&place=' + encodeURIComponent('海南') + '&provinceCode=06' };
+const resumeQhYear = { path: resumeQh.path + '&filterYear=2025' };
+check('resume does not borrow another province book with same name',
+  lastBook.isValid(resumeQh, [hiBook], [hainanVisits[1]]) === false &&
+    lastBook.isValid(resumeQhYear, [hiBook], [hainanVisits[1]]) === false);
+check('resume matches same-name book in its own province',
+  lastBook.isValid(resumeQh, hainanBooks, hainanVisits) === true &&
+    lastBook.isValid(resumeQhYear, hainanBooks, hainanVisits) === true);
+check('filtered resume rejects visits from the other same-name province',
+  lastBook.isValid(resumeQhYear, hainanBooks, [hainanVisits[1]]) === false);
+check('legacy resume path without provinceCode keeps matching by name',
+  lastBook.isValid(
+    { path: '/pages/flipbook/index?countryId=156&place=' + encodeURIComponent('海南') + '&filterYear=2025' },
+    [hiBook],
+    [hainanVisits[1]]
+  ) === true);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

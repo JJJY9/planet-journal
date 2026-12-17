@@ -4,11 +4,14 @@ function countNotes(visits) {
   const list = Array.isArray(visits) ? visits : [];
   for (let i = 0; i < list.length; i++) {
     const visit = list[i] || {};
-    if (visit.note) notes++;
-    const photoNotes = visit.photoNotes || {};
+    if (typeof visit.note === 'string' && visit.note) notes++;
+    const photoNotes = visit.photoNotes && typeof visit.photoNotes === 'object' && !Array.isArray(visit.photoNotes)
+      ? visit.photoNotes
+      : {};
     const keys = Object.keys(photoNotes);
     for (let j = 0; j < keys.length; j++) {
-      if (photoNotes[keys[j]]) notes++;
+      const text = photoNotes[keys[j]];
+      if (typeof text === 'string' && text) notes++;
     }
   }
   return notes;

@@ -6,7 +6,9 @@ function pad(n) {
 }
 
 function mediaCount(visit) {
-  return (visit.photos || []).length + (visit.videos || []).length;
+  const photos = visit && Array.isArray(visit.photos) ? visit.photos.length : 0;
+  const videos = visit && Array.isArray(visit.videos) ? visit.videos.length : 0;
+  return photos + videos;
 }
 
 function findOnThisDay(visits, now) {

@@ -31,7 +31,8 @@ function parseQuery(path) {
 }
 
 function hasMedia(visit) {
-  return !!visit && (((visit.photos || []).length > 0) || ((visit.videos || []).length > 0));
+  if (!visit) return false;
+  return (Array.isArray(visit.photos) && visit.photos.length > 0) || (Array.isArray(visit.videos) && visit.videos.length > 0);
 }
 
 function countryKey(value) {
@@ -39,12 +40,15 @@ function countryKey(value) {
   return id === '158' ? '156' : id;
 }
 
-function belongsToBook(visit, place, country) {
+function belongsToBook(visit, place, country, province) {
   if (!visit) return false;
   if (country && countryKey(visit.countryId) !== country) return false;
   const pref = chinaUtil.prefectureForVisit(visit);
-  if (pref) return pref.name === place;
-  return String(visit.place || '').trim() === place;
+  if (pref) return pref.name === place && (!province || pref.code === province);
+  if (String(visit.place || '').trim() !== place) return false;
+  if (!province) return true;
+  const visitProvince = chinaUtil.provinceForVisit(visit);
+  return !!visitProvince && visitProvince.code === province;
 }
 
 function isValid(resume, books, visits) {
@@ -63,12 +67,15 @@ function isValid(resume, books, visits) {
     return list.some((visit) => chinaUtil.validDate(visit && visit.date).slice(0, 7) === month && hasMedia(visit));
   }
   const place = String(query.place || '').trim();
+  // 同国同名不同省（青海海南州「海南」与海南省「海南」）按路径里的省码区分，缺失省码的旧路径保持原行为
+  const province = chinaUtil.validProvinceCode(query.provinceCode || '');
   const book = (books || []).find((item) => item.name === place &&
-    (!country || countryKey(item.countryId || '') === country));
+    (!country || countryKey(item.countryId || '') === country) &&
+    (!province || item.provinceCode === province));
   if (!book) return false;
   if (!query.filterYear && !query.district) return book.mediaCount > 0;
   return list.some((visit) => {
-    if (!hasMedia(visit) || !belongsToBook(visit, place, country)) return false;
+    if (!hasMedia(visit) || !belongsToBook(visit, place, country, province)) return false;
     if (query.filterYear && chinaUtil.validDate(visit && visit.date).slice(0, 4) !== query.filterYear) return false;
     if (query.district && !districtUtil.matchesDistrict(visit.place, query.district, place)) return false;
     return true;

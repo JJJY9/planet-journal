@@ -333,6 +333,29 @@ check(
   JSON.stringify({ calls: contractSetData, name: contractGate.data.contractName })
 );
 
+// 遮罩显示期间页面被销毁：detached 里 cancelPrivacyForGate 会调 hidePrivacy，已销毁的组件不能再 setData/triggerEvent
+const detachGate = makeGate();
+let detachEvents = 0;
+detachGate.triggerEvent = function () { detachEvents++; };
+detachGate.showPrivacy('chooseMedia');
+detachEvents = 0;
+let detachSetData = 0;
+detachGate.setData = function (patch) {
+  detachSetData++;
+  Object.assign(this.data, patch);
+};
+global.getApp = () => ({
+  cancelPrivacyForGate(gate) {
+    gate.hidePrivacy();
+  }
+});
+gateDef.lifetimes.detached.call(detachGate);
+check(
+  'gate detach with visible overlay does not setData or emit change',
+  detachSetData === 0 && detachEvents === 0,
+  JSON.stringify({ setData: detachSetData, events: detachEvents })
+);
+
 // check-privacy 扫描器：识别敏感 API 的各种别名写法，防止守卫被绕过。
 const { scanWxAccess, intersectApis } = await import('../scripts/lib/privacy-scan.mjs');
 const hasApi = (src, name) => scanWxAccess(src).members.has(name);

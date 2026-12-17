@@ -45,6 +45,12 @@ check('malformed dates that look like month-day ignored', memory.findOnThisDay([
 const isoMatch = memory.findOnThisDay([{ id: 'iso', date: '2024-11-05T08:00:00', photos: [] }], now);
 check('ISO datetime still matches on this day', isoMatch && isoMatch.visit.id === 'iso' && isoMatch.dateText === '2024.11.05', isoMatch && isoMatch.dateText);
 check('missing date ignored', memory.findOnThisDay([{ id: 'nodate' }], now) === null);
+const dirtyMediaMatch = memory.findOnThisDay([
+  { id: 'dirty', date: '2025-11-05', photos: 'abc', videos: { length: 2 } }
+], now);
+check('non-array media counts as zero instead of NaN',
+  dirtyMediaMatch && dirtyMediaMatch.mediaCount === 0 && Number.isFinite(dirtyMediaMatch.mediaCount),
+  JSON.stringify(dirtyMediaMatch && { media: dirtyMediaMatch.mediaCount }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
