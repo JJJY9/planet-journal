@@ -26,6 +26,13 @@ function idText(value) {
   return chinaUtil.countryCode(value);
 }
 
+function codeText(value) {
+  // 异常存储里省码/地级市可能是数值：与 china.provinceForVisit 的 String(provinceCode) 口径一致，数值省码也带给城市页
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && isFinite(value) && value !== 0) return String(value);
+  return '';
+}
+
 // 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
 function numOrNull(value) {
   // 只认有限数值或裁剪后非空的有限数值字符串：空白串、布尔、数组经 Number() 会悄悄变成 0/1/数值
@@ -139,8 +146,8 @@ Page({
           // 异常存储里旧旅程可能没有 countryId：留空串而不是 undefined，跳转城市页才不会拼出 countryId=undefined
           countryId: idText(v.countryId),
           countryZh: textOf(v.countryZh),
-          provinceCode: textOf(v.provinceCode),
-          prefecture: textOf(v.prefecture),
+          provinceCode: codeText(v.provinceCode),
+          prefecture: codeText(v.prefecture),
           place: rawPlace.trim() || '旅行足迹',
           // 没填地点的旅程用「旅行足迹」占位显示；跳转城市页必须用原始空地点，否则按占位名匹配不到这段旅程
           rawPlace: rawPlace,

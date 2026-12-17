@@ -733,6 +733,48 @@ check('removeSeeds conversion records original seed id',
   !!convertedByRemove && convertedByRemove.convertedFromId === 'seed-cn-beijing' && convertedByRemove.note === '我的北京',
   JSON.stringify(convertedByRemove && { id: convertedByRemove.id, from: convertedByRemove.convertedFromId }));
 
+// 备份里带 convertedFromId 的转换旅程恢复到仍有未改动同源示例的设备：不能与示例并存重复
+const convBackupVisit = {
+  id: 'visit-conv-a', countryId: '156', countryZh: '中国', place: '北京', date: '2023-12-01', note: '我的北京',
+  photos: [], videos: [], convertedFromSeed: true, convertedFromId: 'seed-cn-beijing', createdAt: 1701388800000
+};
+store.reset();
+const convReplace = store.merge([convBackupVisit], { replaceUntouchedSeeds: true });
+const afterConvReplace = store.all();
+check('merge replaces untouched seed with converted visit from same origin',
+  convReplace.added === 0 && convReplace.replaced === 1 && convReplace.skipped === 0 &&
+    JSON.stringify(convReplace.adopted) === JSON.stringify(['visit-conv-a']) &&
+    afterConvReplace.length === 10 && !afterConvReplace.some((v) => v.id === 'seed-cn-beijing') &&
+    afterConvReplace.filter((v) => v.convertedFromId === 'seed-cn-beijing').length === 1 &&
+    store.get('visit-conv-a').note === '我的北京',
+  JSON.stringify({ result: convReplace, ids: afterConvReplace.map((v) => v.id) }));
+store.reset();
+const convNoReplace = store.merge([convBackupVisit]);
+check('merge without replaceUntouchedSeeds skips converted visit over untouched seed',
+  convNoReplace.added === 0 && convNoReplace.replaced === 0 && convNoReplace.skipped === 1 &&
+    store.get('seed-cn-beijing').note === '故宫与胡同' && !store.get('visit-conv-a'),
+  JSON.stringify(convNoReplace));
+// 两台设备各把同一条示例转成自己的旅程后互恢复：只保留本机那份，不重复
+storage[store.KEY] = [
+  { id: 'visit-conv-local', countryId: '156', countryZh: '中国', place: '北京', date: '2023-12-01', note: '本机改的北京',
+    photos: [], videos: [], convertedFromSeed: true, convertedFromId: 'seed-cn-beijing', createdAt: 1701388800000 }
+];
+const convCross = store.merge([convBackupVisit], { replaceUntouchedSeeds: true });
+check('merge skips converted visit when local already converted the same seed',
+  convCross.added === 0 && convCross.replaced === 0 && convCross.skipped === 1 &&
+    store.all().length === 1 && store.get('visit-conv-local').note === '本机改的北京',
+  JSON.stringify({ result: convCross, ids: store.all().map((v) => v.id) }));
+// 同一份备份里带两条同源转换旅程：只恢复第一条
+storage[store.KEY] = [];
+const convTwin = store.merge([
+  convBackupVisit,
+  Object.assign({}, convBackupVisit, { id: 'visit-conv-b', note: '重复来源' })
+], { replaceUntouchedSeeds: true });
+check('merge restores only the first converted visit per origin',
+  convTwin.added === 1 && convTwin.skipped === 1 && store.all().length === 1 &&
+    !!store.get('visit-conv-a') && !store.get('visit-conv-b'),
+  JSON.stringify({ result: convTwin, ids: store.all().map((v) => v.id) }));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

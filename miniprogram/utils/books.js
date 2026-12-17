@@ -168,12 +168,19 @@ function sortBooks(books, mode) {
   return list;
 }
 
+function hasMedia(visit) {
+  return !!visit && typeof visit === 'object' &&
+    (photoUtil.effectivePhotos(visit.photos).length > 0 || photoUtil.effectiveVideos(visit.videos).length > 0);
+}
+
 // 移除一组旅程（清除示例）后清理对应小书的自定义封面：只清移除后不再有任何旅程归入的小书，
 // 用户自己的小书或同一座城里还有用户旅程的小书封面保持不动
 function pruneCoversForRemoved(removed, remaining) {
   const alive = Object.create(null);
   const rest = remaining || [];
   for (let i = 0; i < rest.length; i++) {
+    // 与 buildBooks 同口径：没有有效媒体的剩余旅程不会形成小书，不能让示例书的旧封面留在它名下
+    if (!hasMedia(rest[i])) continue;
     const key = bookKeyOf(rest[i]);
     if (key) alive[key] = true;
   }

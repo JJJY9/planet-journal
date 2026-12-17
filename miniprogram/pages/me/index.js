@@ -27,6 +27,13 @@ function idText(value) {
   return chinaUtil.countryCode(value);
 }
 
+function codeText(value) {
+  // 异常存储里省码/地级市可能是数值：与 china.provinceForVisit 的 String(provinceCode) 口径一致，数值省码也带给城市页
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && isFinite(value) && value !== 0) return String(value);
+  return '';
+}
+
 // 异常存储里的坐标可能是 NaN 或脏字符串：非有限值按没有坐标处理
 function numOrNull(value) {
   // 只认有限数值或裁剪后非空的有限数值字符串：空白串、布尔、数组经 Number() 会悄悄变成 0/1/数值
@@ -133,13 +140,17 @@ Page({
       const title = countryZhText && !chinaUtil.sameRegionName(countryZhText, displayPlace)
         ? displayPlace + ' · ' + countryZhText
         : displayPlace;
+      // 列表键带原始下标：异常存储里缺 id 或重复 id 的旅程用 wx:key="id" 会键冲突
+      const usableId = (typeof v.id === 'string' && v.id.trim() !== '') ||
+        (typeof v.id === 'number' && isFinite(v.id));
       storageRank.push({
+        key: '@' + i + '|' + (usableId ? String(v.id) : ''),
         id: v.id,
         // 异常存储里旧旅程可能没有 countryId：留空串，跳转城市页才不会拼出 countryId=undefined
         countryId: idText(v.countryId),
         countryZh: textOf(v.countryZh),
-        provinceCode: textOf(v.provinceCode),
-        prefecture: textOf(v.prefecture),
+        provinceCode: codeText(v.provinceCode),
+        prefecture: codeText(v.prefecture),
         place: displayPlace,
         title: title,
         rawPlace: rawPlace,

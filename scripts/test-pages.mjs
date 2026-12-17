@@ -6466,6 +6466,58 @@ check('mainland city page keeps countryZh 中国',
     navTitles[navTitles.length - 1] === '杭州 · 中国',
   JSON.stringify({ countryZh: cnKeepCity.data.countryZh, title: navTitles[navTitles.length - 1] }));
 
+// —— 我的页占用排行：缺 id / 重复 id 的旅程列表键仍唯一（wx:key 不再键冲突） ——
+const origVisitBytesRank = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 2048;
+storage[store.KEY] = [
+  { place: '杭州', date: '2025-08-12', photos: ['local://photos/rk1.jpg'], videos: [], createdAt: 3 },
+  { id: 'dup-rank', place: '苏州', date: '2025-08-11', photos: ['local://photos/rk2.jpg'], videos: [], createdAt: 2 },
+  { id: 'dup-rank', place: '南京', date: '2025-08-10', photos: ['local://photos/rk3.jpg'], videos: [], createdAt: 1 }
+];
+const rankKeyMe = instantiate(meConfig);
+rankKeyMe.onShow();
+photoUtil.visitBytes = origVisitBytesRank;
+const rankKeyItems = rankKeyMe.data.topStorage || [];
+const rankKeyList = rankKeyItems.map((item) => item.key);
+check('me storage rank keys stay unique for missing and duplicate ids',
+  rankKeyItems.length === 3 && rankKeyList.every((k) => typeof k === 'string' && k.indexOf('@') === 0) &&
+    new Set(rankKeyList).size === 3,
+  JSON.stringify(rankKeyList));
+
+// —— 异常存储里省码/地级市是数值：我的页与精选页的城市链接照常带上（与 china.provinceForVisit 口径一致） ——
+const origVisitBytesNumCode = photoUtil.visitBytes;
+photoUtil.visitBytes = () => 2048;
+storage[store.KEY] = [{
+  id: 'me-num-code', countryId: '156', countryZh: '中国', place: '洪崖洞', provinceCode: 33, prefecture: '重庆',
+  date: '2025-08-12', photos: ['local://photos/mnc.jpg'], videos: [], createdAt: 1
+}];
+const numCodeMe = instantiate(meConfig);
+numCodeMe.onShow();
+photoUtil.visitBytes = origVisitBytesNumCode;
+const numCodeMeItem = (numCodeMe.data.topStorage || [])[0] || {};
+const numCodeMeNavBefore = navUrls.length;
+numCodeMe.openStorageCity({ currentTarget: { dataset: { index: 0 } } });
+const numCodeMeUrl = navUrls[navUrls.length - 1] || '';
+check('me storage rank passes numeric provinceCode to city page',
+  numCodeMeItem.provinceCode === '33' && numCodeMeItem.prefecture === '重庆' &&
+    navUrls.length === numCodeMeNavBefore + 1 && numCodeMeUrl.indexOf('provinceCode=33') >= 0 &&
+    numCodeMeUrl.indexOf('prefecture=' + encodeURIComponent('重庆')) >= 0,
+  JSON.stringify({ item: numCodeMeItem, url: numCodeMeUrl }));
+storage[store.KEY] = [{
+  id: 'hl-num-code', countryId: '156', countryZh: '中国', place: '洪崖洞', provinceCode: 33, prefecture: '重庆',
+  date: '2025-08-12', photos: ['local://photos/hnc.jpg'], favorites: ['local://photos/hnc.jpg'], photoThumbs: {}, videos: [], createdAt: 1
+}];
+const numCodeHl = instantiate(highlightsConfig);
+numCodeHl.onShow();
+const numCodeHlItem = (numCodeHl.items || [])[0] || {};
+const numCodeHlNavBefore = navUrls.length;
+numCodeHl.openVisit(numCodeHlItem);
+const numCodeHlUrl = navUrls[navUrls.length - 1] || '';
+check('highlights city link passes numeric provinceCode',
+  numCodeHlItem.provinceCode === '33' && numCodeHlItem.prefecture === '重庆' &&
+    navUrls.length === numCodeHlNavBefore + 1 && numCodeHlUrl.indexOf('provinceCode=33') >= 0,
+  JSON.stringify({ item: numCodeHlItem, url: numCodeHlUrl }));
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;
