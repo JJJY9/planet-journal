@@ -775,6 +775,41 @@ check('merge restores only the first converted visit per origin',
     !!store.get('visit-conv-a') && !store.get('visit-conv-b'),
   JSON.stringify({ result: convTwin, ids: store.all().map((v) => v.id) }));
 
+// 恢复示例旅程：只补缺少的示例，不改动自己的旅程；已从示例转换来的同源副本不重复补种
+storage[store.KEY] = [
+  { id: 'own-restore', countryId: '156', countryZh: '中国', place: '南京', date: '2024-06-01', photos: [], videos: [], createdAt: 5 }
+];
+const missingOwn = store.missingSeeds().map((v) => v.id);
+const restoreOwn = store.restoreSeeds();
+const afterRestoreOwn = store.all();
+const restoreOwnAgain = store.restoreSeeds();
+check('restoreSeeds adds missing demo journeys next to own ones',
+  missingOwn.length === 10 && restoreOwn.added === 10 && restoreOwn.ok === true &&
+    afterRestoreOwn.length === 11 && !!afterRestoreOwn.find((v) => v.id === 'own-restore') &&
+    restoreOwnAgain.added === 0 && restoreOwnAgain.ok === true && store.all().length === 11,
+  JSON.stringify({ missing: missingOwn.length, restoreOwn, again: restoreOwnAgain, total: afterRestoreOwn.length }));
+storage[store.KEY] = [
+  { id: 'visit-conv-restore', countryId: '156', countryZh: '中国', place: '北京', date: '2023-12-01', note: '自己的北京',
+    photos: [], videos: [], convertedFromSeed: true, convertedFromId: 'seed-cn-beijing', createdAt: 6 }
+];
+const missingConvIds = store.missingSeeds().map((v) => v.id);
+const restoreConv = store.restoreSeeds();
+const afterRestoreConv = store.all();
+check('restoreSeeds skips seeds already converted into own journeys',
+  missingConvIds.length === 9 && missingConvIds.indexOf('seed-cn-beijing') < 0 &&
+    restoreConv.added === 9 && afterRestoreConv.length === 10 &&
+    afterRestoreConv.filter((v) => v.id === 'seed-cn-beijing').length === 0 &&
+    afterRestoreConv.filter((v) => v.convertedFromId === 'seed-cn-beijing').length === 1,
+  JSON.stringify({ missing: missingConvIds, result: restoreConv, ids: afterRestoreConv.map((v) => v.id) }));
+storage[store.KEY] = [];
+const origSetStorageRestore = wx.setStorageSync;
+wx.setStorageSync = () => { throw new Error('storage full'); };
+const restoreFail = store.restoreSeeds();
+wx.setStorageSync = origSetStorageRestore;
+check('restoreSeeds reports write failure without touching stored list',
+  restoreFail.added === 10 && restoreFail.ok === false && Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 0,
+  JSON.stringify({ result: restoreFail, stored: storage[store.KEY] }));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

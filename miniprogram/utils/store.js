@@ -704,6 +704,41 @@ function removeSeeds() {
   return removed;
 }
 
+// 本机缺少的示例旅程：已存在同 id 示例（含改过的），或用户已在示例上改过并转换出的副本
+// （新 id，convertedFromId 记着原示例 id）都不算缺少，补种时不会重复出两段
+function missingSeeds(list) {
+  const source = Array.isArray(list) ? list : all();
+  const seen = Object.create(null);
+  const convertedFrom = Object.create(null);
+  for (let i = 0; i < source.length; i++) {
+    const visit = source[i];
+    if (!visit || typeof visit !== 'object') continue;
+    const id = visitIdKey(visit.id);
+    if (id) seen[id] = true;
+    const origin = visitIdKey(visit.convertedFromId);
+    if (origin) convertedFrom[origin] = true;
+  }
+  const missing = [];
+  for (let i = 0; i < SEED.length; i++) {
+    const id = visitIdKey(SEED[i] && SEED[i].id);
+    if (!id || seen[id] || convertedFrom[id]) continue;
+    seen[id] = true;
+    missing.push(SEED[i]);
+  }
+  return missing;
+}
+
+// 恢复示例旅程：只补本机缺少的示例，不改动用户自己的旅程（「先看看示例」「恢复示例旅程」使用）
+function restoreSeeds() {
+  const list = all();
+  const missing = missingSeeds(list);
+  if (!missing.length) return { added: 0, ok: true };
+  const next = list.concat(missing);
+  next.sort((a, b) => (Number(b && b.createdAt) || 0) - (Number(a && a.createdAt) || 0));
+  const ok = persist(next);
+  return { added: missing.length, ok: ok };
+}
+
 function byCountry(list, countryId) {
   const target = countryKey(countryId);
   return list.filter((v) => countryKey(v.countryId) === target);
@@ -779,6 +814,8 @@ module.exports = {
   reset,
   clear,
   removeSeeds,
+  missingSeeds,
+  restoreSeeds,
   isSeed,
   isUntouchedSeed,
   isSeedPhoto,

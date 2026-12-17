@@ -11,8 +11,15 @@ Page({
   },
 
   seeDemo() {
-    // 选过「从空白开始」后本机存的是空列表，ensureSeed 不会补种；这时「先看看示例」要放回示例旅程
-    if (!store.storedVisits().length && !store.reset()) {
+    // 选过「从空白开始」后本机存的是空列表，ensureSeed 不会补种；这时「先看看示例」要放回示例旅程。
+    // 已有自己的旅程（或只删了部分示例）时只补回缺少的示例，不改动用户自己的旅程
+    let ok = true;
+    if (!store.storedVisits().length) {
+      ok = store.reset();
+    } else {
+      ok = store.restoreSeeds().ok;
+    }
+    if (!ok) {
       wx.showModal({
         title: '示例加载失败',
         content: '本地存储写入失败，示例数据未恢复。请清理微信存储空间后重试。',
@@ -44,9 +51,21 @@ Page({
     if (this.data.starting) return;
     const real = store.ownVisits(store.all());
     if (real.length) {
+      // 只算未改动的示例：改过的示例属于用户数据，removeSeeds 会转成自己的旅程保留，不能说成「清除」
+      const untouchedSeeds = store.storedVisits().filter((visit) => store.isUntouchedSeed(visit)).length;
+      if (!untouchedSeeds) {
+        // 本机没有可清除的示例：不再弹出「清除示例」确认框，直接进入首页，自己的旅程原样保留
+        onboarding.markWelcomed();
+        wx.switchTab({
+          url: '/pages/china/index',
+          fail: () => wx.navigateBack()
+        });
+        wx.showToast({ title: '已保留你的旅程', icon: 'success' });
+        return;
+      }
       wx.showModal({
         title: '已有自己的旅程',
-        content: '你已有 ' + real.length + ' 段自己添加或编辑过的旅程。为保护数据，这里只会清除示例旅程，保留你的全部旅程、备注和媒体。',
+        content: '你已有 ' + real.length + ' 段自己添加或编辑过的旅程。为保护数据，这里只会清除 ' + untouchedSeeds + ' 段示例旅程，保留你的全部旅程、备注和媒体。',
         confirmText: '清除示例',
         cancelText: '取消',
         success: (res) => {
