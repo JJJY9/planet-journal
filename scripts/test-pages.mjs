@@ -1345,6 +1345,32 @@ check('insights rank click opens province page and city album with valid coords 
 check('insights foreign country click searches journeys and unknown country opens unfiltered list',
   rankUrls[4] === '/pages/journeys/index?q=%E6%97%A5%E6%9C%AC' && rankUrls[5] === '/pages/journeys/index',
   JSON.stringify(rankUrls.slice(4)));
+// 台湾城市榜单行带 158 / 中国台湾省（与省份页口径一致），点进城市页不再显示成「台北 · 中国」
+const twRankPrevStorage = JSON.parse(JSON.stringify(storage[store.KEY]));
+storage[store.KEY] = [
+  { id: 'rk-tw', countryId: '158', countryZh: '中国台湾省', place: '台北', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const twRankInsights = instantiate(insightsConfig);
+twRankInsights.onLoad({});
+twRankInsights.onShow();
+const twCityRow = (twRankInsights.data.stats.topCities || []).find((c) => c.name === '台北');
+const beforeTwRankNav = navUrls.length;
+if (twCityRow) {
+  twRankInsights.openRank({ currentTarget: { dataset: {
+    kind: twCityRow.kind, country: twCityRow.countryId, countryZh: twCityRow.countryZh,
+    place: twCityRow.place, provinceCode: twCityRow.provinceCode, prefecture: twCityRow.prefecture,
+    lon: twCityRow.lon, lat: twCityRow.lat
+  } } });
+}
+const twRankUrl = navUrls[beforeTwRankNav] || '';
+check('Taiwan city ranking row opens city page with Taiwan country id/name',
+  !!twCityRow && twCityRow.countryId === '158' && twCityRow.countryZh === '中国台湾省' &&
+    twCityRow.provinceCode === 'TW' &&
+    twRankUrl.indexOf('/packageCity/pages/city/index?countryId=158&place=%E5%8F%B0%E5%8C%97') === 0 &&
+    twRankUrl.indexOf('&countryZh=%E4%B8%AD%E5%9B%BD%E5%8F%B0%E6%B9%BE%E7%9C%81') >= 0 &&
+    twRankUrl.indexOf('&provinceCode=TW') >= 0,
+  JSON.stringify({ row: twCityRow, url: twRankUrl }));
+storage[store.KEY] = twRankPrevStorage;
 const ownRankInsights = instantiate(insightsConfig);
 ownRankInsights.onLoad({ from: 'share' });
 ownRankInsights.onShow();
@@ -5281,6 +5307,26 @@ check('calendar day action sheet hides non-string place and countryZh without st
   dirtyFieldSheet.length === 2 && dirtyFieldSheet.indexOf('旅程') >= 0 && dirtyFieldSheet.indexOf('东京 · 日本') >= 0 &&
     dirtyFieldSheet.every((text) => String(text).indexOf('object') < 0),
   JSON.stringify(dirtyFieldSheet));
+// 日历当天旅程列表的国内地区标签与全部旅程同口径：吉林省「吉林市」仍带省份「吉林市 · 吉林」，
+// 省份全称本身（北京市、香港特别行政区）不重复拼接
+storage[store.KEY] = [
+  { id: 'cal-jl', countryId: '156', countryZh: '中国', place: '吉林市', date: '2025-08-13', photos: [], videos: [], createdAt: 3 },
+  { id: 'cal-bj', countryId: '156', countryZh: '中国', place: '北京市', date: '2025-08-13', photos: [], videos: [], createdAt: 2 },
+  { id: 'cal-hk', countryId: '156', countryZh: '中国', place: '香港特别行政区', date: '2025-08-13', photos: [], videos: [], createdAt: 1 }
+];
+const jilinCalendar = instantiate(calendarConfig);
+jilinCalendar.onLoad({});
+jilinCalendar.onShow();
+const jilinSheets = [];
+wx.showActionSheet = (opts) => { jilinSheets.push(opts.itemList); };
+jilinCalendar.openDay({ currentTarget: { dataset: { date: '2025-08-13' } } });
+const jilinSheet = jilinSheets[jilinSheets.length - 1] || [];
+wx.showActionSheet = origActionSheet;
+check('calendar day action sheet keeps province for same-short-name prefecture like 吉林市',
+  jilinSheet.length === 3 && jilinSheet.indexOf('吉林市 · 吉林') >= 0 &&
+    jilinSheet.indexOf('北京市') >= 0 && jilinSheet.indexOf('香港特别行政区') >= 0 &&
+    jilinSheet.indexOf('北京市 · 北京') < 0 && jilinSheet.indexOf('吉林市') < 0,
+  JSON.stringify(jilinSheet));
 storage[store.KEY] = [
   { id: 'cal-odd-3', countryId: { bad: 1 }, countryZh: { bad: 1 }, place: { bad: 1 }, provinceCode: { bad: 1 }, prefecture: { bad: 1 }, date: '2025-08-12', photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 1 }
 ];
