@@ -127,7 +127,7 @@ function buildInsights(visits) {
           const lat = prefEntry ? finiteCoord(prefEntry.lat) : null;
           cities[cityKey] = {
             name: prefecture.name, journeys: 0, photos: 0, videos: 0, count: 0,
-            kind: 'city', countryId: '156', countryZh: '中国',
+            kind: 'city', countryId: province.countryId || '156', countryZh: province.countryZh || '中国',
             place: prefecture.name, provinceCode: province.code, prefecture: prefecture.name,
             lon: lon, lat: lat
           };

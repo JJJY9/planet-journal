@@ -1345,6 +1345,32 @@ check('insights rank click opens province page and city album with valid coords 
 check('insights foreign country click searches journeys and unknown country opens unfiltered list',
   rankUrls[4] === '/pages/journeys/index?q=%E6%97%A5%E6%9C%AC' && rankUrls[5] === '/pages/journeys/index',
   JSON.stringify(rankUrls.slice(4)));
+// 台湾城市榜单行带 158 / 中国台湾省（与省份页口径一致），点进城市页不再显示成「台北 · 中国」
+const twRankPrevStorage = JSON.parse(JSON.stringify(storage[store.KEY]));
+storage[store.KEY] = [
+  { id: 'rk-tw', countryId: '158', countryZh: '中国台湾省', place: '台北', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const twRankInsights = instantiate(insightsConfig);
+twRankInsights.onLoad({});
+twRankInsights.onShow();
+const twCityRow = (twRankInsights.data.stats.topCities || []).find((c) => c.name === '台北');
+const beforeTwRankNav = navUrls.length;
+if (twCityRow) {
+  twRankInsights.openRank({ currentTarget: { dataset: {
+    kind: twCityRow.kind, country: twCityRow.countryId, countryZh: twCityRow.countryZh,
+    place: twCityRow.place, provinceCode: twCityRow.provinceCode, prefecture: twCityRow.prefecture,
+    lon: twCityRow.lon, lat: twCityRow.lat
+  } } });
+}
+const twRankUrl = navUrls[beforeTwRankNav] || '';
+check('Taiwan city ranking row opens city page with Taiwan country id/name',
+  !!twCityRow && twCityRow.countryId === '158' && twCityRow.countryZh === '中国台湾省' &&
+    twCityRow.provinceCode === 'TW' &&
+    twRankUrl.indexOf('/packageCity/pages/city/index?countryId=158&place=%E5%8F%B0%E5%8C%97') === 0 &&
+    twRankUrl.indexOf('&countryZh=%E4%B8%AD%E5%9B%BD%E5%8F%B0%E6%B9%BE%E7%9C%81') >= 0 &&
+    twRankUrl.indexOf('&provinceCode=TW') >= 0,
+  JSON.stringify({ row: twCityRow, url: twRankUrl }));
+storage[store.KEY] = twRankPrevStorage;
 const ownRankInsights = instantiate(insightsConfig);
 ownRankInsights.onLoad({ from: 'share' });
 ownRankInsights.onShow();

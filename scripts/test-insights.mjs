@@ -267,5 +267,17 @@ check('unknown-country top entry keeps country kind for journeys fallback',
     dirtyNames.topCities[0].countryId === '392' && dirtyNames.topCities[0].countryZh === '日本',
   JSON.stringify({ countries: dirtyNames.topCountries, city: dirtyNames.topCities[0] }));
 
+// 台湾城市榜单条目与省份页口径一致：countryId 158、countryZh 中国台湾省；大陆城市保持 156 / 中国
+const taiwanCityNav = insights.buildInsights([
+  { countryId: '158', countryZh: '中国台湾省', place: '台北', date: '2025-02-01' },
+  { countryId: '156', countryZh: '中国', place: '杭州', date: '2025-02-02' }
+]);
+const tpeRank = taiwanCityNav.topCities.find((c) => c.name === '台北');
+const hzRank = taiwanCityNav.topCities.find((c) => c.name === '杭州');
+check('Taiwan city top entry carries Taiwan country id/name like province page',
+  !!tpeRank && tpeRank.countryId === '158' && tpeRank.countryZh === '中国台湾省' && tpeRank.provinceCode === 'TW' &&
+    !!hzRank && hzRank.countryId === '156' && hzRank.countryZh === '中国',
+  JSON.stringify(taiwanCityNav.topCities));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
