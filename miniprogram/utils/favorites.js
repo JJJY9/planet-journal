@@ -45,23 +45,25 @@ function count(visits) {
   return total;
 }
 
+// 本机文件仍存在（且能解析出地址）的精选路径：精选页、我的页精选数与城市页精选筛选共用这一口径，
+// 重复路径只保留一次（prune 已去重）
+function existing(visit) {
+  const favorites = prune(visit);
+  const out = [];
+  for (let i = 0; i < favorites.length; i++) {
+    const path = favorites[i];
+    if (!photoUtil.pathExists(path) || !photoUtil.resolvePhotoPath(path)) continue;
+    out.push(path);
+  }
+  return out;
+}
+
 // 与精选页展示口径一致的现有精选数：本机文件已丢失（或解析不出地址）的 local:// 照片不计入，
 // 同一段旅程内重复登记的路径只算一次
 function countExisting(visits) {
   const items = visits || [];
   let total = 0;
-  for (let i = 0; i < items.length; i++) {
-    const favorites = prune(items[i]);
-    if (!favorites.length) continue;
-    const seen = Object.create(null);
-    for (let j = 0; j < favorites.length; j++) {
-      const path = favorites[j];
-      if (seen[path]) continue;
-      if (!photoUtil.pathExists(path) || !photoUtil.resolvePhotoPath(path)) continue;
-      seen[path] = true;
-      total++;
-    }
-  }
+  for (let i = 0; i < items.length; i++) total += existing(items[i]).length;
   return total;
 }
 
@@ -106,6 +108,7 @@ module.exports = {
   toggle,
   prune,
   count,
+  existing,
   countExisting,
   pick,
   order

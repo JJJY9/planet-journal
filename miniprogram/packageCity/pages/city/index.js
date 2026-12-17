@@ -312,13 +312,14 @@ Page({
     let totalPhotos = 0;
     let totalVideos = 0;
     for (let i = 0; i < yearRaw.length; i++) {
-      favoriteCount += favoriteUtil.prune(yearRaw[i]).length;
+      // 与精选页/我的页精选数同口径：本机文件已丢失的精选不计入，精选筛选不会显示打不开的图片
+      favoriteCount += favoriteUtil.existing(yearRaw[i]).length;
       totalPhotos += photoUtil.effectivePhotos(yearRaw[i].photos).filter((path) => photoUtil.resolvePhotoPath(path)).length;
       totalVideos += photoUtil.effectiveVideos(yearRaw[i].videos).length;
     }
     const activeFilter = d.activeFilter === 'favorites' && favoriteCount ? 'favorites' : 'all';
     const raw = activeFilter === 'favorites'
-      ? yearRaw.filter((v) => favoriteUtil.prune(v).length > 0)
+      ? yearRaw.filter((v) => favoriteUtil.existing(v).length > 0)
       : yearRaw;
     const visits = [];
     for (let i = 0; i < raw.length; i++) {
@@ -339,6 +340,8 @@ Page({
           if (typeof path !== 'string' || !path || seenPhotoPaths[path]) return null;
           const src = photoUtil.resolvePhotoPath(path);
           if (!src) return null;
+          // 精选筛选与精选页同口径：本机文件已丢失的精选不展示，避免筛选出打不开的图片
+          if (activeFilter === 'favorites' && !photoUtil.pathExists(path)) return null;
           seenPhotoPaths[path] = true;
           const thumbPath = ownText(photoThumbs, path);
           return {
