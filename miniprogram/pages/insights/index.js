@@ -111,6 +111,19 @@ Page({
     });
   },
 
+  // 年度行里的「生成年度海报 ›」：与日历年份入口同一跳转口径；入口只在当年有照片或视频时显示
+  openYearPoster(e) {
+    const year = Number(e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.year : NaN);
+    if (!isFinite(year) || year < 1900 || year > 2100) return;
+    const stats = this.data.stats || {};
+    const bucket = (stats.years || []).find((item) => item.year === year);
+    if (!bucket || (!bucket.photos && !bucket.videos)) return;
+    wx.navigateTo({
+      url: '/pages/poster/index?year=' + year + (this.fromShare ? '&from=share' : ''),
+      fail: () => wx.showToast({ title: '年度海报暂时不可用', icon: 'none' })
+    });
+  },
+
   // 榜单跳转：省份 → 省份页；城市（境内地级市/境外城市）→ 城市相册；境外国家 → 旅程列表按国家名搜索
   openRank(e) {
     const d = (e && e.currentTarget && e.currentTarget.dataset) || {};

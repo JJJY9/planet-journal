@@ -153,6 +153,10 @@ page {
   color: #D94F2A;
 }
 
+.year-link + .year-link {
+  margin-left: 12rpx;
+}
+
 .month-strip {
   display: flex;
   align-items: flex-end;

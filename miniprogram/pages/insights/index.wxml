@@ -42,7 +42,8 @@
             style="height: {{m.height}}%"></view>
         </view>
         <view class="year-link-row" wx:if="{{year.photos || year.videos}}">
-          <view class="year-link">翻看 {{year.year}} 年手账 ›</view>
+          <text class="year-link year-poster" catchtap="openYearPoster" data-year="{{year.year}}" aria-role="button" aria-label="生成 {{year.year}} 年海报">生成年度海报 ›</text>
+          <text class="year-link" catchtap="openYearBook" data-year="{{year.year}}" aria-role="button" aria-label="翻看 {{year.year}} 年手账">翻看 {{year.year}} 年手账 ›</text>
         </view>
       </view>
     </view>
