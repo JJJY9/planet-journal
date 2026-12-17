@@ -58,6 +58,9 @@ function cityKeyOf(v) {
   return 'F:' + countryId + '|' + place;
 }
 
+// 精选页可以反复进出：新开页面重新导出时，旧页面链上晚到的回调不能再收起新导出的全局加载框
+let exportGeneration = 0;
+
 Page({
   data: {
     groups: [],
@@ -251,13 +254,17 @@ Page({
       return;
     }
     this.exporting = true;
+    const generation = ++exportGeneration;
+    const hideOwnLoading = () => {
+      if (generation === exportGeneration) wx.hideLoading();
+    };
     let index = 0;
     let saved = 0;
     let failed = 0;
     this.setData({ saving: true });
     wx.showLoading({ title: '保存到相册', mask: true });
     const finish = () => {
-      wx.hideLoading();
+      hideOwnLoading();
       this.exporting = false;
       if (this.unloaded) return;
       this.setData({ saving: false });
@@ -267,7 +274,7 @@ Page({
       // 离开页面后停掉剩余照片的保存并收起全局加载框，不再写回已卸载页面
       if (this.unloaded) {
         this.exporting = false;
-        wx.hideLoading();
+        hideOwnLoading();
         return;
       }
       if (index >= items.length) {
@@ -280,7 +287,7 @@ Page({
           if (this.unloaded) {
             this.exporting = false;
             photoUtil.cleanupAlbumFile(file);
-            wx.hideLoading();
+            hideOwnLoading();
             return;
           }
           if (!wx.saveImageToPhotosAlbum) {
@@ -300,19 +307,19 @@ Page({
               photoUtil.cleanupAlbumFile(file);
               if (this.unloaded) {
                 this.exporting = false;
-                wx.hideLoading();
+                hideOwnLoading();
                 return;
               }
               if (privacyUtil.explain(err)) {
                 this.exporting = false;
-                wx.hideLoading();
+                hideOwnLoading();
                 this.setData({ saving: false });
                 return;
               }
               const msg = (err && err.errMsg) || '';
               if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
                 this.exporting = false;
-                wx.hideLoading();
+                hideOwnLoading();
                 this.setData({ saving: false });
                 wx.showModal({
                   title: '需要相册权限',

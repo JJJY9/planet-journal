@@ -69,6 +69,12 @@ Page({
     // 不能带着全局加载遮罩和后续保存跑到别的 tab，回来看时还接着弹提示
     this.exportAborted = true;
     this.exportToken = (this.exportToken || 0) + 1;
+    // 旧导出链就此作废：立即释放导出锁并收起它的加载框，回到「我的」后可以重新导出；
+    // 旧链晚到的回调因 token 不匹配，不再动新导出的锁与加载框
+    if (this.exporting) {
+      this.exporting = false;
+      wx.hideLoading();
+    }
     // 切换 tab 时取消本页挂起的隐私授权，避免在别的页面被一并结算。
     const gate = this.selectComponent ? this.selectComponent('#privacy-gate') : null;
     if (gate) getApp().cancelPrivacyForGate(gate);
@@ -385,7 +391,14 @@ Page({
     const token = this.exportToken;
     const stopped = () => this.unloaded || this.exportAborted || token !== this.exportToken;
     this.exporting = true;
-    const release = () => { this.exporting = false; };
+    // 只有本次导出仍是当前导出时才释放锁、收起加载框：切走又回来重新导出后，
+    // 旧链晚到的回调不能把新导出的锁解开（导致并发导出）或提前收起新导出的加载框
+    const release = () => {
+      if (token === this.exportToken) this.exporting = false;
+    };
+    const stopLoading = () => {
+      if (token === this.exportToken) wx.hideLoading();
+    };
     // 示例旅程的图片是包内占位图，不导出到用户相册；在示例里补充的照片/视频属于用户媒体，照常导出
     const visits = store.ownVisits(store.all());
     const jobs = [];
@@ -432,7 +445,7 @@ Page({
         wx.showLoading({ title: '保存到相册', mask: true });
         const finish = () => {
           release();
-          wx.hideLoading();
+          stopLoading();
           if (stopped()) return;
           wx.showToast(toastUtil.batchResult(saved, failed, '项'));
         };
@@ -440,7 +453,7 @@ Page({
           // 离开页面后停掉剩余媒体的保存并收起全局加载框，不再在别的页面弹提示
           if (stopped()) {
             release();
-            wx.hideLoading();
+            stopLoading();
             return;
           }
           if (index >= jobs.length) {
@@ -453,7 +466,7 @@ Page({
               if (stopped()) {
                 photoUtil.cleanupAlbumFile(file);
                 release();
-                wx.hideLoading();
+                stopLoading();
                 return;
               }
               const api = job.kind === 'video' ? wx.saveVideoToPhotosAlbum : wx.saveImageToPhotosAlbum;
@@ -474,18 +487,18 @@ Page({
                   photoUtil.cleanupAlbumFile(file);
                   if (stopped()) {
                     release();
-                    wx.hideLoading();
+                    stopLoading();
                     return;
                   }
                   if (privacyUtil.explain(err, job.kind === 'video' ? 'saveVideoToPhotosAlbum' : 'saveImageToPhotosAlbum')) {
                     release();
-                    wx.hideLoading();
+                    stopLoading();
                     return;
                   }
                   const msg = (err && err.errMsg) || '';
                   if (msg.indexOf('auth') >= 0 || msg.indexOf('deny') >= 0) {
                     release();
-                    wx.hideLoading();
+                    stopLoading();
                     wx.showModal({
                       title: '需要相册权限',
                       content: '请在设置中允许保存图片/视频到相册。',

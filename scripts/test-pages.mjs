@@ -667,6 +667,35 @@ check('highlights preview urls dedupe shared photo paths',
     sharedPreview.current === sharedItems[1].src && sharedPreview.current === sharedPreview.urls[0],
   JSON.stringify(sharedPreview));
 
+// 重新进入精选页开始新的导出时，旧页面链上晚到的回调不能收起新导出的加载框
+const hlSaveQueue = [];
+wx.saveImageToPhotosAlbum = (opts) => { hlSaveQueue.push(opts); };
+let hlHideCount = 0;
+const savedHlHideLoading2 = wx.hideLoading;
+wx.hideLoading = () => { hlHideCount++; };
+const hlOld = instantiate(highlightsConfig);
+hlOld.onShow();
+hlOld.exportAll();
+await new Promise((resolve) => setTimeout(resolve, 20));
+const hlStaleSave = hlSaveQueue[0];
+hlOld.onUnload();
+const hlNew = instantiate(highlightsConfig);
+hlNew.onShow();
+hlNew.exportAll();
+await new Promise((resolve) => setTimeout(resolve, 20));
+const hlHideBeforeStale = hlHideCount;
+if (hlStaleSave && hlStaleSave.success) hlStaleSave.success();
+await new Promise((resolve) => setTimeout(resolve, 20));
+check('stale highlights export does not hide restarted export loading',
+  !!hlStaleSave && hlSaveQueue.length === 2 && hlHideBeforeStale === 0 &&
+    hlHideCount === 0 && hlNew.exporting === true,
+  JSON.stringify({ hlStaleSave: !!hlStaleSave, pending: hlSaveQueue.length, hlHideBeforeStale, hlHideCount, exporting: hlNew.exporting }));
+hlNew.onUnload();
+if (hlSaveQueue[1] && hlSaveQueue[1].fail) hlSaveQueue[1].fail({ errMsg: 'saveImageToPhotosAlbum:fail cancel' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+wx.hideLoading = savedHlHideLoading2;
+delete wx.saveImageToPhotosAlbum;
+
 storage[store.KEY] = [
   { id: 'cy-bare', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025', photos: [], videos: [], createdAt: 3 },
   { id: 'cy-ok', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2023-06-01', photos: [], videos: [], createdAt: 2 }
@@ -1529,6 +1558,38 @@ const exportModals = modals.slice(exportModalsBefore).filter((m) => m.title === 
 check('exportAllMedia ignores double tap',
   exportModals.length === 1 && exportPage.exporting === false,
   JSON.stringify({ modals: exportModals.length, exporting: exportPage.exporting }));
+
+// —— 切走「我的」再回来重新导出：旧链晚到的保存回调不能解开新导出的锁、提前收起新导出的加载框 ——
+storage[store.KEY] = [
+  { id: 'm-race', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01',
+    photos: ['local://photos/a.jpg', 'local://photos/b.jpg'], videos: [], createdAt: 1 }
+];
+const pendingSaves = [];
+wx.saveImageToPhotosAlbum = (opts) => { pendingSaves.push(opts); };
+let hideLoadingCalls = 0;
+const savedHideLoading = wx.hideLoading;
+wx.hideLoading = () => { hideLoadingCalls++; };
+const racePage = instantiate(meConfig);
+racePage.exportAllMedia();
+await new Promise((resolve) => setTimeout(resolve, 20));
+const staleSave = pendingSaves[0];
+racePage.onHide();
+const hideAfterOnHide = hideLoadingCalls;
+racePage.exportAllMedia();
+await new Promise((resolve) => setTimeout(resolve, 20));
+const hideAfterRestart = hideLoadingCalls;
+if (staleSave && staleSave.success) staleSave.success();
+await new Promise((resolve) => setTimeout(resolve, 20));
+check('stale export callback does not unlock or hide loading of restarted export',
+  !!staleSave && hideAfterOnHide === 1 && hideAfterRestart === 1 &&
+    racePage.exporting === true && hideLoadingCalls === 1,
+  JSON.stringify({ staleSave: !!staleSave, hideAfterOnHide, hideAfterRestart, hideLoadingCalls, exporting: racePage.exporting }));
+racePage.onHide();
+for (let i = 1; i < pendingSaves.length; i++) {
+  if (pendingSaves[i] && pendingSaves[i].fail) pendingSaves[i].fail({ errMsg: 'saveImageToPhotosAlbum:fail cancel' });
+}
+wx.hideLoading = savedHideLoading;
+delete wx.saveImageToPhotosAlbum;
 
 // 异常存储里 photos/videos 不是数组：导出按空列表处理，不会把字符串逐字符生成无效任务
 storage[store.KEY] = [
