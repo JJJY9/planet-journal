@@ -114,6 +114,26 @@ Page({
     });
   },
 
+  openYearBook() {
+    const year = Number(this.data.activeYear);
+    if (!year) return;
+    const guest = this.fromShare ? '&from=share' : '';
+    wx.navigateTo({
+      url: '/pages/flipbook/index?mode=year&year=' + encodeURIComponent(year) + guest,
+      fail: () => wx.showToast({ title: '年度手账暂时不可用', icon: 'none' })
+    });
+  },
+
+  openYearPoster() {
+    const year = Number(this.data.activeYear);
+    if (!year) return;
+    const guest = this.fromShare ? '&from=share' : '';
+    wx.navigateTo({
+      url: '/pages/poster/index?year=' + encodeURIComponent(year) + guest,
+      fail: () => wx.showToast({ title: '年度海报暂时不可用', icon: 'none' })
+    });
+  },
+
   openDay(e) {
     const date = e.currentTarget.dataset.date;
     if (!date) return;

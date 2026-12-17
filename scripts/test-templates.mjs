@@ -145,6 +145,8 @@ const requiredLabels = [
   ['pages/journeys/index.wxml', "aria-label=\"{{item === '未标日期' ? item : item + ' 年'}}{{activeYear === item ? '，当前已选' : ''}}\""],
   ['packageCity/pages/city/index.wxml', "aria-label=\"精选 {{favoriteCount}} 张照片{{activeFilter === 'favorites' ? '，当前已选' : ''}}\""],
   ['pages/calendar/index.wxml', "aria-label=\"{{item}} 年{{activeYear === item ? '，当前已选' : ''}}\""],
+  ['pages/calendar/index.wxml', 'aria-label="翻看 {{activeYear}} 年手账"'],
+  ['pages/calendar/index.wxml', 'aria-label="生成 {{activeYear}} 年海报"'],
   ['packageCity/pages/city/index.wxml', "aria-label=\"显示全部区县{{!activeDistrict ? '，当前已选' : ''}}\""],
   ['packageCity/pages/city/index.wxml', "aria-label=\"筛选区县 {{item}}{{activeDistrict === item ? '，当前已选' : ''}}\""],
   ['pages/books/index.wxml', "aria-label=\"全部 {{allCount}} 本{{filterProvince === 'all' ? '，当前已选' : ''}}\""],
@@ -376,6 +378,13 @@ check('insights template splits province and foreign country counts',
     insightsTpl.indexOf('year.foreignCount') >= 0 &&
     insightsTpl.indexOf('{{topCountriesTitle}}') >= 0 &&
     insightsTpl.indexOf('<view class="section-title">去得最多的省份</view>') < 0);
+
+// 日历页年度手账/年度海报入口：只在当年确有照片或视频时出现，避免点进去是空手账
+const calendarTpl = fs.readFileSync(path.join(ROOT, 'pages/calendar/index.wxml'), 'utf8');
+check('calendar year links only show with media',
+  calendarTpl.indexOf('class="year-links" wx:if="{{calendar.photos || calendar.videos}}"') >= 0 &&
+    calendarTpl.indexOf('bindtap="openYearBook"') >= 0 &&
+    calendarTpl.indexOf('bindtap="openYearPoster"') >= 0);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

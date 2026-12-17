@@ -666,6 +666,31 @@ check('flipbook falls back to book place when visit place is not a string',
   flipOddPhotos.length === 1 && flipOddPhotos[0].place === '杭州',
   JSON.stringify(flipOddPhotos.map((p) => p.place)));
 
+// 同一段旅程重复登记的视频条目与脏视频条目：翻页手账与书架/统计/城市页同口径只翻一页有效视频
+storage[store.KEY] = [
+  {
+    id: 'flip-dup-video', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', note: '',
+    photos: [], favorites: [], photoThumbs: {},
+    videos: [
+      { src: 'local://videos/v1.mp4', thumb: 'local://videos/v1.jpg', duration: 36 },
+      { src: 'local://videos/v1.mp4', thumb: 'local://videos/v1.jpg', duration: 36 },
+      { src: 123, thumb: 'x' },
+      null,
+      { src: 'local://videos/v2.mp4', thumb: '', duration: 12 }
+    ],
+    createdAt: 1
+  }
+];
+const flipDupVideo = instantiate(flipbookConfig);
+flipDupVideo.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+const dupVideoPages = flipDupVideo.data.pages.filter((p) => p.type === 'video');
+check('flipbook dedupes repeated video entries like effectiveVideos',
+  dupVideoPages.length === 2 &&
+    dupVideoPages[0].src === '/userdata/videos/v1.mp4' &&
+    dupVideoPages[1].src === '/userdata/videos/v2.mp4' &&
+    flipDupVideo.data.totalVideos === 2 && flipDupVideo.data.pages.length === 4,
+  JSON.stringify({ pages: dupVideoPages.map((p) => p.src), total: flipDupVideo.data.totalVideos, count: flipDupVideo.data.pages.length }));
+
 // 旧世界版境外小书的空状态「记录我的旅程」与城市页一致拦截，不能把境外地点静默存成中国旅程
 storage[store.KEY] = [];
 const flipForeignAdd = instantiate(flipbookConfig);
@@ -1157,6 +1182,25 @@ check('guest calendar opens poster, flipbook and city in visitor mode',
     navUrls[navUrls.length - 2].indexOf('mode=month') >= 0 && navUrls[navUrls.length - 2].indexOf('from=share') >= 0 &&
     navUrls[navUrls.length - 1].indexOf('/packageCity/pages/city/index') >= 0 && navUrls[navUrls.length - 1].indexOf('from=share') >= 0,
   JSON.stringify(navUrls.slice(beforeCalendarNav)));
+const beforeCalendarYearNav = navUrls.length;
+ownCalendar.openYearBook();
+ownCalendar.openYearPoster();
+check('guest calendar opens year book and poster in visitor mode',
+  navUrls.length === beforeCalendarYearNav + 2 &&
+    navUrls[navUrls.length - 2] === '/pages/flipbook/index?mode=year&year=2025&from=share' &&
+    navUrls[navUrls.length - 1] === '/pages/poster/index?year=2025&from=share',
+  JSON.stringify(navUrls.slice(beforeCalendarYearNav)));
+const plainCalendar = instantiate(calendarConfig);
+plainCalendar.onLoad({});
+plainCalendar.onShow();
+const beforePlainCalNav = navUrls.length;
+plainCalendar.openYearBook();
+plainCalendar.openYearPoster();
+check('calendar year links work without visitor mode',
+  navUrls.length === beforePlainCalNav + 2 &&
+    navUrls[navUrls.length - 2] === '/pages/flipbook/index?mode=year&year=2025' &&
+    navUrls[navUrls.length - 1] === '/pages/poster/index?year=2025',
+  JSON.stringify(navUrls.slice(beforePlainCalNav)));
 
 const ownInsights = instantiate(insightsConfig);
 ownInsights.onLoad({ from: 'share' });

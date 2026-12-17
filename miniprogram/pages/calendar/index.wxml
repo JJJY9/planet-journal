@@ -22,6 +22,11 @@
       <view class="summary-item"><text class="num">{{calendar.photos}}</text><text class="lbl">照片</text></view>
     </view>
 
+    <view class="year-links" wx:if="{{calendar.photos || calendar.videos}}">
+      <text class="year-book" bindtap="openYearBook" aria-role="button" aria-label="翻看 {{activeYear}} 年手账">翻看 {{activeYear}} 年手账 ›</text>
+      <text class="year-poster" bindtap="openYearPoster" aria-role="button" aria-label="生成 {{activeYear}} 年海报">生成 {{activeYear}} 年海报 ›</text>
+    </view>
+
     <view class="cal-card">
       <view class="weekdays">
         <text class="weekday" wx:for="{{weekdays}}" wx:key="*this">{{item}}</text>
