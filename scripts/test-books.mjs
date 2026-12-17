@@ -127,9 +127,21 @@ globalThis.wx = {
 };
 check('cover set/get', bookCover.set('22|北京', 'a.jpg') && bookCover.get('22|北京') === 'a.jpg');
 check('cover clear', bookCover.set('22|北京', '') && bookCover.get('22|北京') === '');
+check('cover clear removes all overrides', bookCover.set('22|北京', 'a.jpg') && bookCover.set('year|2025', 'y.jpg') &&
+  bookCover.clear() === true && bookCover.get('22|北京') === '' && bookCover.get('year|2025') === '');
 check('last book empty', lastBook.get() === null);
 check('last book set/get', lastBook.set({ path: '/pages/flipbook/index?mode=year&year=2025', name: '2025 年', cover: 'c.jpg' }) &&
   lastBook.get().name === '2025 年' && lastBook.get().cover === 'c.jpg');
+// 异常存储里 name/cover 可能是对象或数字：get() 只返回字符串字段，书架恢复卡片不显示 [object Object]
+memory.pj_last_book_v1 = { path: '/pages/flipbook/index?place=%E6%9D%AD%E5%B7%9E', name: { bad: 1 }, cover: { bad: 1 } };
+const dirtyResume = lastBook.get();
+check('last book normalizes non-string name/cover',
+  dirtyResume && dirtyResume.path === '/pages/flipbook/index?place=%E6%9D%AD%E5%B7%9E' &&
+    dirtyResume.name === '' && dirtyResume.cover === '',
+  JSON.stringify(dirtyResume));
+memory.pj_last_book_v1 = { path: 123, name: 'x' };
+check('last book rejects non-string path', lastBook.get() === null);
+delete memory.pj_last_book_v1;
 check('last book rejects invalid', lastBook.set({}) === false);
 check('last book clear', lastBook.clear() && lastBook.get() === null);
 const mediaVisit = { date: '2025-08-01', place: '成都', photos: ['x'], videos: [] };

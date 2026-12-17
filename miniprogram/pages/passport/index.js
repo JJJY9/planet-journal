@@ -26,6 +26,7 @@ Page({
     ghosts: [],
     percent: '0.0',
     remain: chinaUtil.PROVINCE_TOTAL,
+    complete: false,
     countryTotal: chinaUtil.PROVINCE_TOTAL,
     guest: false
   },
@@ -91,6 +92,7 @@ Page({
       ghosts,
       percent,
       remain: Math.max(0, chinaUtil.PROVINCE_TOTAL - stats.countries),
+      complete: stats.countries >= chinaUtil.PROVINCE_TOTAL,
       guest: !!this.fromShare && visits.length === 0
     });
   },

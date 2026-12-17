@@ -27,6 +27,22 @@ function uniquePlaces(visits, countryId, aliases) {
   return set;
 }
 
+// 只保留能归到该省的旅程地点：与 provinceForVisit 的省份口径一致，
+// 跨省同名简称（平山、开平…）在 provinceForVisit 里是未归类，不能经旧城市表点亮某个省
+function placesForProvince(names, code, provinceByPlace, placeProvinces) {
+  const set = Object.create(null);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
+    const resolved = own(placeProvinces, name);
+    if (resolved) {
+      if (resolved[code]) set[name] = true;
+    } else if (own(provinceByPlace, name) === code) {
+      set[name] = true;
+    }
+  }
+  return set;
+}
+
 function toCity(city, visitedSet, countryId, countryZh, provinceCode, provinceByPlace, placeProvinces) {
   let visited = false;
   const names = [city.name];
@@ -68,13 +84,13 @@ function buildStats(visits, options) {
   const placeProvinces = opts.placeProvinces || {};
   const provinceByVisit = opts.provinceByVisit || null;
   const cnPlaces = uniquePlaces(list, '156');
+  const cnNames = Object.keys(cnPlaces);
   const touchedProvince = Object.create(null);
   if (provinceByVisit) {
     for (let i = 0; i < provinceByVisit.length; i++) {
       if (provinceByVisit[i]) touchedProvince[provinceByVisit[i]] = true;
     }
   } else {
-    const cnNames = Object.keys(cnPlaces);
     for (let i = 0; i < cnNames.length; i++) {
       const code = own(provinceByPlace, cnNames[i]) || own(cityProvince, cnNames[i]);
       if (code) touchedProvince[code] = true;
@@ -88,7 +104,11 @@ function buildStats(visits, options) {
   for (let i = 0; i < order.length; i++) {
     const code = order[i];
     const cities = own(citiesByProvince, code) || [];
-    const stats = cities.map((city) => toCity(city, cnPlaces, '156', '中国', code, provinceByPlace, placeProvinces));
+    // 调用方逐条给出归属结果时，只用归到该省的地点参与城市点亮，与 touchedProvince / 护照印章口径一致
+    const provincePlaces = provinceByVisit
+      ? placesForProvince(cnNames, code, provinceByPlace, placeProvinces)
+      : cnPlaces;
+    const stats = cities.map((city) => toCity(city, provincePlaces, '156', '中国', code, provinceByPlace, placeProvinces));
     let visited = 0;
     for (let j = 0; j < stats.length; j++) if (stats[j].visited) visited++;
     // 直辖市的主城可能没有被直接访问，但访问过它的区县也应点亮
@@ -121,7 +141,9 @@ function buildStats(visits, options) {
       for (let j = 0; j < list.length; j++) {
         if (provinceByVisit[j] !== special.code) continue;
         matched = true;
-        const place = String((list[j] && list[j].place) || '').trim();
+        // 异常存储里地点可能是对象/数字：只认字符串，不把 [object Object] 当成地名计入
+        const rawPlace = list[j] && list[j].place;
+        const place = typeof rawPlace === 'string' ? rawPlace.trim() : '';
         if (place) places[place] = true;
       }
     } else {
@@ -183,17 +205,17 @@ function buildStats(visits, options) {
     const aliases = specials[i].aliases || [];
     for (let j = 0; j < aliases.length; j++) specialAliases[aliases[j]] = true;
   }
-  const keys = Object.keys(cnPlaces);
-  for (let i = 0; i < keys.length; i++) {
-    const resolved = own(placeProvinces, keys[i]);
+  for (let i = 0; i < cnNames.length; i++) {
+    const key = cnNames[i];
+    const resolved = own(placeProvinces, key);
     if (resolved && Object.keys(resolved).length) continue;
     // 调用方逐条给出归属结果（china.buildStats）时以它为准：歧义区县简称（西湖、江北）
     // 已被 provinceForVisit 判为未归类，不能再被旧的省市映射表挡在未归类名单外
     if (provinceByVisit) {
-      unknown[keys[i]] = true;
+      unknown[key] = true;
       continue;
     }
-    if (!own(cityProvince, keys[i]) && !own(provinceByPlace, keys[i]) && !own(specialAliases, keys[i])) unknown[keys[i]] = true;
+    if (!own(cityProvince, key) && !own(provinceByPlace, key) && !own(specialAliases, key)) unknown[key] = true;
   }
 
   return {

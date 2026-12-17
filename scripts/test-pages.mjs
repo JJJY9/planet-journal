@@ -5197,6 +5197,63 @@ check('profile save sends only one privacy request while authorization pending',
 if (r17OrigRequirePrivacy === undefined) delete wx.requirePrivacyAuthorize;
 else wx.requirePrivacyAuthorize = r17OrigRequirePrivacy;
 
+// —— 护照完成态：34 个省级单位全部点亮后不再显示「点亮下一个省份 / 还有 0 枚印章」 ——
+const r18ProvincePlaces = ['北京', '天津', '河北', '山西', '内蒙古', '辽宁', '吉林', '黑龙江', '上海', '江苏', '浙江',
+  '安徽', '福建', '江西', '山东', '河南', '湖北', '湖南', '广东', '广西', '海南', '重庆', '四川', '贵州', '云南',
+  '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆', '香港', '澳门', '台湾'];
+storage[store.KEY] = r18ProvincePlaces.map((name, i) => ({
+  id: 'r18-prov-' + i, countryId: '156', countryZh: '中国', place: name, date: '2025-01-01',
+  photos: [], videos: [], createdAt: i + 1
+}));
+const r18CompletePassport = instantiate(passportConfig);
+r18CompletePassport.onLoad({});
+r18CompletePassport.onShow();
+check('passport marks completion when all provinces are lit',
+  r18CompletePassport.data.complete === true && r18CompletePassport.data.remain === 0 &&
+    r18CompletePassport.data.stamps.length === 34 && r18CompletePassport.data.ghosts.length === 0 &&
+    r18CompletePassport.data.stats.countries === 34,
+  JSON.stringify({ complete: r18CompletePassport.data.complete, remain: r18CompletePassport.data.remain,
+    stamps: r18CompletePassport.data.stamps.length, ghosts: r18CompletePassport.data.ghosts.length }));
+storage[store.KEY] = storage[store.KEY].slice(0, 33);
+const r18PartialPassport = instantiate(passportConfig);
+r18PartialPassport.onLoad({});
+r18PartialPassport.onShow();
+check('passport stays incomplete with one province remaining',
+  r18PartialPassport.data.complete === false && r18PartialPassport.data.remain === 1 &&
+    r18PartialPassport.data.stamps.length === 33 && r18PartialPassport.data.ghosts.length === 1,
+  JSON.stringify({ complete: r18PartialPassport.data.complete, remain: r18PartialPassport.data.remain }));
+
+// —— 护照统计与印章口径一致：跨省同名简称（平山）未归类，不再显示已点亮省份却没有对应印章 ——
+storage[store.KEY] = [
+  { id: 'r18-amb', countryId: '156', countryZh: '中国', place: '平山', date: '2025-06-01', photos: [], videos: [], createdAt: 1 }
+];
+const r18AmbPassport = instantiate(passportConfig);
+r18AmbPassport.onLoad({});
+r18AmbPassport.onShow();
+check('passport stats agree with stamps for ambiguous short place names',
+  r18AmbPassport.data.stats.countries === 0 && r18AmbPassport.data.stamps.length === 0 &&
+    r18AmbPassport.data.complete === false && r18AmbPassport.data.remain === 34,
+  JSON.stringify({ countries: r18AmbPassport.data.stats.countries,
+    stamps: r18AmbPassport.data.stamps.length, remain: r18AmbPassport.data.remain }));
+
+// —— 重置演示 / 从空白开始：同时清理小书自定义封面，恢复出的示例书不带着旧封面 ——
+const bookCoverUtil = require('../miniprogram/utils/bookcover.js');
+bookCoverUtil.set('22|北京', '/images/seed/leaf.jpg');
+bookCoverUtil.set('year|2025', '/images/seed/coast.jpg');
+storage[store.KEY] = [{ id: 'r18-reset', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01', photos: [], videos: [], createdAt: 1 }];
+const r18ResetMe = instantiate(meConfig);
+r18ResetMe.resetDemo();
+check('me resetDemo clears custom book covers',
+  bookCoverUtil.get('22|北京') === '' && bookCoverUtil.get('year|2025') === '' && Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 10,
+  JSON.stringify({ beijing: bookCoverUtil.get('22|北京'), year: bookCoverUtil.get('year|2025') }));
+bookCoverUtil.set('22|北京', '/images/seed/leaf.jpg');
+storage[store.KEY] = [];
+const r18FreshWelcome = instantiate(welcomeConfig);
+r18FreshWelcome.startFresh();
+check('welcome startFresh clears custom book covers',
+  bookCoverUtil.get('22|北京') === '' && Array.isArray(storage[store.KEY]) && storage[store.KEY].length === 0,
+  JSON.stringify({ beijing: bookCoverUtil.get('22|北京'), stored: storage[store.KEY] }));
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;

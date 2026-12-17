@@ -8,6 +8,7 @@ const privacyUtil = require('../../utils/privacy');
 const chinaUtil = require('../../utils/china');
 const booksUtil = require('../../utils/books');
 const lastBook = require('../../utils/lastbook');
+const bookCover = require('../../utils/bookcover');
 const toastUtil = require('../../utils/toast');
 
 const STORAGE_LIMIT = 200 * 1024 * 1024;
@@ -348,6 +349,8 @@ Page({
         }
         photoUtil.clearAllMedia();
         lastBook.clear();
+        // 小书自定义封面也随示例一起清掉，重置后恢复出的示例书不能还带着旧封面
+        bookCover.clear();
         this.onShow();
         wx.showToast({ title: '已恢复示例数据', icon: 'success' });
       }

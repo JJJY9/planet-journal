@@ -16,7 +16,7 @@ const ACTION_TEXT = {
 
 const DESC_TEXT = {
   chooseMedia: '需要读取你选择的照片或视频。照片和视频只保存在本机，不会上传云端。',
-  saveImageToPhotosAlbum: '需要把生成的图片写入手机相册。图片只在本机生成，不会上传云端。',
+  saveImageToPhotosAlbum: '需要把旅程照片或生成的图片写入手机相册。图片只在本机保存或生成，不会上传云端。',
   saveVideoToPhotosAlbum: '需要把视频写入手机相册。视频只在本机保存，不会上传云端。',
   saveMediaToPhotosAlbum: '需要把照片和视频写入手机相册。照片和视频只在本机生成或保存，不会上传云端。',
   chooseMessageFile: '需要读取你选择的备份文件。备份只在本机解析，不会上传云端。',

@@ -5,6 +5,17 @@ const MAP_FEATURES = MAP.features;
 const MAP_LINES = MAP.lines || [];
 const TINY_HIT = { HK: 8, MO: 7 };
 
+// 左下角南海诸岛示意图框：绘制与点按排除共用同一份位置，点示意图不触发主图省份/城市选中
+const INSET_BOX = { x: 12, bottom: 8, w: 58, h: 68 };
+function insetBox(height) {
+  return { x: INSET_BOX.x, y: height - INSET_BOX.h - INSET_BOX.bottom, w: INSET_BOX.w, h: INSET_BOX.h };
+}
+function inInset(point, height) {
+  if (!point || !(height > 0)) return false;
+  const box = insetBox(height);
+  return point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h;
+}
+
 function tracePaths(ctx, paths) {
   for (let i = 0; i < paths.length; i++) {
     const path = paths[i];
@@ -461,10 +472,11 @@ Component({
     drawInset(ctx, w, h) {
       const sea = MAP.sea;
       if (!sea || !sea.rings || !sea.rings.length) return;
-      const boxW = 58;
-      const boxH = 68;
-      const boxX = 12;
-      const boxY = h - boxH - 8;
+      const box = insetBox(h);
+      const boxW = box.w;
+      const boxH = box.h;
+      const boxX = box.x;
+      const boxY = box.y;
       const insetView = mapUtil.makeView(mapUtil.INSET_BOUNDS, boxW, boxH, 4);
       ctx.save();
       roundRect(ctx, boxX, boxY, boxW, boxH, 7);
@@ -545,6 +557,8 @@ Component({
 
     onTouchStart(e) {
       if (e && e.touches && e.touches.length > 1) {
+        // 双指手势同样要让尚未返回的异步 rect 回调作废，不能只清 tapStart
+        this.tapSeq = (this.tapSeq || 0) + 1;
         this.tapStart = null;
         return;
       }
@@ -553,6 +567,7 @@ Component({
     },
 
     onTouchCancel() {
+      this.tapSeq = (this.tapSeq || 0) + 1;
       this.tapStart = null;
     },
 
@@ -570,6 +585,8 @@ Component({
 
     finishTap(start, point) {
       if (!point || !mapUtil.isTap(start, point)) return;
+      // 南海诸岛示意图框覆盖在主图之上（小屏时会压住西藏/日喀则），框内点按不能命中主图
+      if (inInset(point, this.height)) return;
       const x = point.x;
       const y = point.y;
       const code = mapUtil.hitArea(this.hitAreas || [], x, y);

@@ -68,7 +68,7 @@
   <view class="section">
     <view class="sec-head">
       <text class="sec-title">印章收藏</text>
-      <text class="sec-sub">{{stats.countries}} / {{countryTotal}} 枚 · 未点亮的省份以幽灵章等待</text>
+      <text class="sec-sub">{{stats.countries}} / {{countryTotal}} 枚 · {{complete ? '全部省份已点亮' : '未点亮的省份以幽灵章等待'}}</text>
     </view>
     <view class="grid">
       <view class="cell" wx:for="{{stamps}}" wx:key="code" data-code="{{item.code}}" bindtap="openChina" aria-role="button"
@@ -91,10 +91,10 @@
   </view>
 
   <view class="next" bindtap="goChina" aria-role="button">
-    <view class="next-plus">＋</view>
+    <view class="next-plus">{{complete ? '✓' : '＋'}}</view>
     <view class="next-text">
-      <view class="next-title">点亮下一个省份</view>
-      <view class="next-sub">还有 {{remain}} 枚印章，等你盖满这本护照</view>
+      <view class="next-title">{{complete ? '已点亮全部省份' : '点亮下一个省份'}}</view>
+      <view class="next-sub">{{complete ? '全部省份印章已集齐，回首页看看中国足迹' : '还有 ' + remain + ' 枚印章，等你盖满这本护照'}}</view>
     </view>
   </view>
 

@@ -927,5 +927,41 @@ check('resolveVisitAttribution rejects blank/array/boolean coords but keeps nume
     numStrCoordsAttr.lon === 120.1 && numStrCoordsAttr.lat === 30.2,
   JSON.stringify({ dirtyCoordsAttr, boolCoordsAttr, numStrCoordsAttr }));
 
+// 跨省同名简称（平山、开平…）在 provinceForVisit 里是未归类：buildStats 不能再经旧城市表点亮某个省/城市，
+// 否则护照页会显示已点亮 N 个省份却没有对应印章
+const unclassifiedPlaces = ['平山', '开平', '龙山', '襄城', '沙湾', '安宁', '城中', '海城', '东兴', '海州', '连山', '龙港', '新城', '河口', '河东', '新兴', '梨树'];
+const unclassifiedBad = [];
+for (let i = 0; i < unclassifiedPlaces.length; i++) {
+  const name = unclassifiedPlaces[i];
+  const visits = [{ id: 'amb-' + i, countryId: '156', place: name, date: '2025-01-01' }];
+  const stats = china.buildStats(visits);
+  const stamps = china.stampList(visits);
+  if (stats.visitedProvinceCount !== 0 || stamps.length !== 0 || stats.visitedCityCount !== 0 ||
+      stats.unknownCities.indexOf(name) < 0) {
+    unclassifiedBad.push([name, stats.visitedProvinceCount, stamps.length, stats.visitedCityCount]);
+  }
+}
+check('ambiguous short place names stay unclassified in stats and stamps',
+  unclassifiedBad.length === 0, JSON.stringify(unclassifiedBad));
+const ambiguousExplicit = [{ id: 'amb-x', countryId: '156', place: '平山', provinceCode: '03', date: '2025-01-01' }];
+const ambiguousExplicitStats = china.buildStats(ambiguousExplicit);
+check('ambiguous place with explicit province code still lights that province',
+  ambiguousExplicitStats.visitedProvinceCount === 1 && ambiguousExplicitStats.visitedCityCount === 0 &&
+    china.stampList(ambiguousExplicit).length === 1 &&
+    ambiguousExplicitStats.provinces.filter((p) => p.touched).map((p) => p.code).join(',') === '03',
+  JSON.stringify({ prov: ambiguousExplicitStats.visitedProvinceCount, city: ambiguousExplicitStats.visitedCityCount }));
+const dirtySpecialVisits = [
+  { id: 'sp-1', countryId: '156', place: 123, provinceCode: 'HK', date: '2025-01-01' },
+  { id: 'sp-2', countryId: '156', place: { bad: 1 }, provinceCode: 'MO', date: '2025-01-02' },
+  { id: 'sp-3', countryId: '156', place: '香港', date: '2025-01-03' }
+];
+const dirtySpecialStats = china.buildStats(dirtySpecialVisits);
+const hkStat = dirtySpecialStats.provinces.find((p) => p.code === 'HK');
+const moStat = dirtySpecialStats.provinces.find((p) => p.code === 'MO');
+check('non-string places do not count as special-region city names',
+  dirtySpecialStats.visitedProvinceCount === 2 && hkStat.visited === 1 && moStat.visited === 0 &&
+    hkStat.cities.every((c) => c.name !== '[object Object]' && c.name !== '123'),
+  JSON.stringify({ prov: dirtySpecialStats.visitedProvinceCount, hk: hkStat.visited, mo: moStat.visited }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
