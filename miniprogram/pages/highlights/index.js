@@ -46,13 +46,14 @@ function cityKeyOf(v) {
   const province = chinaUtil.provinceForVisit(v);
   if (province) {
     const pref = chinaUtil.prefectureForVisit(v);
-    return pref ? province.code + '|' + pref.name : '';
+    // 加 P:/F: 前缀分开国内省份与境外国家的命名空间，境外国家编码与省份编码相同时不合并城市计数
+    return pref ? 'P:' + province.code + '|' + pref.name : '';
   }
   const countryId = idText(v.countryId);
   if (countryId === '156' || countryId === '158') return '';
   const place = textOf(v.place).trim();
   if (!place) return '';
-  return countryId + '|' + place;
+  return 'F:' + countryId + '|' + place;
 }
 
 Page({
