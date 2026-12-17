@@ -167,6 +167,8 @@ const requiredLabels = [
   ['pages/china/index.wxml', 'class="add-cta" bindtap="goAdd" aria-role="button"'],
   ['pages/me/index.wxml', 'bindtap="exportAllMedia" aria-role="button"'],
   ['pages/me/index.wxml', 'aria-label="编辑个人资料，当前昵称 {{profileName}}，{{level}}"'],
+  // 我的页占用排行：缺 id / 重复 id 的旅程用 wx:key="id" 会键冲突，改按列表项自带的唯一 key 渲染
+  ['pages/me/index.wxml', 'wx:for="{{topStorage}}" wx:key="key"'],
   ['pages/welcome/index.wxml', 'class="skip" bindtap="skip" aria-role="button"'],
   // 护照印章与幽灵章点按直达对应省份足迹页，读屏标签与实际去向一致
   ['pages/passport/index.wxml', 'data-code="{{item.code}}" bindtap="openStamp" aria-role="button"'],

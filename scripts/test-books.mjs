@@ -129,6 +129,25 @@ check('cover set/get', bookCover.set('22|北京', 'a.jpg') && bookCover.get('22|
 check('cover clear', bookCover.set('22|北京', '') && bookCover.get('22|北京') === '');
 check('cover clear removes all overrides', bookCover.set('22|北京', 'a.jpg') && bookCover.set('year|2025', 'y.jpg') &&
   bookCover.clear() === true && bookCover.get('22|北京') === '' && bookCover.get('year|2025') === '');
+
+// —— 清除示例时剩余旅程没有有效媒体不形成小书：示例书的旧封面照常清掉，有媒体的用户旅程仍保住封面 ——
+const pruneRemovedVisit = { id: 'pr-1', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '11', prefecture: '杭州', date: '2025-01-01', photos: ['local://photos/pa.jpg'], videos: [] };
+const pruneKey = books.bookKeyOf(pruneRemovedVisit);
+const pruneTextOnlyVisit = { id: 'pr-2', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '11', prefecture: '杭州', date: '2025-02-01', photos: [], videos: [] };
+bookCover.set(pruneKey, 'custom.jpg');
+const clearedWithTextOnly = books.pruneCoversForRemoved([pruneRemovedVisit], [pruneTextOnlyVisit]);
+check('pruneCoversForRemoved clears cover when remaining visit has no media',
+  books.buildBooks([pruneRemovedVisit], () => '')[0].key === pruneKey && books.buildBooks([pruneTextOnlyVisit], () => '').length === 0 &&
+    clearedWithTextOnly === 1 && bookCover.get(pruneKey) === '',
+  JSON.stringify({ key: pruneKey, cleared: clearedWithTextOnly, cover: bookCover.get(pruneKey) }));
+bookCover.set(pruneKey, 'custom.jpg');
+const keptWithVideoOnly = books.pruneCoversForRemoved([pruneRemovedVisit], [
+  Object.assign({}, pruneTextOnlyVisit, { videos: [{ src: 'local://videos/pv.mp4', thumb: 'local://videos/pv.jpg', duration: 8 }] })
+]);
+check('pruneCoversForRemoved keeps cover when remaining visit has only video',
+  keptWithVideoOnly === 0 && bookCover.get(pruneKey) === 'custom.jpg',
+  JSON.stringify({ kept: keptWithVideoOnly, cover: bookCover.get(pruneKey) }));
+bookCover.set(pruneKey, '');
 check('last book empty', lastBook.get() === null);
 check('last book set/get', lastBook.set({ path: '/pages/flipbook/index?mode=year&year=2025', name: '2025 年', cover: 'c.jpg' }) &&
   lastBook.get().name === '2025 年' && lastBook.get().cover === 'c.jpg');

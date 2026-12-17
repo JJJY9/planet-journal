@@ -511,6 +511,28 @@ function merge(incoming, options) {
       skipped++;
       continue;
     }
+    // 备份里由示例转换来的旅程（新 id，记着 convertedFromId）：与本机同一来源的旅程视为同一段，不重复恢复
+    const origin = visitIdKey(visit.convertedFromId);
+    if (origin) {
+      // 本机已有由同一条示例转换出的副本（如两台设备各转换一次后互恢复）：跳过
+      if (convertedFrom[origin]) {
+        skipped++;
+        continue;
+      }
+      // 本机仍保留着这条示例：本机示例未改动时用备份里的用户旅程替换它，否则按重复跳过
+      if (seen[origin]) {
+        const at = index[origin];
+        if (opts.replaceUntouchedSeeds && at !== undefined && isUntouchedSeed(next[at])) {
+          next[at] = visit;
+          replaced++;
+          adopted.push(id);
+          convertedFrom[origin] = true;
+          continue;
+        }
+        skipped++;
+        continue;
+      }
+    }
     // 本机已经把它（或其迁移后的副本）收为自己的旅程：不能按旧示例 id 再合并一次造成重复
     if (convertedFrom[id]) {
       skipped++;
@@ -531,6 +553,7 @@ function merge(incoming, options) {
     seen[id] = true;
     index[id] = next.length;
     next.push(visit);
+    if (origin) convertedFrom[origin] = true;
     added++;
     adopted.push(id);
   }
