@@ -165,6 +165,8 @@ Page({
       clearTimeout(this.backTimer);
       this.backTimer = null;
     }
+    // 保存媒体期间离开页面：立即收起本页弹出的加载遮罩，不等保存 Promise 落定
+    if (this.hideSaveLoading) this.hideSaveLoading();
   },
 
   onPlace(e) { this.setData({ place: e.detail.value }); },
@@ -447,7 +449,17 @@ Page({
       saving: true,
       savingText: mediaTotal ? '保存中 0 / ' + mediaTotal : (appendVisit ? '保存补充' : '保存旅程')
     });
-    if (mediaTotal) wx.showLoading({ title: '保存 0/' + mediaTotal, mask: true });
+    if (mediaTotal) {
+      wx.showLoading({ title: '保存 0/' + mediaTotal, mask: true });
+      this.pendingLoading = true;
+    }
+    // 只收起本页自己弹出的加载框：页面卸载时先收起一次，之后晚到的回调不再重复调用 hideLoading
+    const hideSaveLoading = () => {
+      if (!this.pendingLoading) return;
+      this.pendingLoading = false;
+      wx.hideLoading();
+    };
+    this.hideSaveLoading = hideSaveLoading;
     const progress = (current) => {
       if (this.unloaded) return;
       if (mediaTotal) {
@@ -472,7 +484,7 @@ Page({
     // 保存媒体期间离开页面：停止后续保存并清理本次已写入的本地文件，不再写回旅程记录
     const stopIfUnloaded = () => {
       if (!this.unloaded) return false;
-      if (mediaTotal) wx.hideLoading();
+      hideSaveLoading();
       if (!aborted) {
         aborted = true;
         rollbackAll();
@@ -481,7 +493,7 @@ Page({
     };
     const failPersist = () => {
       rollbackAll();
-      if (mediaTotal) wx.hideLoading();
+      hideSaveLoading();
       if (this.unloaded) return;
       this.setData({ saving: false, savingText: '' });
       wx.showModal({
@@ -580,7 +592,7 @@ Page({
       }
       // 成功到返回上一页之间（含无媒体时的同步保存）不允许再次提交
       this.submitted = true;
-      if (mediaTotal) wx.hideLoading();
+      hideSaveLoading();
       if (this.unloaded) return;
       this.setData({ saving: false, savingText: '' });
       wx.showToast({ title: appendVisit ? '补充成功' : '点亮成功', icon: 'success', duration: 600 });
@@ -594,7 +606,7 @@ Page({
     const fail = () => {
       if (stopIfUnloaded()) return;
       rollbackAll();
-      if (mediaTotal) wx.hideLoading();
+      hideSaveLoading();
       if (this.unloaded) return;
       this.setData({ saving: false, savingText: '' });
       wx.showModal({

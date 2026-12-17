@@ -192,6 +192,18 @@ check('notes for missing photo removed', cleaned.visits[0].photoNotes['local://p
   !cleaned.visits[0].photoNotes['local://photos/v3/gone.jpg']);
 check('thumbs for missing photo removed', cleaned.visits[0].photoThumbs['local://photos/v3/here.jpg'] === 'local://photos/thumbs/v3/here.jpg' &&
   !cleaned.visits[0].photoThumbs['local://photos/v3/gone.jpg']);
+check('stripMissingMedia records missing counts per visit',
+  cleaned.missingByVisit.v3 && cleaned.missingByVisit.v3.photos === 1 && cleaned.missingByVisit.v3.videos === 1,
+  JSON.stringify(cleaned.missingByVisit));
+const perVisitCleaned = backup.stripMissingMedia([
+  { id: 'pv-a', photos: ['local://photos/pv/gone.jpg'], videos: [] },
+  { id: 'pv-b', photos: ['local://photos/pv/here.jpg'], videos: [{ src: 'local://videos/pv/gone.mp4', thumb: '' }] }
+], (path) => String(path).indexOf('here') >= 0);
+check('per-visit missing counts stay separate between visits',
+  perVisitCleaned.missingPhotos === 1 && perVisitCleaned.missingVideos === 1 &&
+    perVisitCleaned.missingByVisit['pv-a'].photos === 1 && perVisitCleaned.missingByVisit['pv-a'].videos === 0 &&
+    perVisitCleaned.missingByVisit['pv-b'].photos === 0 && perVisitCleaned.missingByVisit['pv-b'].videos === 1,
+  JSON.stringify(perVisitCleaned.missingByVisit));
 
 // 异常字段类型：非字符串的 place 视为无效记录，其余可选字段统一归一为空串。
 const dirty = backup.parseBackup(JSON.stringify({

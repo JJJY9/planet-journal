@@ -186,6 +186,7 @@ function stripMissingMedia(visits, exists) {
   const check = typeof exists === 'function' ? exists : () => true;
   let missingPhotos = 0;
   let missingVideos = 0;
+  const missingByVisit = Object.create(null);
   const cleaned = [];
   for (let i = 0; i < visits.length; i++) {
     const visit = Object.assign({}, visits[i]);
@@ -194,6 +195,8 @@ function stripMissingMedia(visits, exists) {
     const keptNotes = Object.create(null);
     const keptThumbs = Object.create(null);
     const seenPhotos = Object.create(null);
+    let visitMissingPhotos = 0;
+    let visitMissingVideos = 0;
     visit.photos = (visit.photos || []).filter((path) => {
       if (seenPhotos[path]) return false;
       if (restorablePath(path, check)) {
@@ -204,7 +207,7 @@ function stripMissingMedia(visits, exists) {
         if (typeof thumb === 'string' && thumb && restorablePath(thumb, check)) keptThumbs[path] = thumb;
         return true;
       }
-      missingPhotos++;
+      visitMissingPhotos++;
       return false;
     });
     if (Object.prototype.hasOwnProperty.call(visit, 'favorites')) {
@@ -214,7 +217,7 @@ function stripMissingMedia(visits, exists) {
     // 视频封面同样只保留本机可用的路径：无效封面清空，视频本身仍保留
     visit.videos = (visit.videos || []).filter((video) => {
       if (video && restorablePath(video.src, check)) return true;
-      missingVideos++;
+      visitMissingVideos++;
       return false;
     }).map((video) => ({
       src: video.src,
@@ -224,12 +227,19 @@ function stripMissingMedia(visits, exists) {
     }));
     visit.photoNotes = keptNotes;
     visit.photoThumbs = keptThumbs;
+    missingPhotos += visitMissingPhotos;
+    missingVideos += visitMissingVideos;
+    // 按旅程记录缺失数量：恢复时只对实际新增/替换的旅程提示，重复导入被跳过的旅程不该再报「已从记录中移除」
+    if (visit.id !== undefined && visit.id !== null && visit.id !== '') {
+      missingByVisit[String(visit.id)] = { photos: visitMissingPhotos, videos: visitMissingVideos };
+    }
     cleaned.push(visit);
   }
   return {
     visits: cleaned,
     missingPhotos: missingPhotos,
-    missingVideos: missingVideos
+    missingVideos: missingVideos,
+    missingByVisit: missingByVisit
   };
 }
 

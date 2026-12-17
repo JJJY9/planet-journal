@@ -40,7 +40,8 @@ Page({
       }, 600);
       return;
     }
-    this.visitId = visit.id;
+    // 异常存储里旅程 id 可能是数字 0：统一按字符串保存，save() 与 store.update 都用它匹配
+    this.visitId = String(visit.id);
     const photoCount = photoUtil.effectivePhotos(visit.photos).length;
     const videoCount = photoUtil.effectiveVideos(visit.videos).length;
     const province = chinaUtil.provinceForVisit(visit);
@@ -130,6 +131,14 @@ Page({
   },
 
   cancel() {
-    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
+    // 防连点：第一次返回已退出本页，第二次返回会多退一层
+    if (this.canceling) return;
+    this.canceling = true;
+    wx.navigateBack({
+      fail: () => {
+        this.canceling = false;
+        wx.switchTab({ url: '/pages/china/index' });
+      }
+    });
   }
 });

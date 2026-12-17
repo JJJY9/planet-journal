@@ -258,20 +258,31 @@ Page({
         // 头像只认本机用户目录 avatar/ 下的文件：包内图片、远程地址、其他目录或任意字符串都不是能恢复的头像，
         // 当作存在会写入裂图路径，之后更换头像还会把那个文件删掉
         const avatarExists = backupUtil.isAvatarPath(backupAvatar) && photoUtil.pathExists(backupAvatar);
+        // 备份昵称仍是默认「旅行者」而本机已自定义昵称：备份方没改过昵称（可能只换了头像），
+        // 视为没有自定义昵称，保留当前昵称，不要把本机昵称改回「旅行者」
+        const defaultBackupName = backupName === profileUtil.DEFAULT_NAME &&
+          oldProfile.saved && oldProfile.name !== profileUtil.DEFAULT_NAME;
+        const nameRestored = !!backupName && !defaultBackupName;
         // 备份里没有昵称（只带头像或脏数据）时保留当前昵称，不用默认「旅行者」覆盖
-        const restoreName = backupName || oldProfile.name;
+        const restoreName = nameRestored ? backupName : oldProfile.name;
         let nextAvatar = '';
         let nextNotice = '';
         if (avatarExists) {
           nextAvatar = backupAvatar;
-          nextNotice = backupName ? '个人资料已恢复' : '头像已恢复；备份没有昵称，已保留当前昵称';
+          if (nameRestored) nextNotice = '个人资料已恢复';
+          else if (defaultBackupName) nextNotice = '备份昵称未修改，已保留当前昵称；头像已恢复';
+          else nextNotice = '头像已恢复；备份没有昵称，已保留当前昵称';
         } else if (backupAvatar) {
           // 备份头像文件不在这台设备上，保留当前头像，避免误删
           nextAvatar = oldProfile.avatar || '';
-          if (backupName) {
+          if (nameRestored) {
             nextNotice = nextAvatar
               ? '昵称已恢复；备份头像不在本机，已保留当前头像'
               : '昵称已恢复；备份头像不在本机，需要重新选择';
+          } else if (defaultBackupName) {
+            nextNotice = nextAvatar
+              ? '备份昵称未修改，已保留当前昵称与头像；备份头像不在本机'
+              : '备份昵称未修改，已保留当前昵称；备份头像不在本机，需要重新选择头像';
           } else {
             nextNotice = nextAvatar
               ? '备份头像不在本机，已保留当前昵称与头像'
@@ -280,7 +291,8 @@ Page({
         } else {
           // 旧备份可能没有头像字段；保留当前头像，避免误删
           nextAvatar = oldProfile.avatar || '';
-          nextNotice = nextAvatar ? '昵称已恢复；备份没有头像，已保留当前头像' : '个人资料已恢复';
+          if (nameRestored) nextNotice = nextAvatar ? '昵称已恢复；备份没有头像，已保留当前头像' : '个人资料已恢复';
+          else nextNotice = '备份没有自定义资料，已保留当前昵称与头像';
         }
         const savedProfile = profileUtil.saveProfile({ name: restoreName, avatar: nextAvatar });
         if (!savedProfile.saved) {
@@ -307,8 +319,19 @@ Page({
     if (!content) content = '备份里没有可恢复的旅程。';
     if (profileNotice) content += (content ? '\n\n' : '') + profileNotice;
     if (parsed.newer) content += (content ? '\n\n' : '') + '备份来自更新版本的小程序，部分新内容可能无法恢复。';
-    if (cleaned.missingPhotos || cleaned.missingVideos) {
-      content += '\n\n有 ' + cleaned.missingPhotos + ' 张照片、' + cleaned.missingVideos +
+    // 只统计本次真正新增/替换的旅程：重复导入同一个备份时旅程全被跳过，不能提示「已从记录中移除」
+    let missingPhotos = 0;
+    let missingVideos = 0;
+    const missingByVisit = cleaned.missingByVisit || {};
+    const adopted = Array.isArray(result.adopted) ? result.adopted : [];
+    for (let i = 0; i < adopted.length; i++) {
+      const id = String(adopted[i]);
+      if (!Object.prototype.hasOwnProperty.call(missingByVisit, id)) continue;
+      missingPhotos += missingByVisit[id].photos;
+      missingVideos += missingByVisit[id].videos;
+    }
+    if (missingPhotos || missingVideos) {
+      content += '\n\n有 ' + missingPhotos + ' 张照片、' + missingVideos +
         ' 段视频的文件不在本机，已从记录中移除。照片和视频需要通过「导出全部媒体到手机相册」单独保存。';
     }
     if (parsed.invalid) content += '\n\n另有 ' + parsed.invalid + ' 条无法识别的记录已忽略。';

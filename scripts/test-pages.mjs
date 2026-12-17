@@ -1282,6 +1282,30 @@ check('edit foreign visit keeps coordinates when place changes',
   JSON.stringify(foreignStored && { place: foreignStored.place, lon: foreignStored.lon, lat: foreignStored.lat }));
 foreignEdit.onUnload();
 
+// —— 编辑页取消防连点：快速双击只返回一次，不多退一层 ——
+const cancelEdit = instantiate(editConfig);
+cancelEdit.onLoad({ visitId: 'edit-foreign' });
+const backsBeforeCancel = backNavs.length;
+cancelEdit.cancel();
+cancelEdit.cancel();
+check('edit page cancel ignores double tap',
+  backNavs.length === backsBeforeCancel + 1,
+  JSON.stringify(backNavs.length - backsBeforeCancel));
+
+// —— 编辑页：异常存储里数字 id 0 的旅程能打开也能保存（此前被 !visitId 静默拦截） ——
+storage[store.KEY] = [
+  { id: 0, countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', note: '', photos: [], videos: [], createdAt: 1 }
+];
+const zeroIdEdit = instantiate(editConfig);
+zeroIdEdit.onLoad({ visitId: '0' });
+zeroIdEdit.setData({ note: '零号旅程' });
+zeroIdEdit.save();
+const zeroStored = (storage[store.KEY] || []).find((v) => String(v.id) === '0');
+check('edit page saves visit whose stored id is numeric 0',
+  zeroStored && zeroStored.note === '零号旅程',
+  JSON.stringify(zeroStored));
+zeroIdEdit.onUnload();
+
 // —— 补充旅程：地点锁定时沿用原归属与坐标，不把境外遗留旅程/未归类地点的经纬度清空 ——
 storage[store.KEY] = [
   { id: 'append-foreign', countryId: '392', countryZh: '日本', place: '京都', date: '2024-04-01', note: '岚山', lon: 135.7681, lat: 35.0116, provinceCode: '', prefecture: '', photos: [], videos: [], createdAt: 1 },
@@ -1505,6 +1529,28 @@ wx.switchTab = origWelcomeSwitchTab;
 check('welcome startFresh resets starting when switchTab fails',
   welcomeStuck.data.starting === false && backNavs.length === backBeforeWelcomeStuck + 1,
   JSON.stringify({ starting: welcomeStuck.data.starting, backs: backNavs.length - backBeforeWelcomeStuck }));
+
+// —— 新手引导「从空白开始」：本机已无示例时 removeSeeds 不写存储，
+//      此前某次写入失败留下的 lastWriteOk=false 不应误报「操作未保存」 ——
+storage[store.KEY] = [
+  { id: 'own-only', countryId: '156', countryZh: '中国', place: '南京', date: '2024-06-01', photos: [], videos: [], createdAt: 1 }
+];
+const origSetForWelcomeNoSeed = wx.setStorageSync;
+wx.setStorageSync = function (key, value) {
+  if (key === store.KEY) throw new Error('storage full');
+  return origSetForWelcomeNoSeed(key, value);
+};
+store.add({ id: 'failed-write', countryId: '156', countryZh: '中国', place: '合肥', date: '2024-07-01', photos: [], videos: [], createdAt: 2 });
+wx.setStorageSync = origSetForWelcomeNoSeed;
+const modalsBeforeWelcomeNoSeed = modals.length;
+const toastsBeforeWelcomeNoSeed = toasts.length;
+const welcomeNoSeed = instantiate(welcomeConfig);
+welcomeNoSeed.startFresh();
+const welcomeNoSeedModals = modals.slice(modalsBeforeWelcomeNoSeed);
+check('welcome startFresh without seeds does not misreport stale write failure',
+  welcomeNoSeedModals.length === 1 && welcomeNoSeedModals[0].title === '已有自己的旅程' &&
+    toasts.slice(toastsBeforeWelcomeNoSeed).some((t) => t.title === '已保留你的旅程'),
+  JSON.stringify({ titles: welcomeNoSeedModals.map((m) => m.title), toasts: toasts.slice(toastsBeforeWelcomeNoSeed).map((t) => t.title) }));
 store.clear();
 
 // —— 海报分享链接年份/月份不合法：显示失效提示页，不渲染空白海报画布 ——
@@ -2469,6 +2515,18 @@ check('restore modal counts dropped remote photo as missing',
   remoteModal && remoteModal.title === '备份已恢复' && remoteModal.content.indexOf('有 1 张照片、0 段视频') >= 0,
   JSON.stringify(remoteModal && { title: remoteModal.title, content: remoteModal.content }));
 
+// —— 重复导入同一备份：旅程全被跳过时不再谎称缺失媒体「已从记录中移除」 ——
+wx.getFileSystemManager = () => ({ readFileSync() { return remoteBackupText; } });
+const remoteAgainPage = instantiate(backupConfig);
+remoteAgainPage.readBackup('/tmp/backup-remote-again.json');
+wx.getFileSystemManager = origGetFs;
+const remoteAgainModal = modals[modals.length - 1];
+check('re-importing same backup does not claim missing media was removed',
+  remoteAgainModal && remoteAgainModal.title === '没有新的旅程' &&
+    remoteAgainModal.content.indexOf('跳过 1 段本机已有的旅程') >= 0 &&
+    remoteAgainModal.content.indexOf('已从记录中移除') < 0,
+  JSON.stringify(remoteAgainModal && { title: remoteAgainModal.title, content: remoteAgainModal.content }));
+
 // —— 备份恢复：个人资料写入失败时如实提示，不谎报已恢复 ——
 const profileFailBackupText = JSON.stringify({
   app: 'planet-journal',
@@ -2544,6 +2602,27 @@ check('backup restore ignores non-local avatar path and keeps current avatar fil
     restoreFs.unlinked.length === 0 &&
     junkAvatarModal && junkAvatarModal.content.indexOf('备份头像不在本机') >= 0,
   JSON.stringify({ profile: storage[profileUtilForBackup.KEY], unlinked: restoreFs.unlinked, modal: junkAvatarModal && junkAvatarModal.content }));
+
+// —— 备份昵称还是默认「旅行者」但备份方换了头像：本机已自定义昵称时保留本机昵称，只恢复头像 ——
+restoreFs.unlinked.length = 0;
+storage[store.KEY] = [];
+storage[profileUtilForBackup.KEY] = { name: '阿旅', avatar: 'local://avatar/profile/old.jpg' };
+restoreFs.backupText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '旅行者', avatar: 'local://avatar/profile/new.jpg' }
+});
+const defaultNameBackup = instantiate(backupConfig);
+defaultNameBackup.readBackup('/tmp/default-name-avatar.json');
+const defaultNameModal = modals[modals.length - 1];
+check('backup restore keeps custom local nickname when backup only changed avatar',
+  storage[profileUtilForBackup.KEY] &&
+    storage[profileUtilForBackup.KEY].name === '阿旅' &&
+    storage[profileUtilForBackup.KEY].avatar === 'local://avatar/profile/new.jpg' &&
+    defaultNameModal && defaultNameModal.content.indexOf('已保留当前昵称') >= 0 &&
+    defaultNameModal.content.indexOf('头像已恢复') >= 0,
+  JSON.stringify({ profile: storage[profileUtilForBackup.KEY], modal: defaultNameModal && defaultNameModal.content }));
 
 // —— 备份恢复：头像路径指向本机照片目录（文件存在）也不算有效头像，不能把旅程照片写成头像 ——
 restoreFs.existing.push('/userdata/photos/visit-x/0.jpg');
@@ -3728,6 +3807,30 @@ check('add page unload after photo save does not start video save or store visit
   pendingPhotoSetsForLeave.length === 1 && leaveSaveVideoCalls === 0 &&
     !(storage[store.KEY] || []).some((v) => v && v.place === '杭州'),
   JSON.stringify({ videos: leaveSaveVideoCalls, stored: (storage[store.KEY] || []).length }));
+
+// —— 添加页保存媒体期间离开页面：立即收起本页的加载遮罩，晚到回调不再重复 hideLoading ——
+const prevShowLoadingForSave = wx.showLoading;
+const prevHideLoadingForSave = wx.hideLoading;
+let saveLoadingShows = 0;
+let saveLoadingHides = 0;
+wx.showLoading = () => { saveLoadingShows++; };
+wx.hideLoading = () => { saveLoadingHides++; };
+delete storage[store.KEY];
+pendingPhotoSetsForLeave.length = 0;
+const loadingLeaveAdd = instantiate(addConfig);
+loadingLeaveAdd.onLoad({ place: encodeURIComponent('杭州'), date: '2025-08-12' });
+loadingLeaveAdd.setData({ photos: ['/tmp/loading-leave.jpg'] });
+loadingLeaveAdd.save();
+loadingLeaveAdd.onUnload();
+const hidesRightAfterUnload = saveLoadingHides;
+pendingPhotoSetsForLeave[pendingPhotoSetsForLeave.length - 1].resolve({ src: 'local://photos/loading/0.jpg', thumb: 'local://photos/loading/0_thumb.jpg' });
+await new Promise((resolve) => setTimeout(resolve, 30));
+// 初始「保存 0/1」与 progress(1) 各显示一次加载框，卸载时收起一次且只收起一次
+check('add page unload hides save loading immediately and late resolve does not hide again',
+  saveLoadingShows === 2 && hidesRightAfterUnload === 1 && saveLoadingHides === 1,
+  JSON.stringify({ shows: saveLoadingShows, hidesRightAfterUnload, hides: saveLoadingHides }));
+wx.showLoading = prevShowLoadingForSave;
+wx.hideLoading = prevHideLoadingForSave;
 
 photoUtil.savePhotoSet = origSavePhotoSetForLeave;
 photoUtil.saveVideo = origSaveVideoForLeave;

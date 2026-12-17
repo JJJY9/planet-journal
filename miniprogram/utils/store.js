@@ -451,6 +451,8 @@ function merge(incoming, options) {
   let added = 0;
   let replaced = 0;
   let skipped = 0;
+  // 实际新增/替换的旅程 id：恢复页据此只对真正写入本机的旅程提示缺失媒体
+  const adopted = [];
   const next = list.slice();
   const items = Array.isArray(incoming) ? incoming : [];
   for (let i = 0; i < items.length; i++) {
@@ -471,6 +473,7 @@ function merge(incoming, options) {
           isUntouchedSeed(next[at]) && !isUntouchedSeed(visit) && !isUntouchedLegacySeed(visit)) {
         next[at] = visit;
         replaced++;
+        adopted.push(visit.id);
         continue;
       }
       skipped++;
@@ -480,12 +483,13 @@ function merge(incoming, options) {
     index[visit.id] = next.length;
     next.push(visit);
     added++;
+    adopted.push(visit.id);
   }
   if (added || replaced) {
     next.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
     persist(next);
   }
-  return { added: added, replaced: replaced, skipped: skipped, persisted: (added || replaced) ? lastOk : true };
+  return { added: added, replaced: replaced, skipped: skipped, adopted: adopted, persisted: (added || replaced) ? lastOk : true };
 }
 
 function reset() {
