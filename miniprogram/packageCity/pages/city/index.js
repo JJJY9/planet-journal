@@ -28,6 +28,13 @@ function ownText(map, key) {
   return typeof value === 'string' ? value : '';
 }
 
+// 异常存储/旧数据里旅程可能缺少可用 id：只认非空字符串或有限数值（数字 0 也是合法 id），
+// 缺编号的旅程不能拿 undefined 去匹配 store.get/update/remove，否则会误报操作成功或打开新建表单
+function hasVisitId(visit) {
+  const id = visit && visit.id;
+  return (typeof id === 'string' && id !== '') || (typeof id === 'number' && isFinite(id));
+}
+
 function decode(value) {
   if (value == null) return '';
   try {
@@ -108,7 +115,8 @@ Page({
     });
     let provinceCode = province ? province.code : explicitProvince;
     const storedPref = decode(options.prefecture);
-    if (!provinceCode) {
+    // 境外编码没有国内地级市：地点恰好与某个中国地级市同名（丽水市、太原市）时也不能回退到国内省份
+    if (domestic && !provinceCode) {
       const fallback = chinaUtil.prefectureForPlace(place) ||
         (storedPref ? chinaUtil.prefectureForPlace(storedPref) : null);
       if (fallback) provinceCode = fallback.code;
@@ -119,8 +127,11 @@ Page({
     // 只填省名的旅程（浙江、台湾省）即使旧记录残留地级市字段也不能按那座城市打开，
     // 否则 load() 里 visitInPrefecture 会把这段旅程过滤掉，页面落进空相册。
     const provinceOnly = !!(province && chinaUtil.isProvinceOnlyPlace(province, place));
-    const prefecture = (!provinceOnly && storedPref ? chinaUtil.prefectureByName(provinceCode, storedPref) : null) ||
-      chinaUtil.prefectureByName(provinceCode, place) || null;
+    // 地名优先、旧地级市字段兜底（与 china.prefectureForVisit 口径一致）：旧记录残留的 prefecture
+    // 不能把「苏州」的旅程打开成南京相册，否则被点的旅程会被 visitInPrefecture 过滤掉、露出别的城市
+    const matchedPrefecture = provinceOnly ? null : chinaUtil.prefectureByName(provinceCode, place);
+    const storedPrefecture = (!provinceOnly && storedPref) ? chinaUtil.prefectureByName(provinceCode, storedPref) : null;
+    const prefecture = matchedPrefecture || storedPrefecture || null;
     const cityPlace = prefecture ? prefecture.name : place;
     let initialDistrict = '';
     if (prefecture && place && place !== prefecture.name) {
@@ -349,6 +360,7 @@ Page({
       }
       visits.push({
         id: v.id,
+        idMissing: !hasVisitId(v),
         date: dateText(v.date),
         note: typeof v.note === 'string' ? v.note : '',
         photos: photos,
@@ -418,6 +430,10 @@ Page({
       content: '本地存储写入失败，本次修改没有生效，照片和视频文件也未删除。请清理微信存储空间后重试。',
       showCancel: false
     });
+  },
+
+  missingIdToast() {
+    wx.showToast({ title: '这条旅程缺少编号，无法操作', icon: 'none' });
   },
 
   previewPhoto(e) {
@@ -506,6 +522,8 @@ Page({
   saveSelected() {
     if (this.batchSelecting || this.exportingPhotos) return;
     const paths = [];
+    // 多段旅程可能共用同一张照片（恢复备份后的同一文件）：按路径去重，确认数量与实际保存一致
+    const seenPaths = Object.create(null);
     let seedCount = 0;
     const visits = this.data.visits || [];
     for (let i = 0; i < visits.length; i++) {
@@ -517,6 +535,8 @@ Page({
           seedCount++;
           continue;
         }
+        if (seenPaths[photos[j].path]) continue;
+        seenPaths[photos[j].path] = true;
         paths.push(photos[j].path);
       }
     }
@@ -727,6 +747,10 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const photo = visit.photos[index];
     if (!photo || photo.rawIndex == null) return;
     const rawIndex = photo.rawIndex;
@@ -782,6 +806,10 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const photo = visit.photos[index];
     if (!photo || photo.rawIndex == null) return;
     const rawIndex = photo.rawIndex;
@@ -818,6 +846,10 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const photo = visit.photos[index];
     if (!photo || photo.rawIndex == null) return;
     const rawIndex = photo.rawIndex;
@@ -845,13 +877,17 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const photo = visit.photos[index];
     if (!photo || photo.rawIndex == null) return;
     const raw = store.get(visit.id);
     if (!raw || !raw.photos || !raw.photos[photo.rawIndex]) return;
     const cover = raw.photos[photo.rawIndex];
-    const photos = raw.photos.slice();
-    photos.splice(photo.rawIndex, 1);
+    // 同段旅程重复的同一路径一起去重只留封面那一份，不再 splice 一个副本留下重复项
+    const photos = raw.photos.filter((path) => path !== cover);
     photos.unshift(cover);
     store.update(raw.id, { photos: photos, cover: cover });
     if (!store.lastWriteOk()) {
@@ -867,6 +903,10 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const photo = visit.photos[index];
     if (!photo || photo.rawIndex == null) return;
     const raw = store.get(visit.id);
@@ -888,6 +928,10 @@ Page({
     const index = Number(e.currentTarget.dataset.index);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const photo = visit.photos[index];
     if (!photo || photo.rawIndex == null) return;
     const raw = store.get(visit.id);
@@ -943,6 +987,10 @@ Page({
     const kind = e.currentTarget.dataset.kind;
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const raw = store.get(visit.id);
     if (!raw) return;
     const isVideo = kind === 'video';
@@ -976,8 +1024,10 @@ Page({
           }
           photoUtil.removeVideo(removed);
         } else {
-          const photos = Array.isArray(raw.photos) ? raw.photos.slice() : [];
-          const removed = photos.splice(rawIndex, 1)[0];
+          const rawPhotos = Array.isArray(raw.photos) ? raw.photos : [];
+          const removed = rawPhotos[rawIndex];
+          // 同段旅程重复的同一路径一起移除：只删一个副本会让照片刷新后仍在、文件因仍被引用而不删，备注却已清掉
+          const photos = rawPhotos.filter((path) => path !== removed);
           const notes = photoUtil.copyMediaMap(raw.photoNotes);
           const thumbs = photoUtil.copyMediaMap(raw.photoThumbs);
           const favorites = favoriteUtil.prune({ photos: photos, favorites: raw.favorites });
@@ -1003,6 +1053,10 @@ Page({
     const vi = Number(e.currentTarget.dataset.vindex);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const rawVisit = store.get(visit.id);
     const photoTotal = rawVisit ? photoUtil.effectivePhotos(rawVisit.photos).length : visit.photoCount;
     const videoTotal = rawVisit ? photoUtil.effectiveVideos(rawVisit.videos).length : visit.videoCount;
@@ -1014,9 +1068,15 @@ Page({
       success: (res) => {
         if (!res.confirm) return;
         const raw = store.get(visit.id);
-        store.remove(visit.id);
+        const removed = store.remove(visit.id);
         if (!store.lastWriteOk()) {
           this.persistError();
+          return;
+        }
+        if (!removed) {
+          // 确认弹窗期间记录已不在存储里：不能当作删除成功
+          this.load();
+          wx.showToast({ title: '旅程已不存在', icon: 'none' });
           return;
         }
         // 清理整段旅程的本地媒体：仍被其他旅程共用的文件会保留，非数组的异常字段也尽量回收
@@ -1031,6 +1091,10 @@ Page({
     const vi = Number(e.currentTarget.dataset.vindex);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     wx.navigateTo({
       url: '/pages/edit/index?visitId=' + encodeURIComponent(visit.id),
       fail: () => wx.showToast({ title: '编辑页暂时不可用', icon: 'none' })
@@ -1041,6 +1105,10 @@ Page({
     const vi = Number(e.currentTarget.dataset.vindex);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     wx.navigateTo({
       url: '/pages/add/index?visitId=' + encodeURIComponent(visit.id),
       fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
@@ -1052,6 +1120,10 @@ Page({
     const vi = Number(e.currentTarget.dataset.vindex);
     const visit = this.data.visits[vi];
     if (!visit) return;
+    if (visit.idMissing) {
+      this.missingIdToast();
+      return;
+    }
     const raw = store.get(visit.id);
     if (!raw) return;
     const jobs = [];

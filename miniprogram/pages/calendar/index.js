@@ -25,6 +25,17 @@ function numOrNull(value) {
   return null;
 }
 
+// 地点本身就是省份/直辖市/特区名或全称（北京、北京市、浙江、浙江省、香港特别行政区），
+// 或境外地点与国家名相同（日本 · 日本）时省略地区后缀，操作表条目不再出现重复地区名
+function sameRegionName(regionName, placeText) {
+  const strip = (value) => String(value == null ? '' : value).trim()
+    .replace(/(壮族自治区|回族自治区|维吾尔自治区|特别行政区|自治区|省|市)$/, '');
+  const region = String(regionName == null ? '' : regionName).trim();
+  const place = String(placeText == null ? '' : placeText).trim();
+  if (!region || !place) return false;
+  return region === place || strip(region) === strip(place);
+}
+
 Page({
   data: {
     years: [],
@@ -151,10 +162,13 @@ Page({
     const items = shown.map((v) => {
       const placeText = textOf(v.place).trim() || '旅程';
       const province = chinaUtil.provinceForVisit(v);
-      // 地点本身就是省份/直辖市/特区名（北京、浙江、香港）时省略地区后缀，不显示「北京 · 北京」
+      // 地点本身就是省份/直辖市/特区名或全称、或境外国家名与地点同名时省略地区后缀，不显示「北京 · 北京」「日本 · 日本」
       let region = '';
-      if (province) region = province.name === placeText ? '' : province.name;
-      else region = textOf(v.countryZh);
+      if (province) region = sameRegionName(province.name, placeText) ? '' : province.name;
+      else {
+        const country = textOf(v.countryZh).trim();
+        region = sameRegionName(country, placeText) ? '' : country;
+      }
       return placeText + (region ? ' · ' + region : '');
     });
     if (visits.length > 6) items.push('查看全部旅程');

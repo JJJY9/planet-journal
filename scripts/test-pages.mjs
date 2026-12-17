@@ -5685,6 +5685,157 @@ check('city page ignores whitespace/array lon/lat options',
   r20DirtyCity.data.lon === null && r20DirtyCity.data.lat === null,
   JSON.stringify({ lon: r20DirtyCity.data.lon, lat: r20DirtyCity.data.lat }));
 
+// —— 城市页地级市解析地名优先：残留 prefecture 不能把「苏州」旅程打开成南京相册；自定义地点仍回退旧地级市 ——
+storage[store.KEY] = [
+  { id: 'r21-sz', countryId: '156', countryZh: '中国', place: '苏州', provinceCode: '04', prefecture: '南京', date: '2025-08-12', photos: [], videos: [], createdAt: 2 },
+  { id: 'r21-nj', countryId: '156', countryZh: '中国', place: '南京', provinceCode: '04', prefecture: '南京', date: '2025-08-11', photos: [], videos: [], createdAt: 1 }
+];
+const r21CityPref = instantiate(cityConfig);
+r21CityPref.onLoad({ countryId: '156', place: encodeURIComponent('苏州'), countryZh: encodeURIComponent('中国'), provinceCode: '04', prefecture: encodeURIComponent('南京') });
+r21CityPref.onShow();
+check('city page prefers resolved place over stale stored prefecture',
+  r21CityPref.data.place === '苏州' && !!r21CityPref.prefecture && r21CityPref.prefecture.name === '苏州' &&
+    r21CityPref.data.visits.length === 1 && r21CityPref.data.visits[0].id === 'r21-sz',
+  JSON.stringify({ place: r21CityPref.data.place, pref: r21CityPref.prefecture && r21CityPref.prefecture.name, visits: r21CityPref.data.visits.map((v) => v.id) }));
+const r21CityPrefFallback = instantiate(cityConfig);
+r21CityPrefFallback.onLoad({ countryId: '156', place: encodeURIComponent('灵隐寺'), countryZh: encodeURIComponent('中国'), provinceCode: '02', prefecture: encodeURIComponent('杭州') });
+check('city page still falls back to stored prefecture for custom place',
+  !!r21CityPrefFallback.prefecture && r21CityPrefFallback.prefecture.name === '杭州',
+  JSON.stringify(r21CityPrefFallback.prefecture && r21CityPrefFallback.prefecture.name));
+
+// —— 境外链接地点恰与中国地级市同名：不能回退成国内省份，否则页面空相册且无法添加 ——
+storage[store.KEY] = [
+  { id: 'r21-kr', countryId: '410', countryZh: '韩国', place: '丽水市', date: '2025-05-01', photos: ['local://photos/r21kr.jpg'], videos: [], createdAt: 1 }
+];
+const r21ForeignCity = instantiate(cityConfig);
+r21ForeignCity.onLoad({ countryId: '410', countryZh: encodeURIComponent('韩国'), place: encodeURIComponent('丽水市') });
+r21ForeignCity.onShow();
+check('foreign city link does not fall back to a Chinese prefecture',
+  r21ForeignCity.data.provinceCode === '' && !r21ForeignCity.prefecture &&
+    r21ForeignCity.data.visits.length === 1 && r21ForeignCity.data.visits[0].id === 'r21-kr',
+  JSON.stringify({ provinceCode: r21ForeignCity.data.provinceCode, pref: r21ForeignCity.prefecture && r21ForeignCity.prefecture.name, visits: r21ForeignCity.data.visits.map((v) => v.id) }));
+
+// —— 重复照片路径删除：一次移除全部副本，备注/缩略图与文件引用一起清理 ——
+storage[store.KEY] = [
+  { id: 'r21-dup', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-12',
+    photos: ['local://photos/r21dup.jpg', 'local://photos/r21dup.jpg', 'local://photos/r21b.jpg'],
+    photoNotes: { 'local://photos/r21dup.jpg': '重复照片备注' },
+    photoThumbs: { 'local://photos/r21dup.jpg': 'local://photos/thumbs/r21dup_t.jpg' },
+    videos: [], createdAt: 1 }
+];
+const r21DupCity = instantiate(cityConfig);
+r21DupCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02', prefecture: encodeURIComponent('杭州') });
+r21DupCity.onShow();
+const r21DupIndex = r21DupCity.data.visits.findIndex((v) => v.id === 'r21-dup');
+r21DupCity.removeMedia({ currentTarget: { dataset: { vindex: r21DupIndex, index: 0, kind: 'photo' } } });
+const r21DupSaved = (storage[store.KEY] || []).find((v) => v.id === 'r21-dup');
+check('city removeMedia drops all duplicate copies of a photo path and its note/thumb',
+  !!r21DupSaved && r21DupSaved.photos.length === 1 && r21DupSaved.photos[0] === 'local://photos/r21b.jpg' &&
+    Object.keys(r21DupSaved.photoNotes || {}).length === 0 && Object.keys(r21DupSaved.photoThumbs || {}).length === 0 &&
+    r21DupCity.data.visits[r21DupIndex].photos.length === 1,
+  JSON.stringify({ photos: r21DupSaved && r21DupSaved.photos, notes: r21DupSaved && r21DupSaved.photoNotes, thumbs: r21DupSaved && r21DupSaved.photoThumbs }));
+
+// —— 城市页批量存相册：多段旅程共用同一照片路径只保存一次，确认数量不虚增 ——
+storage[store.KEY] = [
+  { id: 'r21-shared-1', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-01', photos: ['local://photos/r21shared.jpg'], videos: [], createdAt: 2 },
+  { id: 'r21-shared-2', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-02', photos: ['local://photos/r21shared.jpg'], videos: [], createdAt: 1 }
+];
+pendingPrivacy = null;
+const r21ShareCity = instantiate(cityConfig);
+r21ShareCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02', prefecture: encodeURIComponent('杭州') });
+r21ShareCity.onShow();
+r21ShareCity.enterSelectMode();
+r21ShareCity.toggleSelectAll();
+const r21ShareModalsBefore = modals.length;
+const r21ShareCallsBefore = albumTestCalls.length;
+r21ShareCity.saveSelected();
+const r21SharePending = pendingPrivacy;
+if (r21SharePending) r21SharePending.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const r21ShareModal = modals[r21ShareModalsBefore];
+const r21ShareSaved = albumTestCalls.slice(r21ShareCallsBefore);
+check('city saveSelected dedupes shared photo paths across visits',
+  !!r21SharePending && !!r21ShareModal && r21ShareModal.content === '将保存选中的 1 张照片。' &&
+    r21ShareSaved.length === 1 && r21ShareSaved[0].filePath === '/userdata/photos/r21shared.jpg',
+  JSON.stringify({ modal: r21ShareModal && r21ShareModal.content, saved: r21ShareSaved.map((c) => c.filePath) }));
+if (r21ShareSaved.length) r21ShareSaved[r21ShareSaved.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+
+// —— 缺少可用 id 的异常旅程：城市页操作如实提示，不再误报删除成功或打开新建表单 ——
+storage[store.KEY] = [
+  { countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-12',
+    photos: ['local://photos/r21noid.jpg'], videos: [], createdAt: 2 }
+];
+const r21NoIdCity = instantiate(cityConfig);
+r21NoIdCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02', prefecture: encodeURIComponent('杭州') });
+r21NoIdCity.onShow();
+const r21NoIdToasts = toasts.length;
+const r21NoIdNav = navUrls.length;
+r21NoIdCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
+r21NoIdCity.editVisitInfo({ currentTarget: { dataset: { vindex: 0 } } });
+r21NoIdCity.editVisit({ currentTarget: { dataset: { vindex: 0 } } });
+r21NoIdCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+const r21NoIdNewToasts = toasts.slice(r21NoIdToasts);
+check('city actions refuse id-less journeys with a clear toast instead of false success',
+  r21NoIdCity.data.visits.length === 1 && r21NoIdCity.data.visits[0].idMissing === true &&
+    (storage[store.KEY] || []).length === 1 && navUrls.length === r21NoIdNav &&
+    r21NoIdNewToasts.length === 4 && r21NoIdNewToasts.every((t) => t.title === '这条旅程缺少编号，无法操作'),
+  JSON.stringify({ toasts: r21NoIdNewToasts.map((t) => t.title), nav: navUrls.length - r21NoIdNav, stored: (storage[store.KEY] || []).length }));
+
+// —— 同日多段旅程操作表：省/市全称与境外国家同名地点不重复拼地区名 ——
+storage[store.KEY] = [
+  { id: 'r21-cal-bj', countryId: '156', countryZh: '中国', place: '北京市', date: '2025-08-12', photos: [], videos: [], createdAt: 2 },
+  { id: 'r21-cal-jp', countryId: '392', countryZh: '日本', place: '日本', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const r21CalSheet = [];
+const r21CalOrigSheet = wx.showActionSheet;
+wx.showActionSheet = (opts) => { r21CalSheet.push(opts.itemList); };
+const r21Cal = instantiate(calendarConfig);
+r21Cal.onLoad({});
+r21Cal.onShow();
+r21Cal.openDay({ currentTarget: { dataset: { date: '2025-08-12' } } });
+wx.showActionSheet = r21CalOrigSheet;
+check('calendar action sheet omits duplicated region for full province names and matching country',
+  r21CalSheet.length === 1 && r21CalSheet[0].length === 2 &&
+    r21CalSheet[0][0] === '北京市' && r21CalSheet[0][1] === '日本',
+  JSON.stringify(r21CalSheet));
+
+// —— 未归类同名地点海报：与城市页/翻页手账一致，福州鼓楼区的旅程不混进未归类的「鼓楼区」 ——
+storage[store.KEY] = [
+  { id: 'r21-gl-u', countryId: '156', countryZh: '中国', place: '鼓楼区', date: '2025-03-01', photos: ['local://photos/r21u.jpg'], videos: [], createdAt: 2 },
+  { id: 'r21-gl-f', countryId: '156', countryZh: '中国', place: '鼓楼区', provinceCode: '07', prefecture: '福州', date: '2025-04-01', photos: ['local://photos/r21f.jpg'], videos: [], createdAt: 1 }
+];
+const r21PosterGulou = instantiate(posterConfig);
+r21PosterGulou.onLoad({ countryId: '156', place: encodeURIComponent('鼓楼区'), countryZh: encodeURIComponent('中国'), provinceCode: '' });
+check('poster for unresolved place excludes visits resolved to a province',
+  r21PosterGulou.data.tripCount === 1 && r21PosterGulou.data.photoCount === 1,
+  JSON.stringify({ trips: r21PosterGulou.data.tripCount, photos: r21PosterGulou.data.photoCount }));
+
+// —— 空地点自有海报：副标题与页脚署名不画孤立分隔符 / 空地名 ——
+storage[store.KEY] = [
+  { id: 'r21-blank', countryId: '156', countryZh: '', place: '', date: '2025-08-12', photos: ['local://photos/r21blank.jpg'], videos: [], createdAt: 1 }
+];
+storage['pj_profile'] = { name: '旅行者', avatar: '' };
+const r21BlankPoster = instantiate(posterConfig);
+r21BlankPoster.onLoad({ countryId: '156', place: '', countryZh: '', provinceCode: '' });
+const r21BlankDrawnStart = drawnTexts.length;
+r21BlankPoster.canvas = {};
+r21BlankPoster.ctx = captureCtx;
+r21BlankPoster.width = 375;
+r21BlankPoster.height = 600;
+r21BlankPoster.dpr = 2;
+r21BlankPoster.images = [];
+r21BlankPoster.draw();
+const r21BlankLines = drawnTexts.slice(r21BlankDrawnStart);
+const r21BlankSubLine = r21BlankLines.find((t) => Math.abs(t.y - layout600.subY) < 0.01);
+const r21BlankFooterLine = r21BlankLines.find((t) => Math.abs(t.y - layout600.footerSubY) < 0.01);
+check('poster subtitle and footer omit empty segments for blank-place journey',
+  r21BlankPoster.data.place === '' && r21BlankPoster.data.dateText === '2025.08' &&
+    !!r21BlankSubLine && r21BlankSubLine.text === '2025.08' &&
+    !!r21BlankFooterLine && r21BlankFooterLine.text === 'PLANET JOURNAL · by 旅行者',
+  JSON.stringify({ place: r21BlankPoster.data.place, dateText: r21BlankPoster.data.dateText, sub: r21BlankSubLine && r21BlankSubLine.text, footer: r21BlankFooterLine && r21BlankFooterLine.text }));
+delete storage['pj_profile'];
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;
