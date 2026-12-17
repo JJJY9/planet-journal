@@ -118,6 +118,10 @@ function normalizeVisit(visit) {
   // 早于「精选」功能的旧备份没有 favorites 字段：保持缺省，不凭空补出空数组，
   // 否则未改动的旧世界版示例会被当成「清空过精选」改动而误转成用户自己的旅程
   if (Object.prototype.hasOwnProperty.call(visit, 'favorites')) normalized.favorites = favorites;
+  // 迁移/清除示例时转换来的旅程记着原示例 id：备份往返保留，恢复旧世界版备份时才不会重复恢复同一条示例
+  if (typeof visit.convertedFromId === 'string' && visit.convertedFromId.trim()) {
+    normalized.convertedFromId = visit.convertedFromId.trim().slice(0, 60);
+  }
   return normalized;
 }
 

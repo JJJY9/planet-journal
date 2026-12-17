@@ -6204,6 +6204,41 @@ check('poster subtitle and footer omit empty segments for blank-place journey',
   JSON.stringify({ place: r21BlankPoster.data.place, dateText: r21BlankPoster.data.dateText, sub: r21BlankSubLine && r21BlankSubLine.text, footer: r21BlankFooterLine && r21BlankFooterLine.text }));
 delete storage['pj_profile'];
 
+// —— 城市页同一旅程重复登记同一视频只展示一次（与 effectiveVideos/统计/翻页手账口径一致） ——
+storage[store.KEY] = [{
+  id: 'city-dup-video', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+  date: '2025-08-12', photos: [], photoThumbs: {}, favorites: [],
+  videos: [
+    { src: 'local://videos/dup/a.mp4', thumb: '', duration: 5 },
+    { src: 'local://videos/other.mp4', thumb: '', duration: 3 },
+    { src: 'local://videos/dup/a.mp4', thumb: 'local://videos/dup/a_thumb.jpg', duration: 5 }
+  ],
+  createdAt: 1
+}];
+const dupVideoCity = instantiate(cityConfig);
+dupVideoCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+dupVideoCity.onShow();
+const dupVideoVisit = dupVideoCity.data.visits && dupVideoCity.data.visits[0];
+check('city page dedups repeated video src within a journey',
+  dupVideoVisit && dupVideoVisit.videos.length === 2 && dupVideoVisit.videoCount === 2 &&
+    dupVideoVisit.videos[0].src === 'local://videos/dup/a.mp4' && dupVideoVisit.videos[0].rawIndex === 0 &&
+    dupVideoVisit.videos[1].src === 'local://videos/other.mp4' && dupVideoVisit.videos[1].rawIndex === 1 &&
+    dupVideoCity.data.totalVideos === 2,
+  JSON.stringify(dupVideoVisit && { videos: dupVideoVisit.videos.map((v) => [v.src, v.rawIndex]), total: dupVideoCity.data.totalVideos }));
+
+// —— 旅行统计榜单按英文国家名显示的国家行，点击搜索能命中只有 countryEn 的境外旅程 ——
+storage[store.KEY] = [
+  { id: 'j-en-country', countryId: '392', countryEn: 'Japan', place: '东京', date: '2025-08-12', photos: [], videos: [], createdAt: 1 },
+  { id: 'j-cn-country', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-11', photos: [], videos: [], createdAt: 0 }
+];
+const enJourneys = instantiate(journeysConfig);
+enJourneys.onLoad({ q: 'Japan' });
+enJourneys.onShow();
+const enHits = enJourneys.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+check('journeys search by countryEn matches foreign country ranking rows',
+  enJourneys.data.total === 1 && enHits.length === 1 && enHits[0].id === 'j-en-country',
+  JSON.stringify({ total: enJourneys.data.total, hits: enHits.map((i) => i.id) }));
+
 delete wx.showShareImageMenu;
 delete wx.requirePrivacyAuthorize;
 delete wx.saveImageToPhotosAlbum;

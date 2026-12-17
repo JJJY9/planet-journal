@@ -339,10 +339,14 @@ function migratedSeedTouched(visit) {
   return seedTouched(visit);
 }
 
-// 改过的示例转成用户自己的旅程（新 id，脱离 seed- 前缀），与「清除示例」保留口径一致
+// 改过的示例转成用户自己的旅程（新 id，脱离 seed- 前缀），与「清除示例」保留口径一致；
+// 记下原示例 id，之后恢复旧备份里同一条示例时不会再被当成新旅程重复合并进来
 function adoptSeed(visit, index) {
   const id = 'visit-' + Date.now().toString(36) + '-' + index + '-' + Math.floor(Math.random() * 1e6).toString(36);
-  return Object.assign({}, visit, { id: id, convertedFromSeed: true });
+  const adopted = Object.assign({}, visit, { id: id, convertedFromSeed: true });
+  const origin = visitIdKey(visit && visit.id);
+  if (origin) adopted.convertedFromId = origin;
+  return adopted;
 }
 
 function ensureSeed() {
@@ -447,7 +451,8 @@ function update(id, patch) {
 // 写回前核对 id/地点/日期仍是读取时那一段（避免别的写入改了顺序后改错旅程）
 function sameLegacySlot(current, expect) {
   if (!current || typeof current !== 'object' || !expect) return false;
-  return current.id === expect.id && current.place === expect.place && current.date === expect.date;
+  // 重新读存储会反序列化出新对象：对象/数组型脏 id、地点、日期按结构比对，引用相等会把同一位置误判成已变
+  return sameValue(current.id, expect.id) && sameValue(current.place, expect.place) && sameValue(current.date, expect.date);
 }
 
 function updateAt(index, expect, patch) {
@@ -474,6 +479,12 @@ function merge(incoming, options) {
     seen[list[i].id] = true;
     index[list[i].id] = i;
   }
+  // 本机由旧示例转换来的旅程（新 id）记着原示例 id：备份里携带同一条旧示例时视为同一段旅程，跳过不重复恢复
+  const convertedFrom = Object.create(null);
+  for (let i = 0; i < list.length; i++) {
+    const origin = visitIdKey(list[i].convertedFromId);
+    if (origin) convertedFrom[origin] = true;
+  }
   let added = 0;
   let replaced = 0;
   let skipped = 0;
@@ -491,6 +502,11 @@ function merge(incoming, options) {
     // 未改动的旧世界版示例不是用户数据：升级时会随旧示例一起移除，
     // 恢复时直接跳过，不计入「新增 N 段旅程」
     if (isUntouchedLegacySeed(visit)) {
+      skipped++;
+      continue;
+    }
+    // 本机已经把它（或其迁移后的副本）收为自己的旅程：不能按旧示例 id 再合并一次造成重复
+    if (convertedFrom[id]) {
       skipped++;
       continue;
     }
@@ -649,8 +665,7 @@ function removeSeeds() {
     }
     changed = true;
     if (seedTouched(visit)) {
-      const id = 'visit-' + Date.now().toString(36) + '-' + i + '-' + Math.floor(Math.random() * 1e6).toString(36);
-      next.push(Object.assign({}, visit, { id: id, convertedFromSeed: true }));
+      next.push(adoptSeed(visit, i));
     } else {
       removed.push(visit);
     }

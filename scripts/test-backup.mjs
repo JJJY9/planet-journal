@@ -570,6 +570,19 @@ check(
     backup.isAvatarPath('local://avatar/profile') === false,
   JSON.stringify(['local://avatar//x.jpg', 'local://avatar/profile/', 'local://avatar/profile'].map((p) => backup.isAvatarPath(p)))
 );
+// 旧示例迁移转换来的旅程带着原示例 id：备份往返保留该字段，恢复旧世界版备份时才不会重复恢复
+const convertedPayload = backup.buildBackup([
+  { id: 'visit-conv-1', countryId: '156', place: '北京', date: '2024-01-01', photos: [], convertedFromSeed: true, convertedFromId: ' seed-cn-beijing ' },
+  { id: 'visit-conv-2', countryId: '156', place: '杭州', date: '2024-01-02', photos: [], convertedFromId: { bad: 1 } }
+], 0);
+const convertedRoundTrip = backup.parseBackup(JSON.stringify(convertedPayload));
+check(
+  'backup round-trip keeps string convertedFromId and drops dirty values',
+  convertedRoundTrip.ok && convertedRoundTrip.visits.length === 2 &&
+    convertedRoundTrip.visits.find((v) => v.id === 'visit-conv-1').convertedFromId === 'seed-cn-beijing' &&
+    !Object.prototype.hasOwnProperty.call(convertedRoundTrip.visits.find((v) => v.id === 'visit-conv-2'), 'convertedFromId'),
+  JSON.stringify(convertedRoundTrip.visits.map((v) => [v.id, v.convertedFromId]))
+);
 delete global.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
