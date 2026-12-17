@@ -43,6 +43,7 @@ Page({
     existingPhotoCount: 0,
     existingVideoCount: 0,
     appendMode: false,
+    placeLocked: false,
     pageTitle: '点亮新旅程',
     countryLabel: '中国',
     batchLimit: 9,
@@ -79,13 +80,18 @@ Page({
     // 默认日期在每次打开页面时现取今天，不能沿用模块加载时算好的值（小程序后台常驻跨过零点会停在昨天）
     let date = today();
     let note = '';
+    let placeLocked = false;
     if (options.visitId) {
       appendVisit = store.get(decode(options.visitId));
       if (appendVisit) {
-        place = appendVisit.place || place;
+        // 异常存储里地点/备注可能是数字或对象：只认字符串；地点不可用时解锁输入框让用户能补填
+        if (typeof appendVisit.place === 'string') {
+          place = appendVisit.place || place;
+          placeLocked = appendVisit.place.trim() !== '';
+        }
         // 原旅程日期异常（恢复备份带来的 abcd 等）时不预填，避免日期选择器拿到非法值
         date = chinaUtil.validDate(appendVisit.date) || date;
-        note = appendVisit.note || '';
+        if (typeof appendVisit.note === 'string') note = appendVisit.note;
         if (appendVisit.lon != null && appendVisit.lat != null) {
           coords = { lon: appendVisit.lon, lat: appendVisit.lat };
         }
@@ -113,14 +119,13 @@ Page({
       const savedPhotoOriginal = wx.getStorageSync(PHOTO_ORIGINAL_KEY);
       if (typeof savedPhotoOriginal === 'boolean') originalPhoto = savedPhotoOriginal;
     } catch (e) {}
-    const existingPhotoCount = appendVisit ? (appendVisit.photos || []).length : 0;
-    const existingVideoCount = appendVisit ? (appendVisit.videos || []).length : 0;
+    const existingPhotos = appendVisit && Array.isArray(appendVisit.photos) ? appendVisit.photos : [];
+    const existingVideos = appendVisit && Array.isArray(appendVisit.videos) ? appendVisit.videos : [];
+    const existingPhotoCount = existingPhotos.length;
+    const existingVideoCount = existingVideos.length;
     let existingVideoBytes = 0;
-    if (appendVisit) {
-      const existingVideos = appendVisit.videos || [];
-      for (let i = 0; i < existingVideos.length; i++) {
-        existingVideoBytes += Number(existingVideos[i] && existingVideos[i].size) || 0;
-      }
+    for (let i = 0; i < existingVideos.length; i++) {
+      existingVideoBytes += Number(existingVideos[i] && existingVideos[i].size) || 0;
     }
     this.existingVideoBytes = existingVideoBytes;
     this.setData({
@@ -132,6 +137,7 @@ Page({
       originalVideo: originalVideo,
       batchLimit: photoUtil.chooseBatchLimit(),
       appendMode: !!appendVisit,
+      placeLocked: placeLocked,
       pageTitle: appendVisit ? '补充这段旅程' : '点亮新旅程',
       existingPhotoCount: existingPhotoCount,
       existingVideoCount: existingVideoCount,
@@ -377,15 +383,27 @@ Page({
     if (selectedBytes > 0 && usage.bytes + selectedBytes > safeLimit) {
       const canCompress = (d.originalPhoto && d.photos.length > 0) ||
         (d.originalVideo && d.videos.length > 0);
+      // 只有关闭原图后按估算确实能放进上限时才提供「关闭原图」，
+      // 避免确认后估算不变、再次弹出同一提示却只剩「知道了」的死胡同
+      let compressedBytes = 0;
+      if (canCompress) {
+        for (let i = 0; i < d.photos.length; i++) {
+          compressedBytes += photoUtil.estimatePhotoBytes(d.photos[i], true);
+        }
+        for (let i = 0; i < d.videos.length; i++) {
+          compressedBytes += photoUtil.estimateVideoBytes(Number(d.videos[i].size) || 0);
+        }
+      }
+      const compressFits = canCompress && usage.bytes + compressedBytes <= safeLimit;
       wx.showModal({
         title: '本地空间不足',
         content: '当前已用 ' + photoUtil.formatBytes(usage.bytes) + '，本次约 ' +
           photoUtil.formatBytes(selectedBytes) + '，接近微信 200MB 本地上限。' +
-          (canCompress ? '可以关闭照片原图 / 视频原画质压缩后保存，或先清理其他旅程。' : '请减少照片或视频，或先清理其他旅程。'),
-        confirmText: canCompress ? '关闭原图' : '知道了',
-        showCancel: canCompress,
+          (compressFits ? '可以关闭照片原图 / 视频原画质压缩后保存，或先清理其他旅程。' : '请减少照片或视频，或先清理其他旅程。'),
+        confirmText: compressFits ? '关闭原图' : '知道了',
+        showCancel: compressFits,
         success: (res) => {
-          if (this.unloaded || !res.confirm || !canCompress) return;
+          if (this.unloaded || !res.confirm || !compressFits) return;
           const patch = {};
           // 与页面开关保持一致：只关掉本次确实选了媒体的原图选项，并写入本地设置
           if (d.originalPhoto && d.photos.length > 0) {
@@ -507,8 +525,8 @@ Page({
           note: nextNote,
           lon: lon,
           lat: lat,
-          photos: (appendVisit.photos || []).concat(saved),
-          videos: (appendVisit.videos || []).concat(savedVideos),
+          photos: (Array.isArray(appendVisit.photos) ? appendVisit.photos : []).concat(saved),
+          videos: (Array.isArray(appendVisit.videos) ? appendVisit.videos : []).concat(savedVideos),
           photoThumbs: photoUtil.copyMediaMap(appendVisit.photoThumbs, savedThumbs)
         };
         if (!this.invalidStoredDate || this.dateEdited) patch.date = d.date;

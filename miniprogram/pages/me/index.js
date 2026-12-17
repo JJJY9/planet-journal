@@ -200,7 +200,12 @@ Page({
       content: '先点亮一段旅程，再来生成旅行回忆。',
       confirmText: '去中国',
       success: (res) => {
-        if (res.confirm) wx.switchTab({ url: '/pages/china/index' });
+        if (res.confirm) {
+          wx.switchTab({
+            url: '/pages/china/index',
+            fail: () => wx.showToast({ title: '首页暂时不可用', icon: 'none' })
+          });
+        }
       }
     });
   },
@@ -283,11 +288,12 @@ Page({
     let photos = 0;
     let videos = 0;
     for (let i = 0; i < own.length; i++) {
-      const list = own[i].photos || [];
+      // 异常存储里 photos/videos 可能不是数组：按空列表计，避免出现 NaN 或按字符数虚计
+      const list = Array.isArray(own[i].photos) ? own[i].photos : [];
       for (let j = 0; j < list.length; j++) {
         if (!store.isSeedPhoto(list[j])) photos++;
       }
-      videos += (own[i].videos || []).length;
+      videos += Array.isArray(own[i].videos) ? own[i].videos.length : 0;
     }
     const hasOwn = own.length > 0;
     wx.showModal({
@@ -351,14 +357,17 @@ Page({
     let videoCount = 0;
     for (let i = 0; i < visits.length; i++) {
       const v = visits[i];
-      for (let j = 0; j < (v.photos || []).length; j++) {
-        if (store.isSeedPhoto(v.photos[j])) continue;
-        jobs.push({ path: v.photos[j], kind: 'image' });
+      // 异常存储里 photos/videos 可能不是数组：按空列表处理，不再逐字符生成无效任务
+      const photos = Array.isArray(v.photos) ? v.photos : [];
+      for (let j = 0; j < photos.length; j++) {
+        if (typeof photos[j] !== 'string' || !photos[j] || store.isSeedPhoto(photos[j])) continue;
+        jobs.push({ path: photos[j], kind: 'image' });
         photoCount++;
       }
-      for (let j = 0; j < (v.videos || []).length; j++) {
-        if (v.videos[j] && v.videos[j].src) {
-          jobs.push({ path: v.videos[j].src, kind: 'video' });
+      const videos = Array.isArray(v.videos) ? v.videos : [];
+      for (let j = 0; j < videos.length; j++) {
+        if (videos[j] && videos[j].src) {
+          jobs.push({ path: videos[j].src, kind: 'video' });
           videoCount++;
         }
       }

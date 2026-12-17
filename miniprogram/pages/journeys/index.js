@@ -76,7 +76,8 @@ Page({
       const ordered = favoriteUtil.order(v);
       const photoThumbs = v.photoThumbs || {};
       const photos = ordered.map(photoUtil.resolvePhotoPath).filter(Boolean);
-      const videos = v.videos || [];
+      const videos = Array.isArray(v.videos) ? v.videos : [];
+      const note = typeof v.note === 'string' ? v.note : '';
       let cover = '';
       for (let j = 0; j < ordered.length; j++) {
         const src = photoUtil.resolvePhotoPath(ownText(photoThumbs, ordered[j]) || ordered[j]);
@@ -114,7 +115,7 @@ Page({
         place: place,
         rawPlace: rawPlace,
         date: monthText(date),
-        note: v.note || '',
+        note: note,
         cover: cover,
         photoCount: photos.length,
         videoCount: videos.length,
@@ -122,7 +123,7 @@ Page({
         lat: v.lat,
         year: year,
         isDemo: store.isUntouchedSeed(v),
-        searchText: (chinaUtil.searchPlaceText(v) + ' ' + (v.note || '') + ' ' + date).toLowerCase()
+        searchText: (chinaUtil.searchPlaceText(v) + ' ' + note + ' ' + date).toLowerCase()
       });
     }
     this.entries = entries;
@@ -225,7 +226,10 @@ Page({
   },
 
   goAdd() {
-    wx.navigateTo({ url: '/pages/add/index' });
+    wx.navigateTo({
+      url: '/pages/add/index',
+      fail: () => wx.showToast({ title: '添加页暂时不可用', icon: 'none' })
+    });
   },
 
   onShareAppMessage() {

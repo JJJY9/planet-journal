@@ -528,6 +528,15 @@ check('non-guest host is untouched',
   store.guestShareActive(normalHost) === false && normalHost.guestOwnCount === undefined,
   JSON.stringify(normalHost));
 
+// —— 异常存储里 photos/videos 不是数组：统计按空列表计，不出现 NaN 或按字符数虚计 ——
+const oddMediaStats = store.stats([
+  { countryId: '156', place: '杭州', photos: {}, videos: 'abc' },
+  { countryId: '156', place: '北京', photos: ['a', 'b'], videos: [{ src: 'v' }] }
+]);
+check('stats tolerates non-array photos/videos',
+  oddMediaStats.photos === 2 && oddMediaStats.videos === 1 && oddMediaStats.countries === 1,
+  JSON.stringify(oddMediaStats));
+
 store.reset();
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');

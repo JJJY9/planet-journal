@@ -105,9 +105,12 @@ function buildStats(visits, options) {
     const countryId = String(special.countryId || '');
     const places = uniquePlaces(list, countryId, special.aliases);
     // 台湾旅程可能以 156 或 158 保存，统一按解析结果归入台湾。
+    // 地点为空的港澳台旅程仍算到过该省（与 stampList / 旅行统计口径一致），只是不点亮任何城市。
+    let matched = false;
     if (provinceByVisit) {
       for (let j = 0; j < list.length; j++) {
         if (provinceByVisit[j] !== special.code) continue;
+        matched = true;
         const place = String((list[j] && list[j].place) || '').trim();
         if (place) places[place] = true;
       }
@@ -122,15 +125,16 @@ function buildStats(visits, options) {
     let visited = 0;
     for (let j = 0; j < stats.length; j++) if (stats[j].visited) visited++;
     const placeList = Object.keys(places);
-    const touched = visited > 0 || placeList.some((place) => {
+    const touched = matched || visited > 0 || placeList.some((place) => {
       const set = own(placeProvinces, place);
       return set ? !!set[special.code] : own(provinceByPlace, place) === special.code;
     });
-    // 只填「台湾」「台湾省」这类省级名称的旅程只点亮省份，不能借主城兜底把台北点亮
+    // 只填「台湾」「台湾省」这类省级名称的旅程只点亮省份，不能借主城兜底把台北点亮；
+    // 空地点旅程同样只点亮省份
     const generic = special.provinceAliases || [];
     const provinceOnly = generic.length > 0 && placeList.length > 0 &&
       placeList.every((place) => generic.indexOf(place) >= 0);
-    if (!visited && touched && stats.length && !provinceOnly) {
+    if (!visited && touched && stats.length && placeList.length > 0 && !provinceOnly) {
       stats[0].visited = true;
       visited = 1;
     }

@@ -131,5 +131,15 @@ check('journeys with invalid dates still count media',
   messyDates.journeys === 5 && messyDates.photos === 2 && messyDates.spanDays === 1,
   JSON.stringify({ journeys: messyDates.journeys, photos: messyDates.photos, span: messyDates.spanDays }));
 
+// —— 异常存储里 photos/videos 不是数组：按空列表计，统计不再出现 NaN 或按字符数虚计 ——
+const oddMedia = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: {}, videos: 'abc' },
+  { countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-13', photos: ['a'], videos: [] }
+]);
+check('non-array photos/videos count as empty without NaN',
+  oddMedia.photos === 1 && oddMedia.videos === 0 && oddMedia.averagePhotos === 0.5 &&
+    oddMedia.years.length === 1 && oddMedia.years[0].photos === 1 && oddMedia.years[0].videos === 0,
+  JSON.stringify({ photos: oddMedia.photos, videos: oddMedia.videos, avg: oddMedia.averagePhotos, years: oddMedia.years }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

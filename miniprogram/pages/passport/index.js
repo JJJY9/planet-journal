@@ -100,9 +100,16 @@ Page({
   },
 
   goChina() {
-    // 离开访客视图后，护照 tab 常驻实例不再停留在「朋友分享了旅行护照」
+    // 离开访客视图后，护照 tab 常驻实例不再停留在「朋友分享了旅行护照」；跳转失败时恢复访客态
+    const prevShare = this.fromShare;
     this.fromShare = false;
-    wx.switchTab({ url: '/pages/china/index' });
+    wx.switchTab({
+      url: '/pages/china/index',
+      fail: () => {
+        this.fromShare = prevShare;
+        wx.showToast({ title: '首页暂时不可用', icon: 'none' });
+      }
+    });
   },
 
   openHelp() {

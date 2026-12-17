@@ -129,11 +129,11 @@ function pickPhotos(visits, limit) {
   }
   for (let i = 0; i < favorites.length; i++) push(favorites[i]);
   for (let i = 0; i < visits.length && out.length < limit; i++) {
-    const photos = visits[i].photos || [];
+    const photos = visits[i] && Array.isArray(visits[i].photos) ? visits[i].photos : [];
     for (let j = 0; j < photos.length && out.length < limit; j++) push(photos[j]);
   }
   for (let i = 0; i < visits.length && out.length < limit; i++) {
-    const videos = visits[i].videos || [];
+    const videos = visits[i] && Array.isArray(visits[i].videos) ? visits[i].videos : [];
     for (let j = 0; j < videos.length && out.length < limit; j++) {
       const thumb = videos[j] && videos[j].thumb;
       if (thumb) push(thumb);
@@ -157,7 +157,9 @@ function summarize(raw) {
     const prefecture = chinaUtil.prefectureForVisit(v);
     const countryId = String(v.countryId || '');
     const foreign = !province && countryId !== '156' && countryId !== '158';
-    const list = (v.photos || []).map(photoUtil.resolvePhotoPath).filter(Boolean);
+    // 异常存储里 photos/videos 可能不是数组：按空列表处理，数量统计不再出现 NaN 或按字符数虚计
+    const videoList = Array.isArray(v.videos) ? v.videos : [];
+    const list = (Array.isArray(v.photos) ? v.photos : []).map(photoUtil.resolvePhotoPath).filter(Boolean);
     if (province || foreign) {
       const countryKey = province ? province.code : countryId;
       countries[countryKey] = true;
@@ -166,11 +168,11 @@ function summarize(raw) {
         const cityKey = countryKey + '|' + cityName;
         cities[cityKey] = true;
         cityNames[cityKey] = cityName;
-        cityPhotos[cityKey] = (cityPhotos[cityKey] || 0) + list.length + (v.videos || []).length;
+        cityPhotos[cityKey] = (cityPhotos[cityKey] || 0) + list.length + videoList.length;
       }
     }
     photoCount += list.length;
-    videoCount += (v.videos || []).length;
+    videoCount += videoList.length;
   }
   let topCity = '';
   let topCount = 0;
@@ -322,7 +324,7 @@ Page({
     for (let i = 0; i < raw.length; i++) {
       const v = raw[i];
       if (!note && v.note) note = v.note;
-      videoCount += (v.videos || []).length;
+      videoCount += Array.isArray(v.videos) ? v.videos.length : 0;
       const validDate = chinaUtil.validDate(v.date);
       if (validDate) dates.push(validDate);
     }
@@ -349,7 +351,7 @@ Page({
       place: cityPlace,
       countryZh: countryZh,
       tripCount: raw.length,
-      photoCount: (raw.reduce((sum, v) => sum + (v.photos || []).length, 0)),
+      photoCount: (raw.reduce((sum, v) => sum + (Array.isArray(v.photos) ? v.photos.length : 0), 0)),
       videoCount: videoCount,
       dateText: dateText,
       note: note,

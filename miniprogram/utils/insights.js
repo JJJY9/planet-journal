@@ -65,8 +65,9 @@ function buildInsights(visits) {
     const date = chinaUtil.validDate(visit.date);
     const year = yearOf(date);
     const month = monthOf(date);
-    const photoCount = (visit.photos || []).length;
-    const videoCount = (visit.videos || []).length;
+    // 异常存储里 photos/videos 可能不是数组：按空列表计，避免统计出现 NaN 或虚增
+    const photoCount = Array.isArray(visit.photos) ? visit.photos.length : 0;
+    const videoCount = Array.isArray(visit.videos) ? visit.videos.length : 0;
     const province = chinaUtil.provinceForVisit(visit);
     const prefecture = chinaUtil.prefectureForVisit(visit);
 
