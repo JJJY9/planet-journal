@@ -174,7 +174,9 @@ function summarize(raw) {
     const videoList = photoUtil.effectiveVideos(v.videos);
     const list = photoUtil.effectivePhotos(v.photos).map(photoUtil.resolvePhotoPath).filter(Boolean);
     if (province || foreign) {
-      const countryKey = province ? province.code : countryId;
+      // 国内省份与境外国家分开命名空间：异常备份里的境外国家编码可能与省份编码相同（如 '03'），
+      // 不加前缀会少算「N 个省份」
+      const countryKey = province ? 'P:' + province.code : 'F:' + countryId;
       countries[countryKey] = true;
       const cityName = prefecture ? prefecture.name : (province ? '' : (typeof v.place === 'string' ? v.place.trim() : ''));
       if (cityName) {

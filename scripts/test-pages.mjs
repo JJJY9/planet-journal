@@ -1711,6 +1711,17 @@ sameNameMonthPoster.onLoad({ month: '2025-04' });
 check('month poster counts cities per country', sameNameMonthPoster.data.tripCount === 1 && sameNameMonthPoster.data.note === '最常出现：维多利亚',
   JSON.stringify({ note: sameNameMonthPoster.data.note }));
 
+// —— 年度海报：境外国家编码与国内省份编码相同（异常备份里的两位国家编码）时不合并成同一个省份 ——
+storage[store.KEY] = [
+  { id: 'pc1', countryId: '156', countryZh: '中国', place: '南昌', date: '2025-05-02', photos: ['local://photos/p1.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'pc2', countryId: '03', countryZh: '澳大利亚', place: '悉尼', date: '2025-05-01', photos: ['local://photos/p2.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const codeCollideYearPoster = instantiate(posterConfig);
+codeCollideYearPoster.onLoad({ year: '2025' });
+check('year poster keeps foreign countryId equal to a province code separate',
+  codeCollideYearPoster.data.dateText === '2 个省份 · 2 座城市' && codeCollideYearPoster.data.photoCount === 2,
+  JSON.stringify({ dateText: codeCollideYearPoster.data.dateText, photoCount: codeCollideYearPoster.data.photoCount }));
+
 // —— 年度/月度海报「N 座城市」与「最常出现」：只填省名的国内旅程与未填地点的境外旅程只计省份/国家，不算城市 ——
 storage[store.KEY] = [
   { id: 'pv1', countryId: '156', countryZh: '中国', place: '浙江', date: '2025-06-03',
@@ -2945,6 +2956,19 @@ cityHighlightPage.onShow();
 check('highlights cityCount merges district/short city names and skips unclassified places',
   cityHighlightPage.data.cityCount === 2 && cityHighlightPage.data.total === 4,
   JSON.stringify({ cityCount: cityHighlightPage.data.cityCount, total: cityHighlightPage.data.total }));
+
+// —— 精选城市数：境外国家编码与国内省份编码相同时不并成一座城市 ——
+storage[store.KEY] = [
+  { id: 'hcc1', countryId: '156', countryZh: '中国', place: '南昌', date: '2025-08-12',
+    photos: ['local://photos/g1.jpg'], favorites: ['local://photos/g1.jpg'], photoThumbs: {}, videos: [], createdAt: 2 },
+  { id: 'hcc2', countryId: '03', countryZh: '澳大利亚', place: '悉尼', date: '2025-08-11',
+    photos: ['local://photos/g2.jpg'], favorites: ['local://photos/g2.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const codeCollideHighlights = instantiate(highlightsConfig);
+codeCollideHighlights.onShow();
+check('highlights cityCount keeps foreign countryId equal to a province code separate',
+  codeCollideHighlights.data.cityCount === 2 && codeCollideHighlights.data.total === 2,
+  JSON.stringify({ cityCount: codeCollideHighlights.data.cityCount, total: codeCollideHighlights.data.total }));
 
 // —— 精选城市数：只填省名（浙江/台湾）与境外未填地点的旅程不算城市 ——
 storage[store.KEY] = [

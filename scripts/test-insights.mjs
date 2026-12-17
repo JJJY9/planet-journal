@@ -180,5 +180,18 @@ check('missing countryId treated as domestic in insights',
     blankCountryInsights.years.length === 1 && blankCountryInsights.years[0].countryCount === 1,
   JSON.stringify({ countries: blankCountryInsights.topCountries, cities: blankCountryInsights.topCities, years: blankCountryInsights.years }));
 
+// —— 境外国家编码与国内省份编码相同时（如异常备份里澳大利亚写成两位 '03'，与江西 '03' 相同）：
+// 国内省份与境外国家分开计数，不能合并成一项 ——
+const codeCollide = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '南昌', date: '2025-08-12', photos: ['a'] },
+  { countryId: '03', countryZh: '澳大利亚', place: '悉尼', date: '2025-08-13', photos: ['b'] }
+]);
+check('foreign countryId equal to a province code stays separate from the province',
+  codeCollide.countries === 2 && codeCollide.cities === 2 &&
+    codeCollide.topCountries.length === 2 &&
+    codeCollide.years.length === 1 && codeCollide.years[0].countryCount === 2 &&
+    codeCollide.topCountries.map((c) => c.name).sort().join(',') === '江西,澳大利亚',
+  JSON.stringify({ countries: codeCollide.topCountries, year: codeCollide.years[0] && codeCollide.years[0].countryCount }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

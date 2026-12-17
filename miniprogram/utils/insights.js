@@ -89,7 +89,9 @@ function buildInsights(visits) {
       if (!lastDate || date > lastDate) lastDate = date;
     }
     if (province) {
-      const countryKey = province.code;
+      // 国内省份与境外国家分开命名空间：境外国家编码（异常备份里的两位数字等）可能与省份编码相同，
+      // 不加前缀时同名键会把一个省份和一个国家合并成一项、年份国家数也会少算
+      const countryKey = 'P:' + province.code;
       const countryName = province.name;
       if (!countries[countryKey]) {
         countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0 };
@@ -111,7 +113,7 @@ function buildInsights(visits) {
         cities[cityKey].videos += videoCount;
       }
     } else if (countryId && countryId !== '156' && countryId !== '158') {
-      const countryKey = countryId;
+      const countryKey = 'F:' + countryId;
       const countryName = textOf(visit.countryZh) || textOf(visit.countryEn) || '未知国家';
       const place = textOf(visit.place).trim();
       const cityKey = countryKey + '|' + place;
@@ -148,8 +150,8 @@ function buildInsights(visits) {
       bucket.journeys++;
       bucket.photos += photoCount;
       bucket.videos += videoCount;
-      const yearCountryKey = province ? province.code : (
-        countryId && countryId !== '156' && countryId !== '158' ? countryId : ''
+      const yearCountryKey = province ? 'P:' + province.code : (
+        countryId && countryId !== '156' && countryId !== '158' ? 'F:' + countryId : ''
       );
       if (yearCountryKey) bucket.countries[yearCountryKey] = true;
       if (month) {
