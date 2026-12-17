@@ -225,6 +225,14 @@ page {
   margin-top: 22rpx;
 }
 
+.rank-chev {
+  width: 28rpx;
+  margin-left: 10rpx;
+  text-align: right;
+  font-size: 26rpx;
+  color: #B18345;
+}
+
 .rank-num {
   width: 36rpx;
   font-size: 22rpx;

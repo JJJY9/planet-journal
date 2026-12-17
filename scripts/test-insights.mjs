@@ -210,5 +210,44 @@ check('numeric 0/NaN/string 0 countryId is not treated as foreign in insights',
     zeroCountryInsights.years.length === 1 && zeroCountryInsights.years[0].countryCount === 0,
   JSON.stringify({ countries: zeroCountryInsights.countries, top: zeroCountryInsights.topCountries, years: zeroCountryInsights.years }));
 
+// —— 统计榜单跳转信息：省份行带省份编码，境外国家行带国家编码，城市行带归属与地级市坐标 ——
+check('foreign country top entries carry country kind and code',
+  stats.topCountries.every((c) => c.kind === 'country') &&
+    stats.topCountries.find((c) => c.name === '日本').code === '392' &&
+    stats.topCountries.find((c) => c.name === '冰岛').code === '352',
+  JSON.stringify(stats.topCountries));
+const domesticTop = chinaProvinces.topCountries;
+check('domestic country top entries carry province kind and code',
+  domesticTop.every((c) => c.kind === 'province') &&
+    domesticTop.find((c) => c.name === '浙江').code === '02' &&
+    domesticTop.find((c) => c.name === '北京').code === '22' &&
+    domesticTop.find((c) => c.name === '台湾').code === 'TW',
+  JSON.stringify(domesticTop));
+const suzhouCity = countyMerge.topCities[0];
+check('domestic city top entry carries province/prefecture and finite prefecture coords',
+  suzhouCity.kind === 'city' && suzhouCity.countryId === '156' && suzhouCity.countryZh === '中国' &&
+    suzhouCity.place === '苏州' && suzhouCity.provinceCode === '04' && suzhouCity.prefecture === '苏州' &&
+    typeof suzhouCity.lon === 'number' && isFinite(suzhouCity.lon) &&
+    typeof suzhouCity.lat === 'number' && isFinite(suzhouCity.lat),
+  JSON.stringify(suzhouCity));
+const kyotoCity = stats.topCities[0];
+check('foreign city top entry carries country id/name and place without coords',
+  kyotoCity.kind === 'city' && kyotoCity.countryId === '392' && kyotoCity.countryZh === '日本' &&
+    kyotoCity.place === '京都' && kyotoCity.provinceCode === '' && kyotoCity.prefecture === '' &&
+    kyotoCity.lon === null && kyotoCity.lat === null,
+  JSON.stringify(kyotoCity));
+const collideCountries = codeCollide.topCountries;
+check('same-code province and foreign country keep distinct navigation kinds',
+  collideCountries.find((c) => c.name === '江西').kind === 'province' &&
+    collideCountries.find((c) => c.name === '江西').code === '03' &&
+    collideCountries.find((c) => c.name === '澳大利亚').kind === 'country' &&
+    collideCountries.find((c) => c.name === '澳大利亚').code === '03',
+  JSON.stringify(collideCountries));
+check('unknown-country top entry keeps country kind for journeys fallback',
+  dirtyNames.topCountries.every((c) => c.kind === 'country') &&
+    dirtyNames.topCountries.find((c) => c.name === '未知国家').code === '250' &&
+    dirtyNames.topCities[0].countryId === '392' && dirtyNames.topCities[0].countryZh === '日本',
+  JSON.stringify({ countries: dirtyNames.topCountries, city: dirtyNames.topCities[0] }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
