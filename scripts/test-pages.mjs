@@ -329,6 +329,37 @@ check('journeys tolerates non-string place and countryZh',
   weirdEntry.place === '旅行足迹' && weirdEntry.rawPlace === '' && weirdEntry.countryZh === '' &&
     weirdEntry.region === '' && weirdEntry.countryId === '392',
   JSON.stringify(weirdEntry));
+// 异常存储里坐标是脏字符串/空值：列表条目只保留有限坐标，城市页链接不带 lon/lat
+storage[store.KEY] = [
+  { id: 'jcoords-bad', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: [], lon: 'abc', lat: 'def', createdAt: 2 },
+  { id: 'jcoords-empty', countryId: '156', countryZh: '中国', place: '北京', date: '2025-08-11', photos: [], videos: [], lon: '', lat: null, createdAt: 1 },
+  { id: 'jcoords-ok', countryId: '156', countryZh: '中国', place: '成都', date: '2025-08-10', photos: [], videos: [], lon: 104.0665, lat: 30.5728, createdAt: 0 }
+];
+const coordsJourneys = instantiate(journeysConfig);
+coordsJourneys.onShow();
+const coordsEntries = coordsJourneys.entries || [];
+const coordsNavBefore = navUrls.length;
+coordsJourneys.openVisit({ currentTarget: { dataset: {
+  country: '156', place: '杭州', countryZh: '中国', provinceCode: '02', prefecture: '杭州', lon: 'abc', lat: 'def' } } });
+const dirtyCoordsUrl = navUrls[navUrls.length - 1] || '';
+coordsJourneys.openVisit({ currentTarget: { dataset: {
+  country: '156', place: '北京', countryZh: '中国', provinceCode: '01', prefecture: '北京', lon: '', lat: '' } } });
+const emptyCoordsUrl = navUrls[navUrls.length - 1] || '';
+coordsJourneys.openVisit({ currentTarget: { dataset: {
+  country: '156', place: '成都', countryZh: '中国', provinceCode: '51', prefecture: '成都', lon: coordsEntries[2].lon, lat: coordsEntries[2].lat } } });
+const okCoordsUrl = navUrls[navUrls.length - 1] || '';
+check('journeys entries drop non-finite coords but keep finite ones',
+  coordsEntries.length === 3 &&
+    coordsEntries[0].lon === null && coordsEntries[0].lat === null &&
+    coordsEntries[1].lon === null && coordsEntries[1].lat === null &&
+    coordsEntries[2].lon === 104.0665 && coordsEntries[2].lat === 30.5728,
+  JSON.stringify(coordsEntries.map((e) => ({ id: e.id, lon: e.lon, lat: e.lat }))));
+check('journeys city link omits non-finite or empty coords and keeps finite ones',
+  navUrls.length === coordsNavBefore + 3 &&
+    dirtyCoordsUrl.indexOf('lon=') < 0 && dirtyCoordsUrl.indexOf('lat=') < 0 &&
+    emptyCoordsUrl.indexOf('lon=') < 0 && emptyCoordsUrl.indexOf('lat=') < 0 &&
+    okCoordsUrl.indexOf('&lon=104.0665&lat=30.5728') >= 0,
+  JSON.stringify({ dirty: dirtyCoordsUrl, empty: emptyCoordsUrl, ok: okCoordsUrl }));
 
 // —— 访客从分享打开护照：不播种示例、不改动本地存储；离开访客页后不再停留访客视图 ——
 require('../miniprogram/pages/passport/index.js');
