@@ -207,6 +207,23 @@ check('video duration formatting', photoUtil.formatDuration(75) === '1:15' && ph
   photoUtil.removePhoto(originalSet.src);
   photoUtil.removePhoto(originalSet.thumb);
 
+  // 恢复备份带来的非 ASCII/纯符号旅程 id：清理后不能是空串（photos// 路径会被 removeFile 守卫拒绝删除）
+  const nonAsciiSet = await photoUtil.savePhotoSet('http://tmp/original-photo.jpg', '旅行·', 0, false);
+  check(
+    'non-ASCII visit id falls back to visit directory',
+    /^local:\/\/photos\/visit\/0_[a-z0-9]+\.jpg$/.test(nonAsciiSet.src) &&
+      /^local:\/\/photos\/thumbs\/visit\/0_thumb_[a-z0-9]+\.jpg$/.test(nonAsciiSet.thumb),
+    JSON.stringify({ src: nonAsciiSet.src, thumb: nonAsciiSet.thumb })
+  );
+  check(
+    'non-ASCII visit id path has no empty directory segment',
+    nonAsciiSet.src.slice('local://'.length).indexOf('//') < 0 &&
+      nonAsciiSet.thumb.slice('local://'.length).indexOf('//') < 0,
+    JSON.stringify({ src: nonAsciiSet.src, thumb: nonAsciiSet.thumb })
+  );
+  photoUtil.removePhoto(nonAsciiSet.src);
+  photoUtil.removePhoto(nonAsciiSet.thumb);
+
   const avatar = await photoUtil.saveAvatar('http://tmp/avatar.png');
   check('avatar saved under local avatar dir', /^local:\/\/avatar\/profile\/0_[a-z0-9]+\.png$/.test(avatar), avatar);
   photoUtil.removePhoto(avatar);

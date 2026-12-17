@@ -58,7 +58,8 @@ Page({
     countryZh: '',
     totalPhotos: 0,
     totalVideos: 0,
-    fromShare: false
+    fromShare: false,
+    invalidLink: false
   },
 
   onLoad(options) {
@@ -150,6 +151,37 @@ Page({
       ? bookCover.keyForYear(this.year)
       : (isMonth ? bookCover.keyForMonth(this.month) : bookCover.keyForBook(q.countryId || '156', provinceCode, bookName));
     this.fromShare = store.guestShareActive(this);
+    // 年度/月度链接缺少年份、月份或值不合法（截断/旧分享链接）：按失效链接展示，不显示成空手账或跳到无日期的添加页
+    if ((isYear && !this.year) || (isMonth && !this.month)) {
+      this.loadedOnce = true;
+      this.setData({
+        ready: true,
+        pages: [],
+        thumbs: [],
+        thumbAnchor: '',
+        index: 0,
+        flipPage: null,
+        flipping: false,
+        prevAnim: false,
+        dragging: false,
+        dragRelease: false,
+        dragAngle: 0,
+        dragPage: null,
+        dragUnder: null,
+        soundOn: sound.isOn(),
+        autoPlay: false,
+        mode: this.mode,
+        year: this.year,
+        month: this.month,
+        place: isYear ? '年度手账' : '月度手账',
+        countryZh: '',
+        totalPhotos: 0,
+        totalVideos: 0,
+        fromShare: this.fromShare,
+        invalidLink: true
+      });
+      return;
+    }
     // 访客从分享打开时只读本机已存数据，不能用 store.all() 触发示例播种、改动对方本地存储；
     // 未改动的示例不算，改过的示例旅程属于用户数据照常显示
     const source = this.fromShare ? store.ownVisits(store.storedVisits()) : store.all();
@@ -297,7 +329,8 @@ Page({
       countryZh: q.countryZh || '中国',
       totalPhotos: built.photoCount,
       totalVideos: built.videoCount,
-      fromShare: this.fromShare
+      fromShare: this.fromShare,
+      invalidLink: false
     });
   },
 
@@ -823,6 +856,10 @@ Page({
   },
 
   goAdd() {
+    if (this.data.invalidLink) {
+      wx.showToast({ title: '手账链接已失效', icon: 'none' });
+      return;
+    }
     const q = this.query;
     let url;
     if (this.mode === 'year') {
@@ -976,6 +1013,10 @@ Page({
   },
 
   onShareAppMessage() {
+    if (this.data.invalidLink) {
+      // 失效链接转发出去的也应是失效链接，而不是 mode=year&year= 这类空参数
+      return { title: '星球手账 · 翻页手账', path: '/pages/flipbook/index?mode=year&year=invalid&from=share' };
+    }
     return {
       title: this.shareTitle(),
       path: '/pages/flipbook/index?' + this.shareQuery()
@@ -983,6 +1024,9 @@ Page({
   },
 
   onShareTimeline() {
+    if (this.data.invalidLink) {
+      return { title: '星球手账 · 翻页手账', query: 'mode=year&year=invalid&from=share' };
+    }
     return { title: this.shareTitle(), query: this.shareQuery() };
   }
 });

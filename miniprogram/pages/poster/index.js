@@ -330,7 +330,8 @@ Page({
         mode: 'city',
         guest: true,
         guestFromShare: this.fromShare,
-        place: cityPlace,
+        // 空地点旅程的海报没有地名：与海报画布标题一致兜底「旅行手账」，访客页标题不为空
+        place: cityPlace || '旅行手账',
         countryZh: countryZh,
         hint: '',
         author: '',

@@ -352,7 +352,10 @@ function saveToDir(tempFilePath, visitId, index, kind, extFn, suffix) {
       reject(e);
       return;
     }
-    const safeVisit = String(visitId || 'visit').replace(/[^a-zA-Z0-9_-]/g, '');
+    // 非 ASCII/纯符号的旅程 id（恢复备份带来）清理后可能为空串：回退到 visit，
+    // 不能生成 photos//文件名 这种带双斜杠的路径（removeFile 会拒绝删除，媒体泄漏）
+    const cleanedVisit = String(visitId == null ? '' : visitId).replace(/[^a-zA-Z0-9_-]/g, '');
+    const safeVisit = cleanedVisit || 'visit';
     const dirRel = kind + '/' + safeVisit;
     const dir = base + '/' + dirRel;
     ensureDir(fs, dir);

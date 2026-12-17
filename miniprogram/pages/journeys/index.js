@@ -88,6 +88,14 @@ Page({
       const photos = ordered.map(photoUtil.resolvePhotoPath).filter(Boolean);
       const videos = photoUtil.effectiveVideos(v.videos);
       const note = typeof v.note === 'string' ? v.note : '';
+      // 单张照片的备注也是旅程内容：搜索备注时一并命中（异常存储里可能不是对象/混入脏值）
+      const photoNotes = v.photoNotes && typeof v.photoNotes === 'object' && !Array.isArray(v.photoNotes) ? v.photoNotes : {};
+      const photoNoteKeys = Object.keys(photoNotes);
+      const photoNoteTexts = [];
+      for (let j = 0; j < photoNoteKeys.length; j++) {
+        const text = photoNotes[photoNoteKeys[j]];
+        if (typeof text === 'string' && text.trim()) photoNoteTexts.push(text.trim());
+      }
       let cover = '';
       for (let j = 0; j < ordered.length; j++) {
         const src = photoUtil.resolvePhotoPath(ownText(photoThumbs, ordered[j]) || ordered[j]);
@@ -135,7 +143,7 @@ Page({
         lat: numOrNull(v.lat),
         year: year,
         isDemo: store.isUntouchedSeed(v),
-        searchText: (chinaUtil.searchPlaceText(v) + ' ' + note + ' ' + date).toLowerCase()
+        searchText: (chinaUtil.searchPlaceText(v) + ' ' + note + ' ' + photoNoteTexts.join(' ') + ' ' + date).toLowerCase()
       });
     }
     this.entries = entries;

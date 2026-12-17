@@ -390,7 +390,10 @@ Page({
 
   save() {
     const d = this.data;
-    if (!d.place.trim()) {
+    // 补充空地点旅程时允许保持空地点：只补照片/视频，不让用户被迫编造一个地点改写原记录
+    const appendVisit = this.appendVisit;
+    const keepingEmptyPlace = !!(appendVisit && !String(appendVisit.place || '').trim() && !d.place.trim());
+    if (!d.place.trim() && !keepingEmptyPlace) {
       wx.showToast({ title: '填一下城市或地点', icon: 'none' });
       return;
     }
@@ -445,7 +448,6 @@ Page({
     }
 
     const country = this.country || CHINA;
-    const appendVisit = this.appendVisit;
     const visitId = appendVisit ? appendVisit.id : country.id + '-' + Date.now();
     const photoTotal = d.photos.length;
     const videoTotal = d.videos.length;
