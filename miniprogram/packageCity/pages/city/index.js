@@ -1119,9 +1119,10 @@ Page({
     const rawVisit = store.get(visit.id);
     const photoTotal = rawVisit ? photoUtil.effectivePhotos(rawVisit.photos).length : visit.photoCount;
     const videoTotal = rawVisit ? photoUtil.effectiveVideos(rawVisit.videos).length : visit.videoCount;
+    const mediaText = photoUtil.mediaCountText(photoTotal, videoTotal);
     wx.showModal({
       title: '删除这段旅程？',
-      content: '会同时删除 ' + photoTotal + ' 张照片、' + videoTotal + ' 段视频，无法恢复。',
+      content: mediaText ? '会同时删除 ' + mediaText + '，无法恢复。' : '会同时删除这段旅程，无法恢复。',
       confirmText: '删除',
       confirmColor: '#D92B14',
       success: (res) => {
@@ -1237,7 +1238,7 @@ Page({
       }
       wx.showModal({
         title: '保存到手机相册',
-        content: '将保存 ' + photoJobs + ' 张照片、' + videoJobs + ' 段视频。' +
+        content: '将保存 ' + photoUtil.mediaCountText(photoJobs, videoJobs) + '。' +
           (missingText ? '另有 ' + missingText + '的文件不在本机，将跳过。' : ''),
       confirmText: '保存',
       success: (res) => {

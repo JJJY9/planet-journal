@@ -379,10 +379,11 @@ Page({
       videos += photoUtil.effectiveVideos(own[i].videos).length;
     }
     const hasOwn = own.length > 0;
+    const mediaText = photoUtil.mediaCountText(photos, videos);
     wx.showModal({
       title: hasOwn ? '重置会删除你的旅程' : '重置演示数据',
       content: hasOwn
-        ? '将删除你添加或编辑过的 ' + own.length + ' 段旅程（含备注）、' + photos + ' 张照片、' + videos + ' 段视频，并恢复示例数据，无法恢复。建议先到「备份与恢复」导出备份。'
+        ? '将删除你添加或编辑过的 ' + own.length + ' 段旅程（含备注）' + (mediaText ? '、' + mediaText : '') + '，并恢复示例数据，无法恢复。建议先到「备份与恢复」导出备份。'
         : '会恢复 10 段示例旅程，并清理本地媒体。',
       confirmText: hasOwn ? '仍要重置' : '重置',
       confirmColor: '#D92B14',
@@ -504,7 +505,7 @@ Page({
       }
       wx.showModal({
         title: '导出到手机相册',
-        content: '将保存全部 ' + photoCount + ' 张照片、' + videoCount + ' 段视频，数量较多时需要一些时间。' +
+        content: '将保存全部 ' + photoUtil.mediaCountText(photoCount, videoCount) + '，数量较多时需要一些时间。' +
           (missingText ? '另有 ' + missingText + '的文件不在本机，将跳过。' : ''),
         confirmText: '导出',
         fail: release,

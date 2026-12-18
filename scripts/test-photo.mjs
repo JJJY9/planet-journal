@@ -100,6 +100,14 @@ check('missingMediaText lists only non-zero media kinds',
     photoUtil.missingMediaText(-1, 'x') === '',
   JSON.stringify([photoUtil.missingMediaText(0, 0), photoUtil.missingMediaText(2, 0),
     photoUtil.missingMediaText(0, 1), photoUtil.missingMediaText(3, 4), photoUtil.missingMediaText(-1, 'x')]));
+check('mediaCountText shares the non-zero-only media wording',
+  photoUtil.mediaCountText(0, 0) === '' &&
+    photoUtil.mediaCountText(1, 0) === '1 张照片' &&
+    photoUtil.mediaCountText(0, 2) === '2 段视频' &&
+    photoUtil.mediaCountText(3, 4) === '3 张照片、4 段视频' &&
+    photoUtil.mediaCountText(2.9, 1.2) === '2 张照片、1 段视频',
+  JSON.stringify([photoUtil.mediaCountText(0, 0), photoUtil.mediaCountText(1, 0),
+    photoUtil.mediaCountText(0, 2), photoUtil.mediaCountText(3, 4), photoUtil.mediaCountText(2.9, 1.2)]));
 const dupVideos = photoUtil.effectiveVideos([
   { src: 'local://videos/a.mp4', thumb: 't1' },
   { src: 'local://videos/a.mp4', thumb: 't2' },
