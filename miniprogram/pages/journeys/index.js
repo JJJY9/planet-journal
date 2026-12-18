@@ -18,13 +18,14 @@ function numOrNull(value) {
   return null;
 }
 
-// 搜索词若是日期（2025、2025年、2025.08、2025.8.12、2025年8月 等界面显示风格），换成列表里有的 2025-08-12 形式再匹配
+// 搜索词若是日期（2025、2025年、2025.08、2025.8.12、2025年8月、2025年8月12号 等界面显示与口语写法），
+// 换成列表里有的 2025-08-12 形式再匹配
 function normalizeQuery(text) {
   const q = String(text || '').trim().toLowerCase();
   // 纯年份中文写法（2025年）与输入 2025 等价
   const yearOnly = /^(\d{4})\s*年$/.exec(q);
   if (yearOnly) return yearOnly[1];
-  const match = /^(\d{4})\s*[.\-/年]\s*(\d{1,2})(?:(?:\s*[.\-/月]\s*(\d{1,2})\s*日?)|(?:\s*月))?$/.exec(q);
+  const match = /^(\d{4})\s*[.\-/年]\s*(\d{1,2})(?:(?:\s*[.\-/月]\s*(\d{1,2})\s*[日号]?)|(?:\s*月))?$/.exec(q);
   if (!match) return q;
   const year = match[1];
   const month = Number(match[2]);
@@ -33,6 +34,22 @@ function normalizeQuery(text) {
   const day = Number(match[3]);
   if (day < 1 || day > 31) return q;
   return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+
+// 空格分隔的多个关键词按「都要命中」组合（如「杭州 西湖」「苏州 2025年8月」）；
+// 整串先按日期风格归一，保证「2025年8 月」这类日期中间带空格的中文写法仍当作一个整体
+function queryTerms(text) {
+  const raw = String(text || '').trim().toLowerCase();
+  if (!raw) return [];
+  const whole = normalizeQuery(raw);
+  if (whole !== raw) return [whole];
+  const parts = raw.split(/\s+/).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const term = normalizeQuery(parts[i]);
+    if (term && out.indexOf(term) < 0) out.push(term);
+  }
+  return out;
 }
 
 // 从旅行统计等入口带 ?q= 关键词打开：解码失败回退原始串，超长关键词截断，空白视为未传
@@ -201,7 +218,7 @@ Page({
 
   render() {
     const entries = this.entries || [];
-    const q = normalizeQuery(this.data.query);
+    const terms = queryTerms(this.data.query);
     const activeYear = this.data.activeYear;
     const groups = [];
     const byYear = {};
@@ -211,7 +228,14 @@ Page({
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
       if (activeYear !== 'all' && e.year !== activeYear) continue;
-      if (q && e.searchText.indexOf(q) < 0) continue;
+      let matched = true;
+      for (let j = 0; j < terms.length; j++) {
+        if (e.searchText.indexOf(terms[j]) < 0) {
+          matched = false;
+          break;
+        }
+      }
+      if (!matched) continue;
       total++;
       totalPhotos += e.photoCount;
       totalVideos += e.videoCount;
@@ -226,7 +250,7 @@ Page({
       total: total,
       totalPhotos: totalPhotos,
       totalVideos: totalVideos,
-      isFiltering: !!q || activeYear !== 'all',
+      isFiltering: terms.length > 0 || activeYear !== 'all',
       loaded: true
     });
   },
