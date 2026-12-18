@@ -2,6 +2,7 @@ const store = require('../../utils/store');
 const photoUtil = require('../../utils/photo');
 const favoriteUtil = require('../../utils/favorites');
 const chinaUtil = require('../../utils/china');
+const searchHistory = require('../../utils/searchhistory');
 
 function monthText(date) {
   return date ? date.replace(/-/g, '.') : '';
@@ -88,6 +89,7 @@ function ownText(map, key) {
 Page({
   data: {
     query: '',
+    recentSearches: [],
     years: [],
     activeYear: 'all',
     isFiltering: false,
@@ -106,6 +108,7 @@ Page({
     // 关键词只取一次：用户清空搜索后返回本页不再被重新填回
     const q = decodeQuery(options.q);
     if (q) this.pendingQuery = q;
+    this.setData({ recentSearches: searchHistory.all() });
   },
 
   onShow() {
@@ -276,13 +279,56 @@ Page({
     this.timer = setTimeout(() => this.render(), 120);
   },
 
+  // 最近搜索只记真正搜过的词（键盘确认、打开旅程、清空或离开页面时），空白与纯符号不记；
+  // keepData 用于卸载前只落盘不 setData
+  rememberQuery(text, keepData) {
+    if (!queryTerms(text).length) return;
+    const next = searchHistory.add(text);
+    if (keepData) return;
+    if (JSON.stringify(next) !== JSON.stringify(this.data.recentSearches)) {
+      this.setData({ recentSearches: next });
+    }
+  },
+
+  onConfirm() {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.render();
+    this.rememberQuery(this.data.query);
+  },
+
+  onHide() {
+    this.rememberQuery(this.data.query);
+  },
+
   onUnload() {
     if (this.timer) clearTimeout(this.timer);
+    this.rememberQuery(this.data.query, true);
   },
 
   clearQuery() {
+    const prev = this.data.query;
     this.setData({ query: '' });
+    this.rememberQuery(prev);
     this.render();
+  },
+
+  useRecent(e) {
+    const q = typeof e.currentTarget.dataset.q === 'string' ? e.currentTarget.dataset.q : '';
+    if (!q) return;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.setData({ query: q });
+    this.render();
+  },
+
+  clearRecent() {
+    searchHistory.clear();
+    this.setData({ recentSearches: [] });
   },
 
   // 筛选无结果时一键清空搜索词与年份筛选，回到全部旅程（同时取消尚未触发的搜索防抖）
@@ -302,6 +348,7 @@ Page({
   },
 
   openVisit(e) {
+    this.rememberQuery(this.data.query);
     const d = e.currentTarget.dataset;
     let url = '/packageCity/pages/city/index?countryId=' + encodeURIComponent(d.country || '') +
       '&place=' + encodeURIComponent(d.place) +

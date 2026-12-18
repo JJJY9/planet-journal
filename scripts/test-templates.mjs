@@ -430,5 +430,14 @@ check('books aria label omits zero media kinds',
   booksTpl.indexOf("{{item.photoCount ? '，' + item.photoCount + ' 张照片' : ''}}{{item.videoCount ? '，' + item.videoCount + ' 段视频' : ''}}") >= 0 &&
     booksTpl.indexOf('，{{item.photoCount}} 张照片，{{item.videoCount}} 段视频') < 0);
 
+// 全部旅程最近搜索：只在搜索框为空且确有历史时显示，标签与清空按钮带读屏标签
+check('journeys recent searches only show when query is empty and have aria labels',
+  journeysTpl.indexOf('class="recent" wx:if="{{!query && recentSearches.length}}"') >= 0 &&
+    journeysTpl.indexOf('bindconfirm="onConfirm"') >= 0 &&
+    journeysTpl.indexOf('bindtap="useRecent"') >= 0 &&
+    journeysTpl.indexOf('aria-label="搜索 {{item}}"') >= 0 &&
+    journeysTpl.indexOf('bindtap="clearRecent"') >= 0 &&
+    journeysTpl.indexOf('aria-label="清空最近搜索"') >= 0);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
