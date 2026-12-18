@@ -54,7 +54,7 @@
         </view>
         <view class="city-meta">
           <view class="city-name">{{item.name}}</view>
-          <view class="city-sub" wx:if="{{item.visited}}">{{item.tripCount}} 段旅程 · {{item.photoCount}} 张照片</view>
+          <view class="city-sub" wx:if="{{item.visited}}">{{item.tripCount}} 段旅程{{item.mediaText ? ' · ' + item.mediaText : ''}}</view>
           <view class="city-sub" wx:else>{{item.districtCount ? item.districtCount + ' 个区县 · 等你点亮' : '等你点亮'}}</view>
         </view>
       </view>
@@ -70,10 +70,10 @@
       <view class="direct-grid">
         <view class="direct-chip {{item.visited ? 'lit' : ''}}" wx:for="{{visibleDirectCities}}" wx:key="name"
           data-index="{{index}}" bindtap="openDirectCity" aria-role="button"
-          aria-label="{{item.name}}，{{item.visited ? '去过，' + item.photoCount + ' 张照片' : '未去过'}}"
+          aria-label="{{item.name}}，{{item.visited ? '去过' + (item.mediaText ? '，' + item.mediaText : '') : '未去过'}}"
           style="{{item.visited ? 'border-color: ' + region.color + '; box-shadow: 0 6rpx 16rpx ' + region.glow + ';' : ''}}">
           <text class="direct-name">{{item.name}}</text>
-          <text class="direct-meta">{{item.visited ? item.photoCount + ' 张照片' : '未点亮'}}</text>
+          <text class="direct-meta">{{item.visited ? (item.mediaText || '已点亮') : '未点亮'}}</text>
         </view>
       </view>
     </view>

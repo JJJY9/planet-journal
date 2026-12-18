@@ -55,6 +55,8 @@ function topEntries(map, max) {
       journeys: entry.journeys,
       photos: entry.photos,
       videos: entry.videos,
+      // 榜单行与读屏标签只列实际存在的媒体类别：纯视频或没有媒体的地方不再显示「0 张照片」
+      mediaText: photoUtil.mediaCountText(entry.photos, entry.videos),
       percent: 0,
       // 榜单行可点击跳转：kind 决定去向（province → 省份页、city → 城市页、country → 旅程搜索）
       kind: entry.kind || '',
@@ -215,6 +217,7 @@ function buildInsights(visits) {
       countryCount: yearKeys.length,
       provinceCount: yearProvinces,
       foreignCount: yearKeys.length - yearProvinces,
+      mediaText: photoUtil.mediaCountText(bucket.photos, bucket.videos),
       barPercent: maxYearJourneys ? Math.round((bucket.journeys / maxYearJourneys) * 100) : 0,
       monthBars: bucket.months.map((count, index) => ({
         key: index,

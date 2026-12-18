@@ -290,5 +290,33 @@ check('foreign country name ignores whitespace-only countryZh',
     blankCountryZh.topCities.find((c) => c.name === '东京').countryZh === 'Japan',
   JSON.stringify(blankCountryZh.topCountries));
 
+// 媒体数量文案只列实际存在的类别：年度行与榜单行（省份/国家、城市）在只有视频或没有媒体时
+// 不再输出「0 张照片」
+const mediaRows = insights.buildInsights([
+  { countryId: '392', countryZh: '日本', place: '京都', date: '2025-01-01', photos: ['a'], videos: [{ src: 'v1' }, { src: 'v2' }] },
+  { countryId: '392', countryZh: '日本', place: '东京', date: '2024-01-01', photos: [], videos: [{ src: 'v3' }] },
+  { countryId: '392', countryZh: '日本', place: '大阪', date: '2023-01-01', photos: [], videos: [] }
+]);
+const row2025 = mediaRows.years.find((y) => y.year === 2025) || {};
+const row2024 = mediaRows.years.find((y) => y.year === 2024) || {};
+const row2023 = mediaRows.years.find((y) => y.year === 2023) || {};
+check('year rows only list existing media kinds',
+  row2025.mediaText === '1 张照片、2 段视频' && row2024.mediaText === '1 段视频' && row2023.mediaText === '',
+  JSON.stringify({ y2025: row2025.mediaText, y2024: row2024.mediaText, y2023: row2023.mediaText }));
+const kyotoRank = mediaRows.topCities.find((c) => c.name === '京都') || {};
+const tokyoRank = mediaRows.topCities.find((c) => c.name === '东京') || {};
+const osakaRank = mediaRows.topCities.find((c) => c.name === '大阪') || {};
+check('city rank rows only list existing media kinds',
+  kyotoRank.mediaText === '1 张照片、2 段视频' && tokyoRank.mediaText === '1 段视频' && osakaRank.mediaText === '',
+  JSON.stringify({ kyoto: kyotoRank.mediaText, tokyo: tokyoRank.mediaText, osaka: osakaRank.mediaText }));
+const japanRank = mediaRows.topCountries.find((c) => c.name === '日本') || {};
+const videoOnlyProvince = insights.buildInsights([
+  { countryId: '156', countryZh: '中国', place: '杭州', date: '2022-06-01', photos: [], videos: [{ src: 'pv1' }] }
+]);
+const provinceRank = videoOnlyProvince.topCountries.find((c) => c.name === '浙江') || {};
+check('country/province rank rows only list existing media kinds',
+  japanRank.mediaText === '1 张照片、3 段视频' && provinceRank.mediaText === '1 段视频',
+  JSON.stringify({ japan: japanRank.mediaText, zhejiang: provinceRank.mediaText }));
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

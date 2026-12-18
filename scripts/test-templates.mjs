@@ -132,7 +132,7 @@ const requiredLabels = [
   ['pages/highlights/index.wxml', 'aria-label="{{photo.place}}'],
   ['pages/books/index.wxml', 'aria-label="{{item.name}}'],
   ['pages/calendar/index.wxml', "aria-label=\"{{day.day ? day.date + (day.count ?"],
-  ['pages/province/index.wxml', "aria-label=\"{{item.name}}，{{item.visited ? '去过，' + item.photoCount"],
+  ['pages/province/index.wxml', "aria-label=\"{{item.name}}，{{item.visited ? '去过' + (item.mediaText ? '，' + item.mediaText : '') : '未去过'}}\""],
   ['pages/insights/index.wxml', 'aria-label="{{year.year}} 年'],
   ['pages/profile/index.wxml', 'aria-label="更换头像"'],
   ['pages/add/index.wxml', 'aria-label="城市或地点"'],
@@ -438,6 +438,27 @@ check('journeys recent searches only show when query is empty and have aria labe
     journeysTpl.indexOf('aria-label="搜索 {{item}}"') >= 0 &&
     journeysTpl.indexOf('bindtap="clearRecent"') >= 0 &&
     journeysTpl.indexOf('aria-label="清空最近搜索"') >= 0);
+
+// 省份页城市卡片与省直辖县级单位、旅行统计年度行与榜单行：媒体数量文案只列实际存在的类别，
+// 只有视频或没有媒体时不再固定输出「0 张照片」
+const provinceTpl = fs.readFileSync(path.join(ROOT, 'pages/province/index.wxml'), 'utf8');
+check('province city cards only list existing media kinds',
+  provinceTpl.indexOf("{{item.tripCount}} 段旅程{{item.mediaText ? ' · ' + item.mediaText : ''}}") >= 0 &&
+    provinceTpl.indexOf('{{item.tripCount}} 段旅程 · {{item.photoCount}} 张照片') < 0);
+check('province direct chips use media text with lit fallback',
+  provinceTpl.indexOf("{{item.visited ? '去过' + (item.mediaText ? '，' + item.mediaText : '') : '未去过'}}") >= 0 &&
+    provinceTpl.indexOf("{{item.visited ? (item.mediaText || '已点亮') : '未点亮'}}") >= 0 &&
+    provinceTpl.indexOf("item.visited ? item.photoCount + ' 张照片'") < 0);
+check('insights year rows only list existing media kinds',
+  insightsTpl.indexOf("{{year.mediaText ? ' · ' + year.mediaText : ''}}") >= 0 &&
+    insightsTpl.indexOf('· {{year.photos}} 张照片') < 0 &&
+    insightsTpl.indexOf("{{year.mediaText ? '，' + year.mediaText : ''}}") >= 0 &&
+    insightsTpl.indexOf('，{{year.photos}} 张照片') < 0);
+check('insights rank rows only list existing media kinds',
+  insightsTpl.indexOf("{{item.journeys}} 段{{item.mediaText ? ' · ' + item.mediaText : ''}}") >= 0 &&
+    insightsTpl.indexOf('{{item.journeys}} 段 · {{item.photos}} 张照片') < 0 &&
+    insightsTpl.indexOf("item.journeys}} 段旅程{{item.mediaText ? '，' + item.mediaText : ''}}") >= 0 &&
+    insightsTpl.indexOf('段旅程，{{item.photos}} 张照片') < 0);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
