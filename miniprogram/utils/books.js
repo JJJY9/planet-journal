@@ -39,14 +39,16 @@ function prefectureOf(provinceCode, place) {
 }
 
 // 小书展示用的国家名：countryZh 去掉首尾空白后优先；缺失时国内按省份口径回退「中国」「中国台湾省」，
-// 境外优先英文国家名再退「未知国家」，不能把境外小书标成「中国」（与旅行统计榜单口径一致）
-function countryNameOf(visit, province, countryId) {
+// 境外优先英文国家名再退「未知国家」，不能把境外小书标成「中国」（与旅行统计榜单口径一致）。
+// rank 表示名字可信度（中文/国内口径 > 英文 > 未知），同一本小书先遇到缺名旅程时可被后续旅程升级
+function countryNameInfo(visit, province, countryId) {
   const zh = textOf(visit.countryZh).trim();
-  if (zh) return zh;
-  if (province) return province.countryZh || '中国';
-  if (countryId === '156') return '中国';
+  if (zh) return { name: zh, rank: 2 };
+  if (province) return { name: province.countryZh || '中国', rank: 2 };
+  if (countryId === '156') return { name: '中国', rank: 2 };
   const en = textOf(visit.countryEn).trim();
-  return en || '未知国家';
+  if (en) return { name: en, rank: 1 };
+  return { name: '未知国家', rank: 0 };
 }
 
 // 单条旅程的小书归属（书名、封面键）：buildBooks 分组与 bookKeyOf 共用，保证口径一致
@@ -65,7 +67,7 @@ function identityOf(visit) {
   const placeValue = pref ? pref.name : trimmedPlace;
   const name = placeValue || '旅行';
   const countryId = idText(visit.countryId) || '156';
-  const countryZh = countryNameOf(visit, province, countryId);
+  const nameInfo = countryNameInfo(visit, province, countryId);
   // 封面键按原始地点：空地点小书的展示名回退「旅行」，但不能和用户手填地点「旅行」的旅程合并成一本
   const key = bookCover.keyForBook(countryId, provinceCode, placeValue);
   return {
@@ -75,7 +77,8 @@ function identityOf(visit) {
     placeValue: placeValue,
     name: name,
     countryId: countryId,
-    countryZh: countryZh,
+    countryZh: nameInfo.name,
+    nameRank: nameInfo.rank,
     key: key
   };
 }
@@ -110,6 +113,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
         provinceName: province ? province.name : identity.countryZh,
         countryId: identity.countryId,
         countryZh: identity.countryZh,
+        nameRank: identity.nameRank,
         lon: pref ? pref.lon : numOrNull(visit.lon),
         lat: pref ? pref.lat : numOrNull(visit.lat),
         photoCount: 0,
@@ -123,6 +127,13 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
       };
     }
     const book = map[key];
+    // 同一本境外小书的旅程先后缺国家名：后续带中文/英文国家名的旅程补全国家名，不再固定为「未知国家」；
+    // 反过来已确定的中文名不会被后续缺名旅程降级
+    if (identity.nameRank > book.nameRank) {
+      book.nameRank = identity.nameRank;
+      book.countryZh = identity.countryZh;
+      if (!book.provinceCode) book.provinceName = identity.countryZh;
+    }
     book.photoCount += photos.length;
     book.videoCount += videos.length;
     book.mediaCount += photos.length + videos.length;
@@ -152,6 +163,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
     delete book.photoPaths;
     delete book.dates;
     delete book.coverStamp;
+    delete book.nameRank;
     books.push(book);
   }
   books.sort((a, b) => {

@@ -19,6 +19,16 @@ function textOf(value) {
   return typeof value === 'string' ? value : '';
 }
 
+// 境外国家名的可信度：中文名 > 英文名 > 未知国家。同一国家先遇到缺名的旅程时先生成条目，
+// 后续带更好名字的旅程按 rank 升级榜单名，不会固定成「未知国家」
+function foreignNameInfo(visit) {
+  const zh = textOf(visit.countryZh).trim();
+  if (zh) return { name: zh, rank: 2 };
+  const en = textOf(visit.countryEn).trim();
+  if (en) return { name: en, rank: 1 };
+  return { name: '未知国家', rank: 0 };
+}
+
 function idText(value) {
   // 数值 0/NaN 与 '0' 不是合法国家编码：留空串，按国内口径处理，与 store.countryKey 一致
   return chinaUtil.countryCode(value);
@@ -142,21 +152,33 @@ function buildInsights(visits) {
     } else if (countryId && countryId !== '156' && countryId !== '158') {
       const countryKey = 'F:' + countryId;
       // 异常存储里 countryZh 可能是纯空白：先 trim 再回退英文名，否则榜单出现空白国家名
-      const countryName = textOf(visit.countryZh).trim() || textOf(visit.countryEn).trim() || '未知国家';
+      const nameInfo = foreignNameInfo(visit);
       const place = textOf(visit.place).trim();
       const cityKey = countryKey + '|' + place;
-      if (!countries[countryKey]) {
-        countries[countryKey] = { name: countryName, journeys: 0, photos: 0, videos: 0, count: 0, kind: 'country', code: countryId };
+      let countryEntry = countries[countryKey];
+      if (!countryEntry) {
+        countryEntry = { name: nameInfo.name, nameRank: nameInfo.rank, journeys: 0, photos: 0, videos: 0, count: 0, kind: 'country', code: countryId };
+        countries[countryKey] = countryEntry;
+      } else if (nameInfo.rank > countryEntry.nameRank) {
+        // 后续旅程带更可信的国家名（中文优先于英文，英文优先于未知）：升级榜单名并同步该国城市条目的 countryZh，
+        // 否则榜单点按会按「未知国家」回退成全部旅程
+        countryEntry.name = nameInfo.name;
+        countryEntry.nameRank = nameInfo.rank;
+        const prefix = countryKey + '|';
+        const cityKeys = Object.keys(cities);
+        for (let j = 0; j < cityKeys.length; j++) {
+          if (cityKeys[j].indexOf(prefix) === 0) cities[cityKeys[j]].countryZh = nameInfo.name;
+        }
       }
-      countries[countryKey].journeys++;
-      countries[countryKey].count++;
-      countries[countryKey].photos += photoCount;
-      countries[countryKey].videos += videoCount;
+      countryEntry.journeys++;
+      countryEntry.count++;
+      countryEntry.photos += photoCount;
+      countryEntry.videos += videoCount;
       if (place) {
         if (!cities[cityKey]) {
           cities[cityKey] = {
             name: place, journeys: 0, photos: 0, videos: 0, count: 0,
-            kind: 'city', countryId: countryId, countryZh: countryName,
+            kind: 'city', countryId: countryId, countryZh: countryEntry.name,
             place: place, provinceCode: '', prefecture: '', lon: null, lat: null
           };
         }

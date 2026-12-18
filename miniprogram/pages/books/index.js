@@ -49,6 +49,8 @@ Page({
     resume: null,
     totalPhotos: 0,
     totalVideos: 0,
+    // 摘要只列实际存在的媒体类别（纯视频书架不再写「0 张照片」）
+    mediaText: '',
     loaded: false,
     guest: false
   },
@@ -121,6 +123,7 @@ Page({
       books: books,
       totalPhotos: totalPhotos,
       totalVideos: totalVideos,
+      mediaText: photoUtil.mediaCountText(totalPhotos, totalVideos),
       filteredEmpty: this.allBooks.length > 0 && books.length === 0,
       loaded: true
     });

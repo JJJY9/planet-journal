@@ -149,10 +149,20 @@ check('sort by media keeps length', byMedia.length === custom.length && byMedia[
 const byProvince = books.sortBooks(custom, 'province');
 check('sort by province groups names', byProvince.length === custom.length && byProvince.every((b, i) => i === 0 || String(byProvince[i - 1].provinceName).localeCompare(String(b.provinceName), 'zh') <= 0));
 const memory = {};
+// 本机媒体文件存在性：missingFiles 里的完整路径模拟文件已丢失（恢复备份/清理缓存后原图不在）
+const missingFiles = {};
 globalThis.wx = {
+  env: { USER_DATA_PATH: '/userdata' },
   getStorageSync(key) { return memory[key]; },
   setStorageSync(key, value) { memory[key] = value; },
-  removeStorageSync(key) { delete memory[key]; }
+  removeStorageSync(key) { delete memory[key]; },
+  getFileSystemManager() {
+    return {
+      accessSync(full) {
+        if (missingFiles[full]) throw new Error('no such file or directory');
+      }
+    };
+  }
 };
 check('cover set/get', bookCover.set('22|北京', 'a.jpg') && bookCover.get('22|北京') === 'a.jpg');
 check('cover clear', bookCover.set('22|北京', '') && bookCover.get('22|北京') === '');
@@ -206,6 +216,28 @@ check('resume month validation', lastBook.isValid({ path: '/pages/flipbook/index
   !lastBook.isValid({ path: '/pages/flipbook/index?mode=month&month=2025-09' }, [], [mediaVisit]));
 check('resume place validation', lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') }, [{ name: '成都', mediaCount: 1 }], []) &&
   !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('南京') }, [{ name: '成都', mediaCount: 1 }], []));
+// 本机文件已丢失（恢复备份/清理缓存）的旅程不算「有媒体」：元数据还在但原图不在，继续翻看卡片不该再出现
+const goneVisit = { id: 'gone', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '11', date: '2025-03-01', photos: ['local://photos/gone.jpg'], videos: [] };
+missingFiles['/userdata/photos/gone.jpg'] = true;
+const goneBooks = books.buildBooks([goneVisit], () => '');
+check('book metadata still counts missing local photo',
+  goneBooks.length === 1 && goneBooks[0].mediaCount === 1, JSON.stringify(goneBooks[0] && goneBooks[0].mediaCount));
+check('resume place rejects book whose local files are all missing',
+  lastBook.isValid({ path: '/pages/flipbook/index?countryId=156&place=' + encodeURIComponent('杭州') }, goneBooks, [goneVisit]) === false);
+check('resume year/month ignore visits whose local files are all missing',
+  lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2025' }, [], [goneVisit]) === false &&
+  lastBook.isValid({ path: '/pages/flipbook/index?mode=month&month=2025-03' }, [], [goneVisit]) === false);
+const videoGoneVisit = { id: 'vg', countryId: '156', place: '杭州', provinceCode: '11', date: '2025-03-02', photos: [], videos: [{ src: 'local://videos/vgone.mp4', thumb: 'local://videos/vgone.jpg' }] };
+missingFiles['/userdata/videos/vgone.mp4'] = true;
+check('resume rejects video-only visit whose video file is missing',
+  lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2025' }, [], [videoGoneVisit]) === false);
+const mixedGoneVisit = { id: 'mg', countryId: '156', place: '杭州', provinceCode: '11', date: '2025-03-03', photos: ['local://photos/gone.jpg', 'local://photos/alive.jpg'], videos: [] };
+const mixedGoneBooks = books.buildBooks([mixedGoneVisit], () => '');
+check('resume keeps book when at least one local photo still exists',
+  lastBook.isValid({ path: '/pages/flipbook/index?countryId=156&place=' + encodeURIComponent('杭州') }, mixedGoneBooks, [mixedGoneVisit]) === true &&
+  lastBook.isValid({ path: '/pages/flipbook/index?mode=year&year=2025' }, [], [mixedGoneVisit]) === true);
+delete missingFiles['/userdata/photos/gone.jpg'];
+delete missingFiles['/userdata/videos/vgone.mp4'];
 check('resume filter year requires matching media', !lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2023' }, [{ name: '成都', mediaCount: 1 }], [mediaVisit]) &&
   lastBook.isValid({ path: '/pages/flipbook/index?place=' + encodeURIComponent('成都') + '&filterYear=2025' }, [{ name: '成都', mediaCount: 1 }], [mediaVisit]));
 const badDateVisit = { date: '2025x-08-01', place: '成都', photos: ['x'], videos: [] };
@@ -226,7 +258,6 @@ check('display name falls back for dirty resume name',
   lastBook.displayName({ path: '/pages/flipbook/index?mode=month&month=2025-08', name: '' }) === '2025 年 8 月' &&
   lastBook.displayName({ path: '/pages/flipbook/index?mode=place&place=', name: '' }) === '上次翻看的手账' &&
   lastBook.displayName({ path: '/pages/flipbook/index?place=x', name: '书名' }) === '书名');
-delete globalThis.wx;
 
 const messyBooks = books.buildBooks([
   { countryId: '156', place: '杭州', date: '2025-08-12', photos: ['a'], videos: [] },
@@ -416,6 +447,40 @@ check('books fall back to unknown country instead of China for dirty foreign fie
 check('books keep finite numeric string coords as numbers',
   !!numericCoords && numericCoords.lon === 123.4 && numericCoords.lat === 48.4,
   JSON.stringify(numericCoords));
+// 同一本境外小书的旅程先后缺国家名：后续带中文/英文国家名的旅程补全国家名，不被首次「未知国家」固定；
+// 反过来已有中文名的小书不会被后续缺名旅程降级
+const upgradedForeignBooks = books.buildBooks([
+  { id: 'up-1', countryId: '392', place: '京都', date: '2025-01-01', photos: ['a'], videos: [] },
+  { id: 'up-2', countryId: '392', place: '京都', date: '2025-01-02', photos: ['b'], videos: [] },
+  { id: 'up-3', countryId: '392', countryZh: '日本', place: '京都', date: '2025-01-03', photos: ['c'], videos: [] }
+], () => 'cover');
+const upgradedKyoto = upgradedForeignBooks.find((b) => b.name === '京都');
+check('foreign book country name upgrades from later named visit',
+  upgradedKyoto && upgradedKyoto.countryZh === '日本' && upgradedKyoto.provinceName === '日本' &&
+    upgradedKyoto.nameRank === undefined,
+  JSON.stringify(upgradedKyoto && { zh: upgradedKyoto.countryZh, pn: upgradedKyoto.provinceName, rank: upgradedKyoto.nameRank }));
+const upgradedFromEn = books.buildBooks([
+  { id: 'ue-1', countryId: '250', countryEn: 'France', place: '巴黎', date: '2025-01-01', photos: ['a'], videos: [] },
+  { id: 'ue-2', countryId: '250', countryZh: ' 法国 ', place: '巴黎', date: '2025-01-02', photos: ['b'], videos: [] }
+], () => 'cover');
+check('foreign book Chinese name beats earlier English name',
+  upgradedFromEn.length === 1 && upgradedFromEn[0].countryZh === '法国' && upgradedFromEn[0].provinceName === '法国',
+  JSON.stringify(upgradedFromEn.map((b) => ({ zh: b.countryZh, pn: b.provinceName }))));
+const keptNamedForeign = books.buildBooks([
+  { id: 'kn-1', countryId: '392', countryZh: '日本', place: '东京', date: '2025-01-01', photos: ['a'], videos: [] },
+  { id: 'kn-2', countryId: '392', place: '东京', date: '2025-01-02', photos: ['b'], videos: [] },
+  { id: 'kn-3', countryId: '392', countryEn: 'Japan', place: '东京', date: '2025-01-03', photos: ['c'], videos: [] }
+], () => 'cover');
+check('later unnamed visit does not downgrade foreign book name',
+  keptNamedForeign.length === 1 && keptNamedForeign[0].countryZh === '日本' && keptNamedForeign[0].provinceName === '日本',
+  JSON.stringify(keptNamedForeign.map((b) => ({ zh: b.countryZh, pn: b.provinceName }))));
+const domesticUpgrade = books.buildBooks([
+  { id: 'du-1', countryId: '156', place: '成都', date: '2025-01-01', photos: ['a'], videos: [] },
+  { id: 'du-2', countryId: '156', countryZh: '中国', place: '成都', date: '2025-01-02', photos: ['b'], videos: [] }
+], () => 'cover');
+check('domestic book keeps province name after later named visit',
+  domesticUpgrade.length === 1 && domesticUpgrade[0].countryZh === '中国' && domesticUpgrade[0].provinceName === '四川',
+  JSON.stringify(domesticUpgrade.map((b) => ({ zh: b.countryZh, pn: b.provinceName }))));
 const numericCountryBooks = books.buildBooks([
   { id: 'b-num-country', countryId: 156, countryZh: '中国', place: '成都', date: '2025-01-01', photos: ['n'], videos: [] }
 ], () => '');
@@ -475,6 +540,8 @@ check('legacy resume path without countryId rejects foreign same-name book',
     [{ name: '成都', place: '成都', countryId: '156', provinceCode: '32', mediaCount: 1 }],
     [{ countryId: '156', place: '成都', date: '2025-05-01', photos: ['a'], videos: [] }]
   ) === true);
+// 最近翻看校验会按 pathExists 检查本机文件，wx mock 需保留到所有小书测试结束再清理
+delete globalThis.wx;
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

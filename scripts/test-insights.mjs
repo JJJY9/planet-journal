@@ -160,7 +160,7 @@ const dirtyCountryNames = dirtyNames.topCountries.map((c) => c.name);
 const dirtyCityNames = dirtyNames.topCities.map((c) => c.name);
 check('non-string country/place names fall back instead of [object Object]',
   dirtyNames.countries === 2 && dirtyNames.cities === 1 &&
-    dirtyCountryNames.indexOf('未知国家') >= 0 && dirtyCountryNames.indexOf('Japan') >= 0 &&
+    dirtyCountryNames.indexOf('未知国家') >= 0 && dirtyCountryNames.indexOf('日本') >= 0 &&
     dirtyCityNames.length === 1 && dirtyCityNames[0] === '大阪' &&
     dirtyCountryNames.concat(dirtyCityNames).every((name) => typeof name === 'string' && name.indexOf('[object') < 0),
   JSON.stringify({ countries: dirtyNames.topCountries, cities: dirtyNames.topCities }));
@@ -317,6 +317,36 @@ const provinceRank = videoOnlyProvince.topCountries.find((c) => c.name === '浙�
 check('country/province rank rows only list existing media kinds',
   japanRank.mediaText === '1 张照片、3 段视频' && provinceRank.mediaText === '1 段视频',
   JSON.stringify({ japan: japanRank.mediaText, zhejiang: provinceRank.mediaText }));
+
+// 境外国家/城市名不固定首次命中值：同一国家先遇到缺名旅程生成「未知国家」/英文名后，
+// 后续带中文国家名的旅程把榜单名与城市条目 countryZh 一起升级
+const upgradedNames = insights.buildInsights([
+  { countryId: '392', place: '京都', date: '2025-05-01', photos: ['a'] },
+  { countryId: '392', place: '大阪', date: '2025-05-02', photos: ['b'] },
+  { countryId: '392', countryZh: '日本', place: '东京', date: '2025-05-03', photos: [] },
+  { countryId: '250', countryEn: 'France', place: '巴黎', date: '2025-05-04', photos: [] },
+  { countryId: '250', countryZh: ' 法国 ', place: '巴黎', date: '2025-05-05', photos: [] }
+]);
+check('foreign country name upgrades when a later visit carries one',
+  upgradedNames.topCountries.find((c) => c.code === '392').name === '日本' &&
+    upgradedNames.topCountries.find((c) => c.code === '250').name === '法国',
+  JSON.stringify(upgradedNames.topCountries));
+check('foreign city entries follow upgraded country name',
+  upgradedNames.topCities.find((c) => c.name === '京都').countryZh === '日本' &&
+    upgradedNames.topCities.find((c) => c.name === '大阪').countryZh === '日本' &&
+    upgradedNames.topCities.find((c) => c.name === '东京').countryZh === '日本' &&
+    upgradedNames.topCities.find((c) => c.name === '巴黎').countryZh === '法国',
+  JSON.stringify(upgradedNames.topCities.map((c) => ({ name: c.name, zh: c.countryZh }))));
+// 反过来先中文后缺名：后续旅程不能把已有中文国家名降级成未知
+const keptZhNames = insights.buildInsights([
+  { countryId: '392', countryZh: '日本', place: '东京', date: '2025-05-01', photos: [] },
+  { countryId: '392', place: '京都', date: '2025-05-02', photos: [] },
+  { countryId: '392', countryEn: 'Japan', place: '大阪', date: '2025-05-03', photos: [] }
+]);
+check('later unnamed visits do not downgrade foreign country name',
+  keptZhNames.topCountries.find((c) => c.code === '392').name === '日本' &&
+    keptZhNames.topCities.every((c) => c.countryZh === '日本'),
+  JSON.stringify({ countries: keptZhNames.topCountries, cities: keptZhNames.topCities.map((c) => c.countryZh) }));
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
