@@ -691,6 +691,17 @@ flipBlankPlace.onLoad({ countryId: '156', place: '', countryZh: encodeURICompone
 check('flipbook photo pages fall back to book place when visit place is whitespace',
   flipBlankPlace.data.pages.length === 3 && flipBlankPlace.data.pages[1].place === '旅行手账',
   JSON.stringify(flipBlankPlace.data.pages.map((p) => p.place)));
+// 全称链接打开地级市小书：纯空白地点的书页地名与封面/结束页同一口径，用解析出的地级市简称（杭州），不是链接里的全称（杭州市）
+storage[store.KEY] = [
+  { id: 'blank-pref-page', countryId: '156', countryZh: '中国', place: '   ', provinceCode: '02', prefecture: '杭州', date: '2025-05-04', note: '', photos: ['local://photos/blank-pref.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const flipBlankPref = instantiate(flipbookConfig);
+flipBlankPref.onLoad({ countryId: '156', place: encodeURIComponent('杭州市'), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+check('flipbook page place uses resolved prefecture short name for blank-place visits',
+  flipBlankPref.data.pages.length === 3 && flipBlankPref.data.place === '杭州' &&
+    flipBlankPref.data.pages[0].place === '杭州' && flipBlankPref.data.pages[1].place === '杭州' &&
+    flipBlankPref.data.pages[flipBlankPref.data.pages.length - 1].place === '杭州',
+  JSON.stringify({ place: flipBlankPref.data.place, pages: flipBlankPref.data.pages.map((p) => p.place) }));
 
 // 分享/深链里写着过期或错写的省份编码时，与城市页一致以地名解析结果为准，不能把有照片的小书过滤成空书
 storage[store.KEY] = [
@@ -701,6 +712,15 @@ flipStaleCode.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), co
 check('flipbook resolves place over stale province code',
   flipStaleCode.data.pages.length === 3 && flipStaleCode.data.place === '杭州' && flipStaleCode.query.provinceCode === '02',
   JSON.stringify({ pages: flipStaleCode.data.pages.length, place: flipStaleCode.data.place, code: flipStaleCode.query.provinceCode }));
+// 数据里不存在的省码（99）按缺失处理：空地点小书仍按未归类口径打开，不再被过期省码过滤成空书
+storage[store.KEY] = [
+  { id: 'unclassified-blank', countryId: '156', countryZh: '中国', place: '   ', date: '2025-08-12', note: '', photos: ['local://photos/unclassified.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const flipUnknownCode = instantiate(flipbookConfig);
+flipUnknownCode.onLoad({ countryId: '156', place: '', countryZh: encodeURIComponent('中国'), provinceCode: '99' });
+check('flipbook drops unknown province code instead of emptying unclassified book',
+  flipUnknownCode.data.pages.length === 3 && flipUnknownCode.query.provinceCode === '',
+  JSON.stringify({ pages: flipUnknownCode.data.pages.length, code: flipUnknownCode.query.provinceCode }));
 
 // 分享/深链里坐标不是数字时按没有坐标处理，不把 NaN 带进匹配与转发链接；异常存储里非字符串备注不显示
 storage[store.KEY] = [
@@ -2363,12 +2383,37 @@ validYearPoster.onLoad({ year: '2025', from: 'share' });
 check('valid guest year poster is not marked invalid',
   validYearPoster.data.guest === true && validYearPoster.data.invalidLink === false,
   JSON.stringify({ guest: validYearPoster.data.guest, invalid: validYearPoster.data.invalidLink }));
+// 年份/月份参数存在但为空（?month=&from=share 这类截断链接）：同样按失效链接展示，不落进城市分支渲染空海报
+const emptyMonthPoster = instantiate(posterConfig);
+emptyMonthPoster.onLoad({ month: '', from: 'share' });
+const emptyYearPoster = instantiate(posterConfig);
+emptyYearPoster.onLoad({ year: '' });
+check('poster with empty year/month params shows invalid link view',
+  emptyMonthPoster.data.guest === true && emptyMonthPoster.data.invalidLink === true &&
+    emptyMonthPoster.data.guestFromShare === true && emptyMonthPoster.data.ready === true &&
+    emptyYearPoster.data.guest === true && emptyYearPoster.data.invalidLink === true &&
+    emptyYearPoster.data.ready === true,
+  JSON.stringify({ month: { guest: emptyMonthPoster.data.guest, invalid: emptyMonthPoster.data.invalidLink },
+    year: { guest: emptyYearPoster.data.guest, invalid: emptyYearPoster.data.invalidLink } }));
 // 空地点旅程的海报：分享给没有这段旅程的朋友时访客页标题兜底「旅行手账」，不再是空白大标题
 const emptyGuestPoster = instantiate(posterConfig);
 emptyGuestPoster.onLoad({ countryId: '156', place: '', countryZh: '中国', provinceCode: '', from: 'share' });
 check('guest empty-place city poster uses fallback title',
   emptyGuestPoster.data.guest === true && emptyGuestPoster.data.place === '旅行手账',
   JSON.stringify({ guest: emptyGuestPoster.data.guest, place: emptyGuestPoster.data.place }));
+// 空地点自有海报（非访客）：分享标题与画布标题/访客页同一口径兜底「旅行手账」，不再拼出「我的 · 星球手账」
+storage[store.KEY] = [
+  { id: 'empty-own-poster', countryId: '156', countryZh: '中国', place: '', date: '2025-07-02', photos: ['local://photos/empty-own.jpg'], videos: [], createdAt: 1 }
+];
+const emptyOwnPoster = instantiate(posterConfig);
+emptyOwnPoster.onLoad({ countryId: '156', place: '', countryZh: '中国', provinceCode: '' });
+const emptyOwnShare = emptyOwnPoster.onShareAppMessage();
+check('own empty-place city poster share title falls back to 旅行手账',
+  emptyOwnPoster.data.guest === false && emptyOwnPoster.data.place === '' &&
+    emptyOwnShare && emptyOwnShare.title === '旅行手账 · 星球手账' &&
+    emptyOwnShare.path.indexOf('place=&') >= 0,
+  JSON.stringify({ place: emptyOwnPoster.data.place, title: emptyOwnShare && emptyOwnShare.title, path: emptyOwnShare && emptyOwnShare.path }));
+delete storage[store.KEY];
 
 // —— 年度/月度手账链接缺少年份/月份或值不合法：按失效链接展示，不当作空手账，也不跳到无日期的添加页 ——
 const invalidYearBook = instantiate(flipbookConfig);
@@ -3531,6 +3576,46 @@ check('backup restore reports profile write failure honestly',
     profileWriteFailModal.content.indexOf('个人资料已恢复') < 0 &&
     profileWriteFailModal.content.indexOf('昵称已恢复') < 0,
   JSON.stringify(profileWriteFailModal && profileWriteFailModal.content));
+
+// —— 只恢复了个人资料、没有新增旅程：弹窗标题如实显示「备份已恢复」，不再写「没有新的旅程」 ——
+storage[store.KEY] = [];
+delete storage['pj_profile'];
+const profileOnlyText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '只恢复昵称', avatar: '' }
+});
+wx.getFileSystemManager = () => ({ readFileSync() { return profileOnlyText; } });
+const profileOnlyPage = instantiate(backupConfig);
+profileOnlyPage.readBackup('/tmp/backup-profile-only.json');
+wx.getFileSystemManager = origGetFs;
+const profileOnlyModal = modals[modals.length - 1];
+check('restoring only profile reports backup restored in modal title',
+  profileOnlyModal && profileOnlyModal.title === '备份已恢复' &&
+    profileOnlyModal.content.indexOf('个人资料已恢复') >= 0 &&
+    storage['pj_profile'] && storage['pj_profile'].name === '只恢复昵称',
+  JSON.stringify({ title: profileOnlyModal && profileOnlyModal.title, content: profileOnlyModal && profileOnlyModal.content }));
+
+// —— 备份里只有默认「旅行者」且无头像：不是自定义资料，本机没保存过资料时不写入、不谎报「个人资料已恢复」 ——
+storage[store.KEY] = [];
+delete storage['pj_profile'];
+const defaultOnlyText = JSON.stringify({
+  app: 'planet-journal',
+  version: 1,
+  visits: [],
+  profile: { name: '旅行者', avatar: '' }
+});
+wx.getFileSystemManager = () => ({ readFileSync() { return defaultOnlyText; } });
+const defaultOnlyPage = instantiate(backupConfig);
+defaultOnlyPage.readBackup('/tmp/backup-default-profile.json');
+wx.getFileSystemManager = origGetFs;
+const defaultOnlyModal = modals[modals.length - 1];
+check('backup with only default profile does not pretend to restore profile',
+  defaultOnlyModal && defaultOnlyModal.title === '没有新的旅程' &&
+    defaultOnlyModal.content.indexOf('个人资料') < 0 &&
+    storage['pj_profile'] === undefined,
+  JSON.stringify({ title: defaultOnlyModal && defaultOnlyModal.title, content: defaultOnlyModal && defaultOnlyModal.content, profile: storage['pj_profile'] }));
 
 // —— 备份恢复：脏昵称/非本机头像路径不覆盖现有资料、不删当前头像 ——
 const profileUtilForBackup = require('../miniprogram/utils/profile.js');
@@ -5139,6 +5224,38 @@ const mixShareCard = mixShareCity.onShareAppMessage();
 check('city share image picks the first user photo after sample placeholders',
   mixShareCity.data.shareImage === '/userdata/photos/share-real.jpg' && mixShareCard.imageUrl === '/userdata/photos/share-real.jpg',
   JSON.stringify({ shareImage: mixShareCity.data.shareImage, imageUrl: mixShareCard.imageUrl }));
+
+// —— 空白/带首尾空白的地点链接：按去空白后的地名匹配与展示，分享标题不再拼出空白地名「    · 中国」 ——
+storage[store.KEY] = [
+  { id: 'city-blank-place', countryId: '156', countryZh: '中国', place: '   ', provinceCode: '02', date: '2025-08-12', photos: ['local://photos/blank-city.jpg'], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const blankPlaceCity = instantiate(cityConfig);
+blankPlaceCity.onLoad({ countryId: '156', place: encodeURIComponent('   '), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+blankPlaceCity.onShow();
+const blankPlaceShare = blankPlaceCity.onShareAppMessage();
+check('city page trims whitespace place for matching, display and share title',
+  blankPlaceCity.data.place === '' && blankPlaceCity.data.visits.length === 1 &&
+    blankPlaceShare && blankPlaceShare.title === '我的旅行手账',
+  JSON.stringify({ place: blankPlaceCity.data.place, visits: blankPlaceCity.data.visits.length, title: blankPlaceShare && blankPlaceShare.title }));
+
+// —— 城市页「精选」筛选下分享卡片图只取当前展示的精选照片，不拿未精选新旅程的普通照片或隐藏视频的封面 ——
+storage[store.KEY] = [
+  { id: 'fav-share-new', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-09-01',
+    photos: ['local://photos/fav-share-plain.jpg'], photoThumbs: {}, favorites: [], videos: [], createdAt: 2 },
+  { id: 'fav-share-old', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-01',
+    photos: ['local://photos/fav-share-plain2.jpg', 'local://photos/fav-share-picked.jpg'], photoThumbs: {},
+    favorites: ['local://photos/fav-share-picked.jpg'], videos: [{ src: 'local://videos/fav-share/a.mp4', thumb: 'local://photos/fav-share-vthumb.jpg' }], createdAt: 1 }
+];
+const favShareCity = instantiate(cityConfig);
+favShareCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02', filter: 'favorites' });
+favShareCity.onShow();
+const favShareCard = favShareCity.onShareAppMessage();
+check('city share image under favorites filter uses only displayed favorite photos',
+  favShareCity.data.activeFilter === 'favorites' &&
+    favShareCity.data.shareImage === '/userdata/photos/fav-share-picked.jpg' &&
+    favShareCard.imageUrl === '/userdata/photos/fav-share-picked.jpg' &&
+    favShareCard.path.indexOf('filter=favorites') >= 0,
+  JSON.stringify({ filter: favShareCity.data.activeFilter, image: favShareCity.data.shareImage, url: favShareCard.imageUrl }));
 
 // —— 城市页「精选」筛选下保存这段旅程只导出当前显示的精选照片，不再连带导出未精选的照片与隐藏的视频 ——
 storage[store.KEY] = [{

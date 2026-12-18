@@ -248,14 +248,17 @@ Page({
       return;
     }
     let profileNotice = '';
+    // 本次是否真的恢复了个人资料（昵称或头像）：只恢复资料、没有新增旅程时弹窗标题也要如实显示「备份已恢复」
+    let profileRestored = false;
     if (parsed.profile) {
       const oldProfile = profileUtil.getProfile();
       const backupName = parsed.profile.name || '';
       const backupAvatar = parsed.profile.avatar || '';
       const legacyDefault = backupName === profileUtil.DEFAULT_NAME && !backupAvatar;
-      if (legacyDefault && oldProfile.saved) {
-        // 旧版备份默认会写入未修改的「旅行者」，不要覆盖当前自定义资料
-        profileNotice = '备份没有自定义资料，已保留当前昵称与头像';
+      if (legacyDefault) {
+        // 默认「旅行者」且没有头像不是自定义资料：本机已自定义时保持不动；
+        // 本机还没保存过资料时也不写入、不提示「已恢复」，不凭一份默认资料谎报恢复了个人资料
+        if (oldProfile.saved) profileNotice = '备份没有自定义资料，已保留当前昵称与头像';
       } else {
         // 头像只认本机用户目录 avatar/ 下的文件：包内图片、远程地址、其他目录或任意字符串都不是能恢复的头像，
         // 当作存在会写入裂图路径，之后更换头像还会把那个文件删掉
@@ -302,6 +305,7 @@ Page({
           profileNotice = '个人资料写入失败，昵称与头像未恢复';
         } else {
           profileNotice = nextNotice;
+          profileRestored = !!(nameRestored || avatarExists);
           // 旧头像只在确实位于 avatar/ 目录时才删：旧版本恢复或损坏数据可能留下照片路径，
           // 直接 removePhoto 会把某段旅程的照片文件删掉
           if (oldProfile.avatar && oldProfile.avatar !== nextAvatar && backupUtil.isAvatarPath(oldProfile.avatar)) {
@@ -342,7 +346,7 @@ Page({
     }
     if (parsed.invalid) content += '\n\n另有 ' + parsed.invalid + ' 条无法识别的记录已忽略。';
     wx.showModal({
-      title: result.added || result.replaced ? '备份已恢复' : '没有新的旅程',
+      title: result.added || result.replaced || profileRestored ? '备份已恢复' : '没有新的旅程',
       content: content,
       showCancel: false,
       confirmText: '知道了'

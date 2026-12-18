@@ -302,6 +302,9 @@ Component({
             if (this.disposed) return;
             this.exportTries = (this.exportTries || 0) + 1;
             if (this.exportTries <= 2) {
+              // 导出期间地图重绘排过的 300ms 导出定时器还在：先清掉再排 600ms 重试，
+              // 否则两个定时器先后触发对同一画面重复导出
+              if (this.exportTimer) clearTimeout(this.exportTimer);
               this.exportTimer = setTimeout(() => this.exportMapImage(), 600);
             }
           }

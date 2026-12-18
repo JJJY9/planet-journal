@@ -110,7 +110,9 @@ Page({
     options = options || {};
     this.fromShare = options.from === 'share';
     let countryZh = decode(options.countryZh);
-    const place = decode(options.place);
+    // 与翻页手账/海报一致：分享/旧链接里带首尾空白的地点名按去空白后的名字匹配、展示与重新分享；
+    // 纯空白地点按空地点口径处理（分享标题不再拼出「    · 中国 的旅程手账」）
+    const place = decode(options.place).trim();
     // 分享/旧链接里可能带数值 0/NaN 或 '0' 的国家编码：按缺失编码留空串，与 store.countryKey 的国内 156 口径一致
     const countryId = chinaUtil.countryCode(options.countryId);
     // 境外编码的链接即使残留省份编码也不回退：境外旅程解析不到国内省份，沿用会把整页过滤成空相册
@@ -394,9 +396,13 @@ Page({
     const usage = photoUtil.storageUsage();
     const storedZh = yearRaw[0] && typeof yearRaw[0].countryZh === 'string' ? yearRaw[0].countryZh : '';
     const countryZh = d.countryZh || storedZh || '';
+    // 精选筛选下卡片只展示精选照片：分享卡片图也只从筛选后的旅程与精选照片里取，
+    // 不拿未展示的普通照片/无精选旅程的封面，和「保存到相册/整段保存只导出精选」口径一致
+    const favoritesFilter = activeFilter === 'favorites';
+    const shareVisits = favoritesFilter ? raw : yearRaw;
     let shareImage = '';
-    for (let i = 0; i < yearRaw.length && !shareImage; i++) {
-      const ordered = favoriteUtil.order(yearRaw[i]);
+    for (let i = 0; i < shareVisits.length && !shareImage; i++) {
+      const ordered = favoritesFilter ? favoriteUtil.prune(shareVisits[i]) : favoriteUtil.order(shareVisits[i]);
       for (let j = 0; j < ordered.length; j++) {
         // 示例占位图是包内演示插画，不作为分享卡片图片（与整段保存/批量选择/翻页手账/精选同口径）
         if (store.isSeedPhoto(ordered[j])) continue;
@@ -408,7 +414,7 @@ Page({
         }
       }
     }
-    for (let i = 0; i < yearRaw.length && !shareImage; i++) {
+    for (let i = 0; i < yearRaw.length && !shareImage && !favoritesFilter; i++) {
       const videos = photoUtil.effectiveVideos(yearRaw[i].videos);
       for (let j = 0; j < videos.length; j++) {
         const thumb = videos[j].thumb;

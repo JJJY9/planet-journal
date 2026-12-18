@@ -292,15 +292,11 @@ function prefectureForVisit(visit) {
   const matched = prefectureByName(province.code, visit && visit.place);
   let name = matched ? matched.name : '';
   if (!name) {
+    // 旧记录/手改备份里的已存地级市可能是全称或别名（杭州市、恩施州）：与地名同一套 prefectureByName 解析，
+    // 归一到数据里的简称，统计、小书与城市页过滤才能按同一把钥匙匹配
     const stored = String((visit && visit.prefecture) || '').trim();
-    if (stored) {
-      for (let i = 0; i < index.list.length; i++) {
-        if (index.list[i].name === stored) {
-          name = stored;
-          break;
-        }
-      }
-    }
+    const storedEntry = stored ? prefectureByName(province.code, stored) : null;
+    if (storedEntry) name = storedEntry.name;
   }
   if (!name) {
     // 港澳只有一个城市条目（香港/澳门），特区内的其他地名（铜锣湾、九龙、氹仔…）都归它：
@@ -401,7 +397,12 @@ function resolveVisitAttribution(visit) {
   const place = String(source.place || '').trim();
   // 异常存储里的省份编码/地级市可能是对象、数字或原型键：只认合法省码与字符串，不把脏值写回归属结果
   const contextProvince = validProvinceCode(source.provinceCode);
-  const contextPref = typeof source.prefecture === 'string' ? source.prefecture.trim() : '';
+  // 已存地级市可能是全称/别名（杭州市、恩施州）：先归一到数据里的简称，后续上下文匹配与坐标保留按同一口径比较
+  let contextPref = typeof source.prefecture === 'string' ? source.prefecture.trim() : '';
+  if (contextPref && contextProvince) {
+    const canonical = prefectureByName(contextProvince, contextPref);
+    if (canonical) contextPref = canonical.name;
+  }
   const province = provinceForVisit({
     countryId: countryId,
     place: place,
@@ -816,10 +817,12 @@ function validDate(value) {
   return year + '-' + match[2] + '-' + match[3];
 }
 
-// 省级编码只认两位数字或两位大写字母（01–34、HK/MO/TW），避免分享参数里的原型键命中所查表
+// 省级编码只认数据里真实存在的省码（PROVINCES.names 的两位数字与 HK/MO/TW），
+// 分享/深链参数里的 99、ZZ 等未知编码与原型键一样按缺失处理，避免过期省码把书/海报过滤成空
 function validProvinceCode(value) {
   const code = typeof value === 'string' ? value : '';
-  return /^([A-Z]{2}|\d{2})$/.test(code) ? code : '';
+  if (!/^([A-Z]{2}|\d{2})$/.test(code)) return '';
+  return own(PROVINCES.names, code) || SPECIAL_BY_CODE[code] ? code : '';
 }
 
 // 异常存储里省码/地级市可能是数值（如 33）：与 provinceForVisit 的 String(provinceCode || '') 口径一致转成字符串，
@@ -914,8 +917,10 @@ function searchPlaceText(visit) {
   };
   add(v.place);
   const province = provinceForVisit(v);
-  // 只填省名的旅程（浙江 + 残留 prefecture 杭州）不能把残留地级市带进搜索文本，与统计/城市页口径一致
-  if (!province || !isProvinceOnlyPlace(province, v.place)) add(v.prefecture);
+  // 归不到省份的旧记录（如无省码的「灵隐寺 + 杭州」）没有可解析的地级市，保留已存字段供搜索；
+  // 能归到省份时只用解析出的地级市（下方按 prefectureForVisit 追加其简称与全称），
+  // 过期残留的已存地级市（苏州旅程残留「南京」）不再让搜索「南京」误中这段旅程
+  if (!province) add(v.prefecture);
   if (province) {
     add(province.name);
     add(SPECIAL_FULL_NAMES[province.code] || PROVINCE_FULL_NAMES[province.code] || (province.name + '省'));
