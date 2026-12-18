@@ -59,6 +59,7 @@ Page({
     videoLimit: MAX_VIDEOS,
     existingPhotoCount: 0,
     existingVideoCount: 0,
+    existingMediaText: '',
     appendMode: false,
     placeLocked: false,
     pageTitle: '点亮新旅程',
@@ -170,6 +171,7 @@ Page({
       pageTitle: appendVisit ? '补充这段旅程' : '点亮新旅程',
       existingPhotoCount: existingPhotoCount,
       existingVideoCount: existingVideoCount,
+      existingMediaText: photoUtil.mediaCountText(existingPhotoCount, existingVideoCount),
       photoLimit: Math.max(0, MAX_PHOTOS - existingPhotoCount),
       videoLimit: Math.max(0, MAX_VIDEOS - existingVideoCount)
     });

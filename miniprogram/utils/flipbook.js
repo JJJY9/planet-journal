@@ -1,5 +1,6 @@
 // 翻页手账的纯数据构建：照片 → 封面/照片页/结束页。
 const chinaUtil = require('./china');
+const photoUtil = require('./photo');
 
 function dateLabel(value) {
   return value ? String(value).replace(/-/g, '.') : '';
@@ -35,13 +36,15 @@ function visitsInMonth(visits, month) {
 function buildPages(media, place, range, cover) {
   const list = media || [];
   const pages = [];
-  if (!list.length) return { pages: pages, photoCount: 0, videoCount: 0, dateRange: range || '' };
+  if (!list.length) return { pages: pages, photoCount: 0, videoCount: 0, mediaText: '', dateRange: range || '' };
   let photoCount = 0;
   let videoCount = 0;
   for (let i = 0; i < list.length; i++) {
     if (list[i].type === 'video') videoCount++;
     else photoCount++;
   }
+  // 书封与结束页只列实际存在的媒体类别（只有视频时不显示「0 张照片」）
+  const mediaText = photoUtil.mediaCountText(photoCount, videoCount);
   let coverSrc = cover || '';
   for (let i = 0; i < list.length && !coverSrc; i++) {
     if (list[i].type !== 'video' && list[i].src) coverSrc = list[i].src;
@@ -55,6 +58,7 @@ function buildPages(media, place, range, cover) {
     count: list.length,
     photoCount: photoCount,
     videoCount: videoCount,
+    mediaText: mediaText,
     dateRange: range || '',
     cover: coverSrc
   });
@@ -72,9 +76,10 @@ function buildPages(media, place, range, cover) {
     count: list.length,
     photoCount: photoCount,
     videoCount: videoCount,
+    mediaText: mediaText,
     dateRange: range || ''
   });
-  return { pages: pages, photoCount: photoCount, videoCount: videoCount, dateRange: range || '' };
+  return { pages: pages, photoCount: photoCount, videoCount: videoCount, mediaText: mediaText, dateRange: range || '' };
 }
 
 function thumbnailList(pages) {

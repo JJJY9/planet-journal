@@ -3,7 +3,7 @@
     <view class="eyebrow">{{region || countryZh}}</view>
     <view class="title">{{place}}</view>
     <view class="summary" wx:if="{{guest}}">朋友分享的城市手账</view>
-    <view class="summary" wx:else>{{visits.length}} 段旅程 · {{shownPhotos}} 张照片 · {{shownVideos}} 段视频</view>
+    <view class="summary" wx:else>{{visits.length}} 段旅程{{shownMediaText ? ' · ' + shownMediaText : ''}}</view>
     <view class="storage" wx:if="{{selectMode}}">点照片勾选 · 可全选后一次删除</view>
     <view class="storage" wx:elif="{{guest}}">照片只保存在每位旅行者自己的手机里</view>
     <view class="storage" wx:elif="{{visits.length}}">本机媒体共 {{storageText}} · 长按照片可设精选、排序或写备注</view>
@@ -47,11 +47,11 @@
 
   <block wx:if="{{!selectMode}}">
     <view class="flip-entry" wx:if="{{totalPhotos || totalVideos}}" bindtap="goFlipbook" aria-role="button"
-      aria-label="打开 {{place}} 的翻页手账，{{totalPhotos}} 张照片{{totalVideos ? '，' + totalVideos + ' 段视频' : ''}}">
+      aria-label="打开 {{place}} 的翻页手账，{{mediaText}}">
       <view class="flip-mark">▤</view>
       <view class="flip-copy">
         <view class="flip-title">翻页手账</view>
-        <view class="flip-sub">把 {{place}} 的 {{totalPhotos}} 张照片<text wx:if="{{totalVideos}}"> · {{totalVideos}} 段视频</text>，翻成一本小书</view>
+        <view class="flip-sub">把 {{place}} 的 {{mediaText}}，翻成一本小书</view>
       </view>
       <text class="flip-chev">›</text>
     </view>

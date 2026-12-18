@@ -2,7 +2,7 @@
   <view class="head">
     <view class="eyebrow">ALL JOURNEYS</view>
     <view class="title">全部旅程</view>
-    <view class="summary">{{total}} 段旅程 · {{totalPhotos}} 张照片 · {{totalVideos}} 段视频</view>
+    <view class="summary">{{total}} 段旅程{{totalPhotos ? ' · ' + totalPhotos + ' 张照片' : ''}}{{totalVideos ? ' · ' + totalVideos + ' 段视频' : ''}}</view>
   </view>
 
   <view class="search-bar">

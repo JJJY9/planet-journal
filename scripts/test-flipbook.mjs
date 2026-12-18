@@ -48,6 +48,17 @@ check('cover prefers photo', photoCover.pages[0].cover === 'p.jpg', photoCover.p
 const noThumb = flipbook.buildPages([{ type: 'video', src: 'v.mp4', thumb: '' }], '北京', '');
 check('video without thumb kept', noThumb.pages.length === 3 && noThumb.pages[1].type === 'video', JSON.stringify(noThumb.pages.map((p) => p.type)));
 check('video-only without thumb has fallback cover', noThumb.pages[0].cover === '');
+// 书封与结束页的媒体数量只列实际存在的类别，只有视频时不写成「0 张照片 · 1 段视频」
+check('photo-only book media text lists only photos',
+  book.mediaText === '2 张照片' && book.pages[0].mediaText === '2 张照片' && book.pages[3].mediaText === '2 张照片',
+  book.pages[0].mediaText + '/' + book.pages[3].mediaText);
+check('video-only book media text lists only videos',
+  noThumb.mediaText === '1 段视频' && noThumb.pages[0].mediaText === '1 段视频' && noThumb.pages[2].mediaText === '1 段视频',
+  noThumb.pages[0].mediaText + '/' + noThumb.pages[2].mediaText);
+check('mixed book media text lists both kinds',
+  withVideo.mediaText === '1 张照片、1 段视频' && withVideo.pages[0].mediaText === '1 张照片、1 段视频',
+  withVideo.mediaText);
+check('empty book has empty media text', empty.mediaText === '' && empty.pages.length === 0, empty.mediaText);
 const thumbBook = flipbook.buildPages([{ type: 'photo', src: 'p.jpg', thumb: 'pt.jpg' }], '北京', '');
 check('photo strip uses thumbnail', flipbook.thumbnailList(thumbBook.pages)[1].thumb === 'pt.jpg');
 const yearVisits = flipbook.visitsInYear([

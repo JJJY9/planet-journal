@@ -9,7 +9,7 @@
         <view class="cover-title {{page.place.length > 7 ? 'long' : ''}}">{{page.place}}</view>
         <view class="cover-rule"></view>
         <view class="cover-meta" wx:if="{{page.dateRange}}">{{page.dateRange}}</view>
-        <view class="cover-meta">{{page.photoCount}} 张照片<text wx:if="{{page.videoCount}}"> · {{page.videoCount}} 段视频</text></view>
+        <view class="cover-meta">{{page.mediaText}}</view>
         <view class="cover-hint">轻触翻开</view>
       </view>
     </view>
@@ -60,7 +60,7 @@
       <view class="end-mark">✦</view>
       <view class="end-title">翻完了</view>
       <view class="end-sub">{{page.place}}</view>
-      <view class="end-meta"><text wx:if="{{page.dateRange}}">{{page.dateRange}} · </text>{{page.photoCount}} 张照片<text wx:if="{{page.videoCount}}"> · {{page.videoCount}} 段视频</text></view>
+      <view class="end-meta"><text wx:if="{{page.dateRange}}">{{page.dateRange}} · </text>{{page.mediaText}}</view>
       <view class="end-rule"></view>
       <view class="end-hint">照片和故事都留在本机</view>
     </view>

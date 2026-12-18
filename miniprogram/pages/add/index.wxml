@@ -5,7 +5,7 @@
   </view>
 
   <view class="append-note" wx:if="{{appendMode}}">
-    原旅程已有 {{existingPhotoCount}} 张照片、{{existingVideoCount}} 段视频，本次添加会追加到原旅程。
+    {{existingMediaText ? '原旅程已有 ' + existingMediaText + '，本次添加会追加到原旅程。' : '原旅程还没有照片或视频，本次添加会追加到原旅程。'}}
   </view>
 
   <view class="card">
@@ -45,7 +45,7 @@
         </view>
         <switch class="quality-switch" checked="{{originalPhoto}}" color="#FF6B1A" bindchange="onOriginalPhotoChange" aria-label="照片原图" />
       </view>
-      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingPhotoCount}} 张照片 · 本次最多再添加 {{photoLimit}} 张，保存在小程序本地</view>
+      <view class="photo-tip" wx:if="{{appendMode}}">{{existingPhotoCount ? '已有 ' + existingPhotoCount + ' 张照片 · ' : ''}}本次最多再添加 {{photoLimit}} 张，保存在小程序本地</view>
       <view class="photo-tip" wx:else>照片保存在小程序本地 · 最多 {{photoLimit}} 张 · 每次最多选 {{batchLimit}} 张，可继续添加</view>
     </view>
 
@@ -71,7 +71,7 @@
         </view>
         <switch class="quality-switch" checked="{{originalVideo}}" color="#FF6B1A" bindchange="onOriginalVideoChange" aria-label="视频原画质" />
       </view>
-      <view class="photo-tip" wx:if="{{appendMode}}">已有 {{existingVideoCount}} 段视频 · 本次最多再添加 {{videoLimit}} 段，单段 ≤60 秒 / 180MB，合计 ≤180MB</view>
+      <view class="photo-tip" wx:if="{{appendMode}}">{{existingVideoCount ? '已有 ' + existingVideoCount + ' 段视频 · ' : ''}}本次最多再添加 {{videoLimit}} 段，单段 ≤60 秒 / 180MB，合计 ≤180MB</view>
       <view class="photo-tip" wx:else>视频保存在小程序本地 · 每段 ≤60 秒 / 180MB，最多 {{videoLimit}} 段，合计 ≤180MB · 默认保留原画质</view>
     </view>
 
