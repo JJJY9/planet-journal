@@ -513,6 +513,25 @@ Page({
         showCancel: false
       });
     };
+    // 打开补充页后原旅程被删除/清空：store.update 找不到记录，刚复制的媒体不能挂到不存在的旅程上
+    const missingVisit = () => {
+      rollbackAll();
+      hideSaveLoading();
+      this.submitted = true;
+      if (this.unloaded) return;
+      this.setData({ saving: false, savingText: '' });
+      wx.showModal({
+        title: '旅程已不存在',
+        content: saved.length || savedVideos.length
+          ? '原旅程可能已被删除，刚添加的照片和视频已回滚。'
+          : '原旅程可能已被删除，本次没有保存任何内容。',
+        showCancel: false,
+        success: () => {
+          if (this.unloaded) return;
+          wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
+        }
+      });
+    };
     const finish = () => {
       if (stopIfUnloaded()) return;
       const nextPlace = d.place.trim();
@@ -577,8 +596,16 @@ Page({
           nextNote !== String(appendVisit.note || '').trim() ||
           dateChanged;
         if (changed) {
-          store.update(appendVisit.id, patch);
+          const updated = store.update(appendVisit.id, patch);
+          // update 返回 null 说明原旅程已不在存储里，不能继续按成功写回与提示
+          if (!updated) {
+            missingVisit();
+            return;
+          }
           wrote = true;
+        } else if (!store.get(appendVisit.id)) {
+          missingVisit();
+          return;
         }
       } else {
         store.add({

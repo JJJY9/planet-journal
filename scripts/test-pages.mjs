@@ -7061,6 +7061,65 @@ check('highlights falls back to original photo when thumbnail file is missing',
   !!highlightItem && highlightItem.thumb === '/userdata/photos/keep.jpg',
   JSON.stringify(highlightItem && { thumb: highlightItem.thumb }));
 
+// —— 编辑页：打开后旅程被删除/清空再保存，update 找不到记录时不能沿用旧的写入结果谎报「已保存」 ——
+storage[store.KEY] = [
+  { id: 'edit-gone', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', note: '西湖', photos: [], videos: [], createdAt: 1 }
+];
+const goneEdit = instantiate(editConfig);
+goneEdit.onLoad({ visitId: 'edit-gone' });
+goneEdit.setData({ note: '改过的备注' });
+storage[store.KEY] = [];
+const goneEditSavedBefore = toasts.filter((t) => t.title === '已保存').length;
+const goneEditModalsBefore = modals.length;
+const goneEditBacksBefore = backNavs.length;
+goneEdit.save();
+const goneEditModal = modals[modals.length - 1];
+check('edit save reports missing visit instead of false success',
+  toasts.filter((t) => t.title === '已保存').length === goneEditSavedBefore &&
+    modals.length === goneEditModalsBefore + 1 && goneEditModal && goneEditModal.title === '旅程已不存在' &&
+    (storage[store.KEY] || []).length === 0 && backNavs.length === goneEditBacksBefore + 1,
+  JSON.stringify({ modal: goneEditModal && goneEditModal.title, backs: backNavs.length - goneEditBacksBefore,
+    stored: (storage[store.KEY] || []).length }));
+goneEdit.onUnload();
+
+// —— 补充旅程：原旅程在保存前被删除，不谎报「补充成功」，不改写存储 ——
+storage[store.KEY] = [
+  { id: 'append-gone', countryId: '156', countryZh: '中国', place: '西安', date: '2025-05-01', note: '', photos: [], videos: [], createdAt: 1 }
+];
+const goneAppend = instantiate(addConfig);
+goneAppend.onLoad({ visitId: 'append-gone' });
+goneAppend.setData({ note: '补充一句' });
+storage[store.KEY] = [];
+const appendDoneBefore = toasts.filter((t) => t.title === '补充成功').length;
+const appendModalsBefore = modals.length;
+goneAppend.save();
+const goneAppendModal = modals[modals.length - 1];
+check('append save reports missing visit instead of false success',
+  toasts.filter((t) => t.title === '补充成功').length === appendDoneBefore &&
+    modals.length === appendModalsBefore + 1 && goneAppendModal && goneAppendModal.title === '旅程已不存在' &&
+    goneAppendModal.content.indexOf('原旅程可能已被删除') >= 0 && (storage[store.KEY] || []).length === 0,
+  JSON.stringify({ modal: goneAppendModal && goneAppendModal.title, content: goneAppendModal && goneAppendModal.content,
+    stored: (storage[store.KEY] || []).length }));
+goneAppend.onUnload();
+
+// 没改任何内容就点「保存补充」且原旅程已被删除：同样提示原旅程不存在，而不是「补充成功」
+storage[store.KEY] = [
+  { id: 'append-gone-same', countryId: '156', countryZh: '中国', place: '西安', date: '2025-05-01', note: '', photos: [], videos: [], createdAt: 1 }
+];
+const goneAppendSame = instantiate(addConfig);
+goneAppendSame.onLoad({ visitId: 'append-gone-same' });
+storage[store.KEY] = [];
+const appendSameDoneBefore = toasts.filter((t) => t.title === '补充成功').length;
+const appendSameModalsBefore = modals.length;
+goneAppendSame.save();
+const goneAppendSameModal = modals[modals.length - 1];
+check('unchanged append save also reports missing visit',
+  toasts.filter((t) => t.title === '补充成功').length === appendSameDoneBefore &&
+    modals.length === appendSameModalsBefore + 1 && goneAppendSameModal && goneAppendSameModal.title === '旅程已不存在' &&
+    goneAppendSameModal.content.indexOf('没有保存任何内容') >= 0,
+  JSON.stringify({ modal: goneAppendSameModal && goneAppendSameModal.title, content: goneAppendSameModal && goneAppendSameModal.content }));
+goneAppendSame.onUnload();
+
 photoUtil.pathExists = origPathExistsMissing;
 
 delete wx.showShareImageMenu;

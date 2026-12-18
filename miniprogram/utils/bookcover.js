@@ -24,7 +24,8 @@ function keyForBook(countryId, provinceCode, name) {
 function all() {
   try {
     const value = wx.getStorageSync(KEY);
-    return value && typeof value === 'object' ? value : {};
+    // 异常存储里是数组时不能当作封面表：往数组上写字符串键不会随存储序列化保留，set 会静默丢失
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   } catch (e) {
     return {};
   }

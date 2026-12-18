@@ -129,7 +129,21 @@ Page({
       }
     }
     this.saving = true;
-    store.update(this.visitId, patch);
+    const updated = store.update(this.visitId, patch);
+    // 打开编辑页后旅程被删除/清空时 store.update 找不到记录直接返回 null，不写存储也就不会刷新写入状态，
+    // 不能沿用上一次的写入结果谎报「已保存」
+    if (!updated) {
+      wx.showModal({
+        title: '旅程已不存在',
+        content: '这段旅程可能已被删除，本次修改没有保存。',
+        showCancel: false,
+        success: () => {
+          if (this.unloaded) return;
+          wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
+        }
+      });
+      return;
+    }
     if (!store.lastWriteOk()) {
       this.saving = false;
       wx.showModal({
