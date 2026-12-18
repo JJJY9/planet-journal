@@ -242,7 +242,9 @@ Page({
       // 地点去首尾空白；纯空白地点退回书本身的地点（空地点书再由 buildPages 兜底「旅行手账」），
       // 与封面/结束页的统一地名口径一致
       const visitPlace = typeof visit.place === 'string' ? visit.place.trim() : '';
-      const pagePlace = visitPlace || q.place;
+      // 纯空白地点退回书本身的地名：优先解析出的地级市简称（与封面/结束页一致，全称链接打开时书页标题也是简称），
+      // 其次原始地点（空地点书再由 buildPages 兜底「旅行手账」）
+      const pagePlace = visitPlace || this.prefectureName || q.place;
       const before = media.length;
       let visitCover = '';
       const ordered = favoriteUtil.order(visit);

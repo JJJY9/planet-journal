@@ -646,6 +646,11 @@ check('validProvinceCode accepts only real code shapes', [
   ['31', '31'], ['HK', 'HK'], ['TW', 'TW'], ['01', '01'],
   ['constructor', ''], ['__proto__', ''], ['toString', ''], ['3', ''], ['310', ''], ['31a', ''], [null, '']
 ].every(([input, expected]) => china.validProvinceCode(input) === expected));
+// 形状对但数据里不存在的省码（99、ZZ）同样按缺失处理，过期的分享/深链参数不再把书/海报过滤成空
+check('validProvinceCode rejects unknown numeric and letter codes',
+  [['99', ''], ['00', ''], ['ZZ', ''], ['aa', ''], ['A1', ''], ['11', '11'], ['13', '13'], ['MO', 'MO']]
+    .every(([input, expected]) => china.validProvinceCode(input) === expected),
+  JSON.stringify(['99', 'ZZ', 'aa', '13'].map((c) => [c, china.validProvinceCode(c)])));
 
 // 编辑旅程把地点改成地级市全称/区县/自治州全称/台北市：以新地名为准，旧城市与旧坐标丢弃
 const crossProvinceCases = [
@@ -748,6 +753,36 @@ check('searchPlaceText does not invent city suffixes for HK/MO',
 const searchProvinceOnly = china.searchPlaceText({ countryId: '156', place: '浙江', provinceCode: '02', prefecture: '杭州' });
 check('searchPlaceText ignores stale prefecture for province-only visit',
   searchProvinceOnly.indexOf('杭州') < 0 && searchProvinceOnly.indexOf('浙江') >= 0, searchProvinceOnly);
+// 旧记录残留的已存地级市与地名解析结果不一致（苏州旅程残留「南京」）：搜索「南京」不能误中苏州旅程
+const searchStalePref = china.searchPlaceText({ countryId: '156', place: '苏州', provinceCode: '04', prefecture: '南京' });
+check('searchPlaceText ignores stored prefecture that disagrees with resolved city',
+  searchStalePref.indexOf('南京') < 0 && searchStalePref.indexOf('苏州') >= 0 && searchStalePref.indexOf('苏州市') >= 0,
+  searchStalePref);
+// 归不到省份的旧记录仍保留已存地级市字段供搜索（无省码的「灵隐寺 + 杭州」）
+const searchNoProvincePref = china.searchPlaceText({ countryId: '156', place: '灵隐寺', prefecture: '杭州' });
+check('searchPlaceText keeps stored prefecture for visits without a resolvable province',
+  searchNoProvincePref.indexOf('杭州') >= 0 && searchNoProvincePref.indexOf('灵隐寺') >= 0, searchNoProvincePref);
+
+// 已存地级市写成全称/别名（旧数据、手改备份）：与地名同一套 prefectureByName 解析并归一到简称
+const storedFullPref = china.prefectureForVisit({ countryId: '156', place: '灵隐寺', provinceCode: '02', prefecture: '杭州市' });
+const storedZhouPref = china.prefectureForVisit({ countryId: '156', place: '女儿城', provinceCode: '12', prefecture: '恩施州' });
+check('prefectureForVisit resolves stored full-name prefecture to the canonical short name',
+  storedFullPref && storedFullPref.name === '杭州' && storedFullPref.code === '02' &&
+    storedZhouPref && storedZhouPref.name === '恩施' && storedZhouPref.code === '12',
+  JSON.stringify({ hangzhou: storedFullPref && storedFullPref.name, enshi: storedZhouPref && storedZhouPref.name }));
+const storedFullAttr = china.resolveVisitAttribution({
+  countryId: '156', place: '灵隐寺', provinceCode: '02', prefecture: '杭州市', lon: 120.1, lat: 30.2
+});
+check('resolveVisitAttribution canonicalizes stored full-name prefecture and keeps same-city coordinates',
+  storedFullAttr.provinceCode === '02' && storedFullAttr.prefecture === '杭州' &&
+    storedFullAttr.lon === 120.1 && storedFullAttr.lat === 30.2,
+  JSON.stringify(storedFullAttr));
+const storedFullCityVisit = { countryId: '156', place: '灵隐寺', provinceCode: '02', prefecture: '杭州市', date: '2025-05-01' };
+check('stored full-name prefecture lights the city in stats and prefecture stats',
+  china.prefectureStats([storedFullCityVisit]).visitedCityCount === 1 &&
+    china.prefectureStats([storedFullCityVisit]).visited['02|杭州'] === true &&
+    china.visitInPrefecture(storedFullCityVisit, '02', '杭州') === true,
+  JSON.stringify(china.prefectureStats([storedFullCityVisit]).byProvince['02']));
 
 // 港澳全称与英文别名也要归到城市，不能只归到省级
 const hkMoCases = [

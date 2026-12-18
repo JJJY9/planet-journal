@@ -281,12 +281,14 @@ Page({
       if (isTheme(savedTheme)) theme = savedTheme;
     } catch (e) {}
     this.setData({ theme: theme });
-    if (options.month) {
-      this.loadMonth(String(options.month));
+    // 按参数是否存在判断年份/月度，而不是按真值：?month=&from=share 这类空值链接也要走失效提示，
+    // 不能落进城市分支渲染一张没有旅行的海报
+    if (options.month !== undefined) {
+      this.loadMonth(String(options.month || ''));
       return;
     }
-    if (options.year) {
-      this.loadYear(String(options.year));
+    if (options.year !== undefined) {
+      this.loadYear(String(options.year || ''));
       return;
     }
     const countryId = chinaUtil.countryCode(options.countryId);
@@ -393,6 +395,8 @@ Page({
     this.photoUrls = photos;
     this.setData({
       mode: 'city',
+      // 空地点旅程保持 place 为空串：画布标题、读屏说明与分享标题各自按同一口径兜底「旅行手账」，
+      // 页脚署名仍省略空地名；重新分享用 this.query.place 里的原始地点匹配旅程
       place: cityPlace,
       countryZh: countryZh,
       tripCount: raw.length,
@@ -423,7 +427,9 @@ Page({
   },
 
   loadYear(year) {
-    if (String(year) !== chinaUtil.validYear(year)) {
+    const valid = chinaUtil.validYear(year);
+    // validYear('') 也是空串：必须先确认年份有效，再比对规范形式，空年份按失效链接处理
+    if (!valid || String(year) !== valid) {
       this.showInvalidLink();
       return;
     }
@@ -1048,7 +1054,8 @@ Page({
     if (q.lon != null && q.lat != null) path += '&lon=' + q.lon + '&lat=' + q.lat;
     path += '&from=share';
     return {
-      title: (this.data.place || '我的') + ' · 星球手账',
+      // 空地点海报与访客页/画布标题同一口径兜底「旅行手账」，分享卡片标题不为「我的 · 星球手账」
+      title: (this.data.place || '旅行手账') + ' · 星球手账',
       path: path,
       imageUrl: this.data.posterPath || undefined
     };

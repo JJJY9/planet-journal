@@ -643,6 +643,24 @@ check('china-map detached clears export retry timer', fakeTimers[0].cleared === 
 pendingFail.fail();
 check('china-map failure callback after detach schedules nothing', fakeTimers.length === 1);
 
+// 导出期间地图重绘排下的 300ms 导出与失败后的 600ms 重试不能并存：失败回调先清掉挂起的导出定时器
+useFakeTimers();
+const overlapExportOpts = [];
+global.wx.canvasToTempFilePath = (opts) => { overlapExportOpts.push(opts); };
+const cmOverlap = makeInstance(chinaDef);
+cmOverlap.canvas = {};
+cmOverlap.scheduleExport();
+fakeTimers[0].fn();
+cmOverlap.data = Object.assign({}, cmOverlap.data, { provinces: [{ code: '22', visited: true, color: '#F0523D' }] });
+cmOverlap.scheduleExport();
+const redrawExportTimer = fakeTimers[1];
+overlapExportOpts[0].fail();
+check('china-map failed export clears pending redraw export timer before retry',
+  fakeTimers.length === 3 && redrawExportTimer.ms === 300 && redrawExportTimer.cleared === true &&
+    fakeTimers[2].ms === 600 && cmOverlap.exportTimer === fakeTimers[2] && overlapExportOpts.length === 1,
+  JSON.stringify({ timers: fakeTimers.map((t) => ({ ms: t.ms, cleared: t.cleared })), calls: overlapExportOpts.length }));
+chinaDef.lifetimes.detached.call(cmOverlap);
+
 // china-map：导出进行中地图又重绘，旧画面的快照不能写回分享图，需按最新画面再导一次
 useFakeTimers();
 const staleExportOpts = [];
