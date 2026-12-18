@@ -398,6 +398,8 @@ Page({
     for (let i = 0; i < yearRaw.length && !shareImage; i++) {
       const ordered = favoriteUtil.order(yearRaw[i]);
       for (let j = 0; j < ordered.length; j++) {
+        // 示例占位图是包内演示插画，不作为分享卡片图片（与整段保存/批量选择/翻页手账/精选同口径）
+        if (store.isSeedPhoto(ordered[j])) continue;
         if (!photoUtil.pathExists(ordered[j])) continue;
         const src = photoUtil.resolvePhotoPath(ordered[j]);
         if (src) {
@@ -410,7 +412,7 @@ Page({
       const videos = photoUtil.effectiveVideos(yearRaw[i].videos);
       for (let j = 0; j < videos.length; j++) {
         const thumb = videos[j].thumb;
-        if (!thumb || !photoUtil.pathExists(thumb)) continue;
+        if (!thumb || store.isSeedPhoto(thumb) || !photoUtil.pathExists(thumb)) continue;
         shareImage = photoUtil.resolvePhotoPath(thumb);
         if (shareImage) break;
       }
@@ -1201,8 +1203,13 @@ Page({
     let videoJobs = 0;
     let missingPhotos = 0;
     let missingVideos = 0;
-    const rawPhotos = photoUtil.effectivePhotos(raw.photos);
-    const rawVideos = photoUtil.effectiveVideos(raw.videos);
+    // 「精选」筛选下卡片只显示本段旅程的精选照片（视频不展示）：保存到相册也只导出这些精选，
+    // 与批量选择/批量保存「看到什么导出什么」的口径一致
+    const favoritesOnly = this.data.activeFilter === 'favorites';
+    const favoritePaths = favoritesOnly ? favoriteUtil.prune(raw) : [];
+    const rawPhotos = photoUtil.effectivePhotos(raw.photos)
+      .filter((path) => !favoritesOnly || favoritePaths.indexOf(path) >= 0);
+    const rawVideos = favoritesOnly ? [] : photoUtil.effectiveVideos(raw.videos);
     for (let i = 0; i < rawPhotos.length; i++) {
       // 示例占位图是包内演示插画，不是用户媒体，不写进手机相册（与「我的」页导出全部媒体同口径）
       if (store.isSeedPhoto(rawPhotos[i])) continue;

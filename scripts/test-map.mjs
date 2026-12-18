@@ -664,6 +664,44 @@ check('china-map re-exports and keeps latest share image',
   JSON.stringify({ image: cmStale.mapImage, calls: staleExportOpts.length }));
 chinaDef.lifetimes.detached.call(cmStale);
 
+// china-map：每次回到首页都会重绘（setData 新数组），地图内容没变时保留上次导出的分享图，不再进入清空后的导出窗口
+useFakeTimers();
+const sameExportOpts = [];
+global.wx.canvasToTempFilePath = (opts) => { sameExportOpts.push(opts); };
+const cmSame = makeInstance(chinaDef);
+cmSame.canvas = {};
+cmSame.data = Object.assign({}, cmSame.data, {
+  provinces: [{ code: '22', visited: true, color: '#F0523D' }],
+  cities: [{ name: '北京', lon: 116.4, lat: 39.9, code: '22', color: '#F0523D' }],
+  route: [],
+  reviewNumber: 'GS(2024)0650号',
+  source: '天地图'
+});
+cmSame.scheduleExport();
+fakeTimers[0].fn();
+sameExportOpts[0].success({ tempFilePath: 'keep-map.jpg' });
+check('china-map keeps exported share image after success', cmSame.mapImage === 'keep-map.jpg');
+cmSame.data = Object.assign({}, cmSame.data, {
+  provinces: [{ code: '22', visited: true, color: '#F0523D' }],
+  cities: [{ name: '北京', lon: 116.4, lat: 39.9, code: '22', color: '#F0523D' }],
+  route: [],
+  reviewNumber: 'GS(2024)0650号',
+  source: '天地图'
+});
+cmSame.scheduleExport();
+check('china-map skips re-export when map content is unchanged',
+  cmSame.mapImage === 'keep-map.jpg' && sameExportOpts.length === 1 && fakeTimers.length === 1,
+  JSON.stringify({ image: cmSame.mapImage, exports: sameExportOpts.length, timers: fakeTimers.length }));
+cmSame.data.provinces = [{ code: '22', visited: true, color: '#F0523D' }, { code: '31', visited: true, color: '#0FAE9B' }];
+cmSame.scheduleExport();
+check('china-map still invalidates and schedules export when map content changes',
+  cmSame.mapImage === '' && fakeTimers.length === 2 && fakeTimers[1].ms === 300 && !fakeTimers[1].cleared,
+  JSON.stringify({ image: cmSame.mapImage, timers: fakeTimers.map((t) => t.ms) }));
+fakeTimers[1].fn();
+sameExportOpts[1].success({ tempFilePath: 'changed-map.jpg' });
+check('china-map keeps the new share image after content change', cmSame.mapImage === 'changed-map.jpg' && sameExportOpts.length === 2);
+chinaDef.lifetimes.detached.call(cmSame);
+
 // china-map：initCanvas 重试定时器与销毁后的 draw
 useFakeTimers();
 const cmInit = makeInstance(chinaDef);

@@ -4971,6 +4971,67 @@ check('highlights skips bundled sample photos with a clear toast',
     toasts.length === hlSeedToasts + 2 && toasts[hlSeedToasts].title === '精选里都是示例图片',
   JSON.stringify(toasts.slice(hlSeedToasts)));
 
+// —— 城市页分享卡片图片不使用示例占位图（包内演示插画），与整段保存/批量选择/翻页手账/精选同口径 ——
+storage[store.KEY] = [
+  {
+    id: 'share-seed-only', countryId: '156', countryZh: '中国', place: '北京', provinceCode: '22',
+    date: '2025-08-12', photos: ['/images/seed/bamboo.jpg', '/images/seed/leaf.jpg'], photoThumbs: {}, videos: [], createdAt: 1
+  },
+  {
+    id: 'share-mix', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02',
+    date: '2025-08-10', photos: ['/images/seed/bamboo.jpg', 'local://photos/share-real.jpg'], photoThumbs: {}, videos: [], createdAt: 2
+  }
+];
+const seedShareCity = instantiate(cityConfig);
+seedShareCity.onLoad({ countryId: '156', place: encodeURIComponent('北京'), countryZh: encodeURIComponent('中国'), provinceCode: '22' });
+seedShareCity.onShow();
+const seedShareCard = seedShareCity.onShareAppMessage();
+check('city share image skips bundled sample photos',
+  seedShareCity.data.shareImage === '' && seedShareCard.imageUrl === undefined,
+  JSON.stringify({ shareImage: seedShareCity.data.shareImage, imageUrl: seedShareCard.imageUrl }));
+const mixShareCity = instantiate(cityConfig);
+mixShareCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), countryZh: encodeURIComponent('中国'), provinceCode: '02' });
+mixShareCity.onShow();
+const mixShareCard = mixShareCity.onShareAppMessage();
+check('city share image picks the first user photo after sample placeholders',
+  mixShareCity.data.shareImage === '/userdata/photos/share-real.jpg' && mixShareCard.imageUrl === '/userdata/photos/share-real.jpg',
+  JSON.stringify({ shareImage: mixShareCity.data.shareImage, imageUrl: mixShareCard.imageUrl }));
+
+// —— 城市页「精选」筛选下保存这段旅程只导出当前显示的精选照片，不再连带导出未精选的照片与隐藏的视频 ——
+storage[store.KEY] = [{
+  id: 'city-fav-save', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02',
+  date: '2025-08-12',
+  photos: ['local://photos/fav-save-a.jpg', 'local://photos/fav-save-b.jpg', 'local://photos/fav-save-c.jpg'],
+  favorites: ['local://photos/fav-save-a.jpg', 'local://photos/fav-save-c.jpg'],
+  photoThumbs: {}, videos: [{ src: 'local://videos/fav-save.mp4', thumb: '', duration: 3 }], createdAt: 1
+}];
+pendingPrivacy = null;
+const cityFavSave = instantiate(cityConfig);
+cityFavSave.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', filter: 'favorites' });
+cityFavSave.onShow();
+const cityFavSaveModals = modals.length;
+const cityFavSaveCalls = albumTestCalls.length;
+cityFavSave.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+const cityFavSaveHint = privacyUtil.consumePendingHint();
+const cityFavSavePending = pendingPrivacy;
+pendingPrivacy = null;
+if (cityFavSavePending) cityFavSavePending.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const cityFavSaveModal = modals[cityFavSaveModals];
+let favSaveIdx = cityFavSaveCalls;
+for (let guard = 0; guard < 4 && favSaveIdx < albumTestCalls.length; guard++) {
+  albumTestCalls[favSaveIdx++].success();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+}
+const favSavedPaths = albumTestCalls.slice(cityFavSaveCalls).map((c) => c.filePath);
+check('city saveVisitMedia under favorites filter exports only favorite photos',
+  cityFavSaveHint === 'saveImageToPhotosAlbum' && !!cityFavSaveModal && cityFavSaveModal.content === '将保存 2 张照片。' &&
+    favSavedPaths.length === 2 && favSavedPaths[0] === '/userdata/photos/fav-save-a.jpg' &&
+    favSavedPaths[1] === '/userdata/photos/fav-save-c.jpg' &&
+    toasts[toasts.length - 1].title === '已保存2项',
+  JSON.stringify({ hint: cityFavSaveHint, modal: cityFavSaveModal && cityFavSaveModal.content,
+    saved: favSavedPaths, toast: toasts[toasts.length - 1] && toasts[toasts.length - 1].title }));
+
 // —— 导出到相册跳过本机已丢失的媒体文件：确认数量只算实际能导出的文件，并提示跳过的数量 ——
 const origPathExistsAlbum = photoUtil.pathExists;
 const albumLost = (p) => p !== 'local://photos/album-lost.jpg' && p !== 'local://videos/album-lost.mp4';

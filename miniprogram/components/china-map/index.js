@@ -250,12 +250,22 @@ Component({
     scheduleExport() {
       if (this.disposed) return;
       if (!this.canvas || typeof wx.canvasToTempFilePath !== 'function') return;
+      const signature = this.exportSignature();
+      // 首页每次 onShow 都会 setData 新数组触发重绘：地图内容与上次成功导出的一致时保留分享图，
+      // 不再清空后等 300ms 重新导出，避免切回首页/返回首页后短暂没有分享卡片图片
+      if (this.mapImage && signature === this.exportedSignature) return;
       // 地图内容已经变化，旧分享图立即失效，避免分享到上一版。
       this.mapImage = '';
+      this.scheduleSignature = signature;
       this.drawSeq = (this.drawSeq || 0) + 1;
       this.exportTries = 0;
       if (this.exportTimer) clearTimeout(this.exportTimer);
       this.exportTimer = setTimeout(() => this.exportMapImage(), 300);
+    },
+
+    exportSignature() {
+      const d = this.data || {};
+      return JSON.stringify([d.reviewNumber || '', d.source || '', d.provinces || [], d.cities || [], d.route || []]);
     },
 
     exportMapImage() {
@@ -266,6 +276,7 @@ Component({
       }
       this.exporting = true;
       const seq = this.drawSeq || 0;
+      const signature = this.scheduleSignature;
       try {
         wx.canvasToTempFilePath({
           canvas: this.canvas,
@@ -276,7 +287,10 @@ Component({
             if (this.disposed) return;
             // 导出期间地图又重绘过：这是旧画面的快照，不能写回分享图，改为针对最新画面再导一次
             if ((this.drawSeq || 0) !== seq) this.exportPending = true;
-            else this.mapImage = res.tempFilePath;
+            else {
+              this.mapImage = res.tempFilePath;
+              this.exportedSignature = signature;
+            }
             if (this.exportPending) {
               this.exportPending = false;
               if (this.exportTimer) clearTimeout(this.exportTimer);
