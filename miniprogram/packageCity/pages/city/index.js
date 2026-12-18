@@ -1060,14 +1060,28 @@ Page({
       success: (res) => {
         if (!res.confirm) return;
         if (isVideo) {
-          const videos = Array.isArray(raw.videos) ? raw.videos.slice() : [];
-          const removed = videos.splice(rawIndex, 1)[0];
+          const rawVideos = Array.isArray(raw.videos) ? raw.videos : [];
+          const removed = rawVideos[rawIndex];
+          const removedSrc = removed && typeof removed === 'object' && typeof removed.src === 'string' ? removed.src : '';
+          // 同段旅程重复登记同一 src 的视频一起移除：只删一条会让视频刷新后仍在、文件因仍被引用而不删
+          const videos = rawVideos.filter((item, i) => {
+            if (i === rawIndex) return false;
+            if (!removedSrc) return true;
+            return !(item && typeof item === 'object' && item.src === removedSrc);
+          });
           store.update(raw.id, { videos: videos });
           if (!store.lastWriteOk()) {
             this.persistError();
             return;
           }
-          photoUtil.removeVideo(removed);
+          // 重复条目可能各自带不同的缩略图文件：一并清理，避免文件泄漏
+          if (removed) photoUtil.removeVideo(removed);
+          if (removedSrc) {
+            for (let i = 0; i < rawVideos.length; i++) {
+              const item = rawVideos[i];
+              if (i !== rawIndex && item && typeof item === 'object' && item.src === removedSrc) photoUtil.removeVideo(item);
+            }
+          }
         } else {
           const rawPhotos = Array.isArray(raw.photos) ? raw.photos : [];
           const removed = rawPhotos[rawIndex];
