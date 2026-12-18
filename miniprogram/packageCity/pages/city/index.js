@@ -717,7 +717,7 @@ Page({
       confirmText: '删除',
       confirmColor: '#D92B14',
       success: (res) => {
-        if (!res.confirm) return;
+        if (this.unloaded || !res.confirm) return;
         // 恢复备份后 id 可能是 constructor / __proto__ 等原型键，用无原型对象做分组。
         const byVisit = Object.create(null);
         for (let i = 0; i < selected.length; i++) {
@@ -736,7 +736,8 @@ Page({
           const paths = byVisit[ids[i]];
           for (let j = 0; j < paths.length; j++) remove[paths[j]] = true;
           const rawPhotos = Array.isArray(raw.photos) ? raw.photos : [];
-          const existing = rawPhotos.filter((path) => remove[path]).length;
+          // 同段旅程重复登记的同一路径在展示列表里已去重，只算选中的一张；删除时仍一次移除全部重复条目
+          const existing = paths.filter((path) => rawPhotos.indexOf(path) >= 0).length;
           if (!existing) continue;
           const photos = rawPhotos.filter((path) => !remove[path]);
           const notes = photoUtil.copyMediaMap(raw.photoNotes);
@@ -990,7 +991,7 @@ Page({
       placeholderText: '这一张，想记住什么？',
       confirmText: '保存',
       success: (res) => {
-        if (!res.confirm) return;
+        if (this.unloaded || !res.confirm) return;
         const text = String(res.content || '').trim();
         if (text) notes[path] = text;
         else delete notes[path];
@@ -1058,7 +1059,7 @@ Page({
       confirmText: '删除',
       confirmColor: '#D92B14',
       success: (res) => {
-        if (!res.confirm) return;
+        if (this.unloaded || !res.confirm) return;
         if (isVideo) {
           const rawVideos = Array.isArray(raw.videos) ? raw.videos : [];
           const removed = rawVideos[rawIndex];
@@ -1119,13 +1120,14 @@ Page({
     const rawVisit = store.get(visit.id);
     const photoTotal = rawVisit ? photoUtil.effectivePhotos(rawVisit.photos).length : visit.photoCount;
     const videoTotal = rawVisit ? photoUtil.effectiveVideos(rawVisit.videos).length : visit.videoCount;
+    const mediaText = photoUtil.mediaCountText(photoTotal, videoTotal);
     wx.showModal({
       title: '删除这段旅程？',
-      content: '会同时删除 ' + photoTotal + ' 张照片、' + videoTotal + ' 段视频，无法恢复。',
+      content: mediaText ? '会同时删除 ' + mediaText + '，无法恢复。' : '会同时删除这段旅程，无法恢复。',
       confirmText: '删除',
       confirmColor: '#D92B14',
       success: (res) => {
-        if (!res.confirm) return;
+        if (this.unloaded || !res.confirm) return;
         const raw = store.get(visit.id);
         const removed = store.remove(visit.id);
         // 确认弹窗期间记录已不在存储里：remove 找不到记录时不会写存储，lastWriteOk 还是此前某次操作的结果，
@@ -1237,7 +1239,7 @@ Page({
       }
       wx.showModal({
         title: '保存到手机相册',
-        content: '将保存 ' + photoJobs + ' 张照片、' + videoJobs + ' 段视频。' +
+        content: '将保存 ' + photoUtil.mediaCountText(photoJobs, videoJobs) + '。' +
           (missingText ? '另有 ' + missingText + '的文件不在本机，将跳过。' : ''),
       confirmText: '保存',
       success: (res) => {

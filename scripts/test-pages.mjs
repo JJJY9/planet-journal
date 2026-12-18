@@ -148,10 +148,18 @@ check('malformed percent escape falls back to raw visitId',
   JSON.stringify({ appendMode: malformedPage.data.appendMode, place: malformedPage.data.place }));
 
 const unknownPage = instantiate(addConfig);
+const unknownVisitsBefore = (storage[store.KEY] || []).length;
 unknownPage.onLoad({ visitId: encodeURIComponent('不存在') });
-check('unknown visitId stays in new journey mode',
-  unknownPage.data.appendMode === false && unknownPage.data.place === '',
-  JSON.stringify({ appendMode: unknownPage.data.appendMode, place: unknownPage.data.place }));
+unknownPage.setData({ place: '幽灵城市' });
+unknownPage.save();
+const unknownSaveToast = toasts[toasts.length - 1];
+check('unknown visitId reports missing visit and never creates a new journey',
+  unknownPage.missingAppend === true && unknownPage.data.appendMode === false &&
+    unknownSaveToast && unknownSaveToast.title === '旅程不存在' &&
+    (storage[store.KEY] || []).length === unknownVisitsBefore,
+  JSON.stringify({ missing: unknownPage.missingAppend, appendMode: unknownPage.data.appendMode,
+    toast: unknownSaveToast && unknownSaveToast.title, count: (storage[store.KEY] || []).length }));
+unknownPage.onUnload();
 
 // —— 异常日期不进入添加页日期字段：补充恢复备份带来的异常日期旅程 / ?date= 非法日期 ——
 storage[store.KEY].push({
@@ -2062,9 +2070,9 @@ const modalsBeforeOddReset = modals.length;
 oddMe.resetDemo();
 const oddResetModal = modals[modalsBeforeOddReset];
 check('me resetDemo counts non-array media as empty without NaN',
-  oddResetModal && oddResetModal.content.indexOf('0 张照片') >= 0 &&
-    oddResetModal.content.indexOf('0 段视频') >= 0 && oddResetModal.content.indexOf('NaN') < 0 &&
-    oddResetModal.content.indexOf('3 张') < 0,
+  oddResetModal && oddResetModal.content.indexOf('1 段旅程') >= 0 &&
+    oddResetModal.content.indexOf('张照片') < 0 && oddResetModal.content.indexOf('段视频') < 0 &&
+    oddResetModal.content.indexOf('NaN') < 0 && oddResetModal.content.indexOf('3 张') < 0,
   JSON.stringify(oddResetModal && oddResetModal.content));
 
 store.update('seed-cn-beijing', {
@@ -3289,7 +3297,8 @@ check('restore drops remote photo paths and keeps bundled/local media',
   JSON.stringify(restoredRemote && { photos: restoredRemote.photos, cover: restoredRemote.cover,
     thumbs: restoredRemote.photoThumbs, videos: restoredRemote.videos }));
 check('restore modal counts dropped remote photo as missing',
-  remoteModal && remoteModal.title === '备份已恢复' && remoteModal.content.indexOf('有 1 张照片、0 段视频') >= 0,
+  remoteModal && remoteModal.title === '备份已恢复' && remoteModal.content.indexOf('有 1 张照片的文件不在本机') >= 0 &&
+    remoteModal.content.indexOf('段视频') < 0,
   JSON.stringify(remoteModal && { title: remoteModal.title, content: remoteModal.content }));
 
 // —— 重复导入同一备份：旅程全被跳过时不再谎称缺失媒体「已从记录中移除」 ——
@@ -3666,6 +3675,15 @@ check('journeys search combines space separated terms with AND',
     two: journeySearch('浙江 西湖'), noteTerm: journeySearch('苏州 拙政园'),
     dateTerm: journeySearch('苏州 2025.08'), miss: journeySearch('浙江 拙政园'), spaced: journeySearch('  浙江   西湖  ')
   }));
+check('journeys search keeps spaced Chinese date terms intact next to keywords',
+  JSON.stringify(journeySearch('浙江 2025年8 月')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('浙江 2025 年 8 月')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('西湖 2025年8 月 12号')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('苏州 2025年12 月')) === JSON.stringify([]),
+  JSON.stringify({
+    spacedMonth: journeySearch('浙江 2025年8 月'), fullSpaced: journeySearch('浙江 2025 年 8 月'),
+    spacedDay: journeySearch('西湖 2025年8 月 12号'), miss: journeySearch('苏州 2025年12 月')
+  }));
 check('journeys search marks whitespace-only query as not filtering',
   (() => {
     const page = instantiate(journeysConfig);
@@ -3829,6 +3847,44 @@ check('profile save does not delete old non-avatar file when replacing avatar',
     profileLegacyAvatar.data.avatarRaw === storage[profileUtil.KEY].avatar,
   JSON.stringify({ unlinked: profileFs.unlinked, stored: storage[profileUtil.KEY] }));
 profileLegacyAvatar.onUnload();
+// 保存进行中（头像复制尚未完成）：新的头像选择、移除头像与改昵称被忽略，不会在保存完成后被清掉或覆盖
+let pendingBusyCopy = null;
+wx.getFileSystemManager = () => ({
+  mkdirSync() {},
+  accessSync() {},
+  statSync() { return { size: 0, isDirectory: false }; },
+  copyFile(opts) { pendingBusyCopy = opts; },
+  unlink(opts) { if (opts && opts.success) opts.success(); },
+  rmdirSync() {}
+});
+storage[profileUtil.KEY] = { name: '阿旅', avatar: '' };
+const profileBusy = instantiate(profileConfig);
+profileBusy.onLoad({});
+profileBusy.onChooseAvatar({ detail: { avatarUrl: '/tmp/new-avatar-busy.png' } });
+profileBusy.save();
+await new Promise((resolve) => setTimeout(resolve, 0));
+const busyBefore = { saving: profileBusy.saving, name: profileBusy.data.name, temp: profileBusy.data.avatarTemp };
+profileBusy.onChooseAvatar({ detail: { avatarUrl: '/tmp/new-avatar-busy-2.png' } });
+profileBusy.removeAvatar();
+profileBusy.onName({ detail: { value: '保存中乱改' } });
+const busyAfter = {
+  saving: profileBusy.saving,
+  name: profileBusy.data.name,
+  temp: profileBusy.data.avatarTemp,
+  removed: !!profileBusy.data.avatarRemoved,
+  avatar: profileBusy.data.avatar
+};
+if (pendingBusyCopy && pendingBusyCopy.success) pendingBusyCopy.success({});
+await new Promise((resolve) => setTimeout(resolve, 40));
+check('profile ignores avatar/name edits while saving',
+  busyBefore.saving === true && busyBefore.name === '阿旅' && busyBefore.temp === '/tmp/new-avatar-busy.png' &&
+    busyAfter.name === '阿旅' && busyAfter.temp === '/tmp/new-avatar-busy.png' && busyAfter.removed === false &&
+    busyAfter.avatar === '/tmp/new-avatar-busy.png' &&
+    storage[profileUtil.KEY].name === '阿旅' &&
+    storage[profileUtil.KEY].avatar.indexOf('local://avatar/profile/') === 0 &&
+    profileBusy.data.avatarTemp === '' && profileBusy.data.avatarRaw === storage[profileUtil.KEY].avatar,
+  JSON.stringify({ before: busyBefore, after: busyAfter, stored: storage[profileUtil.KEY] }));
+profileBusy.onUnload();
 wx.getFileSystemManager = origProfileFs;
 
 // —— 照片备注 / 缩略图映射：恢复备份带来的 __proto__ 照片路径在写备注、删除、批量删除与补充照片时不丢键 ——
@@ -4793,7 +4849,7 @@ await new Promise((resolve) => setTimeout(resolve, 30));
 const mixCityModal = modals[mixCityModals];
 const mixCitySaved = albumTestCalls.slice(mixCityCalls);
 check('city saveVisitMedia omits sample placeholders from modal and export',
-  !!mixCityPending && !!mixCityModal && mixCityModal.content === '将保存 1 张照片、0 段视频。' &&
+  !!mixCityPending && !!mixCityModal && mixCityModal.content === '将保存 1 张照片。' &&
     mixCitySaved.length === 1 && mixCitySaved[0].filePath === '/userdata/photos/real-city.jpg',
   JSON.stringify({ pending: !!mixCityPending, modal: mixCityModal && mixCityModal.content, saved: mixCitySaved.map((c) => c.filePath) }));
 if (mixCitySaved.length) mixCitySaved[mixCitySaved.length - 1].success();
@@ -4944,7 +5000,8 @@ await new Promise((resolve) => setTimeout(resolve, 30));
 const missingCityModal = modals.slice(missingCityModals).find((m) => m.title === '保存到手机相册');
 const missingCitySaved = albumTestCalls.slice(missingCityCalls);
 check('city saveVisitMedia confirm modal counts existing media and notes skipped files',
-  !!missingCityModal && missingCityModal.content.indexOf('将保存 1 张照片、0 段视频') >= 0 &&
+  !!missingCityModal && missingCityModal.content.indexOf('将保存 1 张照片。') >= 0 &&
+    missingCityModal.content.indexOf('段视频。') < 0 &&
     missingCityModal.content.indexOf('另有 1 张照片、1 段视频的文件不在本机，将跳过。') >= 0,
   JSON.stringify(missingCityModal && missingCityModal.content));
 check('city saveVisitMedia skips missing files and saves only existing media',
@@ -5603,7 +5660,7 @@ const dirtyDeleteModals = modals.length;
 dirtyVideoCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
 check('city delete confirmation counts only valid media elements',
   modals.length === dirtyDeleteModals + 1 &&
-    modals[modals.length - 1].content === '会同时删除 1 张照片、0 段视频，无法恢复。',
+    modals[modals.length - 1].content === '会同时删除 1 张照片，无法恢复。',
   JSON.stringify(modals[modals.length - 1] && modals[modals.length - 1].content));
 
 storage[store.KEY] = [{
@@ -7267,6 +7324,160 @@ check('shared calendar empty state keeps visitor mode when opening the journeys 
   sharedBadCalendar.fromShare === true && navUrls.length === sharedBadNavBefore + 1 &&
     navUrls[navUrls.length - 1] === '/pages/journeys/index?from=share',
   JSON.stringify({ fromShare: sharedBadCalendar.fromShare, url: navUrls[navUrls.length - 1] }));
+delete storage[store.KEY];
+
+// —— 媒体计数文案：数量为 0 的类别省略（重置/导出/删除确认与备份缺失提示） ——
+storage[store.KEY] = [
+  { id: 'wording-video-reset', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: [], videos: [{ src: 'local://videos/wording.mp4', thumb: '', duration: 3 }], createdAt: 1 }
+];
+const videoResetMe = instantiate(meConfig);
+videoResetMe.onShow();
+const videoResetModalsBefore = modals.length;
+videoResetMe.resetDemo();
+const videoResetModal = modals[videoResetModalsBefore];
+check('me resetDemo with video-only journey omits photo count',
+  !!videoResetModal && videoResetModal.content.indexOf('1 段旅程（含备注）、1 段视频，并恢复示例数据') >= 0 &&
+    videoResetModal.content.indexOf('张照片') < 0,
+  JSON.stringify(videoResetModal && videoResetModal.content));
+
+storage[store.KEY] = [
+  { id: 'wording-video-export', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: [], videos: [{ src: 'local://videos/wording-export.mp4', thumb: '', duration: 3 }], createdAt: 1 }
+];
+pendingPrivacy = null;
+const videoExportMe = instantiate(meConfig);
+const videoExportModalsBefore = modals.length;
+const videoExportCallsBefore = albumTestCalls.length;
+videoExportMe.exportAllMedia();
+const videoExportPending = pendingPrivacy;
+if (videoExportPending) videoExportPending.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const videoExportModal = modals.slice(videoExportModalsBefore).find((m) => m.title === '导出到手机相册');
+check('me export confirm modal omits zero-count photo kind',
+  !!videoExportPending && !!videoExportModal &&
+    videoExportModal.content.indexOf('将保存全部 1 段视频，数量较多时需要一些时间。') === 0 &&
+    videoExportModal.content.indexOf('张照片') < 0,
+  JSON.stringify({ pending: !!videoExportPending, modal: videoExportModal && videoExportModal.content }));
+const videoExportSaved = albumTestCalls.slice(videoExportCallsBefore);
+if (videoExportSaved.length) videoExportSaved[videoExportSaved.length - 1].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+check('me export releases lock after video-only export',
+  videoExportSaved.length === 1 && videoExportMe.exporting === false,
+  JSON.stringify({ calls: videoExportSaved.map((c) => c.filePath), exporting: videoExportMe.exporting }));
+
+storage[store.KEY] = [
+  { id: 'wording-del-video', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: [], videos: [{ src: 'local://videos/wording-del.mp4', thumb: '', duration: 3 }], createdAt: 1 }
+];
+const videoDeleteCity = instantiate(cityConfig);
+videoDeleteCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+videoDeleteCity.onShow();
+const videoDeleteModalsBefore = modals.length;
+videoDeleteCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
+const videoDeleteModal = modals[videoDeleteModalsBefore];
+check('city delete confirmation lists only video when there are no photos',
+  !!videoDeleteModal && videoDeleteModal.content === '会同时删除 1 段视频，无法恢复。',
+  JSON.stringify(videoDeleteModal && videoDeleteModal.content));
+
+storage[store.KEY] = [
+  { id: 'wording-del-none', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const noneDeleteCity = instantiate(cityConfig);
+noneDeleteCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+noneDeleteCity.onShow();
+const noneDeleteModalsBefore = modals.length;
+noneDeleteCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
+const noneDeleteModal = modals[noneDeleteModalsBefore];
+check('city delete confirmation with no media omits media counts',
+  !!noneDeleteModal && noneDeleteModal.content === '会同时删除这段旅程，无法恢复。',
+  JSON.stringify(noneDeleteModal && noneDeleteModal.content));
+
+const videoOnlyBackupText = JSON.stringify({
+  app: 'planet-journal', version: 1, exportedAt: '2025-01-01T00:00:00.000Z',
+  visits: [{
+    id: 'wording-backup-video', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12',
+    photos: ['/images/seed/coast.jpg'], videos: [{ src: 'https://example.com/v.mp4', thumb: '', duration: 3 }], createdAt: 1
+  }]
+});
+storage[store.KEY] = [];
+const origFsForWording = wx.getFileSystemManager;
+wx.getFileSystemManager = () => ({ readFileSync() { return videoOnlyBackupText; } });
+const videoBackupPage = instantiate(backupConfig);
+videoBackupPage.readBackup('/tmp/backup-wording-video.json');
+wx.getFileSystemManager = origFsForWording;
+const videoBackupModal = modals[modals.length - 1];
+check('backup restore missing-media notice lists only non-zero video kind',
+  !!videoBackupModal && videoBackupModal.title === '备份已恢复' &&
+    videoBackupModal.content.indexOf('有 1 段视频的文件不在本机，已从记录中移除。') >= 0 &&
+    videoBackupModal.content.indexOf('张照片的文件不在本机') < 0,
+  JSON.stringify(videoBackupModal && { title: videoBackupModal.title, content: videoBackupModal.content }));
+
+// —— 城市页批量删除同段旅程重复登记的同一路径只算选中的一张，删除仍一次清空全部重复条目 ——
+storage[store.KEY] = [
+  { id: 'dup-sel-visit', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: ['local://photos/dup-sel.jpg', 'local://photos/dup-sel.jpg'],
+    favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const dupSelCity = instantiate(cityConfig);
+dupSelCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+dupSelCity.onShow();
+dupSelCity.enterSelectMode();
+dupSelCity.toggleSelectAll();
+const dupSelModalsBefore = modals.length;
+dupSelCity.deleteSelected();
+const dupSelModal = modals[dupSelModalsBefore];
+const dupSelToast = toasts[toasts.length - 1];
+const dupSelStored = (storage[store.KEY] || [])[0];
+check('city batch delete counts a duplicated raw photo once',
+  !!dupSelModal && dupSelModal.content === '将删除 1 张照片和对应本地文件，无法恢复。' &&
+    !!dupSelToast && dupSelToast.title === '已删除 1 张' &&
+    dupSelStored && dupSelStored.photos.length === 0,
+  JSON.stringify({ modal: dupSelModal && dupSelModal.content, toast: dupSelToast,
+    photos: dupSelStored && dupSelStored.photos }));
+
+// —— 城市页删除确认弹窗在页面卸载后才回调：不再改存储、删文件或弹提示 ——
+storage[store.KEY] = [
+  { id: 'unload-del-visit', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: ['local://photos/unload-del.jpg'],
+    favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const unloadDelCity = instantiate(cityConfig);
+unloadDelCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+unloadDelCity.onShow();
+unloadDelCity.onUnload();
+const unloadDelToastsBefore = toasts.length;
+unloadDelCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
+const unloadDelStored = (storage[store.KEY] || [])[0];
+check('city deleteVisit confirm after unload does not delete or toast',
+  unloadDelStored && unloadDelStored.id === 'unload-del-visit' && unloadDelStored.photos.length === 1 &&
+    toasts.length === unloadDelToastsBefore,
+  JSON.stringify({ id: unloadDelStored && unloadDelStored.id, photos: unloadDelStored && unloadDelStored.photos,
+    toasts: toasts.slice(unloadDelToastsBefore) }));
+
+// —— 翻页手账两张照片页共用同一路径：大图预览列表去重，current 不会定位到前面重复的一项 ——
+const origPreviewForDupFlip = wx.previewImage;
+let dupFlipPreview = null;
+wx.previewImage = (opts) => { dupFlipPreview = opts; };
+storage[store.KEY] = [
+  { id: 'flip-dup-b', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-11',
+    photos: ['local://photos/flip-dup.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 },
+  { id: 'flip-dup-a', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: ['local://photos/flip-dup.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+const dupFlipBook = instantiate(flipbookConfig);
+dupFlipBook.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const dupFlipPhotos = dupFlipBook.data.pages.filter((p) => p.type === 'photo');
+dupFlipBook.previewPhotos(dupFlipPhotos[1]);
+check('flipbook preview dedupes shared photo paths so current points to the right page',
+  dupFlipPhotos.length === 2 && !!dupFlipPreview &&
+    dupFlipPreview.urls.length === 1 && dupFlipPreview.urls[0] === dupFlipPhotos[1].src &&
+    dupFlipPreview.current === dupFlipPhotos[1].src,
+  JSON.stringify({ pages: dupFlipPhotos.length, urls: dupFlipPreview && dupFlipPreview.urls,
+    current: dupFlipPreview && dupFlipPreview.current }));
+if (origPreviewForDupFlip === undefined) delete wx.previewImage;
+else wx.previewImage = origPreviewForDupFlip;
 delete storage[store.KEY];
 
 photoUtil.pathExists = origPathExistsMissing;

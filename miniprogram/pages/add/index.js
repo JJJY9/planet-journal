@@ -98,20 +98,30 @@ Page({
     let placeLocked = false;
     if (options.visitId) {
       appendVisit = store.get(decode(options.visitId));
-      if (appendVisit) {
-        // 异常存储里地点/备注可能是数字或对象：只认字符串；地点不可用时解锁输入框让用户能补填
-        if (typeof appendVisit.place === 'string') {
-          place = appendVisit.place || place;
-          placeLocked = appendVisit.place.trim() !== '';
-        }
-        // 原旅程日期异常（恢复备份带来的 abcd 等）时不预填，避免日期选择器拿到非法值
-        date = chinaUtil.validDate(appendVisit.date) || date;
-        if (typeof appendVisit.note === 'string') note = appendVisit.note;
-        const storedLon = numOrNull(appendVisit.lon);
-        const storedLat = numOrNull(appendVisit.lat);
-        if (storedLon !== null && storedLat !== null) {
-          coords = { lon: storedLon, lat: storedLat };
-        }
+      if (!appendVisit) {
+        // 打开补充页时原旅程已被删除/清空：不能退化成「点亮新旅程」让用户误存成一段新旅程，
+        // 与编辑页同一口径提示并返回
+        this.missingAppend = true;
+        wx.showToast({ title: '旅程不存在', icon: 'none' });
+        this.backTimer = setTimeout(() => {
+          this.backTimer = null;
+          if (this.unloaded) return;
+          wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/china/index' }) });
+        }, 600);
+        return;
+      }
+      // 异常存储里地点/备注可能是数字或对象：只认字符串；地点不可用时解锁输入框让用户能补填
+      if (typeof appendVisit.place === 'string') {
+        place = appendVisit.place || place;
+        placeLocked = appendVisit.place.trim() !== '';
+      }
+      // 原旅程日期异常（恢复备份带来的 abcd 等）时不预填，避免日期选择器拿到非法值
+      date = chinaUtil.validDate(appendVisit.date) || date;
+      if (typeof appendVisit.note === 'string') note = appendVisit.note;
+      const storedLon = numOrNull(appendVisit.lon);
+      const storedLat = numOrNull(appendVisit.lat);
+      if (storedLon !== null && storedLat !== null) {
+        coords = { lon: storedLon, lat: storedLat };
       }
     } else if (options.date && chinaUtil.validDate(options.date)) {
       date = chinaUtil.validDate(options.date);
@@ -393,6 +403,8 @@ Page({
   },
 
   save() {
+    // 原旅程已不存在：load 时已提示返回，等待返回期间也不允许退化成新建旅程写回
+    if (this.missingAppend) return;
     const d = this.data;
     // 补充空地点旅程时允许保持空地点：只补照片/视频，不让用户被迫编造一个地点改写原记录
     const appendVisit = this.appendVisit;

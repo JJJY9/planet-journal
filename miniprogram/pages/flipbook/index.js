@@ -628,9 +628,13 @@ Page({
 
   previewPhotos(page) {
     const urls = [];
+    // 多段旅程可能共用同一照片路径：预览列表去重，wx.previewImage 的 current 才不会定位到前面重复的那一项
+    const seen = Object.create(null);
     const pages = this.data.pages || [];
     for (let i = 0; i < pages.length; i++) {
-      if (pages[i].type === 'photo' && pages[i].src) urls.push(pages[i].src);
+      if (pages[i].type !== 'photo' || !pages[i].src || seen[pages[i].src]) continue;
+      seen[pages[i].src] = true;
+      urls.push(pages[i].src);
     }
     if (!urls.length) return;
     wx.previewImage({

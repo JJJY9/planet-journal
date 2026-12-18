@@ -337,8 +337,8 @@ Page({
       missingVideos += missingByVisit[id].videos;
     }
     if (missingPhotos || missingVideos) {
-      content += '\n\n有 ' + missingPhotos + ' 张照片、' + missingVideos +
-        ' 段视频的文件不在本机，已从记录中移除。照片和视频需要通过「导出全部媒体到手机相册」单独保存。';
+      content += '\n\n有 ' + photoUtil.mediaCountText(missingPhotos, missingVideos) +
+        '的文件不在本机，已从记录中移除。照片和视频需要通过「导出全部媒体到手机相册」单独保存。';
     }
     if (parsed.invalid) content += '\n\n另有 ' + parsed.invalid + ' 条无法识别的记录已忽略。';
     wx.showModal({

@@ -774,14 +774,19 @@ function formatBytes(bytes) {
   return (n / (1024 * 1024)).toFixed(1) + 'MB';
 }
 
-// 本机文件已丢失的媒体计数文案：「N 张照片、M 段视频」，数量为 0 的类别省略、都为 0 时返回空串
-function missingMediaText(photos, videos) {
+// 媒体计数文案：「N 张照片、M 段视频」，数量为 0 的类别省略、都为 0 时返回空串
+function mediaCountText(photos, videos) {
   const parts = [];
   const p = Math.max(0, Math.floor(Number(photos) || 0));
   const v = Math.max(0, Math.floor(Number(videos) || 0));
   if (p) parts.push(p + ' 张照片');
   if (v) parts.push(v + ' 段视频');
   return parts.join('、');
+}
+
+// 本机文件已丢失的媒体计数文案：与 mediaCountText 同格式（保留旧名调用方）
+function missingMediaText(photos, videos) {
+  return mediaCountText(photos, videos);
 }
 
 // 手机相册只接受本地文件；包内图片先复制到用户目录再导出
@@ -840,6 +845,7 @@ module.exports = {
   chooseBatchLimit,
   formatDuration,
   formatBytes,
+  mediaCountText,
   missingMediaText,
   storageUsage,
   clearAllMedia,

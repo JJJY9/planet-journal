@@ -34,6 +34,8 @@ Page({
   },
 
   onChooseAvatar(e) {
+    // 保存进行中（头像复制尚未完成）或已保存待返回：忽略新的头像选择，避免本次保存结束后把刚选的头像清掉
+    if (this.saving || this.submitted) return;
     const url = e.detail && e.detail.avatarUrl;
     if (!url) return;
     this.setData({ avatar: url, avatarTemp: url });
@@ -46,10 +48,12 @@ Page({
   },
 
   removeAvatar() {
+    if (this.saving || this.submitted) return;
     this.setData({ avatar: '', avatarTemp: '', avatarRemoved: true });
   },
 
   onName(e) {
+    if (this.saving || this.submitted) return;
     const name = e.detail.value;
     this.setData({ name: name, initial: profileUtil.initialOf(name) });
   },

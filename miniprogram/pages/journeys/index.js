@@ -37,16 +37,31 @@ function normalizeQuery(text) {
 }
 
 // 空格分隔的多个关键词按「都要命中」组合（如「杭州 西湖」「苏州 2025年8月」）；
-// 整串先按日期风格归一，保证「2025年8 月」这类日期中间带空格的中文写法仍当作一个整体
+// 整串先按日期风格归一，保证「2025年8 月」这类日期中间带空格的中文写法仍当作一个整体；
+// 混在关键词里的日期把紧跟「年/月/日/号」前的空格去掉，并尝试把相邻数字片段拼成一个日期整体
 function queryTerms(text) {
-  const raw = String(text || '').trim().toLowerCase();
+  const raw = String(text || '').trim().toLowerCase().replace(/\s+(?=[年月日号])/g, '');
   if (!raw) return [];
   const whole = normalizeQuery(raw);
   if (whole !== raw) return [whole];
   const parts = raw.split(/\s+/).filter(Boolean);
   const out = [];
   for (let i = 0; i < parts.length; i++) {
-    const term = normalizeQuery(parts[i]);
+    let term = normalizeQuery(parts[i]);
+    if (!term) continue;
+    // 日期被空格拆成多段（「2025年 8月」「2025年8月 12号」）：向后拼接最多两段，能归一成日期就整段作为一个词
+    if (/^\d{4}/.test(parts[i])) {
+      let joined = parts[i];
+      for (let j = i + 1; j < parts.length && j <= i + 2; j++) {
+        joined += parts[j];
+        const merged = normalizeQuery(joined);
+        if (merged !== joined) {
+          term = merged;
+          i = j;
+          break;
+        }
+      }
+    }
     if (term && out.indexOf(term) < 0) out.push(term);
   }
   return out;
