@@ -7456,6 +7456,74 @@ check('city deleteVisit confirm after unload does not delete or toast',
   JSON.stringify({ id: unloadDelStored && unloadDelStored.id, photos: unloadDelStored && unloadDelStored.photos,
     toasts: toasts.slice(unloadDelToastsBefore) }));
 
+// —— 媒体数量文案只列实际存在的类别：补充/编辑页与城市页摘要、翻页手账入口不出现「0 段视频」「0 张照片」 ——
+storage[store.KEY] = [
+  { id: 'video-only-kind', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: [], videos: [{ src: 'local://videos/kind.mp4', thumb: '', duration: 12 }], createdAt: 1 },
+  { id: 'mixed-kind', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-13', photos: ['local://photos/kind.jpg'],
+    videos: [{ src: 'local://videos/kind-mix.mp4', thumb: '', duration: 5 }], createdAt: 2 },
+  { id: 'photo-only-kind', countryId: '156', countryZh: '中国', place: '苏州', provinceCode: '32', prefecture: '苏州',
+    date: '2025-08-11', photos: ['local://photos/kind-photo.jpg'], videos: [], createdAt: 3 },
+  { id: 'text-only-kind', countryId: '156', countryZh: '中国', place: '南京', provinceCode: '32', prefecture: '南京',
+    date: '2025-08-10', photos: [], videos: [], createdAt: 4 }
+];
+const kindVideoAppend = instantiate(addConfig);
+kindVideoAppend.onLoad({ visitId: encodeURIComponent('video-only-kind') });
+check('append banner media text lists only video kind',
+  kindVideoAppend.data.existingMediaText === '1 段视频' && kindVideoAppend.data.existingVideoCount === 1 &&
+    kindVideoAppend.data.existingPhotoCount === 0,
+  kindVideoAppend.data.existingMediaText);
+const kindTextAppend = instantiate(addConfig);
+kindTextAppend.onLoad({ visitId: encodeURIComponent('text-only-kind') });
+check('append banner media text stays empty for text-only journey',
+  kindTextAppend.data.existingMediaText === '' && kindTextAppend.data.existingPhotoCount === 0 && kindTextAppend.data.existingVideoCount === 0,
+  kindTextAppend.data.existingMediaText);
+const kindEditPhoto = instantiate(editConfig);
+kindEditPhoto.onLoad({ visitId: 'photo-only-kind' });
+check('edit page media text omits zero video kind',
+  kindEditPhoto.data.mediaText === '1 张照片' && kindEditPhoto.data.photoCount === 1 && kindEditPhoto.data.videoCount === 0,
+  kindEditPhoto.data.mediaText);
+const kindEditVideo = instantiate(editConfig);
+kindEditVideo.onLoad({ visitId: 'video-only-kind' });
+check('edit page media text lists only video kind',
+  kindEditVideo.data.mediaText === '1 段视频' && kindEditVideo.data.videoCount === 1 && kindEditVideo.data.photoCount === 0,
+  kindEditVideo.data.mediaText);
+const kindEditText = instantiate(editConfig);
+kindEditText.onLoad({ visitId: 'text-only-kind' });
+check('edit page media text stays empty for text-only journey', kindEditText.data.mediaText === '', kindEditText.data.mediaText);
+const kindCityVideo = instantiate(cityConfig);
+kindCityVideo.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+kindCityVideo.onShow();
+check('city header and flipbook media text omit zero photo kind',
+  kindCityVideo.data.mediaText === '1 张照片、2 段视频' && kindCityVideo.data.shownMediaText === '1 张照片、2 段视频',
+  JSON.stringify({ mediaText: kindCityVideo.data.mediaText, shownMediaText: kindCityVideo.data.shownMediaText }));
+const kindCityPhoto = instantiate(cityConfig);
+kindCityPhoto.onLoad({ countryId: '156', place: '苏州', countryZh: '中国', provinceCode: '32' });
+kindCityPhoto.onShow();
+check('city header media text lists only photo kind',
+  kindCityPhoto.data.mediaText === '1 张照片' && kindCityPhoto.data.shownMediaText === '1 张照片',
+  JSON.stringify({ mediaText: kindCityPhoto.data.mediaText, shownMediaText: kindCityPhoto.data.shownMediaText }));
+const kindCityText = instantiate(cityConfig);
+kindCityText.onLoad({ countryId: '156', place: '南京', countryZh: '中国', provinceCode: '32' });
+kindCityText.onShow();
+check('city header media text stays empty for text-only journey',
+  kindCityText.data.mediaText === '' && kindCityText.data.shownMediaText === '' &&
+    kindCityText.data.visits.length === 1 && kindCityText.data.totalPhotos === 0 && kindCityText.data.totalVideos === 0,
+  JSON.stringify({ mediaText: kindCityText.data.mediaText, shownMediaText: kindCityText.data.shownMediaText }));
+const kindCityVideoOnly = instantiate(cityConfig);
+storage[store.KEY] = [
+  { id: 'video-only-kind', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: [], videos: [{ src: 'local://videos/kind.mp4', thumb: '', duration: 12 }], createdAt: 1 }
+];
+kindCityVideoOnly.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+kindCityVideoOnly.onShow();
+check('city header and flipbook media text list only video kind',
+  kindCityVideoOnly.data.mediaText === '1 段视频' && kindCityVideoOnly.data.shownMediaText === '1 段视频' &&
+    kindCityVideoOnly.data.totalPhotos === 0 && kindCityVideoOnly.data.totalVideos === 1,
+  JSON.stringify({ mediaText: kindCityVideoOnly.data.mediaText, shownMediaText: kindCityVideoOnly.data.shownMediaText }));
+delete storage[store.KEY];
+
 // —— 翻页手账两张照片页共用同一路径：大图预览列表去重，current 不会定位到前面重复的一项 ——
 const origPreviewForDupFlip = wx.previewImage;
 let dupFlipPreview = null;

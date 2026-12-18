@@ -1,7 +1,7 @@
 <view class="page-paper">
   <view class="intro">
     <view class="intro-title">编辑这段旅程</view>
-    <view class="intro-sub"><text wx:if="{{region}}">{{region}} · </text>{{photoCount}} 张照片 · {{videoCount}} 段视频</view>
+    <view class="intro-sub"><text wx:if="{{region}}">{{region}} · </text>{{mediaText || '还没有照片或视频'}}</view>
   </view>
 
   <view class="card" wx:if="{{loaded}}">

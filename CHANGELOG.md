@@ -4,6 +4,13 @@
 
 ## 未发布
 
+- 补充/编辑页与翻页手账、城市页、全部旅程、书架的媒体数量文案只列实际存在的类别（`pages/add`、`pages/edit`、`utils/flipbook`、`pages/flipbook`、`packageCity/pages/city`、`pages/journeys`、`pages/books`）：
+  - 补充旅程（`pages/add`）横幅此前固定写「原旅程已有 X 张照片、Y 段视频」，只有照片的旅程会出现「0 段视频」；现在按非零类别生成 `existingMediaText`（「原旅程已有 1 张照片，本次添加会追加到原旅程。」），纯文字旅程改为「原旅程还没有照片或视频，本次添加会追加到原旅程。」；照片/视频分项提示在原有数量为 0 时不再写「已有 0 张照片 / 0 段视频」。
+  - 编辑旅程（`pages/edit`）副标题此前固定写「X 张照片 · Y 段视频」，纯文字旅程显示「0 张照片 · 0 段视频」；现在只列实际类别（`mediaText`，复用 `photoUtil.mediaCountText`），都没有时显示「还没有照片或视频」。
+  - 翻页手账（`utils/flipbook.js`）封面与结束页新增 `mediaText`，只有视频的小书不再显示「0 张照片 · N 段视频」；`pages/flipbook` 模板改用该字段，封面与结束页口径一致。
+  - 城市页（`packageCity/pages/city`）头部摘要、翻页手账入口文案与读屏标签改为按实际类别生成（`shownMediaText` / `mediaText`），只有视频的相册不再出现「0 张照片」；全部旅程（`pages/journeys`）摘要与「我的小书」卡片读屏标签同样只列非零类别。
+  - 测试：`scripts/test-flipbook.mjs` 补 4 条（纯照片/纯视频/混合/空书的 `mediaText`），`scripts/test-pages.mjs` 补 9 条（补充横幅、编辑页副标题、城市页摘要在纯视频/纯照片/纯文字/混合旅程下的 `mediaText`），`scripts/test-templates.mjs` 补 6 条模板守卫（上述文案只按非零类别渲染）。
+
 - 补充旅程页打开已不存在的旅程不再退化成新建旅程，全部旅程空格日期搜索、城市页批量删除与卸载回调、翻页手账预览与读屏修正（`pages/add`、`pages/journeys`、`packageCity/pages/city`、`pages/flipbook`）：
   - 添加/补充页（`pages/add`）带 `visitId` 打开时原旅程已不存在，此前会静默退化成「点亮新旅程」空白表单，用户填写后保存会新建一段无关旅程；现在与编辑页同口径提示「旅程不存在」并自动返回，返回前也不允许保存成新旅程。
   - 全部旅程搜索（`pages/journeys`）混在关键词里的中文日期被空格拆开时（「浙江 2025年8 月」「西湖 2025 年 8 月 12号」）此前会多拆出「年」「月」等匹配不到的词而搜不到；现在去掉紧邻「年/月/日/号」前的空格，并把相邻片段的日期拼成整体归一后再参与 AND 匹配。

@@ -24,6 +24,7 @@ Page({
     region: '',
     photoCount: 0,
     videoCount: 0,
+    mediaText: '',
     loaded: false
   },
 
@@ -57,6 +58,7 @@ Page({
       region: province ? province.name : textOf(visit.countryZh),
       photoCount: photoCount,
       videoCount: videoCount,
+      mediaText: photoUtil.mediaCountText(photoCount, videoCount),
       loaded: true
     });
     wx.setNavigationBarTitle({ title: '编辑旅程' });

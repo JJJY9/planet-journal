@@ -32,7 +32,7 @@
 
   <view class="book-grid" wx:if="{{books.length}}">
     <view class="book-card" wx:for="{{books}}" wx:key="key" data-index="{{index}}" bindtap="openBook" aria-role="button"
-      aria-label="{{item.name}}，{{item.provinceName}}{{item.dateRange ? '，' + item.dateRange : ''}}，{{item.photoCount}} 张照片，{{item.videoCount}} 段视频">
+      aria-label="{{item.name}}，{{item.provinceName}}{{item.dateRange ? '，' + item.dateRange : ''}}{{item.photoCount ? '，' + item.photoCount + ' 张照片' : ''}}{{item.videoCount ? '，' + item.videoCount + ' 段视频' : ''}}">
       <view class="book-cover">
         <image class="book-image" wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" lazy-load="{{true}}" />
         <view class="book-placeholder" wx:else>✦</view>

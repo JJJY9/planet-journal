@@ -401,5 +401,34 @@ check('journeys trip list uses unique item key', journeysTpl.indexOf('wx:for-ite
 const cityTpl = fs.readFileSync(path.join(ROOT, 'packageCity/pages/city/index.wxml'), 'utf8');
 check('city visit list uses unique item key', cityTpl.indexOf('wx:for-item="visit" wx:for-index="vi" wx:key="key"') >= 0);
 
+// 媒体数量文案只列实际存在的类别：补充横幅 / 编辑页副标题 / 翻页手账书封与结束页 / 城市页摘要与翻页手账入口 /
+// 全部旅程摘要 / 小书读屏标签不再固定输出「0 张照片」「0 段视频」
+const addTpl = fs.readFileSync(path.join(ROOT, 'pages/add/index.wxml'), 'utf8');
+check('add append banner uses media text with empty fallback',
+  addTpl.indexOf("existingMediaText ? '原旅程已有 ' + existingMediaText + '，本次添加会追加到原旅程。' : '原旅程还没有照片或视频，本次添加会追加到原旅程。'") >= 0 &&
+    addTpl.indexOf('原旅程已有 {{existingPhotoCount}} 张照片、{{existingVideoCount}} 段视频') < 0 &&
+    addTpl.indexOf("existingPhotoCount ? '已有 ' + existingPhotoCount + ' 张照片 · ' : ''") >= 0 &&
+    addTpl.indexOf("existingVideoCount ? '已有 ' + existingVideoCount + ' 段视频 · ' : ''") >= 0);
+const editTpl = fs.readFileSync(path.join(ROOT, 'pages/edit/index.wxml'), 'utf8');
+check('edit subtitle uses media text with empty fallback',
+  editTpl.indexOf("{{mediaText || '还没有照片或视频'}}") >= 0 &&
+    editTpl.indexOf('{{photoCount}} 张照片 · {{videoCount}} 段视频') < 0);
+const flipTpl = fs.readFileSync(path.join(ROOT, 'pages/flipbook/index.wxml'), 'utf8');
+check('flipbook cover and end pages use media text',
+  flipTpl.indexOf('<view class="cover-meta">{{page.mediaText}}</view>') >= 0 &&
+    flipTpl.indexOf('{{page.dateRange}} · </text>{{page.mediaText}}</view>') >= 0 &&
+    flipTpl.indexOf('{{page.photoCount}} 张照片') < 0);
+check('city summary and flipbook entry use media text',
+  cityTpl.indexOf("{{visits.length}} 段旅程{{shownMediaText ? ' · ' + shownMediaText : ''}}") >= 0 &&
+    cityTpl.indexOf('aria-label="打开 {{place}} 的翻页手账，{{mediaText}}"') >= 0 &&
+    cityTpl.indexOf('<view class="flip-sub">把 {{place}} 的 {{mediaText}}，翻成一本小书</view>') >= 0 &&
+    cityTpl.indexOf('{{shownPhotos}} 张照片') < 0);
+check('journeys summary omits zero media kinds',
+  journeysTpl.indexOf("{{total}} 段旅程{{totalPhotos ? ' · ' + totalPhotos + ' 张照片' : ''}}{{totalVideos ? ' · ' + totalVideos + ' 段视频' : ''}}") >= 0);
+const booksTpl = fs.readFileSync(path.join(ROOT, 'pages/books/index.wxml'), 'utf8');
+check('books aria label omits zero media kinds',
+  booksTpl.indexOf("{{item.photoCount ? '，' + item.photoCount + ' 张照片' : ''}}{{item.videoCount ? '，' + item.videoCount + ' 段视频' : ''}}") >= 0 &&
+    booksTpl.indexOf('，{{item.photoCount}} 张照片，{{item.videoCount}} 段视频') < 0);
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
