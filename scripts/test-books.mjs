@@ -129,6 +129,12 @@ check('cover set/get', bookCover.set('22|北京', 'a.jpg') && bookCover.get('22|
 check('cover clear', bookCover.set('22|北京', '') && bookCover.get('22|北京') === '');
 check('cover clear removes all overrides', bookCover.set('22|北京', 'a.jpg') && bookCover.set('year|2025', 'y.jpg') &&
   bookCover.clear() === true && bookCover.get('22|北京') === '' && bookCover.get('year|2025') === '');
+// 异常存储里封面表是数组：不能当作封面表往数组上写字符串键（序列化后会丢失），应重置为普通对象
+memory['pj_book_covers_v1'] = [];
+check('cover storage as array is reset to an object',
+  bookCover.get('22|北京') === '' && bookCover.set('22|北京', 'a.jpg') === true &&
+    bookCover.get('22|北京') === 'a.jpg' && !Array.isArray(memory['pj_book_covers_v1']),
+  JSON.stringify(memory['pj_book_covers_v1']));
 
 // —— 清除示例时剩余旅程没有有效媒体不形成小书：示例书的旧封面照常清掉，有媒体的用户旅程仍保住封面 ——
 const pruneRemovedVisit = { id: 'pr-1', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '11', prefecture: '杭州', date: '2025-01-01', photos: ['local://photos/pa.jpg'], videos: [] };
