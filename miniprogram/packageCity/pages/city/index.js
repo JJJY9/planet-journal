@@ -1114,14 +1114,16 @@ Page({
         if (!res.confirm) return;
         const raw = store.get(visit.id);
         const removed = store.remove(visit.id);
-        if (!store.lastWriteOk()) {
-          this.persistError();
-          return;
-        }
+        // 确认弹窗期间记录已不在存储里：remove 找不到记录时不会写存储，lastWriteOk 还是此前某次操作的结果，
+        // 先判断是否真的删到了记录，再判断写入结果，避免旧的写入失败状态盖住「旅程已不存在」
         if (!removed) {
           // 确认弹窗期间记录已不在存储里：不能当作删除成功
           this.load();
           wx.showToast({ title: '旅程已不存在', icon: 'none' });
+          return;
+        }
+        if (!store.lastWriteOk()) {
+          this.persistError();
           return;
         }
         // 清理整段旅程的本地媒体：仍被其他旅程共用的文件会保留，非数组的异常字段也尽量回收

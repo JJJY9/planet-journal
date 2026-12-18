@@ -58,6 +58,7 @@
     <view class="empty-title">{{guest ? '朋友分享了 TA 的旅行日历' : (tripCount ? '旅程还没有有效日期' : '日历还是空的')}}</view>
     <view class="empty-sub">{{guest ? '旅程和照片只保存在分享者自己的手机里。记录一次出发，你的日历就会亮起来。' : (tripCount ? '本机有 ' + tripCount + ' 段旅程没有可用的出发日期，在全部旅程里编辑日期后就能按天回看。' : '从一次出发开始，日期会慢慢亮起来。')}}</view>
     <view class="empty-btn" bindtap="goAdd" aria-role="button">＋ 点亮新旅程</view>
+    <view class="empty-btn ghost" wx:if="{{tripCount}}" bindtap="openJourneys" aria-role="button" aria-label="查看全部旅程并补上出行日期">查看全部旅程</view>
   </view>
 
   <view class="motto">出发的日子，都值得被圈出来。</view>

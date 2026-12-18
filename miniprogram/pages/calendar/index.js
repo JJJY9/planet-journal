@@ -209,6 +209,14 @@ Page({
     });
   },
 
+  // 有旅程但都没有有效日期时的空态引导：去全部旅程里给这些旅程补日期
+  openJourneys() {
+    wx.navigateTo({
+      url: '/pages/journeys/index' + (this.fromShare ? '?from=share' : ''),
+      fail: () => wx.showToast({ title: '旅程列表暂时不可用', icon: 'none' })
+    });
+  },
+
   onShareAppMessage() {
     return {
       title: '旅行日历 · 点亮出发的日子',
