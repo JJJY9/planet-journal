@@ -478,10 +478,16 @@ zeroIdJourneys.editTrip({ currentTarget: { dataset: { id: 0 } } });
 check('journeys edit opens edit page for numeric id 0',
   navUrls.length === zeroNavBefore + 1 && navUrls[navUrls.length - 1] === '/pages/edit/index?visitId=0',
   navUrls[navUrls.length - 1]);
+const emptyIdToastsBefore = toasts.length;
 zeroIdJourneys.editTrip({ currentTarget: { dataset: { id: '' } } });
 zeroIdJourneys.editTrip({ currentTarget: { dataset: {} } });
+zeroIdJourneys.editTrip({ currentTarget: { dataset: { id: { bad: 1 } } } });
 check('journeys edit ignores empty dataset id',
   navUrls.length === zeroNavBefore + 1, navUrls[navUrls.length - 1]);
+check('journeys edit with missing or dirty id shows a toast instead of doing nothing',
+  toasts.length === emptyIdToastsBefore + 3 &&
+    toasts.slice(emptyIdToastsBefore).every((t) => t.title === '这条旅程缺少编号，无法编辑' && t.icon === 'none'),
+  JSON.stringify(toasts.slice(emptyIdToastsBefore)));
 
 // 全部旅程搜索：单张照片备注也能搜到所在旅程；异常 photoNotes（数组/非字符串）不混入搜索文本
 storage[store.KEY] = [
@@ -671,10 +677,20 @@ const flipTrim = instantiate(flipbookConfig);
 flipTrim.onLoad({ countryId: '392', place: encodeURIComponent(' 东京 '), countryZh: encodeURIComponent('日本') });
 const trimLastBook = storage['pj_last_book_v1'];
 check('flipbook trims padded place in display and resume path',
-  flipTrim.data.place === '东京' &&
+  flipTrim.data.place === '东京' && flipTrim.data.pages[1] && flipTrim.data.pages[1].place === '东京' &&
     trimLastBook && trimLastBook.path.indexOf('place=' + encodeURIComponent('东京')) >= 0 &&
     trimLastBook.path.indexOf(encodeURIComponent(' 东京 ')) < 0,
-  JSON.stringify({ place: flipTrim.data.place, path: trimLastBook && trimLastBook.path }));
+  JSON.stringify({ place: flipTrim.data.place, pagePlace: flipTrim.data.pages[1] && flipTrim.data.pages[1].place,
+    path: trimLastBook && trimLastBook.path }));
+// 纯空白地点：书页地名与封面/结束页同口径回退「旅行手账」，不再在照片页标题渲染空白
+storage[store.KEY] = [
+  { id: 'blank-place-page', countryId: '156', countryZh: '中国', place: '   ', date: '2025-05-03', note: '', photos: ['local://photos/blank-place.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const flipBlankPlace = instantiate(flipbookConfig);
+flipBlankPlace.onLoad({ countryId: '156', place: '', countryZh: encodeURIComponent('中国') });
+check('flipbook photo pages fall back to book place when visit place is whitespace',
+  flipBlankPlace.data.pages.length === 3 && flipBlankPlace.data.pages[1].place === '旅行手账',
+  JSON.stringify(flipBlankPlace.data.pages.map((p) => p.place)));
 
 // 分享/深链里写着过期或错写的省份编码时，与城市页一致以地名解析结果为准，不能把有照片的小书过滤成空书
 storage[store.KEY] = [
@@ -1016,6 +1032,30 @@ photoUtil.pathExists = origPathExistsPoster;
 check('poster skips missing local photos and backfills with available ones',
   JSON.stringify(posterMissing.photoUrls) === JSON.stringify(['/userdata/photos/kept.jpg', '/userdata/photos/kept2.jpg']),
   JSON.stringify(posterMissing.photoUrls));
+// 精选里混有丢失文件时不能先按 3 张截断：丢失的精选占满名额会把仍在的精选挤出海报
+storage[store.KEY] = [
+  {
+    id: 'poster-fav-missing', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-06-02',
+    photos: ['local://photos/gone1.jpg', 'local://photos/gone2.jpg', 'local://photos/gone3.jpg',
+      'local://photos/live1.jpg', 'local://photos/live2.jpg', 'local://photos/live3.jpg'],
+    favorites: ['local://photos/gone1.jpg', 'local://photos/gone2.jpg', 'local://photos/gone3.jpg'],
+    photoThumbs: {}, videos: [], createdAt: 2
+  },
+  {
+    id: 'poster-fav-live', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-06-01',
+    photos: ['local://photos/live-fav.jpg'], favorites: ['local://photos/live-fav.jpg'],
+    photoThumbs: {}, videos: [], createdAt: 1
+  }
+];
+const origPathExistsPosterFav = photoUtil.pathExists;
+photoUtil.pathExists = (p) => p.indexOf('gone') < 0;
+const posterFavMissing = instantiate(posterConfig);
+posterFavMissing.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02' });
+photoUtil.pathExists = origPathExistsPosterFav;
+check('poster missing favorites do not crowd out existing favorites',
+  JSON.stringify(posterFavMissing.photoUrls) ===
+    JSON.stringify(['/userdata/photos/live-fav.jpg', '/userdata/photos/live1.jpg', '/userdata/photos/live2.jpg']),
+  JSON.stringify(posterFavMissing.photoUrls));
 
 // —— 访客从分享打开城市页/翻页手账/海报：只读本机已存数据，不在对方设备播种示例 ——
 delete storage[store.KEY];
@@ -1077,6 +1117,16 @@ check('edit page saves dirty stored record without crashing',
   !editDirtyThrew && editDirtySaved && editDirtySaved.place === '成都' && editDirtySaved.note === '火锅',
   JSON.stringify({ threw: editDirtyThrew, saved: editDirtySaved && { place: editDirtySaved.place, note: editDirtySaved.note } }));
 editDirty.onUnload();
+// 编辑页副标题：境外旅程的国家名为纯空白时按缺失处理，不渲染孤立的「 · 」
+storage[store.KEY] = [
+  { id: 'edit-ws-country', countryId: '392', countryZh: '   ', place: '京都', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const editBlankCountry = instantiate(editConfig);
+editBlankCountry.onLoad({ visitId: 'edit-ws-country' });
+check('edit page treats whitespace-only countryZh as missing region',
+  editBlankCountry.data.region === '',
+  JSON.stringify({ region: editBlankCountry.data.region }));
+editBlankCountry.onUnload();
 
 // —— 恢复备份带来的原型键照片路径：备注/缩略图查表不能命中 Object 原型 ——
 storage[store.KEY] = [
@@ -1940,6 +1990,59 @@ check('append mode saves cleaned place/note and arrays for abnormal media fields
     oddStored.photos.length === 0 && oddStored.videos.length === 0,
   JSON.stringify(oddStored));
 oddAppend.onUnload();
+// 异常地点（数字）的旧旅程在补充模式下按「地点不可用」解锁输入框，保持空地点只补内容应能保存（与编辑页 originalBlank 同口径）
+storage[store.KEY] = [
+  { id: 'dirty-place-append', countryId: '156', countryZh: '中国', place: 123, date: '2024-06-01', note: '', photos: [], videos: [], createdAt: 9 }
+];
+const dirtyPlaceAppend = instantiate(addConfig);
+dirtyPlaceAppend.onLoad({ visitId: 'dirty-place-append' });
+dirtyPlaceAppend.setData({ note: '补写一句' });
+const toastsBeforeDirtyPlace = toasts.length;
+dirtyPlaceAppend.save();
+const dirtyPlaceToasts = toasts.slice(toastsBeforeDirtyPlace);
+const dirtyPlaceStored = (storage[store.KEY] || []).find((v) => v.id === 'dirty-place-append');
+check('append mode allows keeping empty place for non-string stored place',
+  dirtyPlaceToasts.every((t) => t.title !== '填一下城市或地点') &&
+    dirtyPlaceToasts.some((t) => t.title === '补充成功') &&
+    dirtyPlaceStored && dirtyPlaceStored.place === '' && dirtyPlaceStored.note === '补写一句',
+  JSON.stringify({ toasts: dirtyPlaceToasts, stored: dirtyPlaceStored }));
+dirtyPlaceAppend.onUnload();
+// 补充境外旧旅程：国家名去掉首尾空白，缺中文名时按英文名 → 未知国家回退，不能显示成本页默认的「中国」
+storage[store.KEY] = [
+  { id: 'app-foreign-blank-zh', countryId: '392', countryZh: '   ', countryEn: 'Japan', place: '京都', date: '2024-04-01', note: '', photos: [], videos: [], createdAt: 1 },
+  { id: 'app-foreign-pad-zh', countryId: '392', countryZh: ' 日本 ', place: '东京', date: '2024-04-02', note: '', photos: [], videos: [], createdAt: 2 },
+  { id: 'app-foreign-unknown', countryId: '392', countryZh: {}, place: '某地', date: '2024-04-03', note: '', photos: [], videos: [], createdAt: 3 },
+  { id: 'app-domestic-blank-zh', countryId: '156', countryZh: '   ', place: '杭州', date: '2024-04-04', note: '', photos: [], videos: [], createdAt: 4 }
+];
+const appForeignBlank = instantiate(addConfig);
+appForeignBlank.onLoad({ visitId: 'app-foreign-blank-zh' });
+const appForeignPad = instantiate(addConfig);
+appForeignPad.onLoad({ visitId: 'app-foreign-pad-zh' });
+const appForeignUnknown = instantiate(addConfig);
+appForeignUnknown.onLoad({ visitId: 'app-foreign-unknown' });
+const appDomesticBlank = instantiate(addConfig);
+appDomesticBlank.onLoad({ visitId: 'app-domestic-blank-zh' });
+check('append mode shows trimmed/fallback country label for legacy foreign visits',
+  appForeignBlank.data.countryLabel === 'Japan' && appForeignPad.data.countryLabel === '日本' &&
+    appForeignUnknown.data.countryLabel === '未知国家' && appDomesticBlank.data.countryLabel === '中国',
+  JSON.stringify([appForeignBlank.data.countryLabel, appForeignPad.data.countryLabel,
+    appForeignUnknown.data.countryLabel, appDomesticBlank.data.countryLabel]));
+[appForeignBlank, appForeignPad, appForeignUnknown, appDomesticBlank].forEach((p) => p.onUnload());
+// 补充境外遗留旅程时把解锁的地点框改成另一个地名：旧坐标不再可信，与编辑页同口径清空
+storage[store.KEY] = [
+  { id: 'foreign-blank-place', countryId: '392', countryZh: '日本', place: '', date: '2024-04-01', note: '', lon: 135.7681, lat: 35.0116, provinceCode: '', prefecture: '', photos: [], videos: [], createdAt: 1 }
+];
+const foreignPlaceAppend = instantiate(addConfig);
+foreignPlaceAppend.onLoad({ visitId: 'foreign-blank-place' });
+foreignPlaceAppend.setData({ place: '大阪' });
+foreignPlaceAppend.save();
+const foreignPlaceStored = (storage[store.KEY] || []).find((v) => v.id === 'foreign-blank-place');
+check('append mode clears stale coordinates when a foreign visit changes to a different place',
+  foreignPlaceAppend.data.placeLocked === false &&
+    foreignPlaceStored && foreignPlaceStored.place === '大阪' &&
+    foreignPlaceStored.lon === null && foreignPlaceStored.lat === null,
+  JSON.stringify(foreignPlaceStored));
+foreignPlaceAppend.onUnload();
 storage[store.KEY] = [
   { id: 'locked-append', countryId: '156', countryZh: '中国', place: '杭州', date: '2024-06-01', note: '', photos: [], videos: [], createdAt: 9 }
 ];
@@ -2672,6 +2775,30 @@ check('poster waiters all receive the shared export result',
   pendingPreviews.length === 2 && pendingPreviews.every((p) => p.urls[0] === 'shared-poster.jpg') &&
     pendingWaitPoster.data.posterPath === 'shared-poster.jpg',
   JSON.stringify({ previews: pendingPreviews.length, data: pendingWaitPoster.data.posterPath }));
+// —— 导出进行中再次预览只排队等待，不再并发第二次画布导出 ——
+const doubleExportCalls = [];
+wx.canvasToTempFilePath = (opts) => { doubleExportCalls.push(opts); };
+const doublePreviews = [];
+wx.previewImage = (opts) => { doublePreviews.push(opts); };
+const doubleExportPoster = instantiate(posterConfig);
+doubleExportPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+doubleExportPoster.canvas = {};
+doubleExportPoster.ctx = fakeCtx;
+doubleExportPoster.width = 375;
+doubleExportPoster.height = 600;
+doubleExportPoster.dpr = 2;
+doubleExportPoster.images = [];
+doubleExportPoster.previewPoster();
+doubleExportPoster.previewPoster();
+check('poster concurrent previews share one in-flight export',
+  doubleExportCalls.length === 1 && doublePreviews.length === 0 && (doubleExportPoster.exportWaiters || []).length === 2,
+  JSON.stringify({ calls: doubleExportCalls.length, previews: doublePreviews.length,
+    waiters: (doubleExportPoster.exportWaiters || []).length }));
+doubleExportCalls.pop().success({ tempFilePath: 'single-export.jpg' });
+check('poster queued previews receive the single export result',
+  doublePreviews.length === 2 && doublePreviews.every((p) => p.urls[0] === 'single-export.jpg'),
+  JSON.stringify(doublePreviews.map((p) => p.urls[0])));
+doubleExportPoster.onUnload();
 delete wx.canvasToTempFilePath;
 delete wx.previewImage;
 
@@ -2726,6 +2853,22 @@ check('poster canvas wait gives up with failure toast after retry limit',
   toasts.length === giveUpToastBefore + 1 && toasts[toasts.length - 1].title === '海报生成失败，请稍后重试' &&
     !giveUpPoster.retryTimer && (giveUpPoster.exportWaiters || []).length === 0,
   JSON.stringify({ toast: toasts[toasts.length - 1] && toasts[toasts.length - 1].title, toasts: toasts.length - giveUpToastBefore }));
+// —— 画布节点一直拿不到时初始化重试有上限，不再每 120ms 空转到页面卸载 ——
+wx.createSelectorQuery = () => ({
+  in() { return this; },
+  select() { return this; },
+  fields() { return this; },
+  exec(cb) { cb([null]); }
+});
+const initCapPoster = instantiate(posterConfig);
+initCapPoster.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+initCapPoster.initRetry = 49;
+initCapPoster.initCanvas();
+check('poster canvas init retry stops at limit instead of looping forever',
+  initCapPoster.initRetry === 50 && !initCapPoster.initTimer,
+  JSON.stringify({ retry: initCapPoster.initRetry, timer: !!initCapPoster.initTimer }));
+if (initCapPoster.initTimer) clearTimeout(initCapPoster.initTimer);
+delete wx.createSelectorQuery;
 delete wx.canvasToTempFilePath;
 delete wx.previewImage;
 delete wx.saveImageToPhotosAlbum;

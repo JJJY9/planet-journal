@@ -373,8 +373,13 @@ Page({
       return;
     }
     const id = e.currentTarget.dataset.id;
-    // 异常存储里旅程 id 可能是数字 0：不能用 !id 拦截
-    if (id === '' || id === undefined || id === null) return;
+    // 异常存储里旅程 id 可能是数字 0：不能用 !id 拦截；
+    // 缺编号或对象/数组等脏编号无法按 id 打开编辑页，与城市页同一口径提示而不是静默无反应
+    const usable = (typeof id === 'string' && id !== '') || (typeof id === 'number' && isFinite(id));
+    if (!usable) {
+      wx.showToast({ title: '这条旅程缺少编号，无法编辑', icon: 'none' });
+      return;
+    }
     wx.navigateTo({
       url: '/pages/edit/index?visitId=' + encodeURIComponent(String(id)),
       fail: () => wx.showToast({ title: '编辑页打开失败', icon: 'none' })

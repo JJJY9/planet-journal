@@ -140,7 +140,9 @@ function pickPhotos(visits, limit) {
     seen[src] = true;
     out.push(src);
   };
-  const favorites = favoriteUtil.pick(visits, limit);
+  // 精选里可能混有本机已丢失的文件：不能先按 limit 截断再过滤，否则丢失的精选占满名额，
+  // 后面仍在的精选永远进不了海报；这里取全部精选，由 push 按 pathExists 过滤并按 limit 截取
+  const favorites = favoriteUtil.pick(visits, Infinity);
   for (let i = 0; i < visits.length && out.length < limit; i++) {
     if (visits[i] && visits[i].cover) push(visits[i].cover);
   }
@@ -561,9 +563,13 @@ Page({
       if (this.unloaded) return;
       const item = res && res[0];
       if (!item || !item.node || !item.width) {
-        this.initTimer = setTimeout(() => this.initCanvas(), 120);
+        // 与导出重试同一上限：画布节点一直拿不到时停止轮询，不再每 120ms 空转到页面卸载
+        this.initRetry = (this.initRetry || 0) + 1;
+        this.initTimer = null;
+        if (this.initRetry < 50) this.initTimer = setTimeout(() => this.initCanvas(), 120);
         return;
       }
+      this.initRetry = 0;
       let dpr = 2;
       try {
         const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
@@ -907,6 +913,10 @@ Page({
       return;
     }
     const seq = this.exportSeq || 0;
+    // 画布导出进行中时后续预览/保存只排队等待：否则连点会并发两次 canvasToTempFilePath，
+    // 回调先后触发两次预览，并让后一次结果覆盖第一次的缓存图
+    if (this.exportInFlight) return;
+    this.exportInFlight = true;
     wx.canvasToTempFilePath({
       canvas: this.canvas,
       x: 0,
@@ -916,6 +926,7 @@ Page({
       destWidth: Math.round(this.width * this.dpr),
       destHeight: Math.round(this.height * this.dpr),
       success: (res) => {
+        this.exportInFlight = false;
         // 页面已离开：旧画面的导出结果不能在新页面弹提示、调起预览或写回已卸载页面
         if (this.unloaded) return;
         if ((this.exportSeq || 0) !== seq) {
@@ -928,6 +939,7 @@ Page({
         this.flushExportWaiters(this.posterPath);
       },
       fail: () => {
+        this.exportInFlight = false;
         if (this.unloaded) return;
         if ((this.exportSeq || 0) !== seq) {
           this.exportPoster();

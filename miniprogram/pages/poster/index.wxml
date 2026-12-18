@@ -18,7 +18,8 @@
   </block>
 
   <block wx:else>
-    <canvas type="2d" id="poster" class="poster {{privacyOpen ? 'privacy-hidden' : ''}}"></canvas>
+    <canvas type="2d" id="poster" class="poster {{privacyOpen ? 'privacy-hidden' : ''}}" aria-role="img"
+      aria-label="旅行海报：{{place}}{{countryZh ? '，' + countryZh : ''}}{{dateText ? '，' + dateText : ''}}，{{photoCount}} 张照片，{{videoCount}} 段视频，{{tripCount}} 次旅程{{note ? '，' + note : ''}}"></canvas>
 
     <view class="themes" wx:if="{{!privacyOpen}}">
       <view class="theme {{theme === item.id ? 'active' : ''}}" wx:for="{{themes}}" wx:key="id"

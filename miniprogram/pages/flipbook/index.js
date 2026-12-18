@@ -239,6 +239,10 @@ Page({
     for (let i = 0; i < visits.length; i++) {
       const visit = visits[i];
       const validDate = chinaUtil.validDate(visit.date);
+      // 地点去首尾空白；纯空白地点退回书本身的地点（空地点书再由 buildPages 兜底「旅行手账」），
+      // 与封面/结束页的统一地名口径一致
+      const visitPlace = typeof visit.place === 'string' ? visit.place.trim() : '';
+      const pagePlace = visitPlace || q.place;
       const before = media.length;
       let visitCover = '';
       const ordered = favoriteUtil.order(visit);
@@ -260,7 +264,7 @@ Page({
           raw: ordered[j],
           seed: store.isSeedPhoto(ordered[j]),
           date: validDate ? flipbookUtil.dateLabel(validDate) : '',
-          place: typeof visit.place === 'string' && visit.place ? visit.place : q.place,
+          place: pagePlace,
           note: typeof visit.note === 'string' ? visit.note : '',
           visitId: visit.id || ''
         });
@@ -282,7 +286,7 @@ Page({
             ? flipbookUtil.formatDuration(video.duration)
             : '',
           date: validDate ? flipbookUtil.dateLabel(validDate) : '',
-          place: typeof visit.place === 'string' && visit.place ? visit.place : q.place,
+          place: pagePlace,
           note: typeof visit.note === 'string' ? visit.note : '',
           visitId: visit.id || ''
         });

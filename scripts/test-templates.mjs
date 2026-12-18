@@ -179,7 +179,10 @@ const requiredLabels = [
   ['components/china-map/index.wxml', "审图号 ' + reviewNumber + ' · ' + (source || '天地图')"],
   // 省份页、城市页地图来源文字必须是完整的模板表达式，读屏标签之外还要有可见的审图号标注
   ['pages/province/index.wxml', "aria-label=\"{{mapReviewNumber ? '审图号 ' + mapReviewNumber + ' · ' + mapSource : '地图边界 · 审图号待填'}}，查看地图数据说明\""],
-  ['packageCity/pages/city/index.wxml', "审图号 ' + mapReviewNumber + ' · ' + mapSource : '城市/区县边界 · 非标准地图'}}"]
+  ['packageCity/pages/city/index.wxml', "审图号 ' + mapReviewNumber + ' · ' + mapSource : '城市/区县边界 · 非标准地图'}}"],
+  // 海报内容全画在画布上：画布要有图片角色与包含地点/日期/统计/备注的读屏说明
+  ['pages/poster/index.wxml', 'aria-role="img"'],
+  ['pages/poster/index.wxml', "aria-label=\"旅行海报：{{place}}{{countryZh ? '，' + countryZh : ''}}{{dateText ? '，' + dateText : ''}}，{{photoCount}} 张照片，{{videoCount}} 段视频，{{tripCount}} 次旅程{{note ? '，' + note : ''}}\""]
 ];
 for (const pair of requiredLabels) {
   const file = path.join(ROOT, pair[0]);

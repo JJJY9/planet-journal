@@ -55,7 +55,8 @@ Page({
       place: textOf(visit.place),
       date: chinaUtil.validDate(visit.date),
       note: textOf(visit.note),
-      region: province ? province.name : textOf(visit.countryZh),
+      // 纯空白国家名按缺失处理：模板里 wx:if="{{region}}" 不能渲染出孤立的「 · 」
+      region: province ? province.name : textOf(visit.countryZh).trim(),
       photoCount: photoCount,
       videoCount: videoCount,
       mediaText: photoUtil.mediaCountText(photoCount, videoCount),

@@ -158,11 +158,20 @@ Page({
       existingVideoBytes += Number(existingVideos[i] && existingVideos[i].size) || 0;
     }
     this.existingVideoBytes = existingVideoBytes;
+    // 补充境外旧旅程时国家名按中文名 → 英文名 → 未知国家回退，不能沿用本页默认的「中国」；
+    // 首尾空白先去掉，纯空白国家名按缺失处理（与旅行统计榜单、我的小书同一口径）
+    const appendForeign = !!appendVisit && !!requestedCountry && requestedCountry !== '156' && requestedCountry !== '158';
+    let countryLabel = this.country.zh;
+    if (appendVisit) {
+      const zh = textOf(appendVisit.countryZh).trim();
+      if (appendForeign) countryLabel = zh || textOf(appendVisit.countryEn).trim() || '未知国家';
+      else countryLabel = zh || this.country.zh;
+    }
     this.setData({
       place: place || this.data.place,
       date: date,
       note: note,
-      countryLabel: appendVisit ? (textOf(appendVisit.countryZh) || this.country.zh) : this.country.zh,
+      countryLabel: countryLabel,
       originalPhoto: originalPhoto,
       originalVideo: originalVideo,
       batchLimit: photoUtil.chooseBatchLimit(),
@@ -408,9 +417,11 @@ Page({
     // 原旅程已不存在：load 时已提示返回，等待返回期间也不允许退化成新建旅程写回
     if (this.missingAppend) return;
     const d = this.data;
-    // 补充空地点旅程时允许保持空地点：只补照片/视频，不让用户被迫编造一个地点改写原记录
     const appendVisit = this.appendVisit;
-    const keepingEmptyPlace = !!(appendVisit && !String(appendVisit.place || '').trim() && !d.place.trim());
+    // 补充时允许保持空地点：只补照片/视频，不让用户被迫编造一个地点改写原记录。
+    // 原地点不是字符串的异常记录在 onLoad 里已按「地点不可用」解锁输入框，与编辑页 originalBlank 同口径视为空地点
+    const originalPlaceText = appendVisit && typeof appendVisit.place === 'string' ? appendVisit.place.trim() : '';
+    const keepingEmptyPlace = !!appendVisit && !originalPlaceText && !d.place.trim();
     if (!d.place.trim() && !keepingEmptyPlace) {
       wx.showToast({ title: '填一下城市或地点', icon: 'none' });
       return;
@@ -566,14 +577,20 @@ Page({
           });
         } else {
           // 补充模式地点输入框锁定，境外/未归类旅程也不参与中国省份归属：沿用原归属与坐标，
-          // 不能按新旅程重新解析，否则未归类的国内地点或境外遗留旅程会被清成 null
+          // 不能按新旅程重新解析，否则未归类的国内地点或境外遗留旅程会被清成 null；
+          // 例外：境外遗留旅程在解锁后的地点框改成了另一个地名（如空地点旧记录补填「大阪」），
+          // 与编辑页同口径清掉旧坐标，避免相册/小书按旧坐标把旧城市的旅程混进来
+          const oldPlace = typeof appendVisit.place === 'string' ? appendVisit.place.trim() : '';
+          const placeChanged = nextPlace !== oldPlace;
+          const samePlace = !placeChanged || (!!oldPlace && (nextPlace.indexOf(oldPlace) === 0 || oldPlace.indexOf(nextPlace) === 0));
+          const keepCoords = domestic || samePlace;
           attribution = {
             // 异常存储里的数值省码（如 33）按 codeText 转成字符串保留，不能被 textOf 丢成空串
             provinceCode: chinaUtil.codeText(appendVisit.provinceCode),
             prefecture: textOf(appendVisit.prefecture),
             // 异常存储里的坐标（NaN、脏字符串、对象）不再原样写回，只保留有限数值
-            lon: numOrNull(appendVisit.lon),
-            lat: numOrNull(appendVisit.lat)
+            lon: keepCoords ? numOrNull(appendVisit.lon) : null,
+            lat: keepCoords ? numOrNull(appendVisit.lat) : null
           };
         }
       } else {
