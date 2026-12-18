@@ -3652,6 +3652,28 @@ check('journeys search accepts Chinese year-month without day',
     JSON.stringify(journeySearch('2025年08月')) === JSON.stringify(['sq1', 'sq2', 'sq3']) &&
     JSON.stringify(journeySearch('2025年12月')) === JSON.stringify([]),
   JSON.stringify({ cnMonth: journeySearch('2025年8月'), padded: journeySearch('2025年08月'), dec: journeySearch('2025年12月') }));
+check('journeys search accepts colloquial day suffix 号',
+  JSON.stringify(journeySearch('2025年8月12号')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('2025.8.11号')) === JSON.stringify(['sq2']),
+  JSON.stringify({ cn: journeySearch('2025年8月12号'), dot: journeySearch('2025.8.11号') }));
+check('journeys search combines space separated terms with AND',
+  JSON.stringify(journeySearch('浙江 西湖')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('苏州 拙政园')) === JSON.stringify(['sq3']) &&
+    JSON.stringify(journeySearch('苏州 2025.08')) === JSON.stringify(['sq3']) &&
+    JSON.stringify(journeySearch('浙江 拙政园')) === JSON.stringify([]) &&
+    JSON.stringify(journeySearch('  浙江   西湖  ')) === JSON.stringify(['sq1']),
+  JSON.stringify({
+    two: journeySearch('浙江 西湖'), noteTerm: journeySearch('苏州 拙政园'),
+    dateTerm: journeySearch('苏州 2025.08'), miss: journeySearch('浙江 拙政园'), spaced: journeySearch('  浙江   西湖  ')
+  }));
+check('journeys search marks whitespace-only query as not filtering',
+  (() => {
+    const page = instantiate(journeysConfig);
+    page.onShow();
+    page.setData({ query: '   ' });
+    page.render();
+    return page.data.total === 3 && page.data.isFiltering === false;
+  })());
 
 // —— 精选城市数口径：区县与城市简称归到同一地级市，归属不到省份的国内地名不算城市 ——
 storage[store.KEY] = [
