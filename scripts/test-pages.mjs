@@ -6654,6 +6654,28 @@ check('city removeMedia drops all duplicate copies of a photo path and its note/
     r21DupCity.data.visits[r21DupIndex].photos.length === 1,
   JSON.stringify({ photos: r21DupSaved && r21DupSaved.photos, notes: r21DupSaved && r21DupSaved.photoNotes, thumbs: r21DupSaved && r21DupSaved.photoThumbs }));
 
+// —— 重复视频 src 删除：一次移除同旅程里重复登记的全部条目，而不是只删一条 ——
+storage[store.KEY] = [
+  { id: 'r21-vdup', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-12',
+    photos: [],
+    videos: [
+      { src: 'local://videos/r21vdup.mp4', thumb: 'local://videos/r21vdup_t.jpg', duration: 3 },
+      { src: 'local://videos/r21keep.mp4', thumb: '', duration: 4 },
+      { src: 'local://videos/r21vdup.mp4', thumb: 'local://videos/r21vdup_t2.jpg', duration: 3 }
+    ], createdAt: 1 }
+];
+const r21VDupCity = instantiate(cityConfig);
+r21VDupCity.onLoad({ countryId: '156', place: encodeURIComponent('杭州'), provinceCode: '02', prefecture: encodeURIComponent('杭州') });
+r21VDupCity.onShow();
+const r21VDupIndex = r21VDupCity.data.visits.findIndex((v) => v.id === 'r21-vdup');
+r21VDupCity.removeMedia({ currentTarget: { dataset: { vindex: r21VDupIndex, index: 0, kind: 'video' } } });
+const r21VDupSaved = (storage[store.KEY] || []).find((v) => v.id === 'r21-vdup');
+check('city removeMedia drops all duplicate videos with the same src',
+  !!r21VDupSaved && Array.isArray(r21VDupSaved.videos) && r21VDupSaved.videos.length === 1 &&
+    r21VDupSaved.videos[0].src === 'local://videos/r21keep.mp4' &&
+    r21VDupCity.data.visits[r21VDupIndex].videos.length === 1,
+  JSON.stringify({ videos: r21VDupSaved && r21VDupSaved.videos, shown: r21VDupCity.data.visits[r21VDupIndex] && r21VDupCity.data.visits[r21VDupIndex].videos.length }));
+
 // —— 城市页批量存相册：多段旅程共用同一照片路径只保存一次，确认数量不虚增 ——
 storage[store.KEY] = [
   { id: 'r21-shared-1', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州', date: '2025-08-01', photos: ['local://photos/r21shared.jpg'], videos: [], createdAt: 2 },

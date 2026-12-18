@@ -38,6 +38,17 @@ function prefectureOf(provinceCode, place) {
   return aliasMatch;
 }
 
+// 小书展示用的国家名：countryZh 去掉首尾空白后优先；缺失时国内按省份口径回退「中国」「中国台湾省」，
+// 境外优先英文国家名再退「未知国家」，不能把境外小书标成「中国」（与旅行统计榜单口径一致）
+function countryNameOf(visit, province, countryId) {
+  const zh = textOf(visit.countryZh).trim();
+  if (zh) return zh;
+  if (province) return province.countryZh || '中国';
+  if (countryId === '156') return '中国';
+  const en = textOf(visit.countryEn).trim();
+  return en || '未知国家';
+}
+
 // 单条旅程的小书归属（书名、封面键）：buildBooks 分组与 bookKeyOf 共用，保证口径一致
 function identityOf(visit) {
   const province = chinaUtil.provinceForVisit(visit);
@@ -54,7 +65,7 @@ function identityOf(visit) {
   const placeValue = pref ? pref.name : trimmedPlace;
   const name = placeValue || '旅行';
   const countryId = idText(visit.countryId) || '156';
-  const countryZh = textOf(visit.countryZh);
+  const countryZh = countryNameOf(visit, province, countryId);
   // 封面键按原始地点：空地点小书的展示名回退「旅行」，但不能和用户手填地点「旅行」的旅程合并成一本
   const key = bookCover.keyForBook(countryId, provinceCode, placeValue);
   return {
@@ -98,7 +109,7 @@ function buildBooks(visits, resolveCover, resolveBookCover) {
         provinceCode: identity.provinceCode,
         provinceName: province ? province.name : identity.countryZh,
         countryId: identity.countryId,
-        countryZh: identity.countryZh || '中国',
+        countryZh: identity.countryZh,
         lon: pref ? pref.lon : numOrNull(visit.lon),
         lat: pref ? pref.lat : numOrNull(visit.lat),
         photoCount: 0,

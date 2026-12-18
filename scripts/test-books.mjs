@@ -54,6 +54,17 @@ check('visited districts match ethnic short name', districtUtil.visitedDistricts
 check('district unrelated does not match', !districtUtil.matchesDistrict('成都', '锦江区'));
 check('visited districts prefer exact names', districtUtil.visitedDistrictsFor(['西湖区', '和田市'], ['西湖区', '和田市', '和田县']).join(',') === '西湖区,和田市');
 check('visited districts do not guess ambiguous names', districtUtil.visitedDistrictsFor(['和田'], ['和田市', '和田县']).length === 0);
+check('visited districts stay order-independent for ambiguous short names',
+  districtUtil.visitedDistrictsFor(['伊宁市', '伊宁'], ['伊宁市', '伊宁县'], '伊犁哈萨克自治州').join(',') === '伊宁市' &&
+  districtUtil.visitedDistrictsFor(['伊宁', '伊宁市'], ['伊宁市', '伊宁县'], '伊犁哈萨克自治州').join(',') === '伊宁市' &&
+  districtUtil.visitedDistrictsFor(['和田市', '和田'], ['和田市', '和田县']).join(',') === '和田市',
+  JSON.stringify([
+    districtUtil.visitedDistrictsFor(['伊宁市', '伊宁'], ['伊宁市', '伊宁县'], '伊犁哈萨克自治州'),
+    districtUtil.visitedDistrictsFor(['伊宁', '伊宁市'], ['伊宁市', '伊宁县'], '伊犁哈萨克自治州'),
+    districtUtil.visitedDistrictsFor(['和田市', '和田'], ['和田市', '和田县'])
+  ]));
+check('visited districts duplicate names are not treated as ambiguous',
+  districtUtil.visitedDistrictsFor(['西湖'], ['西湖区', '西湖区', '余杭区']).join(',') === '西湖区');
 check('visited districts allow unique short name', districtUtil.visitedDistrictsFor(['西湖'], ['西湖区', '余杭区']).join(',') === '西湖区');
 check('city-level place does not match same-named county district',
   !districtUtil.matchesDistrict('长沙', '长沙县', '长沙') &&
@@ -83,6 +94,24 @@ const foreignBooks = books.buildBooks([
   { countryId: '690', countryZh: '塞舌尔', place: '维多利亚', date: '2025-02-01', photos: ['b'], videos: [] }
 ], (visit) => visit.photos[0]);
 check('same-named foreign cities do not merge', foreignBooks.length === 2, JSON.stringify(foreignBooks.map((b) => b.key)));
+// 境外旅程缺 countryZh（或纯空白）的小书不再兜底成「中国」：优先英文国家名，再退「未知国家」
+const fallbackCountryBooks = books.buildBooks([
+  { countryId: '392', countryZh: '   ', countryEn: ' Japan ', place: '京都', date: '2025-01-01', photos: ['a'], videos: [] },
+  { countryId: '392', place: '大阪', date: '2025-01-02', photos: ['b'], videos: [] },
+  { countryId: '156', place: '厦门', date: '2025-01-03', photos: ['c'], videos: [] },
+  { countryId: '158', place: '', date: '2025-01-04', photos: ['d'], videos: [] }
+], () => 'cover');
+const kyotoBook = fallbackCountryBooks.find((b) => b.name === '京都');
+const osakaBook = fallbackCountryBooks.find((b) => b.name === '大阪');
+const xiamenBook = fallbackCountryBooks.find((b) => b.name === '厦门');
+const twFallbackBook = fallbackCountryBooks.find((b) => b.countryId === '158');
+check('foreign book without countryZh does not fall back to 中国',
+  kyotoBook && kyotoBook.countryZh === 'Japan' && kyotoBook.provinceName === 'Japan' &&
+    osakaBook && osakaBook.countryZh === '未知国家' && osakaBook.provinceName === '未知国家',
+  JSON.stringify([kyotoBook, osakaBook].map((b) => b && ({ zh: b.countryZh, pn: b.provinceName }))));
+check('domestic and Taiwan books keep China fallback without countryZh',
+  xiamenBook && xiamenBook.countryZh === '中国' && twFallbackBook && twFallbackBook.countryZh === '中国台湾省',
+  JSON.stringify([xiamenBook, twFallbackBook].map((b) => b && ({ zh: b.countryZh, pn: b.provinceName }))));
 check('stored prefecture groups district visit', (() => {
   const list = books.buildBooks([
     { countryId: '156', place: '市中区', provinceCode: '32', prefecture: '内江', date: '2025-01-01', photos: ['x'], videos: [] }
@@ -379,9 +408,9 @@ const dirtyFieldBooks = books.buildBooks([
 ], () => 'cover');
 const dirtyForeign = dirtyFieldBooks.find((b) => b.name === '旅行');
 const numericCoords = dirtyFieldBooks.find((b) => b.name === '维多利亚');
-check('books fall back to string place and countryZh for dirty fields',
+check('books fall back to unknown country instead of China for dirty foreign fields',
   dirtyFieldBooks.length === 2 && !!dirtyForeign && dirtyForeign.place === '' &&
-    dirtyForeign.countryZh === '中国' && dirtyForeign.provinceName === '' &&
+    dirtyForeign.countryZh === '未知国家' && dirtyForeign.provinceName === '未知国家' &&
     dirtyForeign.lon === null && dirtyForeign.lat === null && dirtyForeign.countryId === '124',
   JSON.stringify(dirtyForeign));
 check('books keep finite numeric string coords as numbers',

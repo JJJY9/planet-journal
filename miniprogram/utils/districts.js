@@ -40,11 +40,13 @@ function visitedDistrictsFor(places, districts, cityName) {
     if (!value) continue;
     let exact = '';
     const loose = [];
+    // 候选按当前城市的全部区县算，不跳过已访问的：先访问「伊宁市」再写「伊宁」时，
+    // 「伊宁」仍同时对应伊宁市与伊宁县，不能因伊宁市已访问就只剩一个候选而误点亮伊宁县
     for (let j = 0; j < names.length; j++) {
       const target = String(names[j] || '').trim();
-      if (!target || seen[target]) continue;
+      if (!target) continue;
       if (value === target) exact = target;
-      else if (matchesDistrict(value, target, cityName)) loose.push(target);
+      else if (matchesDistrict(value, target, cityName) && loose.indexOf(target) < 0) loose.push(target);
     }
     const targets = exact ? [exact] : (loose.length === 1 ? loose : []);
     for (let k = 0; k < targets.length; k++) {
