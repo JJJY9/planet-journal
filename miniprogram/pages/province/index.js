@@ -212,6 +212,8 @@ Page({
         tripCount: visits.length,
         photoCount: photoCount,
         videoCount: videoCount,
+        // 城市卡片副标题与读屏标签只列实际存在的媒体类别（只有视频或纯文字旅程不显示「0 张照片」）
+        mediaText: photoUtil.mediaCountText(photoCount, videoCount),
         cover: coverOf(visits),
         bars: skylineBars(pref.name, region.color),
         direction: direction.id,

@@ -7601,6 +7601,45 @@ if (origPreviewForDupFlip === undefined) delete wx.previewImage;
 else wx.previewImage = origPreviewForDupFlip;
 delete storage[store.KEY];
 
+// —— 省份页城市卡片与省直辖县级单位、统计页年度行：媒体数量文案只列实际存在的类别 ——
+storage[store.KEY] = [
+  { id: 'pv-video', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-05-01',
+    photos: [], videos: [{ src: 'local://videos/pv.mp4', thumb: '', duration: 5 }], createdAt: 1 },
+  { id: 'pv-text', countryId: '156', countryZh: '中国', place: '宁波', provinceCode: '02', date: '2025-05-02',
+    photos: [], videos: [], createdAt: 2 },
+  { id: 'pv-mixed', countryId: '156', countryZh: '中国', place: '温州', provinceCode: '02', date: '2025-05-03',
+    photos: ['local://photos/pv.jpg'], videos: [{ src: 'local://videos/pv2.mp4', thumb: '', duration: 3 }], createdAt: 3 },
+  { id: 'pv-direct-video', countryId: '156', countryZh: '中国', place: '仙桃', provinceCode: '12', date: '2025-06-01',
+    photos: [], videos: [{ src: 'local://videos/pv3.mp4', thumb: '', duration: 4 }], createdAt: 4 },
+  { id: 'pv-direct-text', countryId: '156', countryZh: '中国', place: '潜江', provinceCode: '12', date: '2025-06-02',
+    photos: [], videos: [], createdAt: 5 }
+];
+const mediaProvince = instantiate(provinceConfig);
+mediaProvince.onLoad({ code: '02' });
+mediaProvince.onShow();
+const pvCity = (name) => (mediaProvince.data.visibleCities || []).find((c) => c.name === name) || {};
+check('province city card media text lists only existing kinds',
+  pvCity('杭州').mediaText === '1 段视频' && pvCity('宁波').mediaText === '' &&
+    pvCity('温州').mediaText === '1 张照片、1 段视频',
+  JSON.stringify(['杭州', '宁波', '温州'].map((n) => pvCity(n).mediaText)));
+const directProvince = instantiate(provinceConfig);
+directProvince.onLoad({ code: '12' });
+directProvince.onShow();
+const directMediaMap = {};
+(directProvince.data.visibleDirectCities || []).forEach((c) => { directMediaMap[c.name] = c.mediaText; });
+check('province direct city chips use media text of existing kinds',
+  directMediaMap['仙桃'] === '1 段视频' && directMediaMap['潜江'] === '',
+  JSON.stringify(directMediaMap));
+const mediaInsights = instantiate(insightsConfig);
+mediaInsights.onLoad({});
+mediaInsights.onShow();
+const mediaYearRow = (mediaInsights.data.stats.years || []).find((y) => y.year === 2025) || {};
+const mediaHzRow = (mediaInsights.data.stats.topCities || []).find((c) => c.name === '杭州') || {};
+check('insights page exposes media text on year and rank rows',
+  mediaYearRow.mediaText === '1 张照片、3 段视频' && mediaHzRow.mediaText === '1 段视频',
+  JSON.stringify({ year: mediaYearRow.mediaText, hangzhou: mediaHzRow.mediaText }));
+delete storage[store.KEY];
+
 photoUtil.pathExists = origPathExistsMissing;
 
 delete wx.showShareImageMenu;
