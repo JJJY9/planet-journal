@@ -39,9 +39,19 @@ function parseQuery(path) {
   return out;
 }
 
+// 本机文件已丢失（恢复备份或清理缓存）的媒体翻不出内容：与翻页手账/封面的 pathExists 口径一致，
+// 只有元数据、文件已不在的旅程不算有媒体，避免「继续翻看」点开是空手账
 function hasMedia(visit) {
   if (!visit) return false;
-  return photoUtil.effectivePhotos(visit.photos).length > 0 || photoUtil.effectiveVideos(visit.videos).length > 0;
+  const photos = photoUtil.effectivePhotos(visit.photos);
+  for (let i = 0; i < photos.length; i++) {
+    if (photoUtil.pathExists(photos[i])) return true;
+  }
+  const videos = photoUtil.effectiveVideos(visit.videos);
+  for (let i = 0; i < videos.length; i++) {
+    if (photoUtil.pathExists(videos[i].src)) return true;
+  }
+  return false;
 }
 
 function countryKey(value) {
@@ -88,9 +98,14 @@ function isValid(resume, books, visits) {
     (!country || countryKey(item.countryId || '') === country) &&
     (!province || item.provinceCode === province));
   if (!book) return false;
-  if (!query.filterYear && !query.district) return book.mediaCount > 0;
   // 旧路径缺少 provinceCode 时以匹配到的小书自身省码为准，同省同名小书的旅程仍算数
   const bookProvince = province || book.provinceCode || '';
+  if (!query.filterYear && !query.district) {
+    // 小书的 mediaCount 只数元数据：本机文件全丢后书仍计着媒体数。有旅程数据时按实际存在的媒体文件校验，
+    // 没有旅程数据（旧调用只传小书）时退回小书的媒体计数
+    if (!list.length) return book.mediaCount > 0;
+    return list.some((visit) => hasMedia(visit) && belongsToBook(visit, place, country, bookProvince));
+  }
   return list.some((visit) => {
     if (!hasMedia(visit) || !belongsToBook(visit, place, country, bookProvince)) return false;
     if (query.filterYear && chinaUtil.validDate(visit && visit.date).slice(0, 4) !== query.filterYear) return false;

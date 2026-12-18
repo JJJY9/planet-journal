@@ -5580,6 +5580,55 @@ check('books page resets stale province filter when filter bar is hidden',
   JSON.stringify({ filterProvince: filterBooksPage.data.filterProvince, books: filterBooksPage.data.books.length }));
 delete storage['pj_last_book_v1'];
 
+// —— 最近翻看：本机媒体文件全丢失后继续翻看卡片不再显示，存储里的旧记录一并清理 ——
+storage[store.KEY] = [
+  { id: 'gone-book', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: ['local://photos/gone-book/a.jpg'], videos: [], photoThumbs: {}, createdAt: 1 }
+];
+storage['pj_last_book_v1'] = { path: '/pages/flipbook/index?countryId=156&place=' + encodeURIComponent('杭州'), name: '杭州', cover: '', at: 1 };
+const origFsForResume = wx.getFileSystemManager;
+wx.getFileSystemManager = () => ({
+  accessSync() { throw new Error('no such file'); },
+  statSync() { throw new Error('no such file'); }
+});
+const goneResumeBooks = instantiate(booksConfig);
+goneResumeBooks.onLoad({});
+goneResumeBooks.onShow();
+wx.getFileSystemManager = origFsForResume;
+check('books page hides resume card when local media files are missing',
+  goneResumeBooks.data.books.length === 1 && goneResumeBooks.data.resume === null && storage['pj_last_book_v1'] === undefined,
+  JSON.stringify({ resume: goneResumeBooks.data.resume, stored: storage['pj_last_book_v1'] }));
+delete storage['pj_last_book_v1'];
+
+// —— 书架摘要只列实际存在的媒体类别：纯视频书架不写「0 张照片」，混合书架按实际类别拼接 ——
+storage[store.KEY] = [
+  { id: 'vid-book', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: [], videos: [{ src: 'local://videos/vb/a.mp4', thumb: '', duration: 5 }], photoThumbs: {}, createdAt: 1 }
+];
+delete storage['pj_last_book_v1'];
+const videoOnlyBooks = instantiate(booksConfig);
+videoOnlyBooks.onLoad({});
+videoOnlyBooks.onShow();
+check('books summary omits zero photo kind for video-only shelf',
+  videoOnlyBooks.data.books.length === 1 && videoOnlyBooks.data.totalPhotos === 0 &&
+    videoOnlyBooks.data.totalVideos === 1 && videoOnlyBooks.data.mediaText === '1 段视频',
+  JSON.stringify({ mediaText: videoOnlyBooks.data.mediaText, p: videoOnlyBooks.data.totalPhotos, v: videoOnlyBooks.data.totalVideos }));
+storage[store.KEY] = [
+  { id: 'mix-book-1', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: ['local://photos/mb/a.jpg'], videos: [{ src: 'local://videos/mb/b.mp4', thumb: '', duration: 5 }], photoThumbs: {}, createdAt: 1 },
+  { id: 'mix-book-2', countryId: '156', countryZh: '中国', place: '成都', provinceCode: '23', date: '2025-08-13',
+    photos: ['local://photos/mb/c.jpg'], videos: [], photoThumbs: {}, createdAt: 2 }
+];
+delete storage['pj_last_book_v1'];
+const mixedBooks = instantiate(booksConfig);
+mixedBooks.onLoad({});
+mixedBooks.onShow();
+check('books summary lists both media kinds for mixed shelf',
+  mixedBooks.data.books.length === 2 && mixedBooks.data.totalPhotos === 2 && mixedBooks.data.totalVideos === 1 &&
+    mixedBooks.data.mediaText === '2 张照片、1 段视频',
+  JSON.stringify({ mediaText: mixedBooks.data.mediaText, p: mixedBooks.data.totalPhotos, v: mixedBooks.data.totalVideos }));
+delete storage['pj_last_book_v1'];
+
 // —— 导出全部媒体的确认弹窗失败时要释放导出锁，不能永久卡住 ——
 storage[store.KEY] = [
   { id: 'modal-fail', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-01-01',

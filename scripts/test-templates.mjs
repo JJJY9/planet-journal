@@ -429,6 +429,9 @@ const booksTpl = fs.readFileSync(path.join(ROOT, 'pages/books/index.wxml'), 'utf
 check('books aria label omits zero media kinds',
   booksTpl.indexOf("{{item.photoCount ? '，' + item.photoCount + ' 张照片' : ''}}{{item.videoCount ? '，' + item.videoCount + ' 段视频' : ''}}") >= 0 &&
     booksTpl.indexOf('，{{item.photoCount}} 张照片，{{item.videoCount}} 段视频') < 0);
+check('books summary omits zero media kinds',
+  booksTpl.indexOf("本翻页手账{{mediaText ? ' · ' + mediaText : ''}}") >= 0 &&
+    booksTpl.indexOf('{{totalPhotos}} 张照片') < 0);
 
 // 全部旅程最近搜索：只在搜索框为空且确有历史时显示，标签与清空按钮带读屏标签
 check('journeys recent searches only show when query is empty and have aria labels',

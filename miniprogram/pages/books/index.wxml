@@ -2,7 +2,7 @@
   <view class="books-head">
     <view class="eyebrow">MY FLIPBOOKS</view>
     <view class="title">我的小书</view>
-    <view class="summary" wx:if="{{books.length}}">{{filterProvince === 'all' ? books.length : books.length + ' / ' + allCount}} 本翻页手账 · {{totalPhotos}} 张照片<text wx:if="{{totalVideos}}"> · {{totalVideos}} 段视频</text></view>
+    <view class="summary" wx:if="{{books.length}}">{{filterProvince === 'all' ? books.length : books.length + ' / ' + allCount}} 本翻页手账{{mediaText ? ' · ' + mediaText : ''}}</view>
     <view class="summary" wx:elif="{{filteredEmpty}}">这个省份还没有小书</view>
     <view class="summary" wx:else>把走过的城市，翻成一本本小书。</view>
   </view>
