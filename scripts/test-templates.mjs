@@ -157,6 +157,7 @@ const requiredLabels = [
   // 翻页手账：照片页长按入口可读且示例图不宣称可保存/分享；纸色胶囊播报当前主题；
   // 无缩略图兜底图标按页型区分且视频不叠两个播放三角
   ['pages/flipbook/index.wxml', 'class="photo-frame" bindlongpress="onLongPress" aria-role="button" aria-label="{{page.seed ? \'示例照片，长按查看更多操作\' : \'照片，长按可查看大图、保存或分享\'}}"'],
+  ['pages/flipbook/index.wxml', 'class="video-frame" catchtap="playVideo" catchtouchstart="onVideoTouchStart" bindlongpress="onLongPress" aria-role="button" aria-label="播放视频，长按可保存到相册"'],
   ['pages/flipbook/index.wxml', "aria-label=\"{{index === 0 ? '上一页，已是第一页' : '上一页'}}\""],
   ['pages/flipbook/index.wxml', "aria-label=\"{{index === pages.length - 1 ? '下一页，已是最后一页' : '下一页'}}\""],
   ['packageCity/pages/city/index.wxml', "aria-label=\"{{selectionCount ? '删除已选的 ' + selectionCount + ' 张照片' : '删除已选照片，尚未选择照片'}}\""],

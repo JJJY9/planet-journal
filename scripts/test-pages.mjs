@@ -148,10 +148,18 @@ check('malformed percent escape falls back to raw visitId',
   JSON.stringify({ appendMode: malformedPage.data.appendMode, place: malformedPage.data.place }));
 
 const unknownPage = instantiate(addConfig);
+const unknownVisitsBefore = (storage[store.KEY] || []).length;
 unknownPage.onLoad({ visitId: encodeURIComponent('不存在') });
-check('unknown visitId stays in new journey mode',
-  unknownPage.data.appendMode === false && unknownPage.data.place === '',
-  JSON.stringify({ appendMode: unknownPage.data.appendMode, place: unknownPage.data.place }));
+unknownPage.setData({ place: '幽灵城市' });
+unknownPage.save();
+const unknownSaveToast = toasts[toasts.length - 1];
+check('unknown visitId reports missing visit and never creates a new journey',
+  unknownPage.missingAppend === true && unknownPage.data.appendMode === false &&
+    unknownSaveToast && unknownSaveToast.title === '旅程不存在' &&
+    (storage[store.KEY] || []).length === unknownVisitsBefore,
+  JSON.stringify({ missing: unknownPage.missingAppend, appendMode: unknownPage.data.appendMode,
+    toast: unknownSaveToast && unknownSaveToast.title, count: (storage[store.KEY] || []).length }));
+unknownPage.onUnload();
 
 // —— 异常日期不进入添加页日期字段：补充恢复备份带来的异常日期旅程 / ?date= 非法日期 ——
 storage[store.KEY].push({
@@ -3666,6 +3674,15 @@ check('journeys search combines space separated terms with AND',
   JSON.stringify({
     two: journeySearch('浙江 西湖'), noteTerm: journeySearch('苏州 拙政园'),
     dateTerm: journeySearch('苏州 2025.08'), miss: journeySearch('浙江 拙政园'), spaced: journeySearch('  浙江   西湖  ')
+  }));
+check('journeys search keeps spaced Chinese date terms intact next to keywords',
+  JSON.stringify(journeySearch('浙江 2025年8 月')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('浙江 2025 年 8 月')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('西湖 2025年8 月 12号')) === JSON.stringify(['sq1']) &&
+    JSON.stringify(journeySearch('苏州 2025年12 月')) === JSON.stringify([]),
+  JSON.stringify({
+    spacedMonth: journeySearch('浙江 2025年8 月'), fullSpaced: journeySearch('浙江 2025 年 8 月'),
+    spacedDay: journeySearch('西湖 2025年8 月 12号'), miss: journeySearch('苏州 2025年12 月')
   }));
 check('journeys search marks whitespace-only query as not filtering',
   (() => {
@@ -7396,6 +7413,71 @@ check('backup restore missing-media notice lists only non-zero video kind',
     videoBackupModal.content.indexOf('有 1 段视频的文件不在本机，已从记录中移除。') >= 0 &&
     videoBackupModal.content.indexOf('张照片的文件不在本机') < 0,
   JSON.stringify(videoBackupModal && { title: videoBackupModal.title, content: videoBackupModal.content }));
+
+// —— 城市页批量删除同段旅程重复登记的同一路径只算选中的一张，删除仍一次清空全部重复条目 ——
+storage[store.KEY] = [
+  { id: 'dup-sel-visit', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: ['local://photos/dup-sel.jpg', 'local://photos/dup-sel.jpg'],
+    favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const dupSelCity = instantiate(cityConfig);
+dupSelCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+dupSelCity.onShow();
+dupSelCity.enterSelectMode();
+dupSelCity.toggleSelectAll();
+const dupSelModalsBefore = modals.length;
+dupSelCity.deleteSelected();
+const dupSelModal = modals[dupSelModalsBefore];
+const dupSelToast = toasts[toasts.length - 1];
+const dupSelStored = (storage[store.KEY] || [])[0];
+check('city batch delete counts a duplicated raw photo once',
+  !!dupSelModal && dupSelModal.content === '将删除 1 张照片和对应本地文件，无法恢复。' &&
+    !!dupSelToast && dupSelToast.title === '已删除 1 张' &&
+    dupSelStored && dupSelStored.photos.length === 0,
+  JSON.stringify({ modal: dupSelModal && dupSelModal.content, toast: dupSelToast,
+    photos: dupSelStored && dupSelStored.photos }));
+
+// —— 城市页删除确认弹窗在页面卸载后才回调：不再改存储、删文件或弹提示 ——
+storage[store.KEY] = [
+  { id: 'unload-del-visit', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: ['local://photos/unload-del.jpg'],
+    favorites: [], photoThumbs: {}, videos: [], createdAt: 1 }
+];
+const unloadDelCity = instantiate(cityConfig);
+unloadDelCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+unloadDelCity.onShow();
+unloadDelCity.onUnload();
+const unloadDelToastsBefore = toasts.length;
+unloadDelCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
+const unloadDelStored = (storage[store.KEY] || [])[0];
+check('city deleteVisit confirm after unload does not delete or toast',
+  unloadDelStored && unloadDelStored.id === 'unload-del-visit' && unloadDelStored.photos.length === 1 &&
+    toasts.length === unloadDelToastsBefore,
+  JSON.stringify({ id: unloadDelStored && unloadDelStored.id, photos: unloadDelStored && unloadDelStored.photos,
+    toasts: toasts.slice(unloadDelToastsBefore) }));
+
+// —— 翻页手账两张照片页共用同一路径：大图预览列表去重，current 不会定位到前面重复的一项 ——
+const origPreviewForDupFlip = wx.previewImage;
+let dupFlipPreview = null;
+wx.previewImage = (opts) => { dupFlipPreview = opts; };
+storage[store.KEY] = [
+  { id: 'flip-dup-b', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-11',
+    photos: ['local://photos/flip-dup.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1 },
+  { id: 'flip-dup-a', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', date: '2025-08-12',
+    photos: ['local://photos/flip-dup.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 2 }
+];
+const dupFlipBook = instantiate(flipbookConfig);
+dupFlipBook.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+const dupFlipPhotos = dupFlipBook.data.pages.filter((p) => p.type === 'photo');
+dupFlipBook.previewPhotos(dupFlipPhotos[1]);
+check('flipbook preview dedupes shared photo paths so current points to the right page',
+  dupFlipPhotos.length === 2 && !!dupFlipPreview &&
+    dupFlipPreview.urls.length === 1 && dupFlipPreview.urls[0] === dupFlipPhotos[1].src &&
+    dupFlipPreview.current === dupFlipPhotos[1].src,
+  JSON.stringify({ pages: dupFlipPhotos.length, urls: dupFlipPreview && dupFlipPreview.urls,
+    current: dupFlipPreview && dupFlipPreview.current }));
+if (origPreviewForDupFlip === undefined) delete wx.previewImage;
+else wx.previewImage = origPreviewForDupFlip;
 delete storage[store.KEY];
 
 photoUtil.pathExists = origPathExistsMissing;
