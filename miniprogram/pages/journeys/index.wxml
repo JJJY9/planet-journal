@@ -7,8 +7,17 @@
 
   <view class="search-bar">
     <text class="search-icon">⌕</text>
-    <input class="search-input" value="{{query}}" placeholder="搜索城市、省份、日期或备注" placeholder-class="placeholder" bindinput="onInput" aria-label="搜索城市、省份、日期或备注" />
+    <input class="search-input" value="{{query}}" placeholder="搜索城市、省份、日期或备注" placeholder-class="placeholder" confirm-type="search" bindinput="onInput" bindconfirm="onConfirm" aria-label="搜索城市、省份、日期或备注" />
     <view class="search-clear" wx:if="{{query}}" bindtap="clearQuery" aria-role="button" aria-label="清除搜索">×</view>
+  </view>
+
+  <view class="recent" wx:if="{{!query && recentSearches.length}}">
+    <text class="recent-title">最近搜索</text>
+    <view class="recent-list">
+      <text class="recent-chip" wx:for="{{recentSearches}}" wx:key="*this" data-q="{{item}}" bindtap="useRecent"
+        aria-role="button" aria-label="搜索 {{item}}">{{item}}</text>
+    </view>
+    <text class="recent-clear" bindtap="clearRecent" aria-role="button" aria-label="清空最近搜索">清空</text>
   </view>
 
   <scroll-view class="year-tabs" scroll-x="{{true}}">

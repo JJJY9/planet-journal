@@ -3693,6 +3693,59 @@ check('journeys search marks whitespace-only query as not filtering',
     return page.data.total === 3 && page.data.isFiltering === false;
   })());
 
+// —— 全部旅程最近搜索：打开旅程 / 键盘确认 / 离开页面时记下搜索词，点标签可再次搜索，可一键清空 ——
+{
+  const searchHistory = require('../miniprogram/utils/searchhistory.js');
+  delete storage[searchHistory.KEY];
+  const page = instantiate(journeysConfig);
+  page.onLoad({});
+  page.onShow();
+  check('journeys loads empty recent searches', Array.isArray(page.data.recentSearches) && page.data.recentSearches.length === 0);
+  page.setData({ query: '杭州' });
+  page.render();
+  const shown = page.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+  page.openVisit({ currentTarget: { dataset: { country: '156', place: '杭州', lon: null, lat: null } } });
+  check('opening a journey while searching records the query',
+    page.data.recentSearches.indexOf('杭州') === 0 && JSON.stringify(searchHistory.all()) === JSON.stringify(['杭州']),
+    JSON.stringify({ recent: page.data.recentSearches, stored: searchHistory.all() }));
+  page.setData({ query: '苏州 拙政园' });
+  page.onConfirm();
+  check('confirming a search records the combined query',
+    page.data.recentSearches[0] === '苏州 拙政园' && page.data.total === 1,
+    JSON.stringify({ recent: page.data.recentSearches, total: page.data.total }));
+  page.setData({ query: '   ' });
+  page.onHide();
+  check('blank query is not recorded on hide', page.data.recentSearches.length === 2, JSON.stringify(page.data.recentSearches));
+
+  const resumed = instantiate(journeysConfig);
+  resumed.onLoad({});
+  resumed.onShow();
+  check('recent searches reload from storage on next open',
+    JSON.stringify(resumed.data.recentSearches) === JSON.stringify(['苏州 拙政园', '杭州']),
+    JSON.stringify(resumed.data.recentSearches));
+  resumed.useRecent({ currentTarget: { dataset: { q: '杭州' } } });
+  const hits = resumed.data.groups.reduce((acc, g) => acc.concat(g.items), []);
+  check('tapping a recent chip applies the query and filters',
+    resumed.data.query === '杭州' && resumed.data.total === 1 && hits[0] && hits[0].id === 'sq1',
+    JSON.stringify({ query: resumed.data.query, total: resumed.data.total }));
+  resumed.clearQuery();
+  check('clearing a non-empty query moves it to the front of history',
+    resumed.data.query === '' && resumed.data.recentSearches[0] === '杭州' &&
+      JSON.stringify(resumed.data.recentSearches) === JSON.stringify(['杭州', '苏州 拙政园']),
+    JSON.stringify(resumed.data.recentSearches));
+  resumed.setData({ query: '恩施' });
+  resumed.onUnload();
+  check('leaving the page records the active query without touching page data',
+    searchHistory.all()[0] === '恩施' && resumed.data.recentSearches.indexOf('恩施') < 0,
+    JSON.stringify({ stored: searchHistory.all(), recent: resumed.data.recentSearches }));
+  const cleared = instantiate(journeysConfig);
+  cleared.onLoad({});
+  cleared.clearRecent();
+  check('clearRecent empties both the chips and storage',
+    cleared.data.recentSearches.length === 0 && searchHistory.all().length === 0 && storage[searchHistory.KEY] === undefined);
+  delete storage[searchHistory.KEY];
+}
+
 // —— 精选城市数口径：区县与城市简称归到同一地级市，归属不到省份的国内地名不算城市 ——
 storage[store.KEY] = [
   { id: 'hc1', countryId: '156', countryZh: '中国', place: '西湖区', provinceCode: '02', prefecture: '杭州市', date: '2025-08-12',
