@@ -21,6 +21,7 @@
   <view class="empty" wx:if="{{loaded && !groups.length}}">
     <view class="empty-title">{{isFiltering ? '没有匹配的旅程' : (guest ? '朋友分享了 TA 的旅行手账' : '还没有旅程')}}</view>
     <view class="empty-sub">{{isFiltering ? '换个城市、省份或年份试试。' : (guest ? '旅程和照片只保存在分享者自己的手机里。点亮第一段旅程，这里就会记下你的足迹。' : '从一张照片或一段视频开始吧。')}}</view>
+    <view class="empty-btn" wx:if="{{isFiltering}}" bindtap="resetFilters" aria-role="button" aria-label="清空搜索词和年份筛选，显示全部旅程">清空筛选</view>
   </view>
 
   <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:key="year">

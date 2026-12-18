@@ -270,6 +270,16 @@ Page({
     this.render();
   },
 
+  // 筛选无结果时一键清空搜索词与年份筛选，回到全部旅程（同时取消尚未触发的搜索防抖）
+  resetFilters() {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.setData({ query: '', activeYear: 'all' });
+    this.render();
+  },
+
   selectYear(e) {
     const year = e.currentTarget.dataset.year;
     this.setData({ activeYear: year });

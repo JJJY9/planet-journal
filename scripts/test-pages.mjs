@@ -7142,6 +7142,111 @@ check('unchanged append save also reports missing visit',
   JSON.stringify({ modal: goneAppendSameModal && goneAppendSameModal.title, content: goneAppendSameModal && goneAppendSameModal.content }));
 goneAppendSame.onUnload();
 
+// —— 城市页删除旅程：记录已不存在时不能被此前某次写入失败留下的 lastWriteOk=false 盖住 ——
+storage[store.KEY] = [
+  { id: 'del-gone', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const goneDeleteCity = instantiate(cityConfig);
+goneDeleteCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+goneDeleteCity.onShow();
+storage[store.KEY] = [];
+const origSetForGoneDelete = wx.setStorageSync;
+wx.setStorageSync = function (key, value) {
+  if (key === store.KEY) throw new Error('storage full');
+  return origSetForGoneDelete(key, value);
+};
+store.add({ id: 'failed-write-del', countryId: '156', countryZh: '中国', place: '合肥', date: '2024-07-01', photos: [], videos: [], createdAt: 2 });
+wx.setStorageSync = origSetForGoneDelete;
+const goneDeleteModalsBefore = modals.length;
+const goneDeleteToastsBefore = toasts.length;
+goneDeleteCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
+const goneDeleteModals = modals.slice(goneDeleteModalsBefore);
+const goneDeleteToasts = toasts.slice(goneDeleteToastsBefore);
+check('city deleteVisit reports missing visit even when a previous write failed',
+  goneDeleteModals.length === 1 && goneDeleteModals[0].title === '删除这段旅程？' &&
+    !goneDeleteModals.some((m) => m.title === '操作未保存') &&
+    goneDeleteToasts.some((t) => t.title === '旅程已不存在') &&
+    !goneDeleteToasts.some((t) => t.title === '旅程已删除'),
+  JSON.stringify({ modals: goneDeleteModals.map((m) => m.title), toasts: goneDeleteToasts.map((t) => t.title) }));
+
+// 记录仍在但写入失败：仍然如实提示「操作未保存」，存储里的旅程保留
+storage[store.KEY] = [
+  { id: 'del-fail', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02', prefecture: '杭州',
+    date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const failDeleteCity = instantiate(cityConfig);
+failDeleteCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+failDeleteCity.onShow();
+const origSetForFailDelete = wx.setStorageSync;
+wx.setStorageSync = function (key, value) {
+  if (key === store.KEY) throw new Error('storage full');
+  return origSetForFailDelete(key, value);
+};
+const failDeleteModalsBefore = modals.length;
+const failDeleteToastsBefore = toasts.length;
+failDeleteCity.deleteVisit({ currentTarget: { dataset: { vindex: 0 } } });
+wx.setStorageSync = origSetForFailDelete;
+const failDeleteModals = modals.slice(failDeleteModalsBefore);
+const failDeleteStored = storage[store.KEY] || [];
+check('city deleteVisit still reports write failure when record exists and write fails',
+  failDeleteModals.some((m) => m.title === '操作未保存') &&
+    !toasts.slice(failDeleteToastsBefore).some((t) => t.title === '旅程已删除') &&
+    failDeleteStored.length === 1 && failDeleteStored[0].id === 'del-fail',
+  JSON.stringify({ modals: failDeleteModals.map((m) => m.title), ids: failDeleteStored.map((v) => v.id) }));
+store.clear();
+
+// —— 全部旅程筛选无结果：一键清空搜索词与年份筛选，并取消尚未触发的搜索防抖 ——
+storage[store.KEY] = [
+  { id: 'rf-1', countryId: '156', countryZh: '中国', place: '杭州', date: '2025-08-12', photos: [], videos: [], createdAt: 1 }
+];
+const resetJourneys = instantiate(journeysConfig);
+resetJourneys.onShow();
+resetJourneys.setData({ query: '不存在的地方', activeYear: '2025' });
+resetJourneys.render();
+const resetBefore = { total: resetJourneys.data.total, isFiltering: resetJourneys.data.isFiltering };
+resetJourneys.onInput({ detail: { value: '苏州' } });
+resetJourneys.resetFilters();
+const resetAfter = {
+  total: resetJourneys.data.total,
+  isFiltering: resetJourneys.data.isFiltering,
+  query: resetJourneys.data.query,
+  year: resetJourneys.data.activeYear,
+  timer: !!resetJourneys.timer
+};
+check('journeys resetFilters clears query and year and restores full list',
+  resetBefore.total === 0 && resetBefore.isFiltering === true &&
+    resetAfter.total === 1 && resetAfter.isFiltering === false &&
+    resetAfter.query === '' && resetAfter.year === 'all' && resetAfter.timer === false,
+  JSON.stringify({ before: resetBefore, after: resetAfter }));
+resetJourneys.onUnload();
+
+// —— 旅行日历：有旅程但都没有有效日期时，空态给出进入全部旅程补日期的入口 ——
+storage[store.KEY] = [
+  { id: 'cal-bad-date', countryId: '156', countryZh: '中国', place: '杭州', date: 'abcd', photos: [], videos: [], createdAt: 1 }
+];
+const badDateCalendar = instantiate(calendarConfig);
+badDateCalendar.onLoad({});
+badDateCalendar.onShow();
+check('calendar with only invalid dates keeps tripCount for the empty-state hint',
+  badDateCalendar.data.loaded === true && badDateCalendar.data.hasData === false && badDateCalendar.data.tripCount === 1,
+  JSON.stringify({ loaded: badDateCalendar.data.loaded, hasData: badDateCalendar.data.hasData, tripCount: badDateCalendar.data.tripCount }));
+const badDateNavBefore = navUrls.length;
+badDateCalendar.openJourneys();
+check('calendar empty state opens the journeys list without visitor mode',
+  navUrls.length === badDateNavBefore + 1 && navUrls[navUrls.length - 1] === '/pages/journeys/index',
+  navUrls[navUrls.length - 1]);
+const sharedBadCalendar = instantiate(calendarConfig);
+sharedBadCalendar.onLoad({ from: 'share' });
+sharedBadCalendar.onShow();
+const sharedBadNavBefore = navUrls.length;
+sharedBadCalendar.openJourneys();
+check('shared calendar empty state keeps visitor mode when opening the journeys list',
+  sharedBadCalendar.fromShare === true && navUrls.length === sharedBadNavBefore + 1 &&
+    navUrls[navUrls.length - 1] === '/pages/journeys/index?from=share',
+  JSON.stringify({ fromShare: sharedBadCalendar.fromShare, url: navUrls[navUrls.length - 1] }));
+delete storage[store.KEY];
+
 photoUtil.pathExists = origPathExistsMissing;
 
 delete wx.showShareImageMenu;
