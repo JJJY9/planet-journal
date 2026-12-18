@@ -618,6 +618,7 @@ Page({
     wx.showActionSheet({
       itemList: actions,
       success: (res) => {
+        if (this.unloaded) return;
         const action = actions[res.tapIndex];
         if (action === '查看大图') this.previewPhotos(page);
         else if (action === '保存到相册') this.saveCurrentPhoto(page);
@@ -626,6 +627,7 @@ Page({
         else if (action === '恢复默认封面') this.restoreBookCover();
       },
       fail: (err) => {
+        if (this.unloaded) return;
         const msg = (err && err.errMsg) || '';
         if (msg.indexOf('cancel') < 0) wx.showToast({ title: '操作菜单暂时不可用', icon: 'none' });
       }
@@ -655,11 +657,13 @@ Page({
     wx.showActionSheet({
       itemList: actions,
       success: (res) => {
+        if (this.unloaded) return;
         const action = actions[res.tapIndex];
         if (action === '播放视频') this.playVideo();
         else if (action === '保存到相册') this.saveCurrentVideo(page);
       },
       fail: (err) => {
+        if (this.unloaded) return;
         const msg = (err && err.errMsg) || '';
         if (msg.indexOf('cancel') < 0) wx.showToast({ title: '操作菜单暂时不可用', icon: 'none' });
       }
@@ -709,7 +713,7 @@ Page({
               content: '请在设置中允许保存视频到相册。',
               confirmText: '去设置',
               success: (r) => {
-                if (r.confirm) wx.openSetting();
+                if (r.confirm && !this.unloaded) wx.openSetting();
               }
             });
             return;
@@ -773,7 +777,7 @@ Page({
               content: '请在设置中允许保存图片到相册。',
               confirmText: '去设置',
               success: (r) => {
-                if (r.confirm) wx.openSetting();
+                if (r.confirm && !this.unloaded) wx.openSetting();
               }
             });
             return;
@@ -808,7 +812,7 @@ Page({
   },
 
   setBookCover(raw) {
-    if (this.fromShare || !this.bookKey || !raw) return;
+    if (this.unloaded || this.fromShare || !this.bookKey || !raw) return;
     if (!bookCover.set(this.bookKey, raw)) {
       wx.showToast({ title: '封面保存失败', icon: 'none' });
       return;
@@ -818,7 +822,7 @@ Page({
   },
 
   restoreBookCover() {
-    if (this.fromShare || !this.bookKey) return;
+    if (this.unloaded || this.fromShare || !this.bookKey) return;
     if (!bookCover.set(this.bookKey, '')) {
       wx.showToast({ title: '封面保存失败', icon: 'none' });
       return;

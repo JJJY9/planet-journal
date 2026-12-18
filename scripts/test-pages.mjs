@@ -8010,6 +8010,138 @@ check('insights page exposes media text on year and rank rows',
   JSON.stringify({ year: mediaYearRow.mediaText, hangzhou: mediaHzRow.mediaText }));
 delete storage[store.KEY];
 
+// —— 城市页精选筛选：筛选下隐藏的丢失精选不计入「另有 N 张将跳过」 ——
+storage[store.KEY] = [{
+  id: 'city-fav-hidden-loss', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02',
+  date: '2025-08-12', photos: ['local://photos/fav-visible.jpg', 'local://photos/fav-hidden-gone.jpg'],
+  favorites: ['local://photos/fav-visible.jpg', 'local://photos/fav-hidden-gone.jpg'],
+  photoThumbs: {}, videos: [], createdAt: 1
+}];
+const origPathExistsFavHidden = photoUtil.pathExists;
+photoUtil.pathExists = (p) => p !== 'local://photos/fav-hidden-gone.jpg';
+pendingPrivacy = null;
+const favHiddenCity = instantiate(cityConfig);
+favHiddenCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', filter: 'favorites' });
+favHiddenCity.onShow();
+const favHiddenModals = modals.length;
+const favHiddenCalls = albumTestCalls.length;
+favHiddenCity.saveVisitMedia({ currentTarget: { dataset: { vindex: 0 } } });
+const favHiddenPending = pendingPrivacy;
+pendingPrivacy = null;
+if (favHiddenPending) favHiddenPending.success();
+await new Promise((resolve) => setTimeout(resolve, 30));
+const favHiddenModal = modals.slice(favHiddenModals).find((m) => m.title === '保存到手机相册');
+const favHiddenSavedPaths = albumTestCalls.slice(favHiddenCalls).map((c) => c.filePath);
+check('city favorites-filter save ignores hidden missing favorites',
+  !!favHiddenModal && favHiddenModal.content === '将保存 1 张照片。' &&
+    favHiddenCity.data.visits.length === 1 && favHiddenCity.data.visits[0].photos.length === 1 &&
+    favHiddenSavedPaths.length === 1 && favHiddenSavedPaths[0] === '/userdata/photos/fav-visible.jpg',
+  JSON.stringify({ modal: favHiddenModal && favHiddenModal.content,
+    shown: favHiddenCity.data.visits.map((v) => v.photos.length), saved: favHiddenSavedPaths }));
+if (favHiddenSavedPaths.length) albumTestCalls[favHiddenCalls].success();
+await new Promise((resolve) => setTimeout(resolve, 10));
+photoUtil.pathExists = origPathExistsFavHidden;
+delete storage[store.KEY];
+
+// —— 不设区地级市（东莞等）：城市页标记 townLike，镇/街道不再被当成区县 ——
+const townCity = instantiate(cityConfig);
+townCity.onLoad({ countryId: '156', place: '东莞', countryZh: '中国', provinceCode: '30' });
+const districtCity = instantiate(cityConfig);
+districtCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+check('city page marks town-level divisions as townLike and keeps 区县 for district cities',
+  townCity.data.townLike === true && townCity.data.districts.indexOf('东城街道') >= 0 &&
+    districtCity.data.townLike === false && districtCity.data.districts.indexOf('西湖区') >= 0,
+  JSON.stringify({ dongguan: townCity.data.townLike, hangzhou: districtCity.data.townLike }));
+
+// —— 链接里的区县简称归一到全称：筛选胶囊高亮、地图高亮与再点取消口径一致 ——
+storage[store.KEY] = [{
+  id: 'city-short-district', countryId: '156', countryZh: '中国', place: '西湖', provinceCode: '02',
+  date: '2025-08-12', photos: [], videos: [], createdAt: 1
+}];
+const shortDistrictCity = instantiate(cityConfig);
+shortDistrictCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02', district: '西湖' });
+shortDistrictCity.onShow();
+const shortDistrictLoaded = shortDistrictCity.data.activeDistrict;
+shortDistrictCity.setDistrict('西湖区');
+check('city page normalizes short district link param to full name and toggles it off',
+  shortDistrictLoaded === '西湖区' && shortDistrictCity.data.activeDistrict === '',
+  JSON.stringify({ loaded: shortDistrictLoaded, afterTap: shortDistrictCity.data.activeDistrict }));
+delete storage[store.KEY];
+
+// —— 翻页手账：长按菜单、视频菜单与相册权限弹窗的晚到回调在页面卸载后不再生效 ——
+const origShowModalLeaveGuard = wx.showModal;
+const origShowActionSheetLeaveGuard = wx.showActionSheet;
+const origOpenSettingLeaveGuard = wx.openSetting;
+let leaveSheetOpts = null;
+let leaveAuthModal = null;
+let leaveOpenSettings = 0;
+wx.showActionSheet = (opts) => { leaveSheetOpts = opts; };
+wx.showModal = (opts) => { modals.push(opts); leaveAuthModal = opts; };
+wx.openSetting = () => { leaveOpenSettings++; };
+storage[store.KEY] = [{
+  id: 'flip-leave-guard', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02',
+  date: '2025-08-12', photos: ['local://photos/g1.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+const leaveGuardFlip = instantiate(flipbookConfig);
+leaveGuardFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+leaveGuardFlip.data.index = 1;
+leaveGuardFlip.onLongPress();
+const leaveCoverAction = leaveSheetOpts ? leaveSheetOpts.itemList.indexOf('设为本书封面') : -1;
+const leaveCoverBefore = JSON.stringify(storage['pj_book_covers_v1'] || null);
+const leaveToastBefore = toasts.length;
+leaveGuardFlip.onUnload();
+if (leaveSheetOpts && leaveCoverAction >= 0) leaveSheetOpts.success({ tapIndex: leaveCoverAction });
+check('flipbook long-press action after unload neither writes cover nor toasts',
+  leaveCoverAction >= 0 && JSON.stringify(storage['pj_book_covers_v1'] || null) === leaveCoverBefore &&
+    toasts.length === leaveToastBefore,
+  JSON.stringify({ action: leaveCoverAction, toasts: toasts.length - leaveToastBefore }));
+leaveSheetOpts = null;
+const videoGuardFlip = instantiate(flipbookConfig);
+videoGuardFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+pendingPrivacy = null;
+videoGuardFlip.videoActions({ src: 'local://videos/g.mp4' });
+const videoGuardSheet = leaveSheetOpts;
+const videoGuardPending = pendingPrivacy;
+pendingPrivacy = null;
+videoGuardFlip.onUnload();
+if (videoGuardSheet) videoGuardSheet.success({ tapIndex: 1 });
+check('flipbook video action after unload does not start saving',
+  !!videoGuardSheet && videoGuardPending === null && pendingPrivacy === null,
+  JSON.stringify({ sheet: !!videoGuardSheet, started: !!pendingPrivacy }));
+const authGuardFlip = instantiate(flipbookConfig);
+authGuardFlip.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+authGuardFlip.doSavePhoto({ src: 'local://photos/g1.jpg' });
+await new Promise((resolve) => setTimeout(resolve, 10));
+albumTestCalls[albumTestCalls.length - 1].fail({ errMsg: 'saveImageToPhotosAlbum:fail auth deny' });
+const flipAuthModal = leaveAuthModal;
+authGuardFlip.onUnload();
+if (flipAuthModal && flipAuthModal.success) flipAuthModal.success({ confirm: true });
+check('flipbook album permission modal after unload does not open settings',
+  !!flipAuthModal && flipAuthModal.title === '需要相册权限' && leaveOpenSettings === 0,
+  JSON.stringify({ modal: flipAuthModal && flipAuthModal.title, calls: leaveOpenSettings }));
+// 城市页整段导出：权限弹窗确认晚到页面卸载后也不再跳设置
+storage[store.KEY] = [{
+  id: 'city-auth-guard', countryId: '156', countryZh: '中国', place: '杭州', provinceCode: '02',
+  date: '2025-08-12', photos: ['local://photos/c-auth.jpg'], favorites: [], photoThumbs: {}, videos: [], createdAt: 1
+}];
+leaveAuthModal = null;
+const authGuardCity = instantiate(cityConfig);
+authGuardCity.onLoad({ countryId: '156', place: '杭州', countryZh: '中国', provinceCode: '02' });
+authGuardCity.onShow();
+authGuardCity.exportPhotos(['local://photos/c-auth.jpg']);
+await new Promise((resolve) => setTimeout(resolve, 10));
+albumTestCalls[albumTestCalls.length - 1].fail({ errMsg: 'saveImageToPhotosAlbum:fail auth deny' });
+const cityAuthModal = leaveAuthModal;
+authGuardCity.onUnload();
+if (cityAuthModal && cityAuthModal.success) cityAuthModal.success({ confirm: true });
+check('city album permission modal after unload does not open settings',
+  !!cityAuthModal && cityAuthModal.title === '需要相册权限' && leaveOpenSettings === 0,
+  JSON.stringify({ modal: cityAuthModal && cityAuthModal.title, calls: leaveOpenSettings }));
+wx.showModal = origShowModalLeaveGuard;
+wx.showActionSheet = origShowActionSheetLeaveGuard;
+wx.openSetting = origOpenSettingLeaveGuard;
+delete storage[store.KEY];
+
 photoUtil.pathExists = origPathExistsMissing;
 
 delete wx.showShareImageMenu;

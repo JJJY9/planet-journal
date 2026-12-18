@@ -59,6 +59,7 @@ Component({
     place: { type: String, value: '' },
     activeDistrict: { type: String, value: '' },
     color: { type: String, value: '#FF7A18' },
+    townLike: { type: Boolean, value: false },
     reviewNumber: { type: String, value: '' },
     source: { type: String, value: '天地图' }
   },
@@ -351,7 +352,9 @@ Component({
           const region = districtBounds[d];
           const paths = districtRegions[d];
           if (!region || !paths || !paths.length) continue;
-          const active = !!this.data.activeDistrict && region.name === this.data.activeDistrict;
+          // 多边形高亮与光点/标签选中同一口径：链接里的区县简称也能点亮对应区县边界
+          const activeName = this.data.activeDistrict;
+          const active = !!activeName && (region.name === activeName || shortName(region.name) === activeName);
           const visited = !active && visitedSet[region.name];
           ctx.beginPath();
           for (let r = 0; r < paths.length; r++) {

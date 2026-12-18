@@ -147,8 +147,8 @@ const requiredLabels = [
   ['pages/calendar/index.wxml', "aria-label=\"{{item}} 年{{activeYear === item ? '，当前已选' : ''}}\""],
   ['pages/calendar/index.wxml', 'aria-label="翻看 {{activeYear}} 年手账"'],
   ['pages/calendar/index.wxml', 'aria-label="生成 {{activeYear}} 年海报"'],
-  ['packageCity/pages/city/index.wxml', "aria-label=\"显示全部区县{{!activeDistrict ? '，当前已选' : ''}}\""],
-  ['packageCity/pages/city/index.wxml', "aria-label=\"筛选区县 {{item}}{{activeDistrict === item ? '，当前已选' : ''}}\""],
+  ['packageCity/pages/city/index.wxml', "aria-label=\"显示全部{{townLike ? '镇街' : '区县'}}{{!activeDistrict ? '，当前已选' : ''}}\""],
+  ['packageCity/pages/city/index.wxml', "aria-label=\"{{activeDistrict === item ? '正在只看' + (townLike ? '镇街' : '区县') + ' ' + item + '，当前已选，点按取消筛选' : (townLike ? '筛选镇街 ' : '筛选区县 ') + item}}\""],
   ['pages/books/index.wxml', "aria-label=\"全部 {{allCount}} 本{{filterProvince === 'all' ? '，当前已选' : ''}}\""],
   ['pages/books/index.wxml', "aria-label=\"筛选 {{item.name}}，{{item.count}} 本{{filterProvince === item.code ? '，当前已选' : ''}}\""],
   ['pages/books/index.wxml', "aria-label=\"按省份{{sortMode === 'province' ? '，当前已选' : ''}}\""],
@@ -465,6 +465,23 @@ check('insights rank rows only list existing media kinds',
     insightsTpl.indexOf('{{item.journeys}} 段 · {{item.photos}} 张照片') < 0 &&
     insightsTpl.indexOf("item.journeys}} 段旅程{{item.mediaText ? '，' + item.mediaText : ''}}") >= 0 &&
     insightsTpl.indexOf('段旅程，{{item.photos}} 张照片') < 0);
+
+// 不设区地级市（东莞、中山、儋州、嘉峪关）：城市地图与区划筛选把镇/街道称作「镇街」，不再误报「区县」
+const cityMapTpl = fs.readFileSync(path.join(ROOT, 'components/city-map/index.wxml'), 'utf8');
+check('city page passes townLike to city-map and switches district wording',
+  cityTpl.indexOf('town-like="{{townLike}}"') >= 0 &&
+    cityTpl.indexOf("点{{townLike ? '镇街' : '区县'}}筛选") >= 0);
+check('city-map labels town-level divisions as 镇街 instead of 区县',
+  cityMapTpl.indexOf("共 {{districts.length}} 个{{townLike ? '镇街' : '区县'}}") >= 0 &&
+    cityMapTpl.indexOf("{{townLike ? '镇街位置' : ") >= 0 &&
+    cityMapTpl.indexOf("townLike ? districts.length + ' 个镇街'") >= 0);
+
+// 省份地图按方位筛选：画布读屏标签和底部提示反映当前只看哪个方位的可点城市数
+const provinceMapTpl = fs.readFileSync(path.join(ROOT, 'components/province-map/index.wxml'), 'utf8');
+check('province page passes focus name and map hint reflects direction filter',
+  provinceTpl.indexOf('focus-name="{{activeDirectionName}}"') >= 0 &&
+    provinceMapTpl.indexOf("focusDirection !== 'all' ? '省份地图，当前只看' + (focusName || '所选方位') + '，共 ' + focusCount + ' 个城市可点'") >= 0 &&
+    provinceMapTpl.indexOf("focusDirection !== 'all' ? '当前只看' + (focusName || '所选方位') + ' · ' + focusCount + ' 个城市可点'") >= 0);
 
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

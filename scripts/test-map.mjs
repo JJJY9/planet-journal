@@ -891,6 +891,29 @@ check('province-map hit areas follow active direction filter',
     pmNorthFocus.hitAreas[0].city.name === '成都',
   JSON.stringify({ all: pmAllFocus.hitAreas.length, north: pmNorthFocus.hitAreas.map((a) => a.city.name) }));
 
+// 按方位筛选时读屏标签与底部提示的可点城市数：observer 按当前方位统计
+const pmFocusObserver = provinceDef.observers['code, cities, focusDirection'];
+const pmFocusInst = makeInstance(provinceDef);
+pmFocusInst.draw = () => {};
+pmFocusInst.setData = (patch) => Object.assign(pmFocusInst.data, patch);
+pmFocusInst.data.cities = [
+  { name: '成都', direction: 'north' },
+  { name: '绵阳', direction: 'north' },
+  { name: '攀枝花', direction: 'south' }
+];
+pmFocusInst.data.focusDirection = 'north';
+pmFocusObserver.call(pmFocusInst);
+const pmNorthCount = pmFocusInst.data.focusCount;
+pmFocusInst.data.focusDirection = 'all';
+pmFocusObserver.call(pmFocusInst);
+check('province-map observer exposes focused city count for aria label and hint',
+  pmNorthCount === 2 && pmFocusInst.data.focusCount === 3,
+  JSON.stringify({ north: pmNorthCount, all: pmFocusInst.data.focusCount }));
+
+// 城市地图区县多边形高亮与光点/标签同口径：链接里的区县简称也能高亮对应区县
+check('city-map polygon highlight accepts short district names',
+  /region\.name === activeName \|\| shortName\(region\.name\) === activeName/.test(citySrc));
+
 // 中心坐标相同的两个城市（新疆博尔塔拉 / 双河）光点不能完全重叠，否则全国地图与省份地图都只能点中排在前面那个
 const cmDup = makeInstance(chinaDef);
 cmDup.width = 343;

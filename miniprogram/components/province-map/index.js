@@ -87,12 +87,14 @@ Component({
     cities: { type: Array, value: [] },
     color: { type: String, value: '#FF7A18' },
     focusDirection: { type: String, value: 'all' },
+    focusName: { type: String, value: '' },
     reviewNumber: { type: String, value: '' },
     source: { type: String, value: '天地图' }
   },
 
   data: {
-    ready: false
+    ready: false,
+    focusCount: 0
   },
 
   lifetimes: {
@@ -114,6 +116,17 @@ Component({
 
   observers: {
     'code, cities, focusDirection'() {
+      // 按方位筛选时只有当前方向的城市可点可标注：给模板读屏标签与底部提示提供可点城市数
+      const list = this.data.cities || [];
+      const focus = this.data.focusDirection || 'all';
+      let focusCount = list.length;
+      if (focus !== 'all') {
+        focusCount = 0;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i] && list[i].direction === focus) focusCount++;
+        }
+      }
+      if (this.data.focusCount !== focusCount) this.setData({ focusCount: focusCount });
       this.draw();
     }
   },
