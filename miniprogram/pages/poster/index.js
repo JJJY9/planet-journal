@@ -994,7 +994,7 @@ Page({
               content: '请在设置中允许保存图片到相册。',
               confirmText: '去设置',
               success: (res) => {
-                if (res.confirm) wx.openSetting();
+                if (res.confirm && !this.unloaded) wx.openSetting();
               }
             });
           } else {

@@ -1,8 +1,8 @@
 <view class="city-map-card">
-  <canvas type="2d" id="city-canvas" class="city-canvas" aria-role="img" aria-label="{{place}} 地图，共 {{districts.length}} 个区县" bindtouchstart="onTouchStart" bindtouchend="onTouch" bindtouchcancel="onTouchCancel"></canvas>
+  <canvas type="2d" id="city-canvas" class="city-canvas" aria-role="img" aria-label="{{place}} 地图，共 {{districts.length}} 个{{townLike ? '镇街' : '区县'}}" bindtouchstart="onTouchStart" bindtouchend="onTouch" bindtouchcancel="onTouchCancel"></canvas>
   <view class="cm-head">
-    <text class="cm-title">{{(districtBounds.length || pointCount > 2) ? '区县位置' : '城市位置'}}</text>
-    <text class="cm-count">{{(districtBounds.length || pointCount > 2) ? districts.length + ' 个区县' : place}}</text>
+    <text class="cm-title">{{townLike ? '镇街位置' : ((districtBounds.length || pointCount > 2) ? '区县位置' : '城市位置')}}</text>
+    <text class="cm-count">{{townLike ? districts.length + ' 个镇街' : ((districtBounds.length || pointCount > 2) ? districts.length + ' 个区县' : place)}}</text>
   </view>
-  <view class="cm-hint">{{context ? '位置示意 · 城市边界待补充' : ((districtBounds.length || pointCount > 2) ? (visitedDistricts.length ? '浅色区县为去过 · 点选筛选' : '区县简称 · 下方看全称') : '城市边界 · 仅作示意')}}</view>
+  <view class="cm-hint">{{context ? '位置示意 · 城市边界待补充' : (townLike ? (visitedDistricts.length ? '浅色镇街为去过 · 点选筛选' : '镇街名称 · 点选筛选') : ((districtBounds.length || pointCount > 2) ? (visitedDistricts.length ? '浅色区县为去过 · 点选筛选' : '区县简称 · 下方看全称') : '城市边界 · 仅作示意'))}}</view>
 </view>

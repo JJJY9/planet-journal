@@ -8,7 +8,7 @@
       <view class="hero-badge" style="background: {{region.color}}; color: {{region.textColor}}">{{visitedCityCount}} / {{cityTotal}}</view>
     </view>
 
-    <province-map wx:if="{{mapEnabled}}" code="{{code}}" cities="{{mapCities}}" color="{{region.color}}" focus-direction="{{activeDirection}}" review-number="{{mapReviewNumber}}" source="{{mapSource}}" bindselect="onCitySelect" />
+    <province-map wx:if="{{mapEnabled}}" code="{{code}}" cities="{{mapCities}}" color="{{region.color}}" focus-direction="{{activeDirection}}" focus-name="{{activeDirectionName}}" review-number="{{mapReviewNumber}}" source="{{mapSource}}" bindselect="onCitySelect" />
     <view class="map-off" wx:else>地图已关闭 · 下方查看城市与地貌信息</view>
 
     <view class="terrain-info">

@@ -4,6 +4,15 @@
 
 ## 未发布
 
+- 不设区地级市城市地图与筛选改称镇街、省份地图方位筛选读屏与提示、城市页区县简称链接与精选筛选保存、翻页手账与相册权限弹窗离页回调（`packageCity/pages/city`、`components/city-map`、`components/province-map`、`pages/province`、`pages/flipbook`、`pages/poster`、`pages/highlights`、`pages/me`）：
+  - 不设区地级市地图与筛选（`components/city-map`、`packageCity/pages/city`）：东莞、中山、儋州、嘉峪关下辖镇/街道，`townLike` 此前只用于区划说明，城市地图仍显示「区县位置」「36 个区县」「区县简称」，区划筛选也写「点区县筛选」「显示全部区县」；现在城市页把 `townLike` 传给城市地图，地图标题/数量/提示/读屏与筛选标题/胶囊统一改用「镇街」口径（镇街位置、N 个镇街、镇街名称、读屏共 N 个镇街），设区城市维持「区县」文案。
+  - 已选区县胶囊读屏（`packageCity/pages/city`）：选中状态下此前读作「筛选区县 X，当前已选」，实际点按是取消筛选；现在读作「正在只看区县 X，当前已选，点按取消筛选」（镇街城市为镇街），并同步更新模板守卫。
+  - 区县简称链接（`packageCity/pages/city`、`components/city-map`）：`?district=西湖` 这类简称链接此前能让筛选生效、光点高亮，但筛选胶囊不高亮、地图区县多边形也不高亮，点地图同名区县还会把筛选切成全称而不是取消；现在页面加载时把唯一命中的简称归一到全称，地图多边形高亮也与光点同一简称口径。
+  - 精选筛选整段保存（`packageCity/pages/city`）：「♥ 精选」筛选下本机文件已丢失的精选不展示，但整段保存仍把它算进「另有 N 张的文件不在本机，将跳过」；现在只按仍在的精选（`favoriteUtil.existing`）计数与导出，提示与看到的一致。
+  - 省份地图方位筛选（`components/province-map`、`pages/province`）：选方位后画布只标注并命中当前方位的城市，读屏标签与底部提示却仍说全省全部城市可点；现在页面传入方位名，组件按当前方位统计可点城市数，标签与提示改为「当前只看北部，共 N 个城市可点」。
+  - 离页后的晚到回调（`pages/flipbook`、`pages/poster`、`pages/highlights`、`pages/me`、`packageCity/pages/city`）：翻页手账长按/视频操作菜单的成功/失败回调、设为/恢复本书封面，以及各页相册权限弹窗「去设置」的确认回调此前未检查页面已卸载，离开页面后仍写封面、弹提示或跳设置；现统一加 `unloaded` 守卫。
+  - 测试：`scripts/test-pages.mjs` 补 7 条（精选筛选隐藏的丢失精选不计入跳过、镇街城市 `townLike`、区县简称链接归一与再点取消、翻页手账长按/视频菜单卸载后不写封面/不启动保存、翻页手账与城市页权限弹窗卸载后不跳设置），`scripts/test-map.mjs` 补 2 条（省份地图方位可点数、城市地图多边形简称高亮），`scripts/test-templates.mjs` 更新 2 条并新增 3 条模板守卫。
+
 - 空年份/月度海报链接按失效处理、空地点海报分享标题与读屏、翻页手账全称链接书页地名、城市页空白地点与精选筛选分享图、已存地级市全称解析与搜索残留地级市、未知省码、备份仅恢复资料提示与地图导出重试定时器（`pages/poster`、`pages/flipbook`、`packageCity/pages/city`、`utils/china`、`pages/backup`、`components/china-map`，三路只读审查确认后复核）：
   - 海报失效链接（`pages/poster`）：`onLoad` 此前按真值判断 `options.month` / `options.year`，`?month=&from=share` 这类参数存在但为空的链接会落进城市分支，访客看到空地点海报页、非访客还会渲染一张 0 旅程的海报；现在按参数是否存在进入月度/年度分支，`loadYear` 先确认年份有效再比对规范形式，空年份同样显示「海报链接已失效」。
   - 空地点海报分享与读屏（`pages/poster`）：空地点旅程的自有海报此前分享标题兜底成「我的 · 星球手账」、画布读屏说明出现「旅行海报：，浙江…」的孤立逗号；现在分享标题与画布/访客页同口径兜底「旅行手账」，画布 `aria-label` 在空地点时同样兜底「旅行手账」，页脚仍省略空地名，重新分享仍按原始空地点匹配旅程。

@@ -372,7 +372,7 @@ Page({
                   content: '请在设置中允许保存图片到相册。',
                   confirmText: '去设置',
                   success: (r) => {
-                    if (r.confirm) wx.openSetting();
+                    if (r.confirm && !this.unloaded) wx.openSetting();
                   }
                 });
                 return;

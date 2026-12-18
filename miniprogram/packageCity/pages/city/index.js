@@ -103,7 +103,8 @@ Page({
     guest: false,
     mapEnabled: config.MAP_ENABLED,
     mapReviewNumber: config.MAP_REVIEW_NUMBER,
-    mapSource: config.MAP_SOURCE
+    mapSource: config.MAP_SOURCE,
+    townLike: false
   },
 
   onLoad(options) {
@@ -180,6 +181,13 @@ Page({
     } else if (cityDistricts.length && matchedDistricts < cityDistricts.length) {
       districtNote = '部分区划暂无边界 · 仍可筛选';
     }
+    // 旧链接/手写链接里的区县简称（?district=西湖）归一到全称：筛选胶囊高亮、再点取消与地图高亮按同一口径
+    let activeDistrict = decode(options.district) || initialDistrict;
+    if (activeDistrict && cityDistricts.indexOf(activeDistrict) < 0) {
+      const matchedActive = cityDistricts.filter((name) =>
+        districtUtil.matchesDistrict(activeDistrict, name, prefecture ? prefecture.name : ''));
+      if (matchedActive.length === 1) activeDistrict = matchedActive[0];
+    }
     // 异常存储/分享参数里的坐标可能不是数字（如 "abc"）：非有限值按没有坐标处理，
     // 否则坐标兜底匹配和分享链接会带上 NaN 或原始脏字符串
     const numOrNull = (value) => {
@@ -222,8 +230,9 @@ Page({
       mapBoundary: prefecture ? prefecture.boundary || [] : [],
       mapContext: mapContext,
       districtBounds: districtBounds,
+      townLike: townLike,
       place: cityPlace,
-      activeDistrict: decode(options.district) || initialDistrict,
+      activeDistrict: activeDistrict,
       activeYear: chinaUtil.validYear(decode(options.filterYear)) || 'all',
       activeFilter: decode(options.filter) === 'favorites' ? 'favorites' : 'all',
       lon: lon,
@@ -686,7 +695,7 @@ Page({
                   content: '请在设置中允许保存图片到相册。',
                   confirmText: '去设置',
                   success: (r) => {
-                    if (r.confirm) wx.openSetting();
+                    if (r.confirm && !this.unloaded) wx.openSetting();
                   }
                 });
                 return;
@@ -1209,10 +1218,10 @@ Page({
     let videoJobs = 0;
     let missingPhotos = 0;
     let missingVideos = 0;
-    // 「精选」筛选下卡片只显示本段旅程的精选照片（视频不展示）：保存到相册也只导出这些精选，
-    // 与批量选择/批量保存「看到什么导出什么」的口径一致
+    // 「精选」筛选下卡片只显示本段旅程里仍在的精选照片（丢失文件与视频都不展示）：保存到相册也只导出这些，
+    // 与精选页/批量选择「看到什么导出什么」的口径一致，不把筛选下隐藏的丢失精选算进「将跳过」
     const favoritesOnly = this.data.activeFilter === 'favorites';
-    const favoritePaths = favoritesOnly ? favoriteUtil.prune(raw) : [];
+    const favoritePaths = favoritesOnly ? favoriteUtil.existing(raw) : [];
     const rawPhotos = photoUtil.effectivePhotos(raw.photos)
       .filter((path) => !favoritesOnly || favoritePaths.indexOf(path) >= 0);
     const rawVideos = favoritesOnly ? [] : photoUtil.effectiveVideos(raw.videos);
@@ -1335,7 +1344,7 @@ Page({
                       content: '请在设置中允许保存图片/视频到相册。',
                       confirmText: '去设置',
                       success: (r) => {
-                        if (r.confirm) wx.openSetting();
+                        if (r.confirm && !this.unloaded) wx.openSetting();
                       }
                     });
                     return;
